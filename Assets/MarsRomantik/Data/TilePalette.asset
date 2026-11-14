@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: faac959e9873e324ca6a7bee722c03c8, type: 3}
+  m_Name: TilePalette
+  m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.View.TilePalette
+  regolith: {r: 0.62, g: 0.33, b: 0.22, a: 1}
+  habitat: {r: 0.93, g: 0.55, b: 0.2, a: 1}
+  food: {r: 0.42, g: 0.72, b: 0.3, a: 1}
+  oxygen: {r: 0.3, g: 0.78, b: 0.8, a: 1}
+  water: {r: 0.22, g: 0.45, b: 0.85, a: 1}
+  electricity: {r: 0.96, g: 0.82, b: 0.22, a: 1}
+  conveyor: {r: 0.58, g: 0.36, b: 0.78, a: 1}
+  thickness: 0.25
+  gap: 0.04
+  sideShade: 0.6
+  propScale: 1
+  habitatDome: {r: 0.97, g: 0.93, b: 0.88, a: 1}
+  greenhouseFrame: {r: 0.92, g: 0.95, b: 0.9, a: 1}
+  greenhouseGlass: {r: 0.72, g: 0.92, b: 0.7, a: 1}
+  oxygenTower: {r: 0.88, g: 0.96, b: 0.97, a: 1}
+  oxygenCap: {r: 0.1, g: 0.55, b: 0.6, a: 1}
+  poolRim: {r: 0.8, g: 0.86, b: 0.95, a: 1}
+  waterSurface: {r: 0.1, g: 0.28, b: 0.7, a: 1}
+  solarPanel: {r: 0.12, g: 0.18, b: 0.42, a: 1}
+  propMetal: {r: 0.55, g: 0.55, b: 0.58, a: 1}
+  rock: {r: 0.45, g: 0.22, b: 0.15, a: 1}
+  conveyorBelt: {r: 0.36, g: 0.2, b: 0.55, a: 1}
+  conveyorHub: {r: 0.78, g: 0.66, b: 0.92, a: 1}
+  landingFrame: {r: 0.62, g: 0.63, b: 0.66, a: 1}
+  landerBody: {r: 0.82, g: 0.83, b: 0.86, a: 1}
+  landerDome: {r: 0.95, g: 0.96, b: 0.98, a: 1}
+  lightDirection: {x: -0.35, y: 0.8, z: -0.45}
+  ambient: 0.45

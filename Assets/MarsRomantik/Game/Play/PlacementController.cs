@@ -1,0 +1,265 @@
+using System;
+using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Play;
+using MarsRomantik.Core.Tiles;
+using MarsRomantik.Game.View;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+
+namespace MarsRomantik.Game.Play
+{
+    /// <summary>
+    /// Fare girdisini yerleştirme oturumuna taşır ve sonucu çizer (Backlog M0-5). Eldeki karo imleci
+    /// izler ve en yakın konulabilir hücrenin üstünde durur; sağ tık döndürür, sol tık yerleştirir.
+    /// <para>
+    /// Kural kararı vermez: yerleştirmenin geçerli olup olmadığını oturum ve harita söyler. Update
+    /// yalnızca girdiyi okur; oyun durumu yalnızca oyuncu tıkladığında değişir.
+    /// </para>
+    /// </summary>
+    [RequireComponent(typeof(MapView))]
+    [DisallowMultipleComponent]
+    public sealed class PlacementController : MonoBehaviour
+    {
+        /// <summary>M0'daki rastgele karo dizisinin varsayılan tohumu.</summary>
+        public const int DefaultSeed = 20261114;
+
+        [SerializeField] private Camera viewCamera;
+        [SerializeField] private FrontierHighlightView highlight;
+        [Tooltip("M0'daki rastgele karo dizisinin tohumu; aynı tohum aynı karoları verir.")]
+        [SerializeField] private int seed = DefaultSeed;
+        [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (altıgen boyutu 1 iken).")]
+        [SerializeField, Range(0f, 1f)] private float handLift = 0.18f;
+        [Tooltip("İmleç bir boş hücrenin merkezine en çok bu kadar uzaktayken el o hücreye oturur (altıgen boyutu 1 iken).")]
+        [SerializeField, Range(1f, 3f)] private float snapDistance = 1.25f;
+        [Tooltip("Bir yerleştirmeden sonra yeni tıklamanın kabul edilmesi için imlecin kaç piksel oynaması gerektiği.")]
+        [SerializeField, Min(0f)] private float rearmPixels = 6f;
+
+        private MapView _mapView;
+        private PlacementSession _session;
+        private GameObject _handObject;
+        private MeshFilter _handFilter;
+        private bool _hasHover;
+        private HexCoord _hoverCell;
+        private bool _armed = true;
+        private Vector2 _lastPlacementScreen;
+
+        /// <summary>Yerleştirme oturumu; <see cref="Begin()"/> çağrılmadan önce null.</summary>
+        public PlacementSession Session => _session;
+
+        /// <summary>Eldeki karo bir hücrenin üstünde mi.</summary>
+        public bool HasHover => _hasHover;
+
+        /// <summary>Eldeki karonun üstünde durduğu hücre; <see cref="HasHover"/> false ise anlamsız.</summary>
+        public HexCoord HoverCell => _hoverCell;
+
+        /// <summary>Eldeki karonun sahnedeki nesnesi; el gösterilmiyorsa null ya da kapalı.</summary>
+        public GameObject HandObject => _handObject;
+
+        /// <summary>Kamerayı, vurgu görünümünü ve tohumu ayarlar (sahne kurulumu ve testler için).</summary>
+        public void Configure(Camera newCamera, FrontierHighlightView newHighlight, int newSeed)
+        {
+            viewCamera = newCamera;
+            highlight = newHighlight;
+            seed = newSeed;
+        }
+
+        /// <summary>Tohumlu rastgele karolarla yeni bir oturum başlatır.</summary>
+        public void Begin()
+        {
+            Begin(new RandomTileSource(seed));
+        }
+
+        /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer.</summary>
+        public void Begin(ITileSource source)
+        {
+            _mapView = GetComponent<MapView>();
+            _session = new PlacementSession(source);
+            _hasHover = false;
+
+            _mapView.Rebuild(_session.Map);
+            RefreshHighlight();
+            RefreshHand();
+        }
+
+        private void Start()
+        {
+            if (_session == null)
+            {
+                Begin();
+            }
+            if (viewCamera == null)
+            {
+                Debug.LogWarning("PlacementController'a kamera atanmamış; fare girdisi okunamaz.", this);
+            }
+        }
+
+        private void Update()
+        {
+            if (_session == null)
+            {
+                return;
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null)
+            {
+                return;
+            }
+
+            Vector2 screen = mouse.position.ReadValue();
+            if (TryScreenToMapPoint(screen, out WorldPoint point))
+            {
+                HoverAt(point);
+            }
+            else
+            {
+                ClearHover();
+            }
+
+            // Yanlışlıkla çift yerleştirmeyi önler: yeni karo, imleç oynamadan konamaz. Süreye bağlı değildir.
+            if (!_armed && PointerRules.HasMovedEnough(screen, _lastPlacementScreen, rearmPixels))
+            {
+                _armed = true;
+            }
+
+            PointerAction action = PointerRules.Decide(mouse.rightButton.wasPressedThisFrame,
+                mouse.leftButton.wasPressedThisFrame, mouse.middleButton.isPressed, _armed);
+            if (action == PointerAction.Rotate)
+            {
+                RotateHand();
+            }
+            else if (action == PointerAction.Place && PlaceAtHover())
+            {
+                _armed = false;
+                _lastPlacementScreen = screen;
+            }
+        }
+
+        /// <summary>
+        /// Eldeki karoyu, harita düzlemindeki noktaya en yakın konulabilir hücrenin üstüne taşır.
+        /// </summary>
+        public void HoverAt(WorldPoint mapPoint)
+        {
+            RequireSession();
+            _hasHover = FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
+                snapDistance * _mapView.HexSize, out _hoverCell);
+            RefreshHand();
+        }
+
+        /// <summary>Eldeki karoyu gizler (imleç haritayı göstermiyor).</summary>
+        public void ClearHover()
+        {
+            if (_hasHover)
+            {
+                _hasHover = false;
+                RefreshHand();
+            }
+        }
+
+        /// <summary>Eldeki karoyu saat yönünde 60° döndürür.</summary>
+        public void RotateHand()
+        {
+            RequireSession();
+            _session.RotateHandClockwise();
+            RefreshHand();
+        }
+
+        /// <summary>
+        /// Eldeki karoyu üstünde durduğu hücreye koyar. Yerleştiyse true döner; karo çizilir, vurgular
+        /// yenilenir ve yeni karo ele gelir.
+        /// </summary>
+        public bool PlaceAtHover()
+        {
+            RequireSession();
+            if (!_hasHover)
+            {
+                return false;
+            }
+
+            HexCoord cell = _hoverCell;
+            if (_session.TryPlaceHand(cell) != PlacementResult.Ok
+                || !_session.Map.TryGetTile(cell, out Tile placed))
+            {
+                return false;
+            }
+
+            _mapView.SetTile(cell, placed); // haritadaki karo çizilir, eldeki kopya değil
+            _hasHover = false; // hücre doldu; imleç bir sonraki karede yeniden yerleşir
+            RefreshHighlight();
+            RefreshHand();
+            return true;
+        }
+
+        /// <summary>Eldeki karo nesnesini bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
+        public void ReleaseResources()
+        {
+            ViewObjects.Destroy(_handObject);
+            _handObject = null;
+            _handFilter = null;
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseResources();
+        }
+
+        private bool TryScreenToMapPoint(Vector2 screenPosition, out WorldPoint point)
+        {
+            point = default;
+            if (viewCamera == null || !viewCamera.pixelRect.Contains(screenPosition))
+            {
+                return false;
+            }
+
+            return PointerProjection.TryRayToMapPoint(viewCamera.ScreenPointToRay(screenPosition), transform, out point);
+        }
+
+        private void RefreshHighlight()
+        {
+            if (highlight != null)
+            {
+                highlight.Show(_session.Map);
+            }
+        }
+
+        private void RefreshHand()
+        {
+            if (!_hasHover)
+            {
+                if (_handObject != null)
+                {
+                    _handObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (_handObject == null)
+            {
+                _handObject = new GameObject("Eldeki karo");
+                _handObject.transform.SetParent(transform, false);
+                _handFilter = _handObject.AddComponent<MeshFilter>();
+                var meshRenderer = _handObject.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = _mapView.TileMaterial;
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+            }
+
+            float size = _mapView.HexSize;
+            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, false);
+            _handObject.transform.localPosition =
+                _mapView.CellToLocalPosition(_hoverCell) + new Vector3(0f, handLift * size, 0f);
+            _handObject.transform.localScale = new Vector3(size, size, size);
+            _handObject.SetActive(true);
+        }
+
+        private void RequireSession()
+        {
+            if (_session == null)
+            {
+                throw new InvalidOperationException("Oturum başlamadı; önce Begin çağrılmalı.");
+            }
+        }
+    }
+}

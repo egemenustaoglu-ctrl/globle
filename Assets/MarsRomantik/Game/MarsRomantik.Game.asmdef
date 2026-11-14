@@ -1,0 +1,17 @@
+{
+    "name": "MarsRomantik.Game",
+    "rootNamespace": "MarsRomantik.Game",
+    "references": [
+        "MarsRomantik.Core",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,19 @@
+{
+    "name": "MarsRomantik.Editor",
+    "rootNamespace": "MarsRomantik.EditorTools",
+    "references": [
+        "MarsRomantik.Core",
+        "MarsRomantik.Game"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

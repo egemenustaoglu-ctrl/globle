@@ -1,2 +1,26 @@
-# Auto detect text files and perform LF normalization
 * text=auto
+
+*.cs       text diff=csharp
+*.asmdef   text
+*.json     text
+*.md       text
+
+# Unity YAML varlıkları (.asset dosyalarını git kendisi algılar; bazıları ikilidir)
+*.unity    text
+*.prefab   text
+*.meta     text
+*.mat      text
+
+# İkili dosyalar
+*.png      binary
+*.jpg      binary
+*.psd      binary
+*.fbx      binary
+*.wav      binary
+*.mp3      binary
+*.tga      binary
+*.exr      binary
+*.ogg      binary
+*.ttf      binary
+*.otf      binary
+*.blend    binary
