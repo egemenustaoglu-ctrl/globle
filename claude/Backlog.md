@@ -67,7 +67,7 @@ Durumlar: Bekliyor, Devam, Konsey incelemesi, QA'de, Bitti, Geri döndü. **Geli
 - Kaydırma ve yakınlaştırma çalışır; yakınlaştırma sınırlı.
 - Kamera hareketi oyun durumunu değiştirmez.
 
-### M0-7 Soyut 1-bit görünüm (Parça 6b) — Ege'nin denemesi bekleniyor
+### M0-7 Soyut 1-bit görünüm (Parça 6b) — Bitti (2026-11-15; Ege denedi ve beğendi)
 Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Minit gibi siyah-beyaz olur. M0-4'ün renk ve şekil kriterlerinin yerini alır.
 - Kenar tipleri kodda ve belgelerde yeni adlarıyla anılır; `EdgeType` sayısal değerleri değişmez (Nötr = 0).
 - Ekrana yalnızca iki renk çıkar: siyah ve beyaz. Gri yerine piksel deseni kullanılır.

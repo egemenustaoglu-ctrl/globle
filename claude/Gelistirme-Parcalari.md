@@ -52,7 +52,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 4 | **Bitti** (2026-11-14): konsey 3–0, testler 50/50 yeşil |
 | 5 | **Bitti** (2026-11-14): konsey 3–0 şartlı onay, bulgular işlendi; testler 88/88 yeşil; Main sahnesi Play'de doğrulandı. Ege kamera açısını (55°) onayladı; şekil ölçüleri Parça 6 sırasında palete taşındı |
 | 6 | **Bitti** (2026-11-14): konsey 3–0 şartlı onay, bulgular işlendi; testler 130/130 yeşil; döndürme, yerleştirme, yakınlaştırma ve kaydırma Play'de denendi. **M0 tamam: Ege'nin oynayıp onaylaması bekleniyor** |
-| 6b | **Kod bitti, Ege'nin denemesi bekleniyor** (2026-11-15): Mars teması kalktı, Minit gibi 1-bit görünüm; testler 134/134 yeşil; QA ekran görüntüleriyle doğrulandı. Play modunda Ege dener. M0 onayı bu parçadan sonra |
+| 6b | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 135/135 yeşil; Mars teması kalktı, Minit gibi 1-bit görünüm. Ege Play modunda denedi ve beğendi. **M0 tamam: Ege'nin "sonraki parçaya geç" demesi bekleniyor** |
 | 7–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
