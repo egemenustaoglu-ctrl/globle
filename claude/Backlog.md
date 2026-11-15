@@ -104,7 +104,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Tıkanma ölçülür (konsey, Parça 7 incelemesi): alta gönderme Parça 11'de geldiği için Parça 8–11 arasında elde konamayan karo kalabilir. Çok tohumlu bir benzetimle (ör. 1000 tohum × 40 karo) kaç oyunun tıkandığı ölçülür ve teslim notuna yazılır. Bu bir ölçümdür, oyun kuralı değildir; oran yüksekse çıkış yolu Ege'ye götürülür.
 - **Bağımlılık:** M0-3
 
-### M1-3 Kusursuz yerleştirme — Bekliyor
+### M1-3 Kusursuz yerleştirme — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Altı komşusu dolu ve altı kenarı uyumlu karo kusursuzdur.
 - Yerleştirme anında ya da sonradan komşu eklenince tetiklenir.
 - Tek hamle birden fazla karoyu kusursuz yapabilir; her biri ayrı ödül verir.
@@ -112,12 +112,12 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Ödül: desteye +1.
 - **Bağımlılık:** M1-1, M1-2
 
-### M1-4 Oyun oturumu ve oyun sonu — Bekliyor
+### M1-4 Oyun oturumu ve oyun sonu — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Hamle çekirdeğe tek komutla girer; sonuç olaylarla bildirilir.
 - Karo oyundan atılamaz; tek erteleme yolu alta göndermedir (M1-7).
 - Deste 0 olduğunda ve elde karo kalmadığında oyun biter.
 - Aynı hamlede kazanılan karo oyun sonunu önler.
-- Oyuncu oyunu istediği an menüden bitirebilir; o andaki skor skor olur.
+- Oyuncu oyunu istediği an menüden bitirebilir; o andaki skor kaydedilir.
 - Oyun sonu ekranı skoru gösterir; yeni oyun başlatılabilir.
 - **Bağımlılık:** M1-3
 
@@ -133,6 +133,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Alta gönderme geri alınınca hak (ücretli kullanımda çıkarılan karo) iade edilir.
 - Geri alınan karo tekrar ele gelir; sıradaki karolar değişmez (yeniden zar atılmaz).
 - Oyun sonu ekranından sonra geri alma yapılamaz.
+- Konsey (Parça 9 incelemesi): geri alma, kusursuz ödülünü alan hücreleri, kazanılan karo sayısını, desteye eklenen ödül karolarını ve destenin üreteç durumunu da geri yükler; "kusursuz → geri al → yeniden koy" ödülü iki kez vermez, kaybettirmez ve ödül karosu aynı kalır. Doğal oyun sonunun (son karo) geri alınıp alınamayacağı Ege'ye sorulacak.
 - **Bağımlılık:** M1-4
 
 ### M1-7 Alta gönderme — Bekliyor

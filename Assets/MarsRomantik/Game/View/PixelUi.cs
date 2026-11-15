@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MarsRomantik.Game.View
+{
+    /// <summary>
+    /// 1-bit arayüz çizimi: piksel yazı ve kutular, düşük çözünürlüklü ekranın pikselleriyle birebir (1 birim = 1 piksel).
+    /// Arayüz kamerası düz baktığı için (XY düzlemi, kamera +Z'ye bakar) yüzler −Z'ye dönüktür. Kenarlar tam sayı
+    /// piksellere oturur; gri ton oluşmaz.
+    /// </summary>
+    public static class PixelUi
+    {
+        /// <summary>
+        /// Metni, sol alt köşesi <paramref name="origin"/> olan piksel kareleri olarak ekler. <paramref name="scale"/>
+        /// tam sayı büyütmedir.
+        /// </summary>
+        public static void AddText(MeshBuffer buffer, string text, Vector2Int origin, int scale, InkSurface surface)
+        {
+            scale = Mathf.Max(1, scale);
+            foreach (Vector2Int pixel in PixelFont.Pixels(text))
+            {
+                AddRect(buffer, new RectInt(origin.x + pixel.x * scale, origin.y + pixel.y * scale, scale, scale), surface);
+            }
+        }
+
+        /// <summary>Metni yatayda <paramref name="centerX"/> etrafında ortalar; satırın taban çizgisi <paramref name="baseline"/>.</summary>
+        public static void AddCenteredText(MeshBuffer buffer, string text, int centerX, int baseline, int scale, InkSurface surface)
+        {
+            int width = PixelFont.Measure(text) * Mathf.Max(1, scale);
+            AddText(buffer, text, new Vector2Int(centerX - width / 2, baseline), scale, surface);
+        }
+
+        /// <summary>Dolu dikdörtgen.</summary>
+        public static void AddRect(MeshBuffer buffer, RectInt rect, InkSurface surface)
+        {
+            if (rect.width <= 0 || rect.height <= 0)
+            {
+                return;
+            }
+            var a = new Vector3(rect.xMin, rect.yMin, 0f);
+            var b = new Vector3(rect.xMax, rect.yMin, 0f);
+            var c = new Vector3(rect.xMax, rect.yMax, 0f);
+            var d = new Vector3(rect.xMin, rect.yMax, 0f);
+            buffer.AddQuadOutward(a, b, c, d, surface, new Vector3(rect.center.x, rect.center.y, 1f));
+        }
+
+        /// <summary>Kenarlıklı kutu: içi <paramref name="fill"/>, çerçevesi <paramref name="border"/>.</summary>
+        public static void AddPanel(MeshBuffer buffer, RectInt rect, int borderWidth, InkSurface fill, InkSurface border)
+        {
+            AddRect(buffer, rect, border);
+            AddRect(buffer, new RectInt(rect.x + borderWidth, rect.y + borderWidth,
+                rect.width - 2 * borderWidth, rect.height - 2 * borderWidth), fill);
+        }
+
+        /// <summary>Üstte ortalanmış kısa bildirim şeridi; <paramref name="top"/> şeridin üst kenarı.</summary>
+        public static RectInt AddToast(MeshBuffer buffer, string text, int top, int scale)
+        {
+            const int padding = 5;
+            int width = PixelFont.Measure(text) * scale + 2 * padding + 4;
+            int height = PixelFont.LineHeight * scale + 2 * padding;
+            var rect = new RectInt(-width / 2, top - height, width, height);
+            AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
+            AddCenteredText(buffer, text, 0, rect.y + padding + PixelFont.Below * scale, scale, InkSurface.Paper);
+            return rect;
+        }
+
+        /// <summary>Satırları ortalanmış bir panel olarak ekler; ilk satır büyük (başlık) yazılır.</summary>
+        public static RectInt AddMessagePanel(MeshBuffer buffer, IReadOnlyList<string> lines, int titleScale, int bodyScale)
+        {
+            const int padding = 10;
+            const int gap = 6;
+            int width = 0;
+            int height = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int scale = i == 0 ? titleScale : bodyScale;
+                width = Mathf.Max(width, PixelFont.Measure(lines[i]) * scale);
+                height += PixelFont.LineHeight * scale + (i > 0 ? gap : 0);
+            }
+            var rect = new RectInt(-(width / 2) - padding, -(height / 2) - padding, width + 2 * padding, height + 2 * padding);
+            AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
+
+            int top = rect.yMax - padding;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int scale = i == 0 ? titleScale : bodyScale;
+                top -= PixelFont.LineHeight * scale + (i > 0 ? gap : 0);
+                // Satırın tabanı: alt çengel satırı kadar yukarı.
+                AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Paper);
+            }
+            return rect;
+        }
+    }
+}

@@ -164,6 +164,28 @@ namespace MarsRomantik.Core.Map
             }
         }
 
+        /// <summary>
+        /// Hücredeki karo kusursuz mu (GDD 5): altı komşusu da dolu ve altı kenarı da uyumlu. Boş hücre kusursuz değildir.
+        /// <paramref name="scratch"/> verilirse bellek ayırmaz (6 elemanlı dizi).
+        /// </summary>
+        public bool IsPerfect(HexCoord cell, EdgeFit[] scratch = null)
+        {
+            if (!_tiles.TryGetValue(cell, out Tile tile))
+            {
+                return false;
+            }
+            EdgeFit[] fits = scratch ?? new EdgeFit[HexDirections.Count];
+            GetEdgeFits(cell, tile, fits);
+            foreach (EdgeFit fit in fits)
+            {
+                if (fit != EdgeFit.Match)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         /// <summary>Kenar uyumu ve hat kısıtının tek tanımı: bir kenarın karşısındaki kenarla durumu.</summary>
         private EdgeFit FitAt(HexCoord cell, Tile tile, HexDirection direction)
         {

@@ -111,5 +111,6 @@ Güncellenen dokümanlar: ...
 | 2026-11-15 | Parça 6b (M0-7 Soyut 1-bit görünüm) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-6b-kod-incelemesi.md` |
 | 2026-11-15 | Parça 7 (M1-1 Tohumlu deste) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-7-kod-incelemesi.md` |
 | 2026-11-15 | Parça 8 (M1-2 Kenar uyumu ve hat kısıtı) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-8-kod-incelemesi.md` |
+| 2026-11-15 | Parça 9 (M1-3, M1-4) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-9-kod-incelemesi.md` |
 
 **Uygulama notu:** Oturumlarda Başkanlığı oturumu yürüten ana asistan yapıyor; oy sahibi üyeler ayrı ajanlar olarak bağımsız görüş veriyor.

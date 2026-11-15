@@ -105,6 +105,42 @@ namespace MarsRomantik.EditorTools
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "5-hat-kisiti");
             highlight.ReleaseResources();
 
+            // Oyun sonu paneli: arayüz kamerası gibi düz bakan, 1 birim = 1 piksel kamerayla.
+            view.Clear();
+            var panelBuffer = new MeshBuffer();
+                        var endedSession = new Core.Play.PlacementSession(new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed,
+                Core.Play.GameConfig.Default));
+            for (int move = 0; move < 12 && endedSession.HasHand; move++)
+            {
+                foreach (HexCoord cell in endedSession.Map.GetFrontierSorted())
+                {
+                    if (endedSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                    {
+                        break;
+                    }
+                }
+            }
+            endedSession.EndGame();
+            PixelUi.AddMessagePanel(panelBuffer, Game.Play.HudView.Lines(endedSession, false, 0), 3, 1);
+            var panelMesh = panelBuffer.ToMesh("QA paneli");
+            var panelObject = new GameObject("QA paneli", typeof(MeshFilter), typeof(MeshRenderer)) { layer = Game.Play.HudView.UiLayer };
+            panelObject.transform.position = new Vector3(0f, -500f, 0f);
+            panelObject.GetComponent<MeshFilter>().sharedMesh = panelMesh;
+            panelObject.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var uiCameraObject = new GameObject("QA arayüz kamerası");
+            var uiCamera = uiCameraObject.AddComponent<Camera>();
+            uiCamera.orthographic = true;
+            uiCamera.cullingMask = 1 << Game.Play.HudView.UiLayer;
+            uiCamera.clearFlags = CameraClearFlags.SolidColor;
+            uiCamera.backgroundColor = Color.black;
+            uiCamera.nearClipPlane = 0.1f;
+            uiCamera.farClipPlane = 20f;
+            uiCameraObject.transform.position = new Vector3(0f, -500f, -10f);
+            CaptureFlat(uiCamera, "7-oyun-sonu");
+            Object.DestroyImmediate(uiCameraObject);
+            Object.DestroyImmediate(panelObject);
+            Object.DestroyImmediate(panelMesh);
+
             view.ReleaseResources();
             Object.DestroyImmediate(mapObject);
             Object.DestroyImmediate(cameraObject);
@@ -112,7 +148,12 @@ namespace MarsRomantik.EditorTools
             return true;
         }
 
-        private static void Capture(Camera camera, float orthographicSize, string name)
+        private static void CaptureFlat(Camera camera, string name)
+        {
+            Capture(camera, PixelDisplay.DefaultHeight * 0.5f, name, snap: false);
+        }
+
+        private static void Capture(Camera camera, float orthographicSize, string name, bool snap = true)
         {
             camera.orthographicSize = orthographicSize;
             var target = new RenderTexture(PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24, RenderTextureFormat.ARGB32)
@@ -123,8 +164,11 @@ namespace MarsRomantik.EditorTools
             target.Create();
 
             Vector3 original = camera.transform.position;
-            camera.transform.position = PixelMath.SnapToTexel(original, camera.transform.rotation,
-                PixelMath.TexelWorldSize(orthographicSize, target.height));
+            if (snap)
+            {
+                camera.transform.position = PixelMath.SnapToTexel(original, camera.transform.rotation,
+                    PixelMath.TexelWorldSize(orthographicSize, target.height));
+            }
             camera.targetTexture = target;
             camera.Render();
             camera.targetTexture = null;

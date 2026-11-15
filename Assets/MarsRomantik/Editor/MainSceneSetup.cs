@@ -76,7 +76,10 @@ namespace MarsRomantik.EditorTools
             Camera camera = CreateCamera();
             PixelDisplay display = CreateDisplay(camera);
             camera.GetComponent<CameraController>().SetDisplay(display);
-            CreateMap(palette, material, camera, display, config);
+            PlacementController placement = CreateMap(palette, material, camera, display, config);
+            camera.cullingMask &= ~(1 << HudView.UiLayer); // arayüzü yalnızca arayüz kamerası çizer
+            var hudObject = new GameObject("Arayüz") { layer = HudView.UiLayer };
+            hudObject.AddComponent<HudView>().Configure(placement, display, material);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
@@ -174,7 +177,7 @@ namespace MarsRomantik.EditorTools
             return config;
         }
 
-        private static void CreateMap(TilePalette palette, Material material, Camera camera, PixelDisplay display,
+        private static PlacementController CreateMap(TilePalette palette, Material material, Camera camera, PixelDisplay display,
             GameConfigAsset config)
         {
             var mapObject = new GameObject("Map");
@@ -190,6 +193,7 @@ namespace MarsRomantik.EditorTools
 
             EditorUtility.SetDirty(mapView);
             EditorUtility.SetDirty(placement);
+            return placement;
         }
 
         private static void AddToBuildSettings(string scenePath)

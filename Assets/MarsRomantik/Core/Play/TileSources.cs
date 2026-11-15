@@ -13,6 +13,9 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Sıradaki karoyu (döndürülmemiş haliyle) çeker; kaynak bittiyse false döner.</summary>
         bool TryDraw(out Tile tile);
+
+        /// <summary>Ödül olarak destenin sonuna karo ekler (kusursuz +1, görev +5). Sınırsız kaynakta etkisizdir.</summary>
+        void AddTiles(int count);
     }
 
     /// <summary>Karo kaynaklarının ortak değerleri.</summary>
@@ -70,6 +73,22 @@ namespace MarsRomantik.Core.Play
             return _tiles[_next + offset];
         }
 
+        /// <summary>
+        /// Destenin sonuna, aynı üreteçten devam ederek yeni karolar üretir (GDD 9: deste yalnızca kusursuz
+        /// yerleştirme ve görevlerle büyür).
+        /// </summary>
+        public void AddTiles(int count)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "Eklenecek karo sayısı negatif olamaz.");
+            }
+            for (int i = 0; i < count; i++)
+            {
+                _tiles.Add(TileGenerator.Generate(_random, Config));
+            }
+        }
+
         public bool TryDraw(out Tile tile)
         {
             if (_next >= _tiles.Count)
@@ -102,6 +121,15 @@ namespace MarsRomantik.Core.Play
         }
 
         public int Remaining => TileSources.Unlimited;
+
+        /// <summary>Sınırsız kaynak: ödül karosu bir şey değiştirmez.</summary>
+        public void AddTiles(int count)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "Eklenecek karo sayısı negatif olamaz.");
+            }
+        }
 
         public bool TryDraw(out Tile tile)
         {
@@ -151,6 +179,15 @@ namespace MarsRomantik.Core.Play
         }
 
         public int Remaining => TileSources.Unlimited;
+
+        /// <summary>Sınırsız kaynak: ödül karosu bir şey değiştirmez.</summary>
+        public void AddTiles(int count)
+        {
+            if (count < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(count), count, "Eklenecek karo sayısı negatif olamaz.");
+            }
+        }
 
         public bool TryDraw(out Tile tile)
         {

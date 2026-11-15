@@ -79,6 +79,9 @@
 | 2026-11-15 | Kapalı hücre işareti ⊘ (koyu halka + tek çapraz çizgi); kapalı hücrede el küçülür ve tıklama konsola nedenini yazar. Vurgu yalnızca mevcut dönüşü gösterir; "hiçbir yere konamaz" sonucu çıkarılmaz | Konsey kod incelemesi (Parça 8, 3–0); Ege'nin "konabilirlik denetlenmez" kararıyla uyumlu | Çarpı (✚'ye benzer); hiçbir dönüşte konamayan hücrelerin ayrıca gösterilmesi |
 | 2026-11-15 | Hat kısıtı kalır: hattın karşısına yalnızca hat gelebilir. Oyundaki tek yerleştirme yasağı budur; element ve Nötr uyumsuzluğu yalnızca puan vermez | Ege'nin onayı (Parça 8 sonrası, önizleme kaldırılınca yeniden soruldu) | Hattın da serbest olması |
 | 2026-11-15 | Semboller okunur hale getirildi: açık dilimde siyah sembol (beyaz hale), koyu dilimde beyaz; bitişik aynı tip kenarlar (blok) için tek ve daha büyük sembol, altısı aynı karoda ortada tek büyük sembol; çizgi desenleri seyreldi (4 pikselde 1); konulabilir hücre halkası inceldi | Ege'nin isteği ("semboller pek anlaşılır olmamış"); her dilimde bir sembol duvar kâğıdı gibi kalabalıktı, beyaz semboller desende kayboluyordu | Her dilimde ayrı, beyaz sembol |
+| 2026-11-15 | Kusursuz ödülü hücreye bağlıdır ve bir kez verilir; başlangıç karosu da kusursuz olabilir (GDD istisna koymuyor). Ödül karoları destenin sonuna aynı üreteçten eklenir | Konsey kod incelemesi (Parça 9, 3–0) | Başlangıç karosunun hariç tutulması |
+| 2026-11-15 | M1'de skor = dört ihtiyacın kenar sayılarının en küçüğü; Şimşek ×2 M2'de eklenir. Menü ve oyun sonunda dört değer gösterilir | Geliştirici kararı, konsey itiraz etmedi; GDD 7–8 | Skoru M2'ye kadar göstermemek |
+| 2026-11-15 | Arayüz 1-bit: kodla çizilen 5×7 piksel yazı tipi (dış font yok), üst kamera ile piksel ekrana çizilir. Klavye: Esc menü, E oyunu bitir, R yeni oyun (yalnızca oyun bitince ya da menüde) | Geliştirici kararı; konsey (Parça 9): R oyun ortasında oturumu kaybettirmesin | Unity'nin hazır fontu (gri kenarlı); R'nin her an çalışması |
 
 ## Varsayımlar
 

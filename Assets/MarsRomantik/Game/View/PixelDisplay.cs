@@ -37,6 +37,9 @@ namespace MarsRomantik.Game.View
         private bool _snapped;
         private Vector3 _unsnappedPosition;
 
+        /// <summary>Düşük çözünürlüklü hedefe çizen oyun kamerası.</summary>
+        public Camera SourceCamera => sourceCamera;
+
         public int Width => width;
         public int Height => height;
 

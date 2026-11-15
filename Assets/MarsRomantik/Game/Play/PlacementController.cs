@@ -45,6 +45,7 @@ namespace MarsRomantik.Game.Play
         private const float BlockedHandScale = 0.7f;
 
 
+        private int _lastGained;
         private bool _shownHover;
         private HexCoord _shownCell;
         private int _shownHandKey = -1;
@@ -61,6 +62,12 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Yerleştirme oturumu; <see cref="Begin()"/> çağrılmadan önce null.</summary>
         public PlacementSession Session => _session;
+
+        /// <summary>Yeni bir oturum başladığında (arayüz yeniden bağlanır).</summary>
+        public event Action<PlacementSession> SessionStarted;
+
+        /// <summary>Fare girdisi açık mı; duraklatma menüsü kapatır. Oyun bitince fare girdisi zaten yok sayılır.</summary>
+        public bool InputEnabled { get; set; } = true;
 
         /// <summary>Eldeki karo bir hücrenin üstünde mi.</summary>
         public bool HasHover => _hasHover;
@@ -114,13 +121,31 @@ namespace MarsRomantik.Game.Play
         public void Begin(ITileSource source)
         {
             _mapView = GetComponent<MapView>();
-
+            if (_session != null)
+            {
+                _session.GameEnded -= OnGameEnded;
+            }
             _session = new PlacementSession(source);
+            _session.GameEnded += OnGameEnded;
+            _lastGained = 0;
             _hasHover = false;
+            InputEnabled = true;
 
             _mapView.Rebuild(_session.Map);
             RefreshHighlight();
             RefreshHand();
+            SessionStarted?.Invoke(_session);
+        }
+
+        private void OnGameEnded(int score)
+        {
+            _hasHover = false;
+            RefreshHighlight();
+            RefreshHand();
+            if (Application.isPlaying)
+            {
+                Debug.Log("Oyun bitti. Skor: " + score + ". Yeniden başlamak için R.", this);
+            }
         }
 
         private void Start()
@@ -142,9 +167,10 @@ namespace MarsRomantik.Game.Play
                 return;
             }
 
-            // Deneme kolaylığı: R aynı tohumla yeni bir oyun başlatır (oyun sonu ve menü Parça 9'da).
+            // R yeni oyun başlatır (aynı tohum); yalnızca oyun bittiğinde ya da menü açıkken, ki oyun ortasında
+            // yanlışlıkla basılınca oturum kaybolmasın (konsey, Parça 9).
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame && (_session.IsOver || !InputEnabled))
             {
                 Begin();
                 return;
@@ -153,6 +179,11 @@ namespace MarsRomantik.Game.Play
             Mouse mouse = Mouse.current;
             if (mouse == null)
             {
+                return;
+            }
+            if (!InputEnabled || _session.IsOver)
+            {
+                ClearHover();
                 return;
             }
 
@@ -240,6 +271,11 @@ namespace MarsRomantik.Game.Play
             }
 
             _mapView.SetTile(cell, placed); // haritadaki karo çizilir, eldeki kopya değil
+            if (Application.isPlaying && _session.TilesGained > _lastGained)
+            {
+                Debug.Log("Kusursuz! Desteye +" + (_session.TilesGained - _lastGained) + " karo.", this);
+            }
+            _lastGained = _session.TilesGained;
             _hasHover = false; // hücre doldu; imleç bir sonraki karede yeniden yerleşir
             RefreshHighlight();
             RefreshHand();
