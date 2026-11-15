@@ -342,13 +342,27 @@ namespace MarsRomantik.Tests.EditMode
             _controller.Begin();
             for (int move = 0; move < 25; move++)
             {
+                // Hat kısıtı yüzünden her hücre her dönüşte açık değil: sırayla ilk geçerli hücre ve dönüş aranır.
                 HexCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
-                _controller.HoverAt(CenterOf(frontier[(move * 3) % frontier.Length]));
-                if (move % 2 == 0)
+                bool placed = false;
+                for (int k = 0; k < frontier.Length && !placed; k++)
                 {
-                    _controller.RotateHand();
+                    HexCoord cell = frontier[(move * 3 + k) % frontier.Length];
+                    for (int turn = 0; turn < 6 && !placed; turn++)
+                    {
+                        if (_controller.Session.CheckHand(cell) == PlacementResult.Ok)
+                        {
+                            _controller.HoverAt(CenterOf(cell));
+                            placed = _controller.PlaceAtHover();
+                            Assert.IsTrue(placed);
+                        }
+                        else
+                        {
+                            _controller.RotateHand();
+                        }
+                    }
                 }
-                Assert.IsTrue(_controller.PlaceAtHover());
+                Assert.IsTrue(placed, "Hamle " + move + ": geçerli yer bulunamadı.");
             }
 
             HexMap map = _controller.Session.Map;

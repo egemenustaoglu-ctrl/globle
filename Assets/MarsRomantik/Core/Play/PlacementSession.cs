@@ -92,6 +92,21 @@ namespace MarsRomantik.Core.Play
             return result;
         }
 
+        /// <summary>
+        /// Eldeki karonun (mevcut dönüşüyle) hücreye konup konamayacağını haritayı değiştirmeden söyler; vurgu
+        /// için. Elde karo yoksa <see cref="PlacementResult.NoHand"/>.
+        /// </summary>
+        public PlacementResult CheckHand(HexCoord cell)
+        {
+            return HasHand ? Map.CheckPlacement(cell, Hand) : PlacementResult.NoHand;
+        }
+
+        /// <summary>Eldeki karo hücreye konsaydı kenarlarının komşularıyla durumu; önizleme için. Elde karo yoksa null.</summary>
+        public EdgeFit[] GetHandEdgeFits(HexCoord cell)
+        {
+            return HasHand ? Map.GetEdgeFits(cell, Hand) : null;
+        }
+
         private void Draw()
         {
             HasHand = _source.TryDraw(out _drawn);

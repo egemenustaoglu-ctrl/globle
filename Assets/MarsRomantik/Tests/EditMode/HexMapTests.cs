@@ -90,13 +90,14 @@ namespace MarsRomantik.Tests.EditMode
 
         // M4
         [Test]
-        public void AnyTileInAnyRotation_IsAcceptedNextToOccupiedCell()
+        public void AnyTrackFreeTileInAnyRotation_IsAcceptedNextToOccupiedCell()
         {
+            // Hat taşımayan karolar için kenar uyumsuzluğu yerleştirmeyi engellemez. Hatlı karolar EdgeRuleTests'te.
             var tiles = new[]
             {
                 Triangle3,
-                Tile.Uniform(EdgeType.Track), // hat kısıtı M0'da yok (Parça 8)
-                new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, EdgeType.Track),
+                Tile.Uniform(EdgeType.Bolt),
+                new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, EdgeType.Neutral),
             };
 
             foreach (var tile in tiles)

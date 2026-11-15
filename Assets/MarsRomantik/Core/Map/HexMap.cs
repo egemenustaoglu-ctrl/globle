@@ -19,6 +19,9 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>Oturumda elde karo yok (deste bitti); harita bu sonucu vermez.</summary>
         NoHand = 3,
+
+        /// <summary>Hat kısıtı: bir hat kenarı hat olmayan bir kenara bakıyor (iki yönde de).</summary>
+        TrackMismatch = 4,
     }
 
     /// <summary>
@@ -29,8 +32,9 @@ namespace MarsRomantik.Core.Map
     /// <see cref="IsOccupied"/> ile sorulur; boş hücre için varsayılan bir karo döndürülmez.
     /// </para>
     /// <para>
-    /// Bu parçada (M0) yerleştirme yalnızca iki koşulla reddedilir: hücre doluysa ya da dolu komşusu
-    /// yoksa. Hat kısıtı Parça 8'de eklenir; bu yüzden kontrol karoyu (dönüşü uygulanmış haliyle) da alır.
+    /// Yerleştirme üç koşulla reddedilir (GDD bölüm 5): hücre doluysa, dolu komşusu yoksa ya da hat kısıtı
+    /// bozuluyorsa (hat kenarının karşısına yalnızca hat kenarı gelebilir; boş hücreye bakan hat serbesttir).
+    /// Beş element ve Nötr için uyumsuzluk yerleştirmeyi engellemez.
     /// </para>
     /// <para>
     /// Dışarı açılan koleksiyonlar salt okunurdur ve canlıdır: üzerlerinde dolaşırken TryPlace
@@ -110,7 +114,7 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>
         /// Haritayı değiştirmeden, karonun (dönüşü uygulanmış haliyle) hücreye konup konamayacağını söyler.
-        /// M0'da karonun kenarları sonucu etkilemez; hat kısıtı Parça 8'de buraya eklenir.
+        /// Sıra: dolu hücre, komşusuz hücre, hat kısıtı.
         /// </summary>
         public PlacementResult CheckPlacement(HexCoord cell, Tile tile)
         {
@@ -122,7 +126,58 @@ namespace MarsRomantik.Core.Map
             {
                 return PlacementResult.NoNeighbor;
             }
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                if (FitAt(cell, tile, (HexDirection)i) == EdgeFit.TrackBlocked)
+                {
+                    return PlacementResult.TrackMismatch;
+                }
+            }
             return PlacementResult.Ok;
+        }
+
+        /// <summary>
+        /// Karonun (dönüşü uygulanmış haliyle) hücrede her kenarının komşusuyla durumu (GDD bölüm 5): boş hücreye
+        /// bakan kenar <see cref="EdgeFit.Open"/>, aynı tip <see cref="EdgeFit.Match"/>, farklı tip
+        /// <see cref="EdgeFit.Mismatch"/>; bir yanı hat olan uyumsuzluk <see cref="EdgeFit.TrackBlocked"/>. Nötr–Nötr
+        /// uyumludur. Hücre boş da dolu da olabilir (kusursuzluk denetimi dolu hücre için sorar). Yalnızca bilgi verir.
+        /// </summary>
+        public EdgeFit[] GetEdgeFits(HexCoord cell, Tile tile)
+        {
+            var fits = new EdgeFit[HexDirections.Count];
+            GetEdgeFits(cell, tile, fits);
+            return fits;
+        }
+
+        /// <summary>
+        /// <see cref="GetEdgeFits(HexCoord, Tile)"/>'in bellek ayırmayan biçimi: sonuç verilen 6 elemanlı diziye yazılır.
+        /// </summary>
+        public void GetEdgeFits(HexCoord cell, Tile tile, EdgeFit[] into)
+        {
+            if (into == null || into.Length != HexDirections.Count)
+            {
+                throw new System.ArgumentException("Altı elemanlı dizi gerekir.", nameof(into));
+            }
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                into[i] = FitAt(cell, tile, (HexDirection)i);
+            }
+        }
+
+        /// <summary>Kenar uyumu ve hat kısıtının tek tanımı: bir kenarın karşısındaki kenarla durumu.</summary>
+        private EdgeFit FitAt(HexCoord cell, Tile tile, HexDirection direction)
+        {
+            if (!_tiles.TryGetValue(cell.Neighbor(direction), out Tile neighbor))
+            {
+                return EdgeFit.Open;
+            }
+            EdgeType mine = tile[direction];
+            EdgeType theirs = neighbor[HexDirections.Opposite(direction)];
+            if (mine == theirs)
+            {
+                return EdgeFit.Match;
+            }
+            return mine == EdgeType.Track || theirs == EdgeType.Track ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;
         }
 
         /// <summary>

@@ -40,7 +40,19 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Bir yerleştirmeden sonra yeni tıklamanın kabul edilmesi için imlecin kaç piksel oynaması gerektiği.")]
         [SerializeField, Min(0f)] private float rearmPixels = 6f;
 
+        // Önizleme çubuklarının eldeki karonun üst yüzünden yüksekliği (sembollerin üstünde kalsın).
+        private const float PreviewClearance = 0.07f;
+
+        // Eldeki karo konamayacağı bir hücrenin üstündeyken küçülür; altındaki kapalı işareti (⊘) görünür kalır.
+        private const float BlockedHandScale = 0.7f;
+
+        private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
+        private bool _shownHover;
+        private HexCoord _shownCell;
+        private int _shownHandKey = -1;
+
         private MapView _mapView;
+        private EdgePreviewView _preview;
         private PlacementSession _session;
         private GameObject _handObject;
         private MeshFilter _handFilter;
@@ -104,6 +116,7 @@ namespace MarsRomantik.Game.Play
         public void Begin(ITileSource source)
         {
             _mapView = GetComponent<MapView>();
+            _preview = GetComponent<EdgePreviewView>();
             _session = new PlacementSession(source);
             _hasHover = false;
 
@@ -201,6 +214,7 @@ namespace MarsRomantik.Game.Play
         {
             RequireSession();
             _session.RotateHandClockwise();
+            RefreshHighlight(); // kapalı hücreler dönüşe göre değişir
             RefreshHand();
         }
 
@@ -217,9 +231,13 @@ namespace MarsRomantik.Game.Play
             }
 
             HexCoord cell = _hoverCell;
-            if (_session.TryPlaceHand(cell) != PlacementResult.Ok
-                || !_session.Map.TryGetTile(cell, out Tile placed))
+            PlacementResult result = _session.TryPlaceHand(cell);
+            if (result != PlacementResult.Ok || !_session.Map.TryGetTile(cell, out Tile placed))
             {
+                if (Application.isPlaying && result == PlacementResult.TrackMismatch)
+                {
+                    Debug.Log("Buraya konamaz: bir hat kenarı hat olmayan bir kenara bakıyor. Karoyu döndür.", this);
+                }
                 return false;
             }
 
@@ -278,17 +296,31 @@ namespace MarsRomantik.Game.Play
         {
             if (highlight != null)
             {
-                highlight.Show(_session.Map);
+                highlight.Show(_session.Map, _session);
             }
         }
 
         private void RefreshHand()
         {
+            // Hover her karede çağrılır; hücre, el ve dönüş değişmediyse yeniden çizmeye gerek yok.
+            int handKey = _session != null && _session.HasHand ? _session.Hand.PackedKey : -1;
+            if (_hasHover == _shownHover && (!_hasHover || (_hoverCell == _shownCell && handKey == _shownHandKey)))
+            {
+                return;
+            }
+            _shownHover = _hasHover;
+            _shownCell = _hoverCell;
+            _shownHandKey = handKey;
+
             if (!_hasHover)
             {
                 if (_handObject != null)
                 {
                     _handObject.SetActive(false);
+                }
+                if (_preview != null)
+                {
+                    _preview.Hide();
                 }
                 return;
             }
@@ -308,8 +340,16 @@ namespace MarsRomantik.Game.Play
             _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, false);
             _handObject.transform.localPosition =
                 _mapView.CellToLocalPosition(_hoverCell) + new Vector3(0f, handLift * size, 0f);
-            _handObject.transform.localScale = new Vector3(size, size, size);
+            bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;
+            float handScale = blocked ? size * BlockedHandScale : size;
+            _handObject.transform.localScale = new Vector3(handScale, handScale, handScale);
             _handObject.SetActive(true);
+
+            if (_preview != null)
+            {
+                _session.Map.GetEdgeFits(_hoverCell, _session.Hand, _fits);
+                _preview.Show(_hoverCell, _fits, _mapView.Palette.Thickness + handLift + PreviewClearance);
+            }
         }
 
         private void RequireSession()

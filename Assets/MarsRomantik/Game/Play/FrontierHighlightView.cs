@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Hex;
 using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -9,23 +10,48 @@ using UnityEngine.Rendering;
 namespace MarsRomantik.Game.Play
 {
     /// <summary>
-    /// Konulabilir hücreleri (dolu komşusu olan boş hücreler) soluk halkalarla gösterir. Yalnızca
-    /// gösterimdir: hangi hücrenin konulabilir olduğunu harita söyler.
+    /// Sınır hücrelerini (dolu komşusu olan boş hücreler) gösterir (Backlog M1-2). Eldeki karonun mevcut
+    /// dönüşüyle konabileceği hücreler dama desenli halkayla, hat kısıtı yüzünden kapalı olanlar koyu halka
+    /// ve çapraz bir çizgiyle (⊘) işaretlenir. Karo döndürülünce yenilenir. Yalnızca gösterimdir: hangi
+    /// hücreye konabileceğini harita söyler ve oyun bu bilgiyle bir kural işletmez.
     /// </summary>
     [RequireComponent(typeof(MapView))]
     [DisallowMultipleComponent]
     public sealed class FrontierHighlightView : MonoBehaviour
     {
         private readonly List<GameObject> _markers = new List<GameObject>();
+        private readonly List<MeshFilter> _filters = new List<MeshFilter>();
+        private readonly List<HexCoord> _cells = new List<HexCoord>();
+        private readonly HashSet<HexCoord> _blocked = new HashSet<HexCoord>();
         private Transform _container;
-        private Mesh _mesh;
+        private Mesh _openMesh;
+        private Mesh _blockedMesh;
         private int _activeCount;
+        private int _blockedCount;
 
-        /// <summary>Şu an görünen halka sayısı.</summary>
+        /// <summary>Şu an görünen işaret sayısı (açık ve kapalı).</summary>
         public int MarkerCount => _activeCount;
 
-        /// <summary>Haritanın sınır hücrelerini gösterir; önceki halkalar yeniden kullanılır.</summary>
+        /// <summary>Kapalı (hat kısıtı yüzünden konamayan) işaret sayısı.</summary>
+        public int BlockedCount => _blockedCount;
+
+        /// <summary>Hücrenin işareti kapalı mı; hücre gösterilmiyorsa false.</summary>
+        public bool IsBlocked(HexCoord cell)
+        {
+            return _blocked.Contains(cell);
+        }
+
+        /// <summary>Haritanın sınır hücrelerini, elde karo yokmuş gibi (hepsi açık) gösterir.</summary>
         public void Show(HexMap map)
+        {
+            Show(map, null);
+        }
+
+        /// <summary>
+        /// Haritanın sınır hücrelerini gösterir. Oturum verilirse her hücre eldeki karonun mevcut dönüşüyle sınanır;
+        /// konamayan hücre kapalı işaret alır. Oturumun elinde karo yoksa (deste bitti) işaret gösterilmez.
+        /// </summary>
+        public void Show(HexMap map, PlacementSession session)
         {
             if (map == null)
             {
@@ -38,9 +64,13 @@ namespace MarsRomantik.Game.Play
                 throw new InvalidOperationException("MapView'a palet atanmamış.");
             }
 
-            if (_mesh == null)
+            if (_openMesh == null)
             {
-                _mesh = TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
+                _openMesh = TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
+            }
+            if (_blockedMesh == null)
+            {
+                _blockedMesh = TileMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette);
             }
             if (_container == null)
             {
@@ -48,14 +78,28 @@ namespace MarsRomantik.Game.Play
                 _container.SetParent(transform, false);
             }
 
-            HexCoord[] cells = map.GetFrontierSorted();
+            bool noHand = session != null && !session.HasHand;
+            HexCoord[] cells = noHand ? new HexCoord[0] : map.GetFrontierSorted();
+            bool checkHand = session != null && session.Map == map && session.HasHand;
             float size = mapView.HexSize;
+            _cells.Clear();
+            _blocked.Clear();
+            _blockedCount = 0;
             for (int i = 0; i < cells.Length; i++)
             {
+                bool blocked = checkHand && session.CheckHand(cells[i]) != PlacementResult.Ok;
+                if (blocked)
+                {
+                    _blocked.Add(cells[i]);
+                    _blockedCount++;
+                }
+
                 GameObject marker = i < _markers.Count ? _markers[i] : CreateMarker(mapView.TileMaterial);
+                _filters[i].sharedMesh = blocked ? _blockedMesh : _openMesh;
                 marker.transform.localPosition = mapView.CellToLocalPosition(cells[i]);
                 marker.transform.localScale = new Vector3(size, size, size);
                 marker.SetActive(true);
+                _cells.Add(cells[i]);
             }
             for (int i = cells.Length; i < _markers.Count; i++)
             {
@@ -64,7 +108,7 @@ namespace MarsRomantik.Game.Play
             _activeCount = cells.Length;
         }
 
-        /// <summary>Halkaları ve mesh'i bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
+        /// <summary>İşaretleri ve mesh'leri bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
         public void ReleaseResources()
         {
             if (_container != null)
@@ -73,10 +117,16 @@ namespace MarsRomantik.Game.Play
                 _container = null;
             }
             _markers.Clear();
+            _filters.Clear();
+            _cells.Clear();
+            _blocked.Clear();
             _activeCount = 0;
+            _blockedCount = 0;
 
-            ViewObjects.Destroy(_mesh);
-            _mesh = null;
+            ViewObjects.Destroy(_openMesh);
+            ViewObjects.Destroy(_blockedMesh);
+            _openMesh = null;
+            _blockedMesh = null;
         }
 
         private void OnDestroy()
@@ -88,7 +138,7 @@ namespace MarsRomantik.Game.Play
         {
             var marker = new GameObject("Halka");
             marker.transform.SetParent(_container, false);
-            marker.AddComponent<MeshFilter>().sharedMesh = _mesh;
+            _filters.Add(marker.AddComponent<MeshFilter>());
             var meshRenderer = marker.AddComponent<MeshRenderer>();
             meshRenderer.sharedMaterial = material;
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;

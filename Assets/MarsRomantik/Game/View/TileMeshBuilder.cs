@@ -1,4 +1,5 @@
 using System;
+using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 using UnityEngine;
 
@@ -33,6 +34,11 @@ namespace MarsRomantik.Game.View
         private const float MarkerOuter = 0.9f;
         private const float MarkerInner = 0.8f;
         private const float MarkerLift = 0.02f;
+        private const float BlockedBarHalfWidth = 0.06f;
+        private const float PreviewInset = 0.7f;
+        private const float PreviewBarHalfLength = 0.2f;
+        private const float PreviewBarHalfWidth = 0.05f;
+        private const float PreviewBarHalfHeight = 0.015f;
         private const float StartMarkOuter = 0.34f;
         private const float StartMarkInner = 0.2f;
 
@@ -202,10 +208,75 @@ namespace MarsRomantik.Game.View
         {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            float radius = palette.CornerRadius;
-            Vector3 lift = Up(MarkerLift);
-            Vector3 below = Up(-1f);
+            AddHexRing(buffer, palette.CornerRadius, InkSurface.Checker);
+            return buffer.ToMesh("Konulabilir hücre");
+        }
 
+        /// <summary>
+        /// Eldeki karonun mevcut dönüşüyle konamayan hücre işareti (⊘): koyu (mürekkepte nokta) halka ve içinden
+        /// geçen tek bir çapraz dama çizgi. Artı sembolüne (✚) benzememesi için tek çizgidir. Zemin düzeyinde, düzdür.
+        /// </summary>
+        public static Mesh BuildBlockedMarkerMesh(TilePalette palette)
+        {
+            RequirePalette(palette);
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            AddHexRing(buffer, radius, InkSurface.InkDots);
+            AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
+                InkSurface.Checker);
+            return buffer.ToMesh("Kapalı hücre");
+        }
+
+        /// <summary>
+        /// Eldeki karonun kenar uyumu önizlemesi (Backlog M1-2): komşusu olan her kenarın orta noktasında kısa bir
+        /// işaret. Uyumlu kenar kâğıt çubuk (mürekkep konturlu), zararsız uyumsuzluk koyu (mürekkepte nokta) çubuk,
+        /// hat kısıtını bozan kenar kenara dik çapraz dama çizgidir (⊘'daki gibi). Boş hücreye bakan kenarda işaret
+        /// yoktur. İşaretler <paramref name="height"/> yüksekliğinde, karonun kenarının içinde durur. Çağıran mesh'i
+        /// işi bitince yok etmelidir.
+        /// </summary>
+        public static Mesh BuildEdgePreviewMesh(TilePalette palette, EdgeFit[] fits, float height)
+        {
+            RequirePalette(palette);
+            if (fits == null || fits.Length != TileGeometry.SliceCount)
+            {
+                throw new ArgumentException("Altı kenar durumu gerekir.", nameof(fits));
+            }
+
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            float apothem = TileGeometry.Apothem(radius);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                Vector3 direction = TileGeometry.EdgeDirection(i);
+                Vector3 tangent = TileGeometry.EdgeTangent(i);
+                Vector3 center = direction * (apothem * PreviewInset) + Up(height);
+                Vector3 half = new Vector3(radius * PreviewBarHalfLength, PreviewBarHalfHeight, radius * PreviewBarHalfWidth);
+                switch (fits[i])
+                {
+                    case EdgeFit.Open:
+                        break;
+                    case EdgeFit.Match:
+                        PrimitiveShapes.Box(buffer, center, tangent, Vector3.up, direction,
+                            half + new Vector3(palette.SymbolBorder, 0f, palette.SymbolBorder), InkSurface.Ink);
+                        PrimitiveShapes.Box(buffer, center + Up(PreviewBarHalfHeight * 2f + 0.002f), tangent, Vector3.up, direction,
+                            new Vector3(half.x, 0.001f, half.z), InkSurface.Paper);
+                        break;
+                    case EdgeFit.Mismatch:
+                        PrimitiveShapes.Box(buffer, center, tangent, Vector3.up, direction, half, InkSurface.InkDots);
+                        break;
+                    default: // TrackBlocked
+                        AddSlash(buffer, radius * PreviewBarHalfLength, radius * PreviewBarHalfWidth, center, InkSurface.Checker,
+                            (tangent + direction).normalized);
+                        break;
+                }
+            }
+            return buffer.ToMesh("Kenar önizlemesi");
+        }
+
+        /// <summary>Zemin düzeyinde düz altıgen halka.</summary>
+        private static void AddHexRing(MeshBuffer buffer, float radius, InkSurface surface)
+        {
+            Vector3 lift = Up(MarkerLift);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
                 buffer.AddQuadOutward(
@@ -213,11 +284,23 @@ namespace MarsRomantik.Game.View
                     TileGeometry.CornerAfter(i, radius * MarkerOuter) + lift,
                     TileGeometry.CornerAfter(i, radius * MarkerInner) + lift,
                     TileGeometry.CornerBefore(i, radius * MarkerInner) + lift,
-                    InkSurface.Checker, below);
+                    surface, lift + Vector3.down);
             }
-            return buffer.ToMesh("Konulabilir hücre");
         }
 
+        /// <summary>Merkezi verilen noktada, yukarı bakan düz bir çapraz çizgi (varsayılan yön: ekranda sol alttan sağ üste).</summary>
+        private static void AddSlash(MeshBuffer buffer, float halfLength, float halfWidth, Vector3 center, InkSurface surface,
+            Vector3? along = null)
+        {
+            Vector3 a = along ?? new Vector3(1f, 0f, 1f).normalized;
+            Vector3 across = Vector3.Cross(Vector3.up, a).normalized;
+            buffer.AddQuadOutward(
+                center - a * halfLength - across * halfWidth,
+                center + a * halfLength - across * halfWidth,
+                center + a * halfLength + across * halfWidth,
+                center - a * halfLength + across * halfWidth,
+                surface, center + Vector3.down);
+        }
         /// <summary>Karonun köşeleriyle aynı yönde duran (sivri uçlu) altıgen; x doğu, y kuzey.</summary>
         private static Vector2[] HexPolygon(float cornerRadius)
         {

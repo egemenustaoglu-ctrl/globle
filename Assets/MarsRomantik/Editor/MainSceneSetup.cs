@@ -182,6 +182,7 @@ namespace MarsRomantik.EditorTools
             mapView.Configure(palette, material, 1f);
 
             var highlight = mapObject.AddComponent<FrontierHighlightView>();
+            mapObject.AddComponent<EdgePreviewView>();
             var placement = mapObject.AddComponent<PlacementController>();
             placement.Configure(camera, highlight, PlacementController.DefaultSeed);
             placement.SetDisplay(display);
