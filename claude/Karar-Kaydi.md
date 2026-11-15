@@ -78,6 +78,7 @@
 | 2026-11-15 | Kenar uyumu önizlemesi yok. Hatalı kenar diye bir şey yoktur: uyuşan kenar puan verir, uyuşmayan kenar yalnızca puan vermez; oyuncu bunu desenlerden görür | Ege'nin kararı (Dorfromantik'teki gibi) | Uyuşan kenarları çubukla işaretleyen önizleme |
 | 2026-11-15 | Kapalı hücre işareti ⊘ (koyu halka + tek çapraz çizgi); kapalı hücrede el küçülür ve tıklama konsola nedenini yazar. Vurgu yalnızca mevcut dönüşü gösterir; "hiçbir yere konamaz" sonucu çıkarılmaz | Konsey kod incelemesi (Parça 8, 3–0); Ege'nin "konabilirlik denetlenmez" kararıyla uyumlu | Çarpı (✚'ye benzer); hiçbir dönüşte konamayan hücrelerin ayrıca gösterilmesi |
 | 2026-11-15 | Hat kısıtı kalır: hattın karşısına yalnızca hat gelebilir. Oyundaki tek yerleştirme yasağı budur; element ve Nötr uyumsuzluğu yalnızca puan vermez | Ege'nin onayı (Parça 8 sonrası, önizleme kaldırılınca yeniden soruldu) | Hattın da serbest olması |
+| 2026-11-15 | Semboller okunur hale getirildi: açık dilimde siyah sembol (beyaz hale), koyu dilimde beyaz; bitişik aynı tip kenarlar (blok) için tek ve daha büyük sembol, altısı aynı karoda ortada tek büyük sembol; çizgi desenleri seyreldi (4 pikselde 1); konulabilir hücre halkası inceldi | Ege'nin isteği ("semboller pek anlaşılır olmamış"); her dilimde bir sembol duvar kâğıdı gibi kalabalıktı, beyaz semboller desende kayboluyordu | Her dilimde ayrı, beyaz sembol |
 
 ## Varsayımlar
 

@@ -73,7 +73,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Ekrana yalnızca iki renk çıkar: siyah ve beyaz. Gri yerine piksel deseni kullanılır.
 - Kamera düşük çözünürlüklü bir hedefe (640×360) çizer; görüntü ekrana keskin piksellerle, sığan en büyük tam sayı katıyla büyütülür. Kamera kayarken piksel adımına oturur.
 - Dört ihtiyacın her birinin dilim deseni farklıdır; Şimşek koyu (siyah üstünde nokta) ama siyah zeminden ayrılır; Nötr ve Hat düz beyazdır. Yan yüzler dama desenidir.
-- Dört ihtiyacın ve Şimşek'in sembolü vardır (● ▲ ■ ✚ ve zikzak); beyaz yüz, siyah kontur. Nötr ve Hat'ın sembolü yoktur; Hat siyah şerittir.
+- Dört ihtiyacın ve Şimşek'in sembolü vardır (● ▲ ■ ✚ ve zikzak). Açık dilimde siyah sembol (beyaz hale), koyu dilimde beyaz. Her blok (bitişik aynı tip kenarlar) için tek sembol; blok büyüdükçe sembol büyür (2026-11-15 iyileştirmesi). Nötr ve Hat'ın sembolü yoktur; Hat siyah şerittir.
 - Semboller karoyla dönmez; dilimin içinde kalır (palet uç değerlerinde de); en uzak yakınlaştırmada boyu en az 10 düşük çözünürlüklü pikseldir.
 - Sembol siluetleri birbirinden ayrılır (hiçbir çiftin örtüşmesi %80'e ulaşmaz).
 - İmleç ekran pikselinden kamera pikseline doğru çevrilir; görüntünün dışındaki boşluğa tıklamak karo koymaz.

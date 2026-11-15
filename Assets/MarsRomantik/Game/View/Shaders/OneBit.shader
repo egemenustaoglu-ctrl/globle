@@ -72,8 +72,8 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 1.5) return 1.0;                                                  // mürekkep
                 if (surface < 2.5) return (Wrap(p.x, 3) == 0 && Wrap(p.y, 3) == 0) ? 1.0 : 0.0; // nokta
                 if (surface < 3.5) return (Wrap(p.x + p.y, 4) == 0) ? 1.0 : 0.0;               // çapraz çizgi
-                if (surface < 4.5) return (Wrap(p.y, 3) == 0) ? 1.0 : 0.0;                      // yatay çizgi
-                if (surface < 5.5) return (Wrap(p.x, 3) == 0) ? 1.0 : 0.0;                      // dikey çizgi
+                if (surface < 4.5) return (Wrap(p.y, 4) == 0) ? 1.0 : 0.0;                      // yatay çizgi (4 pikselde 1)
+                if (surface < 5.5) return (Wrap(p.x, 4) == 0) ? 1.0 : 0.0;                      // dikey çizgi (4 pikselde 1)
                 if (surface < 6.5) return (Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0;               // dama
                 if (surface < 7.5) return (Wrap(p.x, 3) == 1 && Wrap(p.y, 3) == 1) ? 0.0 : 1.0; // mürekkepte nokta
                 return (Wrap(p.x, 2) == 0) ? 1.0 : 0.0;                                         // hata deseni

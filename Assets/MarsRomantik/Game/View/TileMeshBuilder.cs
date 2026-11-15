@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MarsRomantik.Core.Tiles;
 using UnityEngine;
 
@@ -6,9 +7,10 @@ namespace MarsRomantik.Game.View
 {
     /// <summary>
     /// Bir karonun mesh'ini üretir (Backlog M0-4, M0-7). Görünüm 1-bit ve soyuttur: kalınlığı olan altıgen
-    /// prizma; üst yüzü altı dilim, her dilim kendi kenar tipinin desenini taşır; dilimin üstünde tipin
-    /// sembolü durur (kâğıt sembol, mürekkep kontur). Hat kenarları merkezde birleşen mürekkep şeritlerle
-    /// çizilir.
+    /// prizma; üst yüzü altı dilim, her dilim kendi kenar tipinin desenini taşır. Bitişik aynı tip kenarlar
+    /// (blok) için bir sembol çizilir; blok büyüdükçe sembol büyür, tek tipli karoda ortada tek büyük sembol durur.
+    /// Sembol açık dilimde siyah (beyaz halelı), koyu dilimde beyazdır (siyah halelı). Hat kenarları merkezde
+    /// birleşen mürekkep şeritlerle çizilir.
     /// <para>
     /// Yalnızca çizer; kural kararı vermez. Aynı karo, aynı paletle her zaman aynı mesh'i verir.
     /// Mesh altıgen boyutu 1 için üretilir; görünüm nesnesi boyuta göre ölçeklenir.
@@ -31,9 +33,12 @@ namespace MarsRomantik.Game.View
         private const float BorderLift = 0.004f;
         private const float SymbolLift = 0.004f;
         private const float MarkerOuter = 0.9f;
-        private const float MarkerInner = 0.8f;
+        private const float MarkerInner = 0.84f;
         private const float MarkerLift = 0.02f;
         private const float BlockedBarHalfWidth = 0.06f;
+        private const float BlockSymbolSize = 1.5f;
+        private const float FullBlockSymbolSize = 2.2f;
+        private const float TrackClearance = 0.04f;
         private const float StartMarkOuter = 0.34f;
         private const float StartMarkInner = 0.2f;
 
@@ -57,10 +62,7 @@ namespace MarsRomantik.Game.View
             {
                 AddStartMark(buffer, palette);
             }
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
-            {
-                AddSymbol(buffer, tile.GetEdge(i), i, palette);
-            }
+            AddSymbols(buffer, tile, palette);
             AddTrack(buffer, tile, palette);
         }
 
@@ -95,39 +97,181 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Kenar tipinin sembolünü dilimin üstüne ekler: genişletilmiş mürekkep bir taban (yükseltilmiş;
-        /// kontur ve gölge olur), üstünde düz kâğıt sembol. Kâğıt yüz tabanla aynı yükseklikte durduğu için
-        /// eğik kamerada kontur dört yandan da görünür. Sembol dilimin iç teğet çemberinin içinde kalır ve
-        /// dünyaya göre diktir. Nötr ve Hat için sembol yoktur.
+        /// Karonun bloklarını (bitişik aynı tip kenar koşularını; 5 ile 0 bitişik) bulur ve her blok için bir sembol
+        /// çizer. Tek dilimlik blokta sembol dilimin ortasında, iki ve daha uzun blokta blok bölgesinin ortasında ve
+        /// daha büyüktür; altısı aynı karoda karonun ortasında en büyük haliyle durur. Karoda hat varsa semboller
+        /// merkezdeki göbeğe değmeyecek kadar küçültülür.
         /// </summary>
+        public static void AddSymbols(MeshBuffer buffer, Tile tile, TilePalette palette)
+        {
+            RequireBuffer(buffer);
+            RequirePalette(palette);
+
+            foreach ((int start, int length) in Runs(tile))
+            {
+                EdgeType type = tile.GetEdge(start);
+                if (!SymbolShapes.HasSymbol(type))
+                {
+                    continue;
+                }
+                PlaceRunSymbol(buffer, tile, type, start, length, palette);
+            }
+        }
+
+        /// <summary>Tek dilimlik blok sembolü: dilimin iç teğet çemberinin ortasında, temel boyutta.</summary>
         public static void AddSymbol(MeshBuffer buffer, EdgeType type, int edgeIndex, TilePalette palette)
         {
             RequireBuffer(buffer);
             RequirePalette(palette);
             EdgeTypes.Validate(type);
+            TileGeometry.EdgeDirection(edgeIndex); // indeksi doğrular
+            AddSymbolAt(buffer, type, TileGeometry.SliceAnchor(edgeIndex, palette.CornerRadius), 1f, palette);
+        }
 
+        /// <summary>
+        /// Karodaki bitişik aynı tip kenar koşuları (başlangıç indeksi, uzunluk), kenar indeksi sırasıyla. Altısı aynı
+        /// karo tek koşudur (0, 6).
+        /// </summary>
+        public static List<(int start, int length)> Runs(Tile tile)
+        {
+            const int n = TileGeometry.SliceCount;
+            var runs = new List<(int, int)>();
+            int first = -1;
+            for (int i = 0; i < n; i++)
+            {
+                if (tile.GetEdge(i) != tile.GetEdge((i + n - 1) % n))
+                {
+                    first = i;
+                    break;
+                }
+            }
+            if (first < 0)
+            {
+                runs.Add((0, n));
+                return runs;
+            }
+            int start = first;
+            int length = 1;
+            for (int k = 1; k <= n; k++)
+            {
+                int i = (first + k) % n;
+                if (k < n && tile.GetEdge(i) == tile.GetEdge(start))
+                {
+                    length++;
+                }
+                else
+                {
+                    runs.Add((start, length));
+                    start = i;
+                    length = 1;
+                }
+            }
+            runs.Sort((a, b) => a.Item1.CompareTo(b.Item1));
+            return runs;
+        }
+
+        private static void PlaceRunSymbol(MeshBuffer buffer, Tile tile, EdgeType type, int start, int length,
+            TilePalette palette)
+        {
+            float radius = palette.CornerRadius;
+            Vector3 anchor;
+            float roomRadius; // bloğun içine sığan en büyük çemberin yarıçapı
+            float target;
+            if (length >= TileGeometry.SliceCount)
+            {
+                anchor = Vector3.zero;
+                roomRadius = TileGeometry.Apothem(radius);
+                target = FullBlockSymbolSize;
+            }
+            else if (length == 1)
+            {
+                anchor = TileGeometry.SliceAnchor(start, radius);
+                roomRadius = TileGeometry.SliceInradius(radius);
+                target = 1f;
+            }
+            else if (length % 2 == 0)
+            {
+                // Ortadaki iki dilimin oluşturduğu eşkenar dörtgenin ortası.
+                int a = (start + length / 2 - 1) % TileGeometry.SliceCount;
+                int b = (a + 1) % TileGeometry.SliceCount;
+                anchor = (TileGeometry.SliceAnchor(a, radius) + TileGeometry.SliceAnchor(b, radius)) * 0.5f;
+                roomRadius = TileGeometry.Apothem(radius) * 0.5f;
+                target = BlockSymbolSize;
+            }
+            else
+            {
+                // Ortadaki dilimin yönünde, üç dilimlik yarım altıgenin iç çemberinin ortası.
+                int middle = (start + length / 2) % TileGeometry.SliceCount;
+                anchor = TileGeometry.EdgeDirection(middle) * (TileGeometry.Apothem(radius) * 0.5f);
+                roomRadius = TileGeometry.Apothem(radius) * 0.5f;
+                target = BlockSymbolSize;
+            }
+
+            float unitReach = SymbolReach(type, 1f, palette); // temel boyutta sembolün merkezden en uzak noktası
+            float room = roomRadius;
+            if (tile.CountOf(EdgeType.Track) > 0)
+            {
+                // Göbeğe ve şeritlere değmesin.
+                room = Mathf.Min(room, anchor.magnitude - palette.HubRadius * radius - TrackClearance);
+            }
+            float size = Mathf.Max(1f, Mathf.Min(target, room / unitReach));
+            AddSymbolAt(buffer, type, anchor, size, palette);
+        }
+
+        /// <summary>Sembolün, verilen boyut çarpanında (kontur dahil) merkezden en uzak noktası.</summary>
+        private static float SymbolReach(EdgeType type, float size, TilePalette palette)
+        {
+            float scale = SymbolScale(palette) * size;
+            float border = palette.SymbolBorder / scale;
+            float reach = 0f;
+            foreach (Vector2[] polygon in SymbolShapes.Of(type))
+            {
+                foreach (Vector2 point in PrimitiveShapes.Inflate(polygon, border))
+                {
+                    reach = Mathf.Max(reach, point.magnitude);
+                }
+            }
+            return reach * scale;
+        }
+
+        /// <summary>
+        /// Sembolü verilen noktaya (karonun üst yüzünde) çizer: genişletilmiş, yükseltilmiş bir hale ve üstünde düz
+        /// sembol yüzü. Dilim açıksa yüz mürekkep, hale kâğıt; dilim koyuysa (Şimşek) tersi. Semboller dünyaya göre
+        /// diktir.
+        /// </summary>
+        private static void AddSymbolAt(MeshBuffer buffer, EdgeType type, Vector3 anchorOnTop, float size, TilePalette palette)
+        {
             Vector2[][] shape = SymbolShapes.Of(type);
             if (shape.Length == 0)
             {
                 return;
             }
 
-            float scale = SymbolScale(palette);
-            Vector3 anchor = TileGeometry.SliceAnchor(edgeIndex, palette.CornerRadius) + Up(palette.Thickness);
-            float border = palette.SymbolBorder / scale;
+            bool darkSlice = IsDark(TilePalette.SliceSurface(type));
+            InkSurface face = darkSlice ? InkSurface.Paper : InkSurface.Ink;
+            InkSurface halo = darkSlice ? InkSurface.Ink : InkSurface.Paper;
 
+            float scale = SymbolScale(palette) * size;
+            Vector3 anchor = anchorOnTop + Up(palette.Thickness);
+            float border = palette.SymbolBorder / scale;
             foreach (Vector2[] polygon in shape)
             {
+                // Halenin yan yüzü de hale renginde: açık dilimde sembolün altında çizgi gibi görünen siyah kenar olmasın.
                 PrimitiveShapes.ConvexPrism(buffer, PrimitiveShapes.Inflate(polygon, border), anchor + Up(BorderLift),
-                    scale, palette.SymbolHeight, InkSurface.Ink, InkSurface.Ink);
+                    scale, palette.SymbolHeight, halo, halo);
             }
             foreach (Vector2[] polygon in shape)
             {
                 PrimitiveShapes.ConvexPrism(buffer, polygon, anchor + Up(BorderLift + palette.SymbolHeight + SymbolLift),
-                    scale, 0f, InkSurface.Paper, InkSurface.Ink);
+                    scale, 0f, face, InkSurface.Ink);
             }
         }
 
+        /// <summary>Yüzey çoğunlukla mürekkep mi (sembol üstünde kâğıt olmalı).</summary>
+        public static bool IsDark(InkSurface surface)
+        {
+            return surface == InkSurface.Ink || surface == InkSurface.InkDots;
+        }
         /// <summary>Birim sembol noktalarını dünya ölçüsüne çeviren çarpan.</summary>
         public static float SymbolScale(TilePalette palette)
         {

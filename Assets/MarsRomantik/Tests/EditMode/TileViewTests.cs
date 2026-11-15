@@ -247,28 +247,107 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Symbols_PaperFaceWithInkBorder_AndRaisedByPaletteHeight()
+        public void Symbols_FaceContrastsWithItsSlice_AndIsRaised()
         {
+            // Açık dilimde sembol yüzü mürekkep, hale kâğıt; koyu dilimde (Şimşek) tersi. En üstteki yüz sembolün yüzüdür.
             foreach (EdgeType type in SymbolTypes)
             {
                 var buffer = new MeshBuffer();
                 TileMeshBuilder.AddSymbol(buffer, type, 2, _palette);
-                bool paperTop = false;
-                bool inkBorder = false;
-                float top = 0f;
+                bool dark = TileMeshBuilder.IsDark(TilePalette.SliceSurface(type));
+                InkSurface expectedFace = dark ? InkSurface.Paper : InkSurface.Ink;
+                InkSurface expectedHalo = dark ? InkSurface.Ink : InkSurface.Paper;
+
+                float top = float.MinValue;
+                InkSurface topSurface = InkSurface.Paper;
                 for (int index = 0; index < buffer.Vertices.Count; index++)
                 {
-                    bool facesUp = Vector3.Distance(Vector3.up, buffer.Normals[index]) < Tolerance;
-                    paperTop |= facesUp && buffer.SurfaceAt(index) == InkSurface.Paper;
-                    inkBorder |= facesUp && buffer.SurfaceAt(index) == InkSurface.Ink;
-                    top = Mathf.Max(top, buffer.Vertices[index].y);
+                    if (Vector3.Distance(Vector3.up, buffer.Normals[index]) < Tolerance && buffer.Vertices[index].y > top + 1e-5f)
+                    {
+                        top = buffer.Vertices[index].y;
+                        topSurface = buffer.SurfaceAt(index);
+                    }
                 }
-                Assert.IsTrue(paperTop, type + " sembolünün yüzü kâğıt değil.");
-                Assert.IsTrue(inkBorder, type + " sembolünün mürekkep konturu yok.");
+                bool hasHalo = false;
+                for (int index = 0; index < buffer.Vertices.Count; index++)
+                {
+                    hasHalo |= Vector3.Distance(Vector3.up, buffer.Normals[index]) < Tolerance
+                        && buffer.SurfaceAt(index) == expectedHalo && buffer.Vertices[index].y < top - 1e-5f;
+                }
+                Assert.AreEqual(expectedFace, topSurface, type + " sembolünün yüzü dilimle zıt değil.");
+                Assert.IsTrue(hasHalo, type + " sembolünün halesi yok.");
                 Assert.Greater(top, _palette.Thickness + _palette.SymbolHeight, type + " sembolü yükseltilmemiş.");
             }
         }
 
+        [Test]
+        public void Runs_FindBlocksAroundTheTile_IncludingTheWrap()
+        {
+            var tile = new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Circle);
+            var runs = TileMeshBuilder.Runs(tile);
+            CollectionAssert.AreEquivalent(new[] { (2, 1), (3, 2), (5, 3) }, runs, "Kenar 5 ile 0 bitişiktir.");
+            CollectionAssert.AreEqual(new[] { (0, 6) }, TileMeshBuilder.Runs(Tile.Uniform(EdgeType.Cross)));
+        }
+
+        [Test]
+        public void Symbols_OnePerBlock_BiggerForBiggerBlocks_AndInsideTheBlock()
+        {
+            var cases = new[]
+            {
+                new Tile(EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
+                new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
+                new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
+                Tile.Uniform(EdgeType.Circle),
+            };
+            var widths = new List<float>();
+            foreach (Tile tile in cases)
+            {
+                var buffer = new MeshBuffer();
+                TileMeshBuilder.AddSymbols(buffer, tile, _palette);
+                float minX = float.MaxValue, maxX = float.MinValue;
+                foreach (Vector3 vertex in buffer.Vertices)
+                {
+                    minX = Mathf.Min(minX, vertex.x);
+                    maxX = Mathf.Max(maxX, vertex.x);
+                    Assert.IsTrue(IsInsideHex(vertex, _palette.CornerRadius), tile + " sembolü karodan taşıyor.");
+                    int slice = SliceOf(vertex);
+                    Assert.IsTrue(slice < 0 || tile.GetEdge(slice) == EdgeType.Circle,
+                        tile + " sembolü başka tipin dilimine taşıyor: " + vertex);
+                }
+                widths.Add(maxX - minX);
+            }
+            Assert.Greater(widths[1], widths[0], "İki dilimlik bloğun sembolü tek dilimlikten büyük olmalı.");
+            Assert.GreaterOrEqual(widths[2], widths[1], "Üç dilimlik blok en az iki dilimlik kadar.");
+            Assert.Greater(widths[3], widths[2], "Altısı aynı karonun sembolü en büyük olmalı.");
+        }
+
+        [Test]
+        public void Symbols_StayInsideTheirBlock_ForGeneratedTiles_AtPaletteExtremes()
+        {
+            var serialized = new SerializedObject(_palette);
+            serialized.FindProperty("symbolScale").floatValue = 1.1f;
+            serialized.FindProperty("symbolBorder").floatValue = 0.04f;
+            serialized.FindProperty("gap").floatValue = 0.1f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
+            var random = new Core.Play.SeededRandom(3);
+            for (int n = 0; n < 400; n++)
+            {
+                Tile tile = Core.Play.TileGenerator.Generate(random, Core.Play.GameConfig.Default);
+                foreach ((int start, int length) in TileMeshBuilder.Runs(tile))
+                {
+                    Tile single = Tile.FromEdges(Mask(tile, start, length));
+                    var buffer = new MeshBuffer();
+                    TileMeshBuilder.AddSymbols(buffer, single, _palette);
+                    foreach (Vector3 vertex in buffer.Vertices)
+                    {
+                        Assert.IsTrue(IsInsideHex(vertex, _palette.CornerRadius), tile + " sembolü karodan taşıyor.");
+                        int slice = SliceOf(vertex);
+                        Assert.IsTrue(slice < 0 || InRun(slice, start, length), tile + " bloğunun sembolü bloğun dışına taşıyor: " + vertex);
+                    }
+                }
+            }
+        }
         [Test]
         public void Symbols_DoNotRotateWithTheTile()
         {
@@ -832,6 +911,41 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // ---------- Yardımcılar ----------
+
+        /// <summary>Noktanın üstünde durduğu dilim; merkeze çok yakınsa -1 (her dilime ait sayılır).</summary>
+        private static int SliceOf(Vector3 point)
+        {
+            var flat = new Vector2(point.x, point.z);
+            if (flat.magnitude < 0.02f)
+            {
+                return -1;
+            }
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if (IsInsideSlice(point, i, 2f))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private static bool InRun(int slice, int start, int length)
+        {
+            return ((slice - start + TileGeometry.SliceCount) % TileGeometry.SliceCount) < length;
+        }
+
+        /// <summary>Yalnızca verilen koşunun kenarlarını bırakıp gerisini Nötr yapar; hat kenarları korunur (göbek payı için).</summary>
+        private static EdgeType[] Mask(Tile tile, int start, int length)
+        {
+            var edges = new EdgeType[TileGeometry.SliceCount];
+            for (int i = 0; i < edges.Length; i++)
+            {
+                EdgeType edge = tile.GetEdge(i);
+                edges[i] = InRun(i, start, length) || edge == EdgeType.Track ? edge : EdgeType.Neutral;
+            }
+            return edges;
+        }
 
         private static float RelativeLuminance(Color srgb)
         {
