@@ -82,7 +82,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M1 — Deste ve oyun döngüsü
 
-### M1-1 Tohumlu deste — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-1 Tohumlu deste — Bitti (2026-11-15; Ege denedi ve onayladı)
 - Karo üretimi GDD bölüm 9'daki beş adımı izler: tip sayısı seçimi, ağırlıklı tip seçimi, element yayları ve yay bölme, hat kenarı ataması, kalanların Nötr olması.
 - Tip sayısı dağılımı, tip ağırlıkları, yay bölme olasılığı ve karo başına hat kenarı aralığı `GameConfig` içinden okunur.
 - Yeterince büyük bir örneklemde tamamı Nötr, tek tipli, karışık, altısı aynı element ve altısı farklı karoların hepsi üretilebilir.
