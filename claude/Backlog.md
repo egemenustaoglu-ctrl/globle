@@ -92,7 +92,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Başlangıç sayısı yapılandırmadan okunur; her yerleştirme desteyi 1 azaltır.
 - **Bağımlılık:** M0-2
 
-### M1-2 Kenar uyumu ve hat kısıtı — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-2 Kenar uyumu ve hat kısıtı — Bitti (2026-11-15; Ege denedi ve onayladı)
 - Karşılıklı iki kenar aynı tipteyse uyumlu, farklıysa uyumsuz.
 - Nötr–Nötr uyumludur.
 - Boş hücreye bakan kenar ne uyumlu ne uyumsuzdur.

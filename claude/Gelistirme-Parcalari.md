@@ -54,7 +54,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 6 | **Bitti** (2026-11-14): konsey 3–0 şartlı onay, bulgular işlendi; testler 130/130 yeşil; döndürme, yerleştirme, yakınlaştırma ve kaydırma Play'de denendi. **M0 tamam: Ege'nin oynayıp onaylaması bekleniyor** |
 | 6b | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 135/135 yeşil; Mars teması kalktı, Minit gibi 1-bit görünüm. Ege Play modunda denedi ve beğendi. **M0 tamam: Ege'nin "sonraki parçaya geç" demesi bekleniyor** |
 | 7 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 158/158 yeşil; oyun 40 karoluk tohumlu desteyle oynanıyor. Ege denedi ve onayladı; üç GDD yorumu onaylandı |
-| 8 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 170/170 yeşil; hat kısıtı ve kapalı hücre işareti (uyum önizlemesi Ege'nin kararıyla kaldırıldı); tıkanma ölçümü 0. Ege'nin denemesi bekleniyor |
+| 8 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 170/170 yeşil; hat kısıtı ve kapalı hücre işareti (uyum önizlemesi Ege'nin kararıyla kaldırıldı); tıkanma ölçümü 0. Ege denedi ve onayladı |
 | 9–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
