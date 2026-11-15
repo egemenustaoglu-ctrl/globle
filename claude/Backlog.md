@@ -136,16 +136,16 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Konsey (Parça 9 incelemesi): geri alma, kusursuz ödülünü alan hücreleri, kazanılan karo sayısını, desteye eklenen ödül karolarını ve destenin üreteç durumunu da geri yükler; "kusursuz → geri al → yeniden koy" ödülü iki kez vermez, kaybettirmez ve ödül karosu aynı kalır. Doğal oyun sonu kesindir (Ege'nin kararı, 2026-11-15): son karoyu koyup oyun bitince geri alınamaz.
 - **Bağımlılık:** M1-4
 
-### M1-7 Alta gönderme — Bekliyor
+### M1-7 Alta gönderme — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Destenin yanında, kalan hak sayısını gösteren küçük bir buton vardır.
 - Oyun başına hak sayısı yapılandırmadan okunur (başlangıç değeri 5).
 - Butona basınca eldeki karo destenin en altına gider, sıradaki karo ele gelir; deste sayısı değişmez.
 - Alta gönderilen karo, önündeki tüm karolar oynandıktan sonra aynı kenarlarla ve varsa aynı görevle geri gelir.
-- Ücretsiz haklar bitince buton çalışmaya devam eder: her kullanım, gönderilen karodan önceki son karoyu oyundan çıkarır (gönderilen karoyu değil) ve deste sayısını 1 azaltır. Buton bu durumda bedeli gösterir.
+- Ücretsiz haklar bitince buton çalışmaya devam eder: her kullanım, destede en alttaki, daha önce alta gönderilmemiş karoyu oyundan çıkarır (gönderilen karoyu değil) ve deste sayısını 1 azaltır. Buton bu durumda bedeli gösterir. (Ege'nin kararı, 2026-11-15: saklanan karolar bedel olmaz; uygun karo yoksa buton pasif.)
 - Ücretsiz kullanımda destede eldeki karodan başka en az 1 karo, ücretli kullanımda en az 2 karo yoksa buton pasiftir.
 - Konamayan karo için özel bir kural yoktur: otomatik gönderme, otomatik oyun sonu ya da konabilirlik denetimi yapılmaz.
 - Ücretli kullanım geri alınınca çıkarılan karo desteye aynı yerine döner.
-- Konsey (Parça 10): alta gönderme geri alma kaydına yeni bir tür olarak eklenir (`UndoKind`). Deste değişmezine uyar: el destenin sonuna eklenir, ücretli kullanım karo silmez, sıradakini atlar. Test: alta gönder → geri al → durum aynı.
+- Konsey (Parça 10): alta gönderme geri alma kaydına yeni bir tür olarak eklenir (`UndoKind`). Deste değişmezine uyar: el destenin sonuna eklenir, ücretli kullanım karo silmez (bedel bir işarettir; "sıradakini atlar" önerisi GDD ile çeliştiği için uygulanmadı). Test: alta gönder → geri al → durum aynı.
 - Yeni oyunda hak sayısı sıfırlanır.
 - **Bağımlılık:** M1-4, M1-5, M1-6
 

@@ -88,6 +88,8 @@
 | 2026-11-15 | Geri alma tuşu **Z** (Ctrl+Z de çalışır); deste kutusu sağ altta: kalan karo (eldeki dahil) ve sıradaki iki karo, yukarıdan görünüşleriyle | Geliştirici kararı; konsey itiraz etmedi. Tuş düzeni (F klavye) M3'teki tuş atamasına | Ayrı geri al düğmesi (fareyle) |
 | 2026-11-15 | Deste kutusundaki karolar **oyun kamerasının açısıyla** (55°) çizilir; sahadaki karolarla aynı oranda kısalır, kalınlıkları da aynı oranda görünür | Ege: kutudaki altıgenler sahadakilerden fazla dikine görünüyordu (tam tepeden çiziliyordu) | Tam tepeden görünüş |
 | 2026-11-15 | Arayüzde **tuş ipuçları yerine 1-bit düğmeler**: oyunda sol altta Menü ve Geri al; menüde Devam et, Oyunu bitir, Yeni oyun; oyun sonunda Yeni oyun. Düğme: siyah içi, beyaz çerçeve, altta kalın kenar; üstüne gelince renkler döner; kapalıyken çerçeve noktalı. Kısayol tuşları çalışmaya devam eder. Düğmelerin ve deste kutusunun üstündeki tıklama haritaya karo koymaz | Ege'nin isteği (Parça 11'den önce) | Ekranda "Esc menü, Z geri al" yazıları |
+| 2026-11-15 | **Ücretli alta göndermenin bedeli:** destede en alttaki, daha önce alta gönderilmemiş karo. Saklanan karolar kaybolmaz; ödül karoları sıradan deste karosudur; bedel olabilecek karo yoksa düğme kapalı | Ege'nin kararı (Parça 11 konsey bulgusu: art arda ücretli gönderimde saklanan karo gidiyordu) | Harfiyen "önceki son karo" (saklanan ya da yeni ödül karosu gidebilir); sıradaki (en üstteki) karo |
+| 2026-11-15 | Alta gönder düğmesi deste kutusunun üstünde, sağ kenarına hizalı; etiket "Alta gönder 5", haklar bitince "Alta gönder -1 karo". Kısayol tuşu yok | Geliştirici kararı; konsey itiraz etmedi | Kutunun içinde düğme |
 
 ## Varsayımlar
 

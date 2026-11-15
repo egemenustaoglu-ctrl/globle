@@ -14,6 +14,8 @@ namespace MarsRomantik.Game.Play
         [Header("Deste")]
         [Tooltip("Başlangıç destesindeki karo sayısı.")]
         [SerializeField, Min(1)] private int startingDeckSize = 40;
+        [Tooltip("Oyun başına ücretsiz alta gönderme hakkı. Bitince her gönderim desteden 1 karo eksiltir.")]
+        [SerializeField, Min(0)] private int freeSends = GameConfig.DefaultFreeSends;
 
         [Header("Karo üretimi (GDD bölüm 9)")]
         [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
@@ -63,7 +65,8 @@ namespace MarsRomantik.Game.Play
                 new[] { 0, circleWeight, triangleWeight, squareWeight, crossWeight, boltWeight, trackWeight },
                 arcSplitPercent,
                 trackEdgesMin,
-                trackEdgesMax);
+                trackEdgesMax,
+                freeSends);
         }
     }
 }

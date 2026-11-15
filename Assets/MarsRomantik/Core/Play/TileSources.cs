@@ -31,6 +31,19 @@ namespace MarsRomantik.Core.Play
         /// karoları çıkar, üreteç aynı noktaya sarılır. Yalnızca aynı kaynaktan ve şimdikinden önce alınmış durum verilir.
         /// </summary>
         void RestoreState(TileSourceState state);
+
+        /// <summary>
+        /// Son çekilen karo (eldeki) şimdi destenin altına gönderilebilir mi: ücretsizde destede en az 1, ücretlide en
+        /// az 2 karo ve bedel olabilecek bir karo olmalıdır. Sınırsız kaynakta false.
+        /// </summary>
+        bool CanSendToBottom(bool paid);
+
+        /// <summary>
+        /// Alta gönderme (Backlog M1-7): son çekilen karo (eldeki) destenin en altına eklenir; değer değil deste girdisi
+        /// taşınır. <paramref name="paid"/> ise bedel olarak en alttaki, daha önce alta gönderilmemiş karo oyundan çıkar
+        /// (<paramref name="removed"/>). Gönderilemiyorsa hiçbir şey değişmez ve false döner.
+        /// </summary>
+        bool TrySendDrawnToBottom(bool paid, out Tile removed);
     }
 
     /// <summary>
@@ -39,11 +52,12 @@ namespace MarsRomantik.Core.Play
     /// </summary>
     public readonly struct TileSourceState
     {
-        public TileSourceState(int next, int count, uint random)
+        public TileSourceState(int next, int count, uint random, int removed = 0)
         {
             Next = next;
             Count = count;
             Random = random;
+            Removed = removed;
         }
 
         public int Next { get; }
@@ -51,6 +65,9 @@ namespace MarsRomantik.Core.Play
         public int Count { get; }
 
         public uint Random { get; }
+
+        /// <summary>O ana kadar bedel olarak oyundan çıkan karo sayısı (destede).</summary>
+        public int Removed { get; }
     }
 
     /// <summary>Karo kaynaklarının ortak değerleri.</summary>
@@ -64,12 +81,18 @@ namespace MarsRomantik.Core.Play
     /// Tohumlu deste (Backlog M1-1). Başlangıçta yapılandırmadaki sayıda karo, GDD bölüm 9'daki kurala göre
     /// üretilir; aynı tohum ve yapılandırma aynı diziyi verir. Her çekiş desteyi 1 azaltır. Deste bitince
     /// <see cref="TryDraw"/> false döner. Ödül karoları destenin sonuna aynı üreteçten eklenir; geri alma
-    /// durumu (<see cref="SaveState"/>) geri yükler. Alta gönderme Parça 11'de gelir.
+    /// durumu (<see cref="SaveState"/>) geri yükler. Alta gönderilen karo sona eklenir; ücretli gönderimin bedeli
+    /// (en alttaki, alta gönderilmemiş karo) silinmez, çıkarıldı diye işaretlenir ve çekilirken atlanır.
     /// </summary>
     public sealed class TileDeck : ITileSource
     {
         private readonly List<Tile> _tiles;
         private readonly SeededRandom _random;
+        // Bedel olarak çıkan karoların yerleri, çıkış sırasıyla (geri alma sondan siler) ve hızlı bakış için küme.
+        private readonly List<int> _removed = new List<int>();
+        private readonly HashSet<int> _removedSet = new HashSet<int>();
+        // Alta gönderilerek sona eklenmiş karoların yerleri; bedel olarak seçilmezler.
+        private readonly HashSet<int> _sentSet = new HashSet<int>();
         private int _next;
 
         public TileDeck(int seed, GameConfig config)
@@ -96,7 +119,18 @@ namespace MarsRomantik.Core.Play
         public GameConfig Config { get; }
 
 
-        public int Remaining => _tiles.Count - _next;
+        public int Remaining
+        {
+            get
+            {
+                int remaining = 0;
+                for (int i = NextLive(_next); i < _tiles.Count; i = NextLive(i + 1))
+                {
+                    remaining++;
+                }
+                return remaining;
+            }
+        }
 
         /// <summary>Çekilmeden sıradaki karoya bakar. O kadar karo yoksa ArgumentOutOfRangeException.</summary>
         public Tile Peek(int offset)
@@ -110,30 +144,60 @@ namespace MarsRomantik.Core.Play
 
         public bool TryPeek(int offset, out Tile tile)
         {
-            if (offset < 0 || offset >= Remaining)
+            tile = default;
+            if (offset < 0)
             {
-                tile = default;
                 return false;
             }
-            tile = _tiles[_next + offset];
-            return true;
+            for (int i = NextLive(_next); i < _tiles.Count; i = NextLive(i + 1))
+            {
+                if (offset == 0)
+                {
+                    tile = _tiles[i];
+                    return true;
+                }
+                offset--;
+            }
+            return false;
+        }
+
+        // from'dan başlayarak bedel olarak çıkmamış ilk karonun yeri; yoksa _tiles.Count. Çekme, bakma ve sayma bunu
+        // kullanır, böylece işaretli karoyu atlama kuralı tek yerdedir.
+        private int NextLive(int from)
+        {
+            int index = from;
+            while (index < _tiles.Count && _removedSet.Contains(index))
+            {
+                index++;
+            }
+            return index;
         }
 
         public TileSourceState SaveState()
         {
-            return new TileSourceState(_next, _tiles.Count, _random.State);
+            return new TileSourceState(_next, _tiles.Count, _random.State, _removed.Count);
         }
 
         public void RestoreState(TileSourceState state)
         {
-            if (state.Count > _tiles.Count || state.Next < 0 || state.Next > state.Count || state.Next > _next)
+            if (state.Count > _tiles.Count || state.Next < 0 || state.Next > state.Count || state.Next > _next
+                || state.Removed < 0 || state.Removed > _removed.Count)
             {
                 throw new ArgumentException("Bu desteye ait, şimdikinden önceki bir durum değil.", nameof(state));
             }
-            // Değişmez: deste listesi yalnızca sona eklenerek büyür ve çekilmiş karolar (_next'in önü) değişmez.
-            // Alta gönderme (Parça 11) de buna uymalı: eli sona ekler, bedelini silmeden _next'i ilerleterek öder.
-            // Ödül karoları üreteçten sırayla üretildiği için, sonradan eklenenler atılıp üreteç geri sarılınca
-            // yeniden kazanılan ödül aynı karo olur.
+            // Değişmez: deste listesi yalnızca sona eklenerek büyür, hiçbir karo silinmez ya da değişmez. Alta gönderme
+            // eli sona ekler; ücretli gönderimin bedeli bir işarettir (_removed). Geri yükleme bu yüzden yalnızca sondaki
+            // karoları atar, sonradan konan işaretleri kaldırır ve _next'i geri alır. Ödül karoları üreteçten sırayla
+            // üretildiği için, sonradan eklenenler atılıp üreteç geri sarılınca yeniden kazanılan ödül aynı karo olur.
+            for (int i = _removed.Count - 1; i >= state.Removed; i--)
+            {
+                _removedSet.Remove(_removed[i]);
+                _removed.RemoveAt(i);
+            }
+            for (int i = state.Count; i < _tiles.Count; i++)
+            {
+                _sentSet.Remove(i);
+            }
             _tiles.RemoveRange(state.Count, _tiles.Count - state.Count);
             _next = state.Next;
             _random.Restore(state.Random);
@@ -157,6 +221,7 @@ namespace MarsRomantik.Core.Play
 
         public bool TryDraw(out Tile tile)
         {
+            _next = NextLive(_next); // bedel olarak çıkan karo atlanır
             if (_next >= _tiles.Count)
             {
                 tile = default;
@@ -165,6 +230,45 @@ namespace MarsRomantik.Core.Play
             tile = _tiles[_next];
             _next++;
             return true;
+        }
+
+        public bool CanSendToBottom(bool paid)
+        {
+            return _next > 0 && (paid ? Remaining >= 2 && CostIndex() >= 0 : Remaining >= 1);
+        }
+
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        {
+            removed = default;
+            if (!CanSendToBottom(paid))
+            {
+                return false;
+            }
+            if (paid)
+            {
+                int cost = CostIndex();
+                removed = _tiles[cost];
+                _removed.Add(cost);
+                _removedSet.Add(cost);
+            }
+            // Son çekilen karo (eldeki) girdisiyle sona eklenir; M3'te karoya bağlı görev de böylece onunla gider.
+            _sentSet.Add(_tiles.Count);
+            _tiles.Add(_tiles[_next - 1]);
+            return true;
+        }
+
+        // Ücretli gönderimin bedeli (Ege'nin kararı, 2026-11-15): destede en alttaki, daha önce alta gönderilmemiş karo.
+        // Saklanan karolar kaybolmaz; ödül karoları sıradan deste karosudur. Uygun karo yoksa -1.
+        private int CostIndex()
+        {
+            for (int i = _tiles.Count - 1; i >= _next; i--)
+            {
+                if (!_removedSet.Contains(i) && !_sentSet.Contains(i))
+                {
+                    return i;
+                }
+            }
+            return -1;
         }
     }
 
@@ -244,6 +348,15 @@ namespace MarsRomantik.Core.Play
         public TileSourceState SaveState() => new TileSourceState(0, 0, _random.State);
 
         public void RestoreState(TileSourceState state) => _random.Restore(state.Random);
+
+        /// <summary>Sınırsız kaynakta alta gönderme yoktur.</summary>
+        public bool CanSendToBottom(bool paid) => false;
+
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        {
+            removed = default;
+            return false;
+        }
     }
 
     /// <summary>Verilen karoları sırayla, bitince baştan veren sınırsız kaynak (test ve deneme için).</summary>
@@ -303,6 +416,15 @@ namespace MarsRomantik.Core.Play
                 throw new ArgumentException("Bu kaynağa ait bir durum değil.", nameof(state));
             }
             _next = state.Next;
+        }
+
+        /// <summary>Sınırsız kaynakta alta gönderme yoktur.</summary>
+        public bool CanSendToBottom(bool paid) => false;
+
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        {
+            removed = default;
+            return false;
         }
     }
 }

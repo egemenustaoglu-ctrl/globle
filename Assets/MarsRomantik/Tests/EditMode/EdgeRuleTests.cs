@@ -326,8 +326,8 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // ---------- Tıkanma ölçümü ----------
-        // Ölçüm, kural değil (Backlog M1-2; Ege'nin kararı: oyun konabilirliği denetlemez). Alta gönderme
-        // olmadan (Parça 11'e kadar) her karo, oyuncu modelinin seçtiği geçerli bir yere konur. Elde hiçbir
+        // Ölçüm, kural değil (Backlog M1-2; Ege'nin kararı: oyun konabilirliği denetlemez). Ölçüm alta gönderme
+        // kullanmaz: her karo, oyuncu modelinin seçtiği geçerli bir yere konur. Elde hiçbir
         // hücreye hiçbir dönüşle konamayan karo kalırsa oyun tıkanmış sayılır. Sonuçlar teslim notuna yazılır.
 
         [Test]

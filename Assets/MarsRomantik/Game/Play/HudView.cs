@@ -27,6 +27,7 @@ namespace MarsRomantik.Game.Play
         Resume = 3,
         EndGame = 4,
         NewGame = 5,
+        SendToBottom = 6,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -97,6 +98,8 @@ namespace MarsRomantik.Game.Play
         private HudButton _hovered;
         private RectInt _deckRect;
         private bool _hasDeckRect;
+        private RectInt _gapRect;
+        private bool _hasGapRect;
         private int _clickFrame = -1;
 
         /// <summary>Duraklatma menüsü açık mı.</summary>
@@ -161,6 +164,7 @@ namespace MarsRomantik.Game.Play
                 _session.MoveCompleted -= OnMove;
                 _session.MoveUndone -= OnUndo;
                 _session.GameEnded -= OnGameEnded;
+                _session.HandSentToBottom -= OnSent;
             }
             _session = session;
             if (_session != null)
@@ -168,6 +172,7 @@ namespace MarsRomantik.Game.Play
                 _session.MoveCompleted += OnMove;
                 _session.MoveUndone += OnUndo;
                 _session.GameEnded += OnGameEnded;
+                _session.HandSentToBottom += OnSent;
             }
             IsPaused = false;
             _toastUntil = 0f;
@@ -254,6 +259,8 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.Undo:
                     return controller != null && controller.Undo();
+                case HudButton.SendToBottom:
+                    return controller != null && controller.SendHandToBottom();
                 case HudButton.EndGame:
                     EndGameFromMenu();
                     return true;
@@ -283,7 +290,15 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
-            return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel));
+            return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
+                || (_hasGapRect && _gapRect.Contains(pixel));
+        }
+
+        /// <summary>Gösterilen deste kutusunun yeri (arayüz pikseli); oyun sürmüyorsa false.</summary>
+        public bool TryGetDeckRect(out RectInt rect)
+        {
+            rect = _deckRect;
+            return _hasDeckRect;
         }
 
         // Ekran pikselini arayüz pikseline çevirir (merkez 0, 1 birim = 1 piksel).
@@ -383,6 +398,11 @@ namespace MarsRomantik.Game.Play
             Refresh();
         }
 
+        private void OnSent(SendReport report)
+        {
+            Refresh();
+        }
+
         private void OnUndo(UndoReport report)
         {
             _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
@@ -423,6 +443,7 @@ namespace MarsRomantik.Game.Play
             _shownButtonsKey = buttonsKey;
             _slots.Clear();
             _hasDeckRect = false;
+            _hasGapRect = false;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -437,6 +458,10 @@ namespace MarsRomantik.Game.Play
                 int x = -width / 2 + CornerMargin;
                 foreach (HudButtonSlot button in buttons)
                 {
+                    if (button.Id == HudButton.SendToBottom)
+                    {
+                        continue; // destenin yanında, aşağıda
+                    }
                     var rect = new RectInt(x, -height / 2 + CornerMargin, PixelUi.ButtonWidth(button.Label, 1),
                         PixelUi.ButtonHeight(1));
                     PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
@@ -444,6 +469,22 @@ namespace MarsRomantik.Game.Play
                     x += rect.width + ButtonGap;
                 }
                 AddDeckPanel(buffer, width, height);
+                // Alta gönder: deste kutusunun hemen üstünde, sağ kenarına hizalı (GDD: destenin yanında).
+                foreach (HudButtonSlot button in buttons)
+                {
+                    if (button.Id != HudButton.SendToBottom)
+                    {
+                        continue;
+                    }
+                    int buttonWidth = PixelUi.ButtonWidth(button.Label, 1);
+                    var rect = new RectInt(_deckRect.xMax - buttonWidth, _deckRect.yMax + ButtonGap, buttonWidth,
+                        PixelUi.ButtonHeight(1));
+                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
+                    _slots.Add(button.WithRect(rect));
+                    // Düğmeyle kutu arasındaki boşluk da arayüzdür: oradaki tıklama haritaya geçmez.
+                    _gapRect = new RectInt(rect.x, _deckRect.yMax, rect.width, ButtonGap);
+                    _hasGapRect = true;
+                }
                 if (_toastUntil > 0f && _toastGained > 0)
                 {
                     PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8, 2); // bildirim her zaman son satır
@@ -469,8 +510,8 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Gösterilecek düğmeler (yerleri boş): oyun sürerken Menü ve Geri al (geri alınacak hamle yoksa kapalı); menüde
-        /// Devam et, Oyunu bitir, Yeni oyun; oyun sonunda Yeni oyun.
+        /// Gösterilecek düğmeler (yerleri boş). Oyun sürerken: Menü, Geri al (geri alınacak hamle yoksa kapalı) ve sınırlı
+        /// destede Alta gönder (gönderilemiyorsa kapalı). Menüde: Devam et, Oyunu bitir, Yeni oyun. Oyun sonunda: Yeni oyun.
         /// </summary>
         public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused)
         {
@@ -493,8 +534,23 @@ namespace MarsRomantik.Game.Play
             {
                 buttons.Add(new HudButtonSlot(HudButton.Menu, "Menü", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.Undo, "Geri al", session.CanUndo, default));
+                if (session.HasFiniteDeck)
+                {
+                    buttons.Add(new HudButtonSlot(HudButton.SendToBottom, SendLabel(session), session.CanSendToBottom, default));
+                }
             }
             return buttons;
+        }
+
+        /// <summary>
+        /// Alta gönder düğmesinin etiketi: haklar varken kalan hak ("Alta gönder 5"), bitince bedel
+        /// ("Alta gönder -1 karo").
+        /// </summary>
+        public static string SendLabel(PlacementSession session)
+        {
+            return session.SendCost > 0
+                ? "Alta gönder -" + session.SendCost + " karo"
+                : "Alta gönder " + session.FreeSendsLeft;
         }
 
         private static ButtonState StateOf(HudButtonSlot button, HudButton hovered)
@@ -511,7 +567,7 @@ namespace MarsRomantik.Game.Play
             var key = new System.Text.StringBuilder();
             foreach (HudButtonSlot button in buttons)
             {
-                key.Append((int)StateOf(button, hovered)).Append(button.Id).Append(',');
+                key.Append((int)StateOf(button, hovered)).Append(button.Id).Append(button.Label).Append(',');
             }
             return key.ToString();
         }

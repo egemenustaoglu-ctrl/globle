@@ -70,6 +70,21 @@ namespace MarsRomantik.Tests.EditMode
                 _tiles.RemoveRange(state.Count, _tiles.Count - state.Count);
                 _next = state.Next;
             }
+
+            // Yalnızca ücretsiz gönderim; ücretli gönderim gerçek destede (TileDeck) sınanır. Sayı eşiği ücretli için de
+            // doğru söylenir (CanSendToBottom testleri), ama gönderim yapılmaz.
+            public bool CanSendToBottom(bool paid) => _next > 0 && Remaining >= (paid ? 2 : 1);
+
+            public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+            {
+                removed = default;
+                if (paid || !CanSendToBottom(false))
+                {
+                    return false;
+                }
+                _tiles.Add(_tiles[_next - 1]);
+                return true;
+            }
         }
 
         private static Tile[] Blanks(int count)
@@ -320,7 +335,308 @@ namespace MarsRomantik.Tests.EditMode
             }
             return string.Join(";", cells) + "|" + string.Join(";", frontier) + "|" + (session.HasHand ? session.Hand.PackedKey : -1)
                 + "|" + session.HandRotation + "|" + session.TilesLeft + "|" + session.PlacedCount + "|" + session.PerfectCount
-                + "|" + session.TilesGained + "|" + session.Score + "|" + string.Join(",", next);
+                + "|" + session.TilesGained + "|" + session.Score + "|" + session.FreeSendsLeft + "|" + string.Join(",", next);
+        }
+
+        // ---------- Alta gönderme (M1-7) ----------
+
+        private static List<Tile> DeckList(PlacementSession session)
+        {
+            var tiles = new List<Tile>();
+            for (int i = 0; session.TryPeekNext(i, out Tile tile); i++)
+            {
+                tiles.Add(tile);
+            }
+            return tiles;
+        }
+
+        [Test]
+        public void SendToBottom_Free_PutsTheHandAtTheBottom_AndKeepsTheCount()
+        {
+            var session = new PlacementSession(new TileDeck(PlacementController.DefaultSeed, GameConfig.Default));
+            Assert.AreEqual(5, session.FreeSendsLeft, "GDD: oyun başına 5 hak.");
+            Assert.AreEqual(0, session.SendCost);
+            Tile hand = session.Hand;
+            List<Tile> deck = DeckList(session);
+            int left = session.TilesLeft;
+            SendReport sent = null;
+            session.HandSentToBottom += report => sent = report;
+
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(deck[0], session.Hand, "Sıradaki karo ele gelir.");
+            Assert.AreEqual(left, session.TilesLeft, "Deste sayısı değişmez.");
+            Assert.AreEqual(4, session.FreeSendsLeft);
+            var expected = new List<Tile>(deck.GetRange(1, deck.Count - 1)) { hand };
+            CollectionAssert.AreEqual(expected, DeckList(session), "Karo en alta, aynı kenarlarla.");
+            Assert.IsNotNull(sent);
+            Assert.IsFalse(sent.Paid);
+            Assert.AreEqual(hand, sent.Sent);
+            Assert.AreEqual(0, session.PlacedCount, "Alta gönderme yerleştirme değildir.");
+        }
+
+        [Test]
+        public void SendToBottom_SendsTheTileAsDrawn_EvenIfTheHandWasRotated()
+        {
+            var session = new PlacementSession(new TileDeck(PlacementController.DefaultSeed, GameConfig.Default));
+            Tile drawn = session.Hand;
+            session.RotateHandClockwise();
+            session.RotateHandClockwise();
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(0, session.HandRotation, "Yeni karo dönüşsüz gelir.");
+            List<Tile> deck = DeckList(session);
+            Assert.AreEqual(drawn, deck[deck.Count - 1], "Gönderilen karo destedeki haliyle (aynı kenarlar) geri gelir.");
+        }
+
+        [Test]
+        public void SendToBottom_Paid_RemovesTheBottomTile_ButNeverASentOne()
+        {
+            var session = new PlacementSession(new TileDeck(PlacementController.DefaultSeed, GameConfig.Default), 0);
+            Assert.AreEqual(1, session.SendCost, "Hak yoksa bedel 1 karo.");
+            Tile hand = session.Hand;
+            List<Tile> deck = DeckList(session);
+            int left = session.TilesLeft;
+
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(left - 1, session.TilesLeft, "Deste sayısı 1 azalır.");
+            Assert.AreEqual(deck[0], session.Hand);
+            var expected = new List<Tile>(deck.GetRange(1, deck.Count - 2)) { hand };
+            CollectionAssert.AreEqual(expected, DeckList(session),
+                "Gönderilen karodan önceki son karo (eski en alttaki) çıkar; gönderilen karo kalır.");
+            Assert.AreEqual(0, session.FreeSendsLeft);
+
+            // İkinci ücretli gönderim (Ege'nin kararı): bedel en alttaki karo değil, çünkü o az önce saklanan karo;
+            // onun önündeki, alta gönderilmemiş son karo çıkar. Saklanan karo kaybolmaz.
+            Tile secondHand = session.Hand;
+            List<Tile> deck2 = DeckList(session);
+            SendReport report = null;
+            session.HandSentToBottom += r => report = r;
+            Assert.IsTrue(session.TrySendHandToBottom());
+            var expected2 = new List<Tile>(deck2.GetRange(1, deck2.Count - 3)) { hand, secondHand };
+            CollectionAssert.AreEqual(expected2, DeckList(session));
+            Assert.IsTrue(report.Paid);
+            Assert.AreEqual(deck2[deck2.Count - 2], report.Removed, "Rapor çıkan karoyu söyler.");
+        }
+
+        [Test]
+        public void SendToBottom_ThenUndo_RestoresTheSessionExactly_FreeAndPaid()
+        {
+            foreach (int freeSends in new[] { 2, 0 })
+            {
+                var session = new PlacementSession(new TileDeck(PlacementController.DefaultSeed, GameConfig.Default), freeSends);
+                UndoReport undone = null;
+                session.MoveUndone += report => undone = report;
+                // Önce bir yerleştirme: ödül ve harita da durumun parçası olsun.
+                Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(FirstLegal(session)));
+                for (int round = 0; round < 4; round++)
+                {
+                    session.RotateHandClockwise();
+                    string before = Snapshot(session);
+                    Assert.IsTrue(session.TrySendHandToBottom(), "freeSends " + freeSends + ", tur " + round);
+                    string after = Snapshot(session);
+                    Assert.AreNotEqual(before, after);
+                    Assert.IsTrue(session.CanUndo);
+                    Assert.IsTrue(session.TryUndo());
+                    Assert.AreEqual(UndoKind.SendToBottom, undone.Kind);
+                    Assert.AreEqual(before, Snapshot(session),
+                        "geri al(alta gönder(durum)) = durum: el, dönüş, deste (çıkan karo dahil), hak");
+                    Assert.IsFalse(session.TryUndo(), "Tek adım.");
+                    Assert.IsTrue(session.TrySendHandToBottom());
+                    Assert.AreEqual(after, Snapshot(session), "Yeniden göndermek aynı sonucu verir.");
+                }
+            }
+        }
+
+        [Test]
+        public void SendToBottom_TheSentTileComesBack_AfterTheTilesAheadOfIt()
+        {
+            Tile circle = Tile.Uniform(EdgeType.Circle);
+            var session = new PlacementSession(new ListSource(circle, Blank, Blank, Blank));
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(Blank, session.Hand);
+            Place(session, E);
+            Assert.AreEqual(Blank, session.Hand);
+            Place(session, new HexCoord(1, -1));
+            Assert.AreEqual(Blank, session.Hand);
+            Place(session, new HexCoord(0, -1));
+            Assert.AreEqual(circle, session.Hand, "Önündeki karolar oynanınca aynı karo geri gelir.");
+        }
+
+        [Test]
+        public void SendToBottom_NeedsEnoughTiles_AndIsOffWhenTheGameIsOver()
+        {
+            // Ücretsiz: destede eldekinden başka en az 1 karo.
+            Assert.IsTrue(new PlacementSession(new ListSource(Blanks(2))).CanSendToBottom);
+            var single = new PlacementSession(new ListSource(Blanks(1)));
+            Assert.IsFalse(single.CanSendToBottom, "Eldeki son karo gönderilemez.");
+            Assert.IsFalse(single.TrySendHandToBottom());
+            // Ücretli: en az 2 karo.
+            Assert.IsFalse(new PlacementSession(new ListSource(Blanks(2)), 0).CanSendToBottom);
+            Assert.IsTrue(new PlacementSession(new ListSource(Blanks(3)), 0).CanSendToBottom);
+            // Sınırsız kaynakta alta gönderme yoktur.
+            Assert.IsFalse(new PlacementSession(new RandomTileSource(1)).CanSendToBottom);
+
+            var ended = new PlacementSession(new ListSource(Blanks(5)));
+            ended.EndGame();
+            Assert.IsFalse(ended.CanSendToBottom);
+            Assert.IsFalse(ended.TrySendHandToBottom());
+
+        }
+
+        [Test]
+        public void SendToBottom_AfterTheFreeUsesRunOut_KeepsWorkingForATile()
+        {
+            var session = new PlacementSession(new TileDeck(7, GameConfig.Default), 1);
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(0, session.FreeSendsLeft);
+            Assert.AreEqual(1, session.SendCost);
+            int left = session.TilesLeft;
+            Assert.IsTrue(session.TrySendHandToBottom(), "Haklar bitince düğme çalışmaya devam eder.");
+            Assert.AreEqual(left - 1, session.TilesLeft);
+        }
+
+        [Test]
+        public void SendToBottom_OnlySentTilesLeft_DisablesThePaidSend()
+        {
+            // 3 karoluk deste: el + 2. İki ücretsiz gönderimden sonra destedeki iki karo da saklanmış karodur; bedel
+            // olabilecek karo kalmadığı için ücretli gönderim kapanır (Ege'nin kararı).
+            var session = new PlacementSession(new TileDeck(5, SmallConfig(3)), 2);
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(1, session.SendCost);
+            Assert.IsFalse(session.CanSendToBottom, "Saklanan karolar bedel olamaz.");
+            Assert.IsFalse(session.TrySendHandToBottom());
+        }
+
+        // Hat üretmeyen küçük deste: her karo her sınır hücresine konabilir.
+        private static GameConfig SmallConfig(int size)
+        {
+            return new GameConfig(size, new[] { 10, 50, 27, 10, 3 }, new[] { 0, 21, 21, 21, 21, 10, 0 }, 10, 1, 3);
+        }
+
+        [Test]
+        public void SendToBottom_Paid_TheSentTileComesBack_PastTheRemovedTile()
+        {
+            var session = new PlacementSession(new TileDeck(3, SmallConfig(6)), 0);
+            Tile hand = session.Hand;
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.AreEqual(5, session.TilesLeft, "6 karo, bedel 1.");
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreNotEqual(PlacementResult.NoHand, session.CheckHand(FirstLegal(session)));
+                Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(FirstLegal(session)));
+            }
+            Assert.AreEqual(hand, session.Hand, "Çekiliş çıkan karoyu atlar; gönderilen karo geri gelir.");
+        }
+
+        [Test]
+        public void Deck_DrawingPastAPaidSend_SkipsTheRemovedTile()
+        {
+            var deck = new TileDeck(11, GameConfig.Default);
+            Assert.IsTrue(deck.TryDraw(out Tile _));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            var peeked = new List<Tile>();
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                peeked.Add(tile);
+            }
+            var drawn = new List<Tile>();
+            while (deck.TryDraw(out Tile tile))
+            {
+                drawn.Add(tile);
+            }
+            CollectionAssert.AreEqual(peeked, drawn, "Çekiliş, bakışla aynı sırada; çıkan karo hiç gelmez.");
+            Assert.AreEqual(0, deck.Remaining);
+            Assert.IsFalse(deck.TryDraw(out Tile _));
+        }
+
+        [Test]
+        public void Deck_SendWhileTheNextSlotIsAMarker_AndUndo()
+        {
+            var deck = new TileDeck(3, SmallConfig(6));
+            var original = new List<Tile>();
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                original.Add(tile);
+            }
+            Assert.IsTrue(deck.TryDraw(out Tile first));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile removed)); // 6. karo (yer 5) çıkar, 1. karo sona
+            Assert.AreEqual(original[5], removed);
+            for (int i = 1; i <= 4; i++)
+            {
+                Assert.IsTrue(deck.TryDraw(out Tile tile));
+                Assert.AreEqual(original[i], tile);
+            }
+            // Şimdi sıradaki yer işaretli karo; eldeki 5. karo (yer 4) gönderilir.
+            TileSourceState saved = deck.SaveState();
+            Assert.IsTrue(deck.TrySendDrawnToBottom(false, out Tile _));
+            Assert.IsTrue(deck.TryPeek(0, out Tile next));
+            Assert.AreEqual(first, next, "Çıkan karo atlanır, önce saklanan karo gelir.");
+            Assert.IsTrue(deck.TryPeek(1, out Tile last));
+            Assert.AreEqual(original[4], last, "Eldeki karo en altta.");
+            deck.RestoreState(saved);
+            Assert.AreEqual(1, deck.Remaining);
+            Assert.IsTrue(deck.TryPeek(0, out next));
+            Assert.AreEqual(first, next);
+        }
+
+        [Test]
+        public void Deck_RewardsGoBehindTheSentTile_AndRestoreUndoesEachStep()
+        {
+            var deck = new TileDeck(11, GameConfig.Default);
+            Assert.IsTrue(deck.TryDraw(out Tile hand));
+            TileSourceState beforeSend = deck.SaveState();
+            List<Tile> original = PeekAll(deck);
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            TileSourceState afterSend = deck.SaveState();
+            List<Tile> sent = PeekAll(deck);
+            deck.AddTiles(2);
+            List<Tile> rewarded = PeekAll(deck);
+            Assert.AreEqual(hand, rewarded[rewarded.Count - 3], "Ödül karoları gönderilen karonun arkasına gelir.");
+            deck.RestoreState(afterSend);
+            CollectionAssert.AreEqual(sent, PeekAll(deck), "Ödülün geri alınması gönderimi bozmaz.");
+            deck.RestoreState(beforeSend);
+            CollectionAssert.AreEqual(original, PeekAll(deck), "Gönderimin geri alınması çıkan karoyu yerine koyar.");
+        }
+
+        private static List<Tile> PeekAll(TileDeck deck)
+        {
+            var tiles = new List<Tile>();
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                tiles.Add(tile);
+            }
+            return tiles;
+        }
+
+        [Test]
+        public void Deck_PaidSend_IsAMarker_AndRestoreBringsTheTileBack()
+        {
+            var deck = new TileDeck(11, GameConfig.Default);
+            Assert.IsTrue(deck.TryDraw(out Tile hand));
+            var all = new List<Tile>();
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                all.Add(tile);
+            }
+            TileSourceState saved = deck.SaveState();
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            Assert.AreEqual(all.Count, deck.Remaining, "Bir çıktı, bir eklendi.");
+            Assert.IsTrue(deck.TryPeek(all.Count - 1, out Tile bottom));
+            Assert.AreEqual(hand, bottom);
+            deck.AddTiles(2); // ödül karoları gönderilen karonun arkasına gelir
+            deck.RestoreState(saved);
+            var restored = new List<Tile>();
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                restored.Add(tile);
+            }
+            CollectionAssert.AreEqual(all, restored, "Çıkan karo aynı yerine döner, eklenenler gider.");
+            var fresh = new TileDeck(11, GameConfig.Default);
+            Assert.IsFalse(fresh.CanSendToBottom(false), "Çekilmiş karo yokken gönderilecek bir şey yok.");
+            Assert.IsTrue(fresh.TryDraw(out Tile _));
+            int before = fresh.Remaining;
+            Assert.IsTrue(fresh.TrySendDrawnToBottom(false, out Tile _));
+            Assert.AreEqual(before + 1, fresh.Remaining, "Ücretsiz gönderim yalnızca sona ekler.");
         }
 
         [Test]
@@ -735,6 +1051,28 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(1, controller.Session.Map.Count, "Geri al düğmesi Z ile aynı işi yapar.");
                 Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && !undo.Enabled, "Tek adım.");
 
+                // Alta gönder: destenin yanında, kalan hakkı gösterir; geri alınınca hak iade edilir.
+                Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out HudButtonSlot send));
+                Assert.AreEqual("Alta gönder 5", send.Label);
+                Assert.IsTrue(send.Enabled);
+                Assert.IsTrue(hud.TryGetDeckRect(out RectInt deckRect));
+                Assert.GreaterOrEqual(send.Rect.yMin, deckRect.yMax, "Deste kutusunun üstünde.");
+                Assert.AreEqual(deckRect.xMax, send.Rect.xMax, "Kutunun sağ kenarına hizalı.");
+                Tile handBefore = controller.Session.Hand;
+                Assert.IsTrue(hud.Press(HudButton.SendToBottom));
+                Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out send));
+                Assert.AreEqual("Alta gönder 4", send.Label, "Etiket kalan hakla yenilenir.");
+                Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && undo.Enabled, "Alta gönderme geri alınabilir.");
+                Assert.IsTrue(hud.Press(HudButton.Undo));
+                Assert.AreEqual(5, controller.Session.FreeSendsLeft, "Geri alınca hak iade edilir.");
+                Assert.AreEqual(handBefore, controller.Session.Hand);
+                Assert.AreEqual("Alta gönder -1 karo", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
+                    "Haklar bitince düğme bedeli gösterir.");
+                Assert.IsFalse(HudView.Buttons(new PlacementSession(new ListSource(Blanks(1))), false)
+                    .Find(b => b.Id == HudButton.SendToBottom).Enabled, "Gönderilemiyorsa düğme kapalı.");
+                // Bir hak harcanır (4); yeni oyun hakları 5'e döndürmeli (aşağıda).
+                Assert.IsTrue(hud.Press(HudButton.SendToBottom));
+
                 // Menü: Devam et, Oyunu bitir, Yeni oyun alt alta.
                 Assert.IsTrue(hud.Press(HudButton.Menu));
                 Assert.IsTrue(hud.IsPaused);
@@ -760,6 +1098,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreNotSame(ended, controller.Session);
                 Assert.IsFalse(controller.Session.IsOver);
                 Assert.IsTrue(hud.TryGetButton(HudButton.Menu, out _));
+                Assert.AreEqual(GameConfig.DefaultFreeSends, controller.Session.FreeSendsLeft, "Yeni oyunda haklar sıfırlanır.");
                 hud.Unbind();
                 Assert.IsNull(controller.PointerBlocked, "Ayrılınca engel kalkar.");
             }

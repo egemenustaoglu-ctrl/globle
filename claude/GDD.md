@@ -57,7 +57,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 - Destenin yanında küçük bir buton vardır; üzerinde kalan ücretsiz hak sayısı görünür. Oyun başına 5 ücretsiz hak verilir.
 - Butona basınca eldeki karo destenin en altına gider ve sıradaki karo ele gelir. Deste sayısı değişmez; karo, önündeki karolar oynandıktan sonra aynı haliyle geri gelir.
-- **Haklar bitince** buton çalışmaya devam eder, ama her kullanım desteden 1 karo eksiltir: gönderilen karodan önceki son karo oyundan çıkar (gönderilen karo değil) ve deste sayısı 1 azalır. Buton bu durumda bedeli gösterir ("−1 karo").
+- **Haklar bitince** buton çalışmaya devam eder, ama her kullanım desteden 1 karo eksiltir: destede en alttaki, daha önce alta gönderilmemiş karo oyundan çıkar (gönderilen karo değil) ve deste sayısı 1 azalır. Alta saklanan karolar bedel olmaz; ödül karoları sıradan deste karosudur. Bedel olabilecek karo kalmazsa buton pasiftir. Buton bu durumda bedeli gösterir ("−1 karo"). (Ege'nin kararı, 2026-11-15.)
 - Ücretsiz kullanımda destede eldeki karodan başka en az 1 karo, ücretli kullanımda en az 2 karo olmalıdır; yoksa buton pasiftir.
 - Alta gönderme, hat kısıtı yüzünden konamayan karolar için çıkış yoludur; oyuncu onu istediği karoda da kullanabilir.
 - Alta gönderme geri alınabilir; geri alınınca hak ya da harcanan karo iade edilir.

@@ -34,11 +34,34 @@ namespace MarsRomantik.Core.Play
         public bool EndedGame { get; }
     }
 
-    /// <summary>Geri alınabilir eylem türü (Backlog M1-6). Alta gönderme Parça 11'de eklenir.</summary>
+    /// <summary>Geri alınabilir eylem türü (Backlog M1-6).</summary>
     public enum UndoKind
     {
         /// <summary>Karo yerleştirme.</summary>
         Place = 0,
+
+        /// <summary>Eldeki karoyu destenin altına gönderme (Backlog M1-7).</summary>
+        SendToBottom = 1,
+    }
+
+    /// <summary>Bir alta göndermenin sonucu.</summary>
+    public sealed class SendReport
+    {
+        public SendReport(Tile sent, bool paid, Tile removed)
+        {
+            Sent = sent;
+            Paid = paid;
+            Removed = removed;
+        }
+
+        /// <summary>Destenin altına giden karo (döndürülmemiş, desteden geldiği haliyle).</summary>
+        public Tile Sent { get; }
+
+        /// <summary>Ücretli mi: bedel olarak bir karo oyundan çıktı (<see cref="Removed"/>).</summary>
+        public bool Paid { get; }
+
+        /// <summary>Bedel olarak çıkan karo (en alttaki, alta gönderilmemiş karo); ücretsizde anlamsız.</summary>
+        public Tile Removed { get; }
     }
 
     /// <summary>Bir geri almanın sonucu: hangi eylem geri alındı ve görünümün neyi yenilemesi gerektiği.</summary>
@@ -54,8 +77,11 @@ namespace MarsRomantik.Core.Play
 
         public UndoKind Kind { get; }
 
-        /// <summary>Boşalan hücre (<see cref="UndoKind.Place"/> için).</summary>
+        /// <summary>Boşalan hücre; yalnızca <see cref="HasCell"/> true ise (yerleştirme) anlamlıdır.</summary>
         public HexCoord Cell { get; }
+
+        /// <summary>Geri alınan eylem bir hücreyi boşalttı mı (yalnızca yerleştirme).</summary>
+        public bool HasCell => Kind == UndoKind.Place;
 
         /// <summary>Kusursuzluk ödülü geri alınan hücreler.</summary>
         public IReadOnlyList<HexCoord> RevokedPerfectCells { get; }
@@ -68,7 +94,8 @@ namespace MarsRomantik.Core.Play
     /// Oyun oturumu (Backlog M1-3, M1-4): harita, deste, eldeki karo ve dönüşü, kusursuz yerleştirme ödülleri ve oyun
     /// sonu. Oyuncunun eylemleri: eldeki karoyu döndürmek, bir hücreye koymak ve oyunu bitirmek. Hamle tek komutla
     /// (<see cref="TryPlaceHand"/>) girer; sonuç <see cref="MoveCompleted"/> ve <see cref="GameEnded"/> olaylarıyla
-    /// bildirilir. Kural kararını harita verir. Son yerleştirme bir kez geri alınabilir (<see cref="TryUndo"/>, Backlog M1-6); alta gönderme Parça 11'de gelir.
+    /// bildirilir. Kural kararını harita verir. Oyuncu karoyu koymak yerine destenin altına gönderebilir
+    /// (<see cref="TrySendHandToBottom"/>, Backlog M1-7). Son eylem bir kez geri alınabilir (<see cref="TryUndo"/>, Backlog M1-6).
     /// </summary>
     public sealed class PlacementSession
     {
@@ -84,7 +111,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>
         /// Son eylemi geri almak için gereken her şey. Ortak kısım (deste, el, dönüş) her eylemde aynıdır; türe özgü
-        /// kısım (yerleştirmede hücre ve ödüller) ayrıdır. Alta gönderme (Parça 11) kalan hakkı buraya ekler.
+        /// kısım (yerleştirmede hücre ve ödüller, alta göndermede kalan hak) ayrıdır.
         /// </summary>
         private sealed class UndoRecord
         {
@@ -95,15 +122,23 @@ namespace MarsRomantik.Core.Play
             public HexCoord Cell;
             public HexCoord[] RewardedCells;
             public int TilesGained;
+            public int FreeSendsLeft;
         }
 
-        public PlacementSession(ITileSource source)
+        /// <param name="source">Karo kaynağı (deste).</param>
+        /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
+        public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends)
         {
             if (source == null)
             {
                 throw new ArgumentNullException(nameof(source));
             }
+            if (freeSends < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(freeSends), freeSends, "Alta gönderme hakkı negatif olamaz.");
+            }
             _source = source;
+            FreeSendsLeft = freeSends;
             Map = new HexMap();
             Draw();
             if (!HasHand)
@@ -114,6 +149,9 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Her başarılı yerleştirmeden sonra.</summary>
         public event Action<MoveReport> MoveCompleted;
+
+        /// <summary>Eldeki karo destenin altına gönderildikten sonra (yeni karo ele gelmiştir).</summary>
+        public event Action<SendReport> HandSentToBottom;
 
         /// <summary>Bir eylem geri alındıktan sonra. Çağrıldığında oturum zaten geri alınmış durumdadır.</summary>
         public event Action<UndoReport> MoveUndone;
@@ -173,7 +211,7 @@ namespace MarsRomantik.Core.Play
         public int Score => ScoreRules.Score(Map);
 
         /// <summary>
-        /// Son eylem geri alınabilir mi: bir yerleştirme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.
+        /// Son eylem geri alınabilir mi: bir yerleştirme ya da alta gönderme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.
         /// Geri alma tek adımdır; doğal oyun sonu (son karo) ve menüden bitirme kesindir.
         /// </summary>
         public bool CanUndo => _undo != null && !IsOver;
@@ -183,6 +221,22 @@ namespace MarsRomantik.Core.Play
         /// "sıradaki iki karo" için.
         /// </summary>
         public bool TryPeekNext(int offset, out Tile tile) => _source.TryPeek(offset, out tile);
+
+        /// <summary>Kalan ücretsiz alta gönderme hakkı.</summary>
+        public int FreeSendsLeft { get; private set; }
+
+        /// <summary>Şimdi alta göndermenin bedeli (karo): haklar varken 0, bitince 1 (GDD: "−1 karo").</summary>
+        public int SendCost => FreeSendsLeft > 0 ? 0 : 1;
+
+        /// <summary>
+        /// Alta gönderilebilir mi: elde karo var, oyun sürüyor, deste sınırlı ve destede eldekinden başka ücretsizde en
+        /// az 1, ücretlide en az 2 karo ve bedel olabilecek (daha önce alta gönderilmemiş) bir karo var. Karonun
+        /// konabilir olup olmadığına bakılmaz.
+        /// </summary>
+        public bool CanSendToBottom => HasHand && !IsOver && _source.CanSendToBottom(SendCost > 0);
+
+        /// <summary>Deste sınırlı mı (gerçek deste); sınırsız deneme kaynaklarında sayaç ve alta gönderme yoktur.</summary>
+        public bool HasFiniteDeck => DeckRemaining != TileSources.Unlimited;
 
         /// <summary>Hücre kusursuzluk ödülünü almış mı.</summary>
         public bool IsRewarded(HexCoord cell) => _rewarded.Contains(cell);
@@ -254,7 +308,49 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>
-        /// Son yerleştirmeyi geri alır (Backlog M1-6): karo haritadan kalkar ve aynı dönüşüyle ele döner; deste sırası
+        /// Eldeki karoyu destenin en altına gönderir (Backlog M1-7); sıradaki karo ele gelir. Haklar varken ücretsizdir
+        /// ve deste sayısı değişmez; haklar bitince destede en alttaki, daha önce alta gönderilmemiş karo oyundan çıkar
+        /// (kalan karo 1 azalır; Ege'nin kararı: saklanan karolar kaybolmaz). Gönderilen karo, önündeki karolar oynandıktan sonra aynı kenarlarla geri gelir. Gönderilemiyorsa
+        /// (<see cref="CanSendToBottom"/>) hiçbir şey değişmez ve false döner. Geri alınabilir.
+        /// </summary>
+        public bool TrySendHandToBottom()
+        {
+            if (!CanSendToBottom)
+            {
+                return false;
+            }
+            bool paid = SendCost > 0;
+            Tile sent = _drawn;
+            TileSourceState sourceBefore = _source.SaveState();
+            if (!_source.TrySendDrawnToBottom(paid, out Tile removed))
+            {
+                return false;
+            }
+            _undo = new UndoRecord
+            {
+                Kind = UndoKind.SendToBottom,
+                Drawn = _drawn,
+                Rotation = _rotation,
+                Source = sourceBefore,
+                RewardedCells = Array.Empty<HexCoord>(),
+                FreeSendsLeft = FreeSendsLeft,
+            };
+            if (!paid)
+            {
+                FreeSendsLeft--;
+            }
+            Draw();
+            if (!HasHand)
+            {
+                throw new InvalidOperationException("Alta gönderdikten sonra elde karo olmalı; kaynak tutarsız.");
+            }
+            HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
+            return true;
+        }
+
+        /// <summary>
+        /// Son eylemi geri alır (Backlog M1-6). Alta göndermede karo aynı dönüşüyle ele döner; hak ya da bedel olarak
+        /// çıkan karo iade edilir. Yerleştirmede karo haritadan kalkar ve aynı dönüşüyle ele döner; deste sırası
         /// ve sayısı, kusursuzluk ödülleri ve eklenen ödül karoları hamleden önceki haline döner. Yeniden konan karo
         /// ödülü yeniden kazanır ve ödül karosu aynıdır (üreteç geri sarılır). Geri alınacak bir şey yoksa false.
         /// </summary>
@@ -286,6 +382,9 @@ namespace MarsRomantik.Core.Play
                     }
                     TilesGained -= undo.TilesGained;
                     PlacedCount--;
+                    break;
+                case UndoKind.SendToBottom:
+                    FreeSendsLeft = undo.FreeSendsLeft; // hak ya da bedel olarak çıkan karo (destede) iade edilir
                     break;
                 default:
                     throw new InvalidOperationException("Bilinmeyen eylem türü: " + undo.Kind);

@@ -28,9 +28,14 @@ namespace MarsRomantik.Core.Play
         /// <param name="arcSplitPercent">Bir element yayının ikiye bölünme olasılığı (yüzde).</param>
         /// <param name="trackEdgesMin">Hat seçilen karoda en az hat kenarı.</param>
         /// <param name="trackEdgesMax">Hat seçilen karoda en çok hat kenarı.</param>
+        /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
         public GameConfig(int startingDeckSize, int[] typeCountWeights, int[] typeWeights, int arcSplitPercent,
-            int trackEdgesMin, int trackEdgesMax)
+            int trackEdgesMin, int trackEdgesMax, int freeSends = DefaultFreeSends)
         {
+            if (freeSends < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(freeSends), freeSends, "Alta gönderme hakkı negatif olamaz.");
+            }
             if (startingDeckSize < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(startingDeckSize), startingDeckSize, "Deste en az 1 karo olmalı.");
@@ -55,7 +60,11 @@ namespace MarsRomantik.Core.Play
             ArcSplitPercent = arcSplitPercent;
             TrackEdgesMin = trackEdgesMin;
             TrackEdgesMax = trackEdgesMax;
+            FreeSends = freeSends;
         }
+
+        /// <summary>Ücretsiz alta gönderme hakkının başlangıç değeri (GDD).</summary>
+        public const int DefaultFreeSends = 5;
 
         /// <summary>GDD bölüm 9'daki başlangıç değerleri.</summary>
         public static GameConfig Default { get; } = new GameConfig(
@@ -70,6 +79,9 @@ namespace MarsRomantik.Core.Play
         public int ArcSplitPercent { get; }
         public int TrackEdgesMin { get; }
         public int TrackEdgesMax { get; }
+
+        /// <summary>Oyun başına ücretsiz alta gönderme hakkı (Backlog M1-7).</summary>
+        public int FreeSends { get; }
 
         /// <summary>Tip sayısı kovasının ağırlığı (0, 1, 2, 3, 4 = "4 ve üzeri").</summary>
         public int TypeCountWeight(int bucket)

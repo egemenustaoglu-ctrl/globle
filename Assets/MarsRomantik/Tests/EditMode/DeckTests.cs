@@ -90,6 +90,7 @@ namespace MarsRomantik.Tests.EditMode
                 GameConfig fromAsset = asset.ToConfig();
                 GameConfig core = GameConfig.Default;
                 Assert.AreEqual(core.StartingDeckSize, fromAsset.StartingDeckSize);
+                Assert.AreEqual(core.FreeSends, fromAsset.FreeSends, "Alta gönderme hakkı varlıktan geçmeli.");
                 for (int bucket = 0; bucket < GameConfig.TypeCountBuckets; bucket++)
                 {
                     Assert.AreEqual(core.TypeCountWeight(bucket), fromAsset.TypeCountWeight(bucket));
