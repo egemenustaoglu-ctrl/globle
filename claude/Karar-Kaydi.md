@@ -91,7 +91,7 @@
 | 2026-11-15 | **Ücretli alta göndermenin bedeli:** destede en alttaki, daha önce alta gönderilmemiş karo. Saklanan karolar kaybolmaz; ödül karoları sıradan deste karosudur; bedel olabilecek karo yoksa düğme kapalı | Ege'nin kararı (Parça 11 konsey bulgusu: art arda ücretli gönderimde saklanan karo gidiyordu) | Harfiyen "önceki son karo" (saklanan ya da yeni ödül karosu gidebilir); sıradaki (en üstteki) karo |
 | 2026-11-15 | Alta gönder düğmesi deste kutusunun üstünde, sağ kenarına hizalı; etiket "Alta gönder 5", haklar bitince "Alta gönder -1 karo". Kısayol tuşu yok | Geliştirici kararı; konsey itiraz etmedi | Kutunun içinde düğme |
 | 2026-11-15 | Parça 13 ve 14 birlikte yapılır (tek konsey incelemesi, tek teslim) | Ege'nin kararı | Ayrı ayrı |
-| 2026-11-15 | Enerjili grubun 1-bit işareti: grubun her kenarının diliminde, dış kenara yakın, siyah çerçeveli beyaz zikzak (kıvılcım). Şimşek grupları da enerjiliyse işaretlenir | Geliştirici kararı; konsey itiraz etmedi (Şüpheci: Şimşek'in işaretlenmesi Ege'ye soruldu) | Dilim desenini ters çevirmek (yeni gölgelendirici desenleri gerekirdi); karo çerçevesi |
+| 2026-11-15 | Enerjili grubun 1-bit işareti: grubun her kenarının diliminde, dış kenara yakın, siyah çerçeveli beyaz zikzak (kıvılcım). **Yalnızca dört ihtiyacın grupları** işaretlenir; Şimşek grupları skora girmediği için işaretlenmez | Geliştirici kararı; Şimşek'in işaretlenmemesi Ege'nin kararı (Şüpheci'nin sorusu üzerine) | Dilim desenini ters çevirmek (yeni gölgelendirici desenleri gerekirdi); karo çerçevesi |
 | 2026-11-15 | Enerji çarpanı yapılandırmada yüzde olarak (200 = ×2, 100–1000); kesirlide ihtiyaç toplamı tek seferde aşağı yuvarlanır | Backlog M2-3 | Ondalıklı sayı |
 
 ## Varsayımlar

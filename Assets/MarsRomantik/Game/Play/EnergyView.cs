@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using MarsRomantik.Core.Hex;
 using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.View;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,7 +11,8 @@ namespace MarsRomantik.Game.Play
     /// <summary>
     /// Enerjili grupları gösterir (Backlog M2-3; 1-bit: renk değil desen). Enerjili bir grubun her kenarının diliminde,
     /// kenar boyunca siyah çerçeveli beyaz bir zikzak (kıvılcım) çizilir; böylece enerjinin grubun tamamına yayıldığı
-    /// görülür. Her hamleden ve geri almadan sonra denetleyici <see cref="Refresh"/> çağırır. Yalnızca gösterir.
+    /// görülür. Yalnızca dört ihtiyacın (Daire, Üçgen, Kare, Artı) grupları işaretlenir; Şimşek grupları skora girmediği
+    /// için işaretlenmez (Ege'nin kararı). Her hamleden ve geri almadan sonra denetleyici <see cref="Refresh"/> çağırır.
     /// </summary>
     [RequireComponent(typeof(MapView))]
     [DisallowMultipleComponent]
@@ -39,7 +41,8 @@ namespace MarsRomantik.Game.Play
                 int mask = 0;
                 for (int i = 0; i < HexDirections.Count; i++)
                 {
-                    if (map.Groups.TryGetGroup(cell, (HexDirection)i, out ElementGroup group) && group.IsEnergized)
+                    if (map.Groups.TryGetGroup(cell, (HexDirection)i, out ElementGroup group) && group.IsEnergized
+                        && EdgeTypes.IsNeed(group.Type))
                     {
                         mask |= 1 << i;
                         marked++;

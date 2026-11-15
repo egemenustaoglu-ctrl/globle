@@ -422,9 +422,11 @@ namespace MarsRomantik.Tests.EditMode
                 PlaceWith(controller, mapView, new HexCoord(1, 1));
                 Assert.AreEqual(0, controller.EnergyView.MarkedEdges);
                 PlaceWith(controller, mapView, new HexCoord(2, 0));
-                // Enerjili: (1,0) Şimşek ve Üçgen, (2,0) Şimşek, (1,1) Üçgen = 4 kenar.
-                Assert.AreEqual(4, controller.EnergyView.MarkedEdges);
-                Assert.AreEqual(0b000011, controller.EnergyView.MaskAt(new HexCoord(1, 0)));
+                // Enerjili Üçgen grubu: (1,0) ve (1,1) = 2 kenar. Şimşek grubu da enerjili ama skora girmediği için
+                // işaretlenmez (Ege'nin kararı).
+                Assert.AreEqual(2, controller.EnergyView.MarkedEdges);
+                Assert.AreEqual(0b000010, controller.EnergyView.MaskAt(new HexCoord(1, 0)), "Üçgen kenarı, Şimşek kenarı değil.");
+                Assert.AreEqual(0, controller.EnergyView.MaskAt(new HexCoord(2, 0)), "Yalnızca Şimşek taşıyan karo işaretsiz.");
                 Assert.AreEqual(1 << 4, controller.EnergyView.MaskAt(new HexCoord(1, 1)), "Grubun öbür ucu da işaretli.");
 
                 Assert.IsTrue(controller.Undo());

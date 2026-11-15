@@ -26,4 +26,4 @@
 
 - **Skor ölçeği değişti:** enerjisiz haritada skor eskisiyle aynı; enerjili gruplar ×2 ürettiği için skorlar daha yüksek.
 - **Enerji güçlü:** büyük bir grubun herhangi bir karosuna tek Şimşek eşleşmesi bütün grubu ikiye katlar. Denge (M4) izlenmeli.
-- **Şimşek grupları da işaretleniyor:** skora girmeseler de enerjili oldukları için zikzak alıyorlar. İstenirse yalnızca dört ihtiyacın grupları işaretlenir.
+- **Şimşek grupları da işaretleniyordu:** Ege'nin kararıyla artık yalnızca dört ihtiyacın grupları işaretleniyor.

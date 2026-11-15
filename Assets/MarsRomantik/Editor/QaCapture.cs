@@ -122,8 +122,8 @@ namespace MarsRomantik.EditorTools
             glow.ReleaseResources();
             Object.DestroyImmediate(handObject);
 
-            // Enerji: (1,0)'ın Şimşeği (2,0)'ınkiyle uyumlu; (1,0)'daki Üçgen grubu (1,1)'e uzanır, ikisi de işaretli.
-            // (0,1)'deki Artı grubu enerjisiz, işaretsiz.
+            // Enerji: (1,0)'ın Şimşeği (2,0)'ınkiyle uyumlu; (1,0)'daki Üçgen grubu (1,1)'e uzanır, ikisi de işaretli; Kare de.
+            // Şimşek grubu skora girmediği için işaretsiz; (0,1)'deki Artı grubu enerjisiz, işaretsiz.
             view.Clear();
             var energyMap = new HexMap();
             energyMap.TryPlace(new HexCoord(1, 0), new Tile(EdgeType.Bolt, EdgeType.Triangle, EdgeType.Neutral,
