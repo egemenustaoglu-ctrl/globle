@@ -688,6 +688,27 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void UiCamera_KeepsSquarePixels_WhateverTheWindowShape()
+        {
+            var cameraObject = new GameObject("Arayüz kamerası");
+            try
+            {
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.aspect = 2.17f; // geniş bir Game penceresi
+                HudView.ApplyPixelProjection(camera, 640, 360);
+                Matrix4x4 projection = camera.projectionMatrix;
+                // 1 birim, hedefte yatayda da dikeyde de 1 piksel: x ölçeği 2/640, y ölçeği 2/360.
+                Assert.AreEqual(2f / 640f, projection.m00, 1e-6f, "Yatayda 1 birim = 1 piksel.");
+                Assert.AreEqual(2f / 360f, projection.m11, 1e-6f, "Dikeyde 1 birim = 1 piksel.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
         public void PreviewRotation_ShowsTheTileAtTheFieldCameraAngle()
         {
             var cameraObject = new GameObject("Oyun kamerası");

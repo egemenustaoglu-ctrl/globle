@@ -497,7 +497,18 @@ namespace MarsRomantik.Game.Play
                 _uiCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
                 display.SourceCamera.GetUniversalAdditionalCameraData().cameraStack.Add(_uiCamera);
             }
-            _uiCamera.orthographicSize = display.Height * 0.5f;
+            ApplyPixelProjection(_uiCamera, display.Width, display.Height);
+        }
+
+        /// <summary>
+        /// Arayüz kamerasını piksel ekranın hedefine oturtur: 1 birim = 1 piksel, yatayda da dikeyde de. Yığındaki üst
+        /// kamera en-boy oranını kendiliğinden Game penceresinden (ekrandan) alır; pencere 16:9 değilse arayüz yatayda
+        /// sıkışır ya da genişler. Bu yüzden oran hedefin oranına sabitlenir.
+        /// </summary>
+        public static void ApplyPixelProjection(Camera camera, int width, int height)
+        {
+            camera.orthographicSize = height * 0.5f;
+            camera.aspect = (float)width / height;
         }
     }
 }
