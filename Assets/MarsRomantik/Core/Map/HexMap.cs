@@ -229,8 +229,32 @@ namespace MarsRomantik.Core.Map
             }
         }
 
-        // Geri alma (Parça 10) için not: karo silinirken silinen hücre dolu komşusu varsa sınıra döner,
-        // başka dolu komşusu kalmayan boş komşular sınırdan çıkar, başlangıç hücresi hiçbir zaman silinmez.
+        /// <summary>
+        /// Hücredeki karoyu kaldırır (geri alma, Backlog M1-6). Boşalan hücre dolu komşusu varsa sınıra döner; başka
+        /// dolu komşusu kalmayan boş komşular sınırdan çıkar. Başlangıç karosu kaldırılamaz. Boş hücrede false döner.
+        /// Yalnızca son yerleştirmenin geri alınması (son giren ilk çıkar) içindir; ortadan karo kaldırmak haritayı
+        /// bağlantısız bırakabilir.
+        /// </summary>
+        public bool TryRemove(HexCoord cell)
+        {
+            if (IsStartCell(cell) || !_tiles.Remove(cell))
+            {
+                return false;
+            }
+            if (HasOccupiedNeighbor(cell))
+            {
+                _frontier.Add(cell);
+            }
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                var neighbor = cell.Neighbor((HexDirection)i);
+                if (!_tiles.ContainsKey(neighbor) && !HasOccupiedNeighbor(neighbor))
+                {
+                    _frontier.Remove(neighbor);
+                }
+            }
+            return true;
+        }
 
         /// <summary>HashSet'i türe dönüştürülüp değiştirilemeyecek biçimde dışarı açar.</summary>
         private sealed class ReadOnlySetView : IReadOnlyCollection<HexCoord>

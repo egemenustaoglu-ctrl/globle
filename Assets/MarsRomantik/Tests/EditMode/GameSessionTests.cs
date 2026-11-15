@@ -21,25 +21,25 @@ namespace MarsRomantik.Tests.EditMode
         /// <summary>Verilen karoları sırayla veren sonlu kaynak; ödül olarak Nötr karo ekler.</summary>
         private sealed class ListSource : ITileSource
         {
-            private readonly Queue<Tile> _tiles;
+            private readonly List<Tile> _tiles;
+            private int _next;
 
             public ListSource(params Tile[] tiles)
             {
-                _tiles = new Queue<Tile>(tiles);
+                _tiles = new List<Tile>(tiles);
             }
 
             public int Added { get; private set; }
 
-            public int Remaining => _tiles.Count;
+            public int Remaining => _tiles.Count - _next;
 
             public bool TryDraw(out Tile tile)
             {
-                if (_tiles.Count == 0)
+                if (!TryPeek(0, out tile))
                 {
-                    tile = default;
                     return false;
                 }
-                tile = _tiles.Dequeue();
+                _next++;
                 return true;
             }
 
@@ -48,8 +48,27 @@ namespace MarsRomantik.Tests.EditMode
                 Added += count;
                 for (int i = 0; i < count; i++)
                 {
-                    _tiles.Enqueue(Blank);
+                    _tiles.Add(Blank);
                 }
+            }
+
+            public bool TryPeek(int offset, out Tile tile)
+            {
+                if (offset < 0 || offset >= Remaining)
+                {
+                    tile = default;
+                    return false;
+                }
+                tile = _tiles[_next + offset];
+                return true;
+            }
+
+            public TileSourceState SaveState() => new TileSourceState(_next, _tiles.Count, 1u);
+
+            public void RestoreState(TileSourceState state)
+            {
+                _tiles.RemoveRange(state.Count, _tiles.Count - state.Count);
+                _next = state.Next;
             }
         }
 
@@ -277,6 +296,329 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Throws<ArgumentOutOfRangeException>(() => a.AddTiles(-1));
         }
 
+        // ---------- Geri alma (M1-6) ----------
+
+        private static string Snapshot(PlacementSession session)
+        {
+            var cells = new List<string>();
+            foreach (HexCoord cell in session.Map.OccupiedCells)
+            {
+                session.Map.TryGetTile(cell, out Tile tile);
+                cells.Add(cell + ":" + tile.PackedKey + (session.IsRewarded(cell) ? "*" : ""));
+            }
+            cells.Sort(StringComparer.Ordinal);
+            var frontier = new List<string>();
+            foreach (HexCoord cell in session.Map.GetFrontierSorted())
+            {
+                frontier.Add(cell.ToString());
+            }
+            // Destenin tamamı (sona eklenen ödül karoları dahil).
+            var next = new List<string>();
+            for (int i = 0; i < 500 && session.TryPeekNext(i, out Tile tile); i++)
+            {
+                next.Add(tile.PackedKey.ToString());
+            }
+            return string.Join(";", cells) + "|" + string.Join(";", frontier) + "|" + (session.HasHand ? session.Hand.PackedKey : -1)
+                + "|" + session.HandRotation + "|" + session.TilesLeft + "|" + session.PlacedCount + "|" + session.PerfectCount
+                + "|" + session.TilesGained + "|" + session.Score + "|" + string.Join(",", next);
+        }
+
+        [Test]
+        public void Undo_RestoresTheSessionExactly_WithTheSameRotation()
+        {
+            var session = new PlacementSession(new TileDeck(PlacementController.DefaultSeed, GameConfig.Default));
+            Assert.IsFalse(session.CanUndo, "Hamle yokken geri alınacak bir şey yok.");
+            UndoReport lastReport = null;
+            session.MoveUndone += report => lastReport = report;
+            for (int move = 0; move < 10; move++)
+            {
+                session.RotateHandClockwise();
+                string before = Snapshot(session);
+                HexCoord cell = FirstLegal(session);
+                Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
+                string after = Snapshot(session);
+                Assert.IsTrue(session.TryUndo());
+                Assert.AreEqual(before, Snapshot(session), "geri al(uygula(durum)) = durum");
+                Assert.AreEqual(UndoKind.Place, lastReport.Kind);
+                Assert.AreEqual(cell, lastReport.Cell);
+                Assert.IsFalse(session.CanUndo, "Geri alma tek adımdır.");
+                Assert.IsFalse(session.TryUndo());
+
+                Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
+                Assert.AreEqual(after, Snapshot(session), "Yeniden koymak aynı sonucu verir (sıradaki karolar değişmez).");
+            }
+        }
+
+        private static HexCoord FirstLegal(PlacementSession session)
+        {
+            foreach (HexCoord cell in session.Map.GetFrontierSorted())
+            {
+                if (session.CheckHand(cell) == PlacementResult.Ok)
+                {
+                    return cell;
+                }
+            }
+            Assert.Fail("Konacak yer yok.");
+            return default;
+        }
+
+        [Test]
+        public void Undo_OfAPerfectMove_TakesBackTheReward_AndRedoingGivesItAgain()
+        {
+            var source = new ListSource(Blanks(10));
+            var session = new PlacementSession(source);
+            HexCoord[] ring = RingAround(O);
+            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4]);
+            string before = Snapshot(session);
+
+            Place(session, ring[5]);
+            Assert.AreEqual(1, session.PerfectCount);
+            Assert.IsTrue(session.TryUndo());
+            Assert.AreEqual(before, Snapshot(session));
+            Assert.IsFalse(session.IsRewarded(O), "Ödül geri alınır.");
+
+            Place(session, ring[5]);
+            Assert.AreEqual(1, session.PerfectCount, "Yeniden konunca ödül bir kez daha verilir; iki kez değil.");
+            Assert.AreEqual(1, session.TilesGained);
+        }
+
+        [Test]
+        public void Undo_OfAPerfectMove_WithTheRealDeck_GivesTheSameRewardTileAgain()
+        {
+            // Gerçek deste, oyunun varsayılan ayarları. Kusursuz bir hamle aranır: her aday konup geri alınır (geri
+            // almanın kendisi de her seferinde değişmezle denetlenir). Kusursuz bulunmayan hamlede en iyi uyan yere konur.
+            GameConfig config = GameConfig.Default;
+            int perfectMoves = 0;
+            for (int seed = 1; seed <= 20 && perfectMoves == 0; seed++)
+            {
+                var deck = new TileDeck(seed, config);
+                var session = new PlacementSession(deck);
+                while (session.HasHand && perfectMoves == 0)
+                {
+                    if (session.TilesLeft <= 1)
+                    {
+                        break; // son karo oyunu bitirebilir; bitmiş oyun geri alınamaz, aday denemesi yapılmaz
+                    }
+                    bool placed = false;
+                    foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                    {
+                        for (int turn = 0; turn < 6 && !placed; turn++, session.RotateHandClockwise())
+                        {
+                            if (session.CheckHand(cell) != PlacementResult.Ok)
+                            {
+                                continue;
+                            }
+                            string before = Snapshot(session);
+                            int gainedBefore = session.TilesGained;
+                            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
+                            if (session.TilesGained == gainedBefore || session.IsOver)
+                            {
+                                Assert.IsTrue(session.TryUndo());
+                                Assert.AreEqual(before, Snapshot(session));
+                                continue;
+                            }
+
+                            string after = Snapshot(session);
+                            Tile reward = deck.Peek(deck.Remaining - 1);
+                            Assert.IsTrue(session.TryUndo(out UndoReport report));
+                            Assert.AreEqual(before, Snapshot(session), "Kusursuz hamle geri alınınca ödül ve ödül karosu gider.");
+                            Assert.AreEqual(session.TilesGained, gainedBefore);
+                            Assert.Greater(report.RevokedPerfectCells.Count, 0);
+                            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
+                            Assert.AreEqual(after, Snapshot(session), "Yeniden koymak ödülü bir kez daha, aynı karoyla verir.");
+                            Assert.AreEqual(reward, deck.Peek(deck.Remaining - 1));
+                            perfectMoves++;
+                            placed = true;
+                        }
+                        if (placed)
+                        {
+                            break;
+                        }
+                    }
+                    if (!placed && session.HasHand)
+                    {
+                        Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(BestFit(session)));
+                    }
+                }
+            }
+            Assert.Greater(perfectMoves, 0, "20 tohumda hiç kusursuz hamle bulunamadı; test hiçbir şey sınamadı.");
+        }
+
+        /// <summary>İyi oyuncu: en çok uyumlu kenar, eşitlikte en çok komşu. Eli en iyi dönüşe çevirir, hücreyi verir.</summary>
+        private static HexCoord BestFit(PlacementSession session)
+        {
+            HexCoord best = default;
+            int bestTurn = 0;
+            int bestScore = -1;
+            var fits = new EdgeFit[6];
+            for (int turn = 0; turn < 6; turn++, session.RotateHandClockwise())
+            {
+                foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                {
+                    if (session.CheckHand(cell) != PlacementResult.Ok)
+                    {
+                        continue;
+                    }
+                    session.Map.GetEdgeFits(cell, session.Hand, fits);
+                    int score = 0;
+                    foreach (EdgeFit fit in fits)
+                    {
+                        score += fit == EdgeFit.Match ? 10 : fit == EdgeFit.Open ? 0 : 1;
+                    }
+                    if (score > bestScore)
+                    {
+                        best = cell;
+                        bestTurn = turn;
+                        bestScore = score;
+                    }
+                }
+            }
+            Assert.GreaterOrEqual(bestScore, 0, "Konacak yer yok.");
+            for (int turn = 0; turn < bestTurn; turn++)
+            {
+                session.RotateHandClockwise();
+            }
+            return best;
+        }
+
+        [Test]
+        public void Undo_OfAPerfectLastTile_WhoseRewardKeptTheGameGoing()
+        {
+            // Son karo kusursuz olursa ödül oyunu sürdürür; o hamle geri alınabilir ve el son karoya döner.
+            var source = new ListSource(Blanks(6));
+            var session = new PlacementSession(source);
+            HexCoord[] ring = RingAround(O);
+            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4], ring[5]);
+            Assert.IsFalse(session.IsOver, "Ödül karosu oyun sonunu önler.");
+            Assert.IsTrue(session.CanUndo);
+            Assert.IsTrue(session.TryUndo());
+            Assert.AreEqual(1, session.TilesLeft, "El son karoya döner; ödül karosu desteden çıkar.");
+            Assert.AreEqual(0, session.PerfectCount);
+        }
+
+        [Test]
+        public void Deck_RestoreState_RemovesRewardTiles_AndRewindsTheGenerator()
+        {
+            var deck = new TileDeck(7, GameConfig.Default);
+            deck.TryDraw(out Tile _);
+            TileSourceState saved = deck.SaveState();
+            int remaining = deck.Remaining;
+            deck.TryDraw(out Tile _);
+            deck.AddTiles(2);
+            Tile firstReward = deck.Peek(deck.Remaining - 2);
+            deck.RestoreState(saved);
+            Assert.AreEqual(remaining, deck.Remaining);
+            deck.TryDraw(out Tile _);
+            deck.AddTiles(2);
+            Assert.AreEqual(firstReward, deck.Peek(deck.Remaining - 2), "Yeniden kazanılan ödül aynı karodur.");
+            Assert.Throws<ArgumentException>(() => deck.RestoreState(new TileSourceState(0, 9999, 1u)));
+            Assert.Throws<ArgumentException>(() => deck.RestoreState(new TileSourceState(30, 40, 1u)), "İleriki bir durum reddedilir.");
+        }
+
+        [Test]
+        public void Undo_IsNotPossible_AfterTheGameEnds()
+        {
+            // Doğal oyun sonu kesindir (Ege'nin kararı).
+            var natural = new PlacementSession(new ListSource(Blanks(1)));
+            Place(natural, E);
+            Assert.IsTrue(natural.IsOver);
+            Assert.IsFalse(natural.CanUndo);
+            Assert.IsFalse(natural.TryUndo());
+            Assert.AreEqual(2, natural.Map.Count);
+
+            // Menüden bitirilen oyun da geri alınamaz.
+            var ended = new PlacementSession(new ListSource(Blanks(3)));
+            Place(ended, E);
+            ended.EndGame();
+            Assert.IsFalse(ended.TryUndo());
+            Assert.AreEqual(2, ended.Map.Count);
+        }
+
+        [Test]
+        public void Map_TryRemove_RestoresTheFrontier_AndKeepsTheStartTile()
+        {
+            var map = new HexMap();
+            HexCoord[] original = map.GetFrontierSorted();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(E, Blank));
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(2, 0), Blank));
+            Assert.IsTrue(map.TryRemove(new HexCoord(2, 0)));
+            Assert.IsTrue(map.IsFrontier(new HexCoord(2, 0)), "Boşalan hücrenin dolu komşusu var; sınıra döner.");
+            Assert.IsTrue(map.TryRemove(E));
+            CollectionAssert.AreEqual(original, map.GetFrontierSorted());
+            Assert.IsFalse(map.TryRemove(O), "Başlangıç karosu kaldırılamaz.");
+            Assert.IsFalse(map.TryRemove(E), "Boş hücre.");
+            Assert.AreEqual(1, map.Count);
+        }
+
+        [Test]
+        public void Peek_ShowsTheTilesThatWillComeNext()
+        {
+            var session = new PlacementSession(new TileDeck(3, GameConfig.Default));
+            Assert.IsTrue(session.TryPeekNext(0, out Tile first));
+            Assert.IsTrue(session.TryPeekNext(1, out Tile second));
+            Place(session, FirstLegal(session));
+            Assert.AreEqual(first, session.Hand);
+            Assert.IsTrue(session.TryPeekNext(0, out Tile nowFirst));
+            Assert.AreEqual(second, nowFirst);
+
+            var last = new PlacementSession(new ListSource(Blanks(2)));
+            Assert.IsTrue(last.TryPeekNext(0, out Tile _));
+            Assert.IsFalse(last.TryPeekNext(1, out Tile _), "Destede o kadar karo yok.");
+        }
+
+        [Test]
+        public void Controller_Undo_RemovesTheTileFromTheView()
+        {
+            var created = new List<UnityEngine.Object>();
+            PlacementController controller = null;
+            HudView hud = null;
+            try
+            {
+                var palette = ScriptableObject.CreateInstance<TilePalette>();
+                created.Add(palette);
+                var host = new GameObject("Geri alma testi");
+                created.Add(host);
+                var mapView = host.AddComponent<MapView>();
+                mapView.Configure(palette, null, 1f);
+                controller = host.AddComponent<PlacementController>();
+                controller.Begin(new ListSource(Blanks(4)));
+                hud = host.AddComponent<HudView>();
+                hud.Configure(controller, null, null);
+                hud.Bind();
+                Assert.IsFalse(controller.Undo());
+
+                controller.HoverAt(mapView.Layout.CellToWorld(E));
+                Assert.IsTrue(controller.PlaceAtHover());
+                Assert.IsTrue(mapView.TryGetTileObject(E, out GameObject _));
+                Assert.IsTrue(controller.Undo());
+                Assert.IsFalse(mapView.TryGetTileObject(E, out GameObject _), "Geri alınan karo haritadan kalkmalı.");
+                Assert.AreEqual(1, controller.Session.Map.Count);
+                Assert.AreEqual(4, controller.Session.TilesLeft);
+                StringAssert.Contains("Kalan 4", hud.ShownText, "Sayaç geri almadan sonra yenilenir.");
+                Assert.IsTrue(hud.IsPreviewShowing(0) && hud.IsPreviewShowing(1));
+                Assert.IsFalse(controller.Undo(), "Tek adım.");
+
+                // Geri alma kim çağırırsa çağırsın görünüm yenilenir (ör. ileride bir düğme oturumu doğrudan çağırır).
+                controller.HoverAt(mapView.Layout.CellToWorld(E));
+                Assert.IsTrue(controller.PlaceAtHover());
+                Assert.IsTrue(controller.Session.TryUndo());
+                Assert.IsFalse(mapView.TryGetTileObject(E, out GameObject _));
+                hud.Unbind();
+            }
+            finally
+            {
+                hud?.ReleaseResources();
+                controller?.ReleaseResources();
+                foreach (UnityEngine.Object item in created)
+                {
+                    if (item != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(item);
+                    }
+                }
+            }
+        }
+
         // ---------- Yazı tipi ve arayüz ----------
 
         [Test]
@@ -364,9 +706,11 @@ namespace MarsRomantik.Tests.EditMode
                 hud.Configure(controller, null, null);
                 hud.Bind();
 
-                Assert.AreEqual(HudView.HintLine, hud.ShownText, "Oyun sürerken yalnızca köşedeki ipucu.");
+                StringAssert.StartsWith(HudView.HintLine + "\nKalan 5", hud.ShownText, "Oyun sürerken ipucu ve kalan karo.");
+                Assert.IsTrue(hud.IsPreviewShowing(0) && hud.IsPreviewShowing(1), "Sıradaki iki karo görünmeli.");
                 hud.TogglePause();
                 Assert.IsTrue(hud.IsPaused);
+                Assert.IsFalse(hud.IsPreviewShowing(0), "Menü açıkken önizleme gizlenir.");
                 Assert.IsFalse(controller.InputEnabled, "Menü açıkken tıklama karo koymamalı.");
                 StringAssert.Contains("DURAKLATILDI", PixelFont.Upper(hud.ShownText));
 
@@ -377,7 +721,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 controller.Begin(new ListSource(Blanks(3)));
                 Assert.IsTrue(controller.InputEnabled, "Yeni oyunda girdi açılır.");
-                Assert.AreEqual(HudView.HintLine, hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
+                StringAssert.StartsWith(HudView.HintLine + "\nKalan 3", hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
                 hud.Unbind();
             }
             finally

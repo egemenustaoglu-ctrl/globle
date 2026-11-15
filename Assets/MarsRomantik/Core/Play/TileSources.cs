@@ -16,6 +16,41 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Ödül olarak destenin sonuna karo ekler (kusursuz +1, görev +5). Sınırsız kaynakta etkisizdir.</summary>
         void AddTiles(int count);
+
+        /// <summary>
+        /// Çekmeden, <paramref name="offset"/> sonraki karoya bakar (0 = sıradaki). O kadar karo yoksa false. Arayüzdeki
+        /// "sıradaki iki karo" (Backlog M1-5). Bakmak kaynağın durumunu değiştirmez.
+        /// </summary>
+        bool TryPeek(int offset, out Tile tile);
+
+        /// <summary>Kaynağın şimdiki durumu; geri alma için (Backlog M1-6).</summary>
+        TileSourceState SaveState();
+
+        /// <summary>
+        /// Kaynağı <see cref="SaveState"/> ile alınmış duruma döndürür: çekilen karolar geri gelir, sonradan eklenen ödül
+        /// karoları çıkar, üreteç aynı noktaya sarılır. Yalnızca aynı kaynaktan ve şimdikinden önce alınmış durum verilir.
+        /// </summary>
+        void RestoreState(TileSourceState state);
+    }
+
+    /// <summary>
+    /// Bir karo kaynağının geri yüklenebilir durumu. Alanların anlamı kaynağa özgüdür (destede sıradaki karonun yeri,
+    /// toplam karo ve üreteç durumu); dışarıdan yorumlanmaz, yalnızca aynı kaynağa geri verilir.
+    /// </summary>
+    public readonly struct TileSourceState
+    {
+        public TileSourceState(int next, int count, uint random)
+        {
+            Next = next;
+            Count = count;
+            Random = random;
+        }
+
+        public int Next { get; }
+
+        public int Count { get; }
+
+        public uint Random { get; }
     }
 
     /// <summary>Karo kaynaklarının ortak değerleri.</summary>
@@ -28,8 +63,8 @@ namespace MarsRomantik.Core.Play
     /// <summary>
     /// Tohumlu deste (Backlog M1-1). Başlangıçta yapılandırmadaki sayıda karo, GDD bölüm 9'daki kurala göre
     /// üretilir; aynı tohum ve yapılandırma aynı diziyi verir. Her çekiş desteyi 1 azaltır. Deste bitince
-    /// <see cref="TryDraw"/> false döner. Ödül karoları (+1, +5), alta gönderme ve geri alma sonraki
-    /// parçalarda gelir (Parça 9–11).
+    /// <see cref="TryDraw"/> false döner. Ödül karoları destenin sonuna aynı üreteçten eklenir; geri alma
+    /// durumu (<see cref="SaveState"/>) geri yükler. Alta gönderme Parça 11'de gelir.
     /// </summary>
     public sealed class TileDeck : ITileSource
     {
@@ -46,7 +81,7 @@ namespace MarsRomantik.Core.Play
             Seed = seed;
             Config = config;
             // Destenin kendi üreteci; dışarı açılmaz. Görevler gibi başka sistemler ayrı bir akış kullanmalı,
-            // yoksa deste dizisi kayar. Ödül karoları (Parça 9) ve geri alma (Parça 10) bu üreteçten devam eder.
+            // yoksa deste dizisi kayar. Ödül karoları bu üreteçten devam eder; geri alma üreteci geri sarar.
             _random = new SeededRandom(seed);
             _tiles = new List<Tile>(config.StartingDeckSize);
             for (int i = 0; i < config.StartingDeckSize; i++)
@@ -63,14 +98,45 @@ namespace MarsRomantik.Core.Play
 
         public int Remaining => _tiles.Count - _next;
 
-        /// <summary>Çekilmeden sıradaki karoya bakar (arayüzdeki "sıradaki iki karo" Parça 10'da).</summary>
+        /// <summary>Çekilmeden sıradaki karoya bakar. O kadar karo yoksa ArgumentOutOfRangeException.</summary>
         public Tile Peek(int offset)
         {
-            if (offset < 0 || offset >= Remaining)
+            if (!TryPeek(offset, out Tile tile))
             {
                 throw new ArgumentOutOfRangeException(nameof(offset), offset, "Destede o kadar karo yok.");
             }
-            return _tiles[_next + offset];
+            return tile;
+        }
+
+        public bool TryPeek(int offset, out Tile tile)
+        {
+            if (offset < 0 || offset >= Remaining)
+            {
+                tile = default;
+                return false;
+            }
+            tile = _tiles[_next + offset];
+            return true;
+        }
+
+        public TileSourceState SaveState()
+        {
+            return new TileSourceState(_next, _tiles.Count, _random.State);
+        }
+
+        public void RestoreState(TileSourceState state)
+        {
+            if (state.Count > _tiles.Count || state.Next < 0 || state.Next > state.Count || state.Next > _next)
+            {
+                throw new ArgumentException("Bu desteye ait, şimdikinden önceki bir durum değil.", nameof(state));
+            }
+            // Değişmez: deste listesi yalnızca sona eklenerek büyür ve çekilmiş karolar (_next'in önü) değişmez.
+            // Alta gönderme (Parça 11) de buna uymalı: eli sona ekler, bedelini silmeden _next'i ilerleterek öder.
+            // Ödül karoları üreteçten sırayla üretildiği için, sonradan eklenenler atılıp üreteç geri sarılınca
+            // yeniden kazanılan ödül aynı karo olur.
+            _tiles.RemoveRange(state.Count, _tiles.Count - state.Count);
+            _next = state.Next;
+            _random.Restore(state.Random);
         }
 
         /// <summary>
@@ -157,6 +223,27 @@ namespace MarsRomantik.Core.Play
             tile = Tile.FromEdges(edges);
             return true;
         }
+
+        public bool TryPeek(int offset, out Tile tile)
+        {
+            if (offset < 0)
+            {
+                tile = default;
+                return false;
+            }
+            uint saved = _random.State;
+            tile = default;
+            for (int i = 0; i <= offset; i++)
+            {
+                TryDraw(out tile);
+            }
+            _random.Restore(saved);
+            return true;
+        }
+
+        public TileSourceState SaveState() => new TileSourceState(0, 0, _random.State);
+
+        public void RestoreState(TileSourceState state) => _random.Restore(state.Random);
     }
 
     /// <summary>Verilen karoları sırayla, bitince baştan veren sınırsız kaynak (test ve deneme için).</summary>
@@ -194,6 +281,28 @@ namespace MarsRomantik.Core.Play
             tile = _tiles[_next];
             _next = (_next + 1) % _tiles.Length;
             return true;
+        }
+
+        public bool TryPeek(int offset, out Tile tile)
+        {
+            if (offset < 0)
+            {
+                tile = default;
+                return false;
+            }
+            tile = _tiles[(_next + offset) % _tiles.Length];
+            return true;
+        }
+
+        public TileSourceState SaveState() => new TileSourceState(_next, _tiles.Length, 1u);
+
+        public void RestoreState(TileSourceState state)
+        {
+            if (state.Next < 0 || state.Next >= _tiles.Length)
+            {
+                throw new ArgumentException("Bu kaynağa ait bir durum değil.", nameof(state));
+            }
+            _next = state.Next;
         }
     }
 }

@@ -9,8 +9,8 @@ using UnityEngine.Rendering.Universal;
 namespace MarsRomantik.Game.Play
 {
     /// <summary>
-    /// 1-bit arayüz (Backlog M1-3, M1-4): kusursuz yerleştirmede kısa bir bildirim, Esc ile duraklatma menüsü
-    /// (oyunu bitir), oyun sonu ekranı (skor; R ile yeni oyun). Kalan karo sayacı ve sıradaki karolar Parça 10'da gelir.
+    /// 1-bit arayüz (Backlog M1-3, M1-4, M1-5): sağ altta kalan karo sayacı ve sıradaki iki karo, kusursuz
+    /// yerleştirmede kısa bir bildirim, Esc ile duraklatma menüsü (oyunu bitir), oyun sonu ekranı (skor; R ile yeni oyun).
     /// <para>
     /// Arayüz, oyun kamerasının yığınına eklenen ayrı bir ortografik "üst" kamerayla (URP camera stack), oyun kamerasının
     /// çizdiği düşük çözünürlüklü hedefin üstüne çizilir;
@@ -26,6 +26,16 @@ namespace MarsRomantik.Game.Play
 
         private const float ToastSeconds = 1.6f;
 
+        /// <summary>Arayüzde gösterilen sıradaki karo sayısı (GDD 3: eldeki ve sıradaki iki karo).</summary>
+        public const int PreviewCount = 2;
+
+        // Sağ alttaki deste kutusu (piksel): sayaç solda, sıradaki iki karo sağda; ilki büyük.
+        private const int DeckPanelWidth = 196;
+        private const int DeckPanelHeight = 80;
+        private const int DeckPanelMargin = 6;
+        private static readonly int[] PreviewRadius = { 34, 27 };
+        private static readonly int[] PreviewOffsetX = { 94, 161 };
+
         [SerializeField] private PlacementController controller;
         [SerializeField] private PixelDisplay display;
         [SerializeField] private Material material;
@@ -39,6 +49,9 @@ namespace MarsRomantik.Game.Play
         private int _toastGained;
         private bool _warnedNoDisplay;
         private string _shownText;
+        private string _shownPreviewKey;
+        private readonly GameObject[] _previewObjects = new GameObject[PreviewCount];
+        private readonly MeshFilter[] _previewFilters = new MeshFilter[PreviewCount];
 
         /// <summary>Duraklatma menüsü açık mı.</summary>
         public bool IsPaused { get; private set; }
@@ -95,16 +108,21 @@ namespace MarsRomantik.Game.Play
             if (_session != null)
             {
                 _session.MoveCompleted -= OnMove;
+                _session.MoveUndone -= OnUndo;
                 _session.GameEnded -= OnGameEnded;
             }
             _session = session;
             if (_session != null)
             {
                 _session.MoveCompleted += OnMove;
+                _session.MoveUndone += OnUndo;
                 _session.GameEnded += OnGameEnded;
             }
             IsPaused = false;
             _toastUntil = 0f;
+            // Yeni oturumda harita mesh'leri yeniden üretilir; önizleme eski mesh'le kalmasın diye her şey yeniden çizilir.
+            _shownText = null;
+            _shownPreviewKey = null;
             SetInput();
             Refresh();
         }
@@ -171,6 +189,12 @@ namespace MarsRomantik.Game.Play
         {
             ViewObjects.Destroy(_panelObject);
             ViewObjects.Destroy(_panelMesh);
+            for (int i = 0; i < PreviewCount; i++)
+            {
+                ViewObjects.Destroy(_previewObjects[i]);
+                _previewObjects[i] = null;
+                _previewFilters[i] = null;
+            }
             if (_uiCamera != null)
             {
                 if (display != null && display.SourceCamera != null)
@@ -195,6 +219,12 @@ namespace MarsRomantik.Game.Play
             Refresh();
         }
 
+        private void OnUndo(UndoReport report)
+        {
+            _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
+            Refresh();
+        }
+
         private void OnGameEnded(int score)
         {
             IsPaused = false;
@@ -215,12 +245,15 @@ namespace MarsRomantik.Game.Play
         private void Refresh()
         {
             List<string> lines = Lines(_session, IsPaused, _toastUntil > 0f ? _toastGained : 0);
+            bool playing = _session != null && !_session.IsOver && !IsPaused;
             string text = string.Join("\n", lines);
-            if (text == _shownText)
+            string previewKey = playing ? PreviewKey(_session) : string.Empty;
+            if (text == _shownText && previewKey == _shownPreviewKey)
             {
                 return;
             }
             _shownText = text;
+            _shownPreviewKey = previewKey;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -228,13 +261,15 @@ namespace MarsRomantik.Game.Play
             var buffer = new MeshBuffer();
             int height = display != null ? display.Height : PixelDisplay.DefaultHeight;
             int width = display != null ? display.Width : PixelDisplay.DefaultWidth;
-            if (_session != null && !_session.IsOver && !IsPaused)
+            HidePreviews();
+            if (playing)
             {
-                // Oyun sürerken: köşede kalıcı ipucu; kusursuzda üstte kısa bildirim.
+                // Oyun sürerken: sol altta ipucu, sağ altta deste kutusu; kusursuzda üstte kısa bildirim.
                 PixelUi.AddText(buffer, HintLine, new Vector2Int(-width / 2 + 6, -height / 2 + 6), 1, InkSurface.Paper);
-                if (lines.Count > 1)
+                AddDeckPanel(buffer, width, height);
+                if (_toastUntil > 0f && _toastGained > 0)
                 {
-                    PixelUi.AddToast(buffer, lines[1], height / 2 - 8, 2);
+                    PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8, 2); // bildirim her zaman son satır
                 }
             }
             else if (lines.Count > 0)
@@ -257,10 +292,101 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Oyun sürerken köşedeki kalıcı ipucu.</summary>
-        public const string HintLine = "Esc menü";
+        public const string HintLine = "Esc menü   Z geri al";
+
+        /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
+        public static string CounterText(PlacementSession session)
+        {
+            int left = session.TilesLeft;
+            return left == TileSources.Unlimited ? string.Empty : left.ToString();
+        }
+
+        // Sıradaki karolar değişince arayüz yeniden çizilsin diye tutulan anahtar (görünen metinden ayrı).
+        private static string PreviewKey(PlacementSession session)
+        {
+            var key = new System.Text.StringBuilder();
+            for (int i = 0; i < PreviewCount; i++)
+            {
+                key.Append(session.TryPeekNext(i, out Core.Tiles.Tile tile) ? tile.PackedKey : -1).Append(',');
+            }
+            return key.ToString();
+        }
+
+        /// <summary>Deste kutusu: kalan karo sayacı (KALAN) ve sıradaki iki karonun yukarıdan görünüşü.</summary>
+        private void AddDeckPanel(MeshBuffer buffer, int width, int height)
+        {
+            var rect = new RectInt(width / 2 - DeckPanelMargin - DeckPanelWidth, -height / 2 + DeckPanelMargin,
+                DeckPanelWidth, DeckPanelHeight);
+            PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
+            string counter = CounterText(_session);
+            int counterX = rect.x + 30;
+            if (counter.Length > 0)
+            {
+                PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 34, 3, InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, "Kalan", counterX, rect.y + 16, 1, InkSurface.Paper);
+            }
+
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (mapView == null)
+            {
+                return;
+            }
+            int centerY = rect.y + rect.height / 2;
+            for (int i = 0; i < PreviewCount; i++)
+            {
+                if (!_session.TryPeekNext(i, out Core.Tiles.Tile tile))
+                {
+                    continue;
+                }
+                ShowPreview(i, mapView.GetTileMesh(tile, false),
+                    new Vector3(rect.x + PreviewOffsetX[i], centerY, -1f), PreviewRadius[i]);
+            }
+        }
+
+        // Karo mesh'i (XZ düzlemi, +Y yukarı) X ekseninde −90° döndürülür: üst yüz arayüz kamerasına bakar, kuzey
+        // ekranın yukarısıdır; oyunda yukarıdan bakınca görünen karonun aynısı.
+        private void ShowPreview(int index, Mesh mesh, Vector3 position, float radius)
+        {
+            if (_previewObjects[index] == null)
+            {
+                var previewObject = new GameObject("Sıradaki karo " + (index + 1)) { layer = UiLayer };
+                previewObject.transform.SetParent(transform, false);
+                _previewFilters[index] = previewObject.AddComponent<MeshFilter>();
+                var meshRenderer = previewObject.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = material;
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+                _previewObjects[index] = previewObject;
+            }
+            _previewFilters[index].sharedMesh = mesh;
+            Transform previewTransform = _previewObjects[index].transform;
+            previewTransform.localPosition = position;
+            previewTransform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
+            // Yükseklik ölçeklenmez: karo kalınlığı ve semboller arayüz kamerasının yakın düzlemine taşmasın.
+            previewTransform.localScale = new Vector3(radius, 1f, radius);
+            _previewObjects[index].SetActive(true);
+        }
+
+        private void HidePreviews()
+        {
+            foreach (GameObject previewObject in _previewObjects)
+            {
+                if (previewObject != null)
+                {
+                    previewObject.SetActive(false);
+                }
+            }
+        }
+
+        /// <summary>Sıradaki karo önizlemesi görünüyor mu (testler için).</summary>
+        public bool IsPreviewShowing(int index)
+        {
+            return _previewObjects[index] != null && _previewObjects[index].activeSelf;
+        }
 
         /// <summary>
-        /// Arayüzün satırları. Oyun sürerken: ilk satır ipucu, varsa ikinci satır kusursuz bildirimi. Duraklatma ve oyun
+        /// Arayüzün satırları. Oyun sürerken: ilk satır ipucu, sonra kalan karo (sınırlı destede), varsa en sonda kusursuz
+        /// bildirimi. Duraklatma ve oyun
         /// sonunda: ilk satır başlık. Dört ihtiyacın değeri de gösterilir; skorun neden düşük olduğu görünsün (GDD 8).
         /// </summary>
         public static List<string> Lines(PlacementSession session, bool paused, int toastGained)
@@ -290,6 +416,11 @@ namespace MarsRomantik.Game.Play
                 return lines;
             }
             lines.Add(HintLine);
+            string counter = CounterText(session);
+            if (counter.Length > 0)
+            {
+                lines.Add("Kalan " + counter);
+            }
             if (toastGained > 0)
             {
                 lines.Add("Kusursuz +" + toastGained);

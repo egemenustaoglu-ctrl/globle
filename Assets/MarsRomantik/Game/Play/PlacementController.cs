@@ -12,7 +12,8 @@ namespace MarsRomantik.Game.Play
 {
     /// <summary>
     /// Fare girdisini yerleştirme oturumuna taşır ve sonucu çizer (Backlog M0-5). Eldeki karo imleci
-    /// izler ve en yakın konulabilir hücrenin üstünde durur; sağ tık döndürür, sol tık yerleştirir.
+    /// izler ve en yakın konulabilir hücrenin üstünde durur; sağ tık döndürür, sol tık yerleştirir, Z son
+    /// yerleştirmeyi geri alır.
     /// <para>
     /// Kural kararı vermez: yerleştirmenin geçerli olup olmadığını oturum ve harita söyler. Update
     /// yalnızca girdiyi okur; oyun durumu yalnızca oyuncu tıkladığında değişir.
@@ -64,6 +65,9 @@ namespace MarsRomantik.Game.Play
         private HexCoord _hoverCell;
         private bool _armed = true;
         private Vector2 _lastPlacementScreen;
+
+        /// <summary>Haritanın görünümü (aynı nesnede); arayüz karo mesh'lerini buradan alır.</summary>
+        public MapView MapView => _mapView != null ? _mapView : GetComponent<MapView>();
 
         /// <summary>Yerleştirme oturumu; <see cref="Begin()"/> çağrılmadan önce null.</summary>
         public PlacementSession Session => _session;
@@ -135,9 +139,12 @@ namespace MarsRomantik.Game.Play
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
+                _session.MoveUndone -= OnMoveUndone;
             }
             _session = new PlacementSession(source);
             _session.GameEnded += OnGameEnded;
+            // Görünüm, geri almayı kim çağırırsa çağırsın (tuş, ileride düğme) olaydan yenilenir.
+            _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
             _hasHover = false;
             InputEnabled = true;
@@ -185,6 +192,12 @@ namespace MarsRomantik.Game.Play
             {
                 Begin();
                 return;
+            }
+
+            // Z (Ctrl+Z dahil): son yerleştirmeyi geri al. Menü açıkken ya da oyun bitince çalışmaz.
+            if (keyboard != null && keyboard.zKey.wasPressedThisFrame && InputEnabled && !_session.IsOver)
+            {
+                Undo();
             }
 
             Mouse mouse = Mouse.current;
@@ -295,9 +308,30 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Destede kalan karoyu konsola yazar. Arayüzdeki sayaç Parça 10'da gelir; o zamana kadar Ege desteyi
-        /// buradan izler.
+        /// Son yerleştirmeyi geri alır (Backlog M1-6): karo haritadan kalkar, aynı dönüşüyle ele döner. Geri
+        /// alınacak bir şey yoksa false (tek adım; oyun bitince geri alınamaz).
         /// </summary>
+        public bool Undo()
+        {
+            RequireSession();
+            return _session.TryUndo();
+        }
+
+        private void OnMoveUndone(UndoReport report)
+        {
+            if (report.Kind == UndoKind.Place)
+            {
+                _mapView.RemoveTile(report.Cell);
+            }
+            _lastGained = _session.TilesGained;
+            _hasHover = false; // el bir sonraki karede imlecin altına yeniden yerleşir
+            _armed = true;
+            RefreshHighlight();
+            RefreshHand();
+            LogDeck();
+        }
+
+        /// <summary>Destede kalan karoyu konsola yazar (arayüz sayacına ek olarak, hata ayıklama için).</summary>
         private void LogDeck()
         {
             if (!Application.isPlaying || _session.DeckRemaining == TileSources.Unlimited)

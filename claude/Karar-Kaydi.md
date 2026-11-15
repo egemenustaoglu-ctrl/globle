@@ -84,6 +84,8 @@
 | 2026-11-15 | Arayüz 1-bit: kodla çizilen 5×7 piksel yazı tipi (dış font yok), üst kamera ile piksel ekrana çizilir. Klavye: Esc menü, E oyunu bitir, R yeni oyun (yalnızca oyun bitince ya da menüde) | Geliştirici kararı; konsey (Parça 9): R oyun ortasında oturumu kaybettirmesin | Unity'nin hazır fontu (gri kenarlı); R'nin her an çalışması |
 | 2026-11-15 | **Uyum ışıldaması:** eldeki karo bir hücrenin üstündeyken komşusuyla uyuşan her kenar yanar (Dorfromantik'teki beyaz kenar ışığının 1-bit karşılığı): kenar çizgisinde, siyah çerçeveli kalın beyaz çizgi. Uyuşmayan kenar yanmaz (hata değildir); kapalı (⊘) hücrede ışık yoktur | Ege'nin isteği; gösterim, kurala dokunmaz | Kenar önizleme çubukları (Ege kaldırttı); dama desenli parıltı (1-bit'te okunmadı) |
 | 2026-11-15 | **Daire sembolü halka (○):** dolu daire uzak zumda dolu kareyle karışıyordu | Ege'nin isteği ("semboller karışmamalı") | Dolu daire (●) |
+| 2026-11-15 | **Doğal oyun sonu kesindir:** son karo konup oyun bitince geri alınamaz | Ege'nin kararı (Parça 10 sorusu) | Son hamlenin geri alınabilmesi |
+| 2026-11-15 | Geri alma tuşu **Z** (Ctrl+Z de çalışır); deste kutusu sağ altta: kalan karo (eldeki dahil) ve sıradaki iki karo, yukarıdan görünüşleriyle | Geliştirici kararı; konsey itiraz etmedi. Tuş düzeni (F klavye) M3'teki tuş atamasına | Ayrı geri al düğmesi (fareyle) |
 
 ## Varsayımlar
 

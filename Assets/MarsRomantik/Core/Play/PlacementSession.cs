@@ -34,11 +34,41 @@ namespace MarsRomantik.Core.Play
         public bool EndedGame { get; }
     }
 
+    /// <summary>Geri alınabilir eylem türü (Backlog M1-6). Alta gönderme Parça 11'de eklenir.</summary>
+    public enum UndoKind
+    {
+        /// <summary>Karo yerleştirme.</summary>
+        Place = 0,
+    }
+
+    /// <summary>Bir geri almanın sonucu: hangi eylem geri alındı ve görünümün neyi yenilemesi gerektiği.</summary>
+    public sealed class UndoReport
+    {
+        public UndoReport(UndoKind kind, HexCoord cell, IReadOnlyList<HexCoord> revokedPerfectCells, int tilesRevoked)
+        {
+            Kind = kind;
+            Cell = cell;
+            RevokedPerfectCells = revokedPerfectCells;
+            TilesRevoked = tilesRevoked;
+        }
+
+        public UndoKind Kind { get; }
+
+        /// <summary>Boşalan hücre (<see cref="UndoKind.Place"/> için).</summary>
+        public HexCoord Cell { get; }
+
+        /// <summary>Kusursuzluk ödülü geri alınan hücreler.</summary>
+        public IReadOnlyList<HexCoord> RevokedPerfectCells { get; }
+
+        /// <summary>Desteden geri çıkan ödül karosu sayısı.</summary>
+        public int TilesRevoked { get; }
+    }
+
     /// <summary>
     /// Oyun oturumu (Backlog M1-3, M1-4): harita, deste, eldeki karo ve dönüşü, kusursuz yerleştirme ödülleri ve oyun
     /// sonu. Oyuncunun eylemleri: eldeki karoyu döndürmek, bir hücreye koymak ve oyunu bitirmek. Hamle tek komutla
     /// (<see cref="TryPlaceHand"/>) girer; sonuç <see cref="MoveCompleted"/> ve <see cref="GameEnded"/> olaylarıyla
-    /// bildirilir. Kural kararını harita verir. Geri alma ve alta gönderme sonraki parçalarda gelir (Parça 10, 11).
+    /// bildirilir. Kural kararını harita verir. Son yerleştirme bir kez geri alınabilir (<see cref="TryUndo"/>, Backlog M1-6); alta gönderme Parça 11'de gelir.
     /// </summary>
     public sealed class PlacementSession
     {
@@ -50,6 +80,22 @@ namespace MarsRomantik.Core.Play
         private readonly EdgeFit[] _scratch = new EdgeFit[HexDirections.Count];
         private Tile _drawn;
         private int _rotation;
+        private UndoRecord _undo;
+
+        /// <summary>
+        /// Son eylemi geri almak için gereken her şey. Ortak kısım (deste, el, dönüş) her eylemde aynıdır; türe özgü
+        /// kısım (yerleştirmede hücre ve ödüller) ayrıdır. Alta gönderme (Parça 11) kalan hakkı buraya ekler.
+        /// </summary>
+        private sealed class UndoRecord
+        {
+            public UndoKind Kind;
+            public Tile Drawn;
+            public int Rotation;
+            public TileSourceState Source;
+            public HexCoord Cell;
+            public HexCoord[] RewardedCells;
+            public int TilesGained;
+        }
 
         public PlacementSession(ITileSource source)
         {
@@ -68,6 +114,9 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Her başarılı yerleştirmeden sonra.</summary>
         public event Action<MoveReport> MoveCompleted;
+
+        /// <summary>Bir eylem geri alındıktan sonra. Çağrıldığında oturum zaten geri alınmış durumdadır.</summary>
+        public event Action<UndoReport> MoveUndone;
 
         /// <summary>
         /// Oyun bittiğinde (deste ve el boşaldı ya da oyuncu bitirdi); skorla birlikte. Bir kez çağrılır. Çağrıldığında
@@ -123,6 +172,18 @@ namespace MarsRomantik.Core.Play
         /// <summary>Şimdiki skor: dört ihtiyacın en düşüğü (<see cref="ScoreRules"/>).</summary>
         public int Score => ScoreRules.Score(Map);
 
+        /// <summary>
+        /// Son eylem geri alınabilir mi: bir yerleştirme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.
+        /// Geri alma tek adımdır; doğal oyun sonu (son karo) ve menüden bitirme kesindir.
+        /// </summary>
+        public bool CanUndo => _undo != null && !IsOver;
+
+        /// <summary>
+        /// Çekmeden, eldeki karodan sonra gelecek karolara bakar (0 = sıradaki). O kadar karo yoksa false. Arayüzdeki
+        /// "sıradaki iki karo" için.
+        /// </summary>
+        public bool TryPeekNext(int offset, out Tile tile) => _source.TryPeek(offset, out tile);
+
         /// <summary>Hücre kusursuzluk ödülünü almış mı.</summary>
         public bool IsRewarded(HexCoord cell) => _rewarded.Contains(cell);
 
@@ -147,6 +208,7 @@ namespace MarsRomantik.Core.Play
                 return PlacementResult.NoHand;
             }
             Tile placed = Hand;
+            TileSourceState sourceBefore = _source.SaveState();
             PlacementResult result = Map.TryPlace(cell, placed);
             if (result != PlacementResult.Ok)
             {
@@ -167,6 +229,16 @@ namespace MarsRomantik.Core.Play
                 TilesGained += gained;
             }
 
+            _undo = new UndoRecord
+            {
+                Kind = UndoKind.Place,
+                Drawn = _drawn,
+                Rotation = _rotation,
+                Source = sourceBefore,
+                Cell = cell,
+                RewardedCells = perfect.ToArray(), // rapordaki liste abonelere açık; kayıt kendi kopyasını tutar
+                TilesGained = gained,
+            };
             Draw();
             bool ended = !HasHand;
             if (ended)
@@ -179,6 +251,52 @@ namespace MarsRomantik.Core.Play
                 RaiseGameEnded();
             }
             return result;
+        }
+
+        /// <summary>
+        /// Son yerleştirmeyi geri alır (Backlog M1-6): karo haritadan kalkar ve aynı dönüşüyle ele döner; deste sırası
+        /// ve sayısı, kusursuzluk ödülleri ve eklenen ödül karoları hamleden önceki haline döner. Yeniden konan karo
+        /// ödülü yeniden kazanır ve ödül karosu aynıdır (üreteç geri sarılır). Geri alınacak bir şey yoksa false.
+        /// </summary>
+        public bool TryUndo()
+        {
+            return TryUndo(out UndoReport _);
+        }
+
+        /// <summary><see cref="TryUndo()"/>; geri alınanı rapor olarak da verir (görünüm yenilemesi için).</summary>
+        public bool TryUndo(out UndoReport report)
+        {
+            report = null;
+            if (!CanUndo)
+            {
+                return false;
+            }
+            UndoRecord undo = _undo;
+            _undo = null;
+            switch (undo.Kind)
+            {
+                case UndoKind.Place:
+                    if (!Map.TryRemove(undo.Cell))
+                    {
+                        throw new InvalidOperationException("Geri alınacak karo haritada yok; oturum tutarsız.");
+                    }
+                    foreach (HexCoord rewarded in undo.RewardedCells)
+                    {
+                        _rewarded.Remove(rewarded);
+                    }
+                    TilesGained -= undo.TilesGained;
+                    PlacedCount--;
+                    break;
+                default:
+                    throw new InvalidOperationException("Bilinmeyen eylem türü: " + undo.Kind);
+            }
+            _source.RestoreState(undo.Source);
+            _drawn = undo.Drawn;
+            _rotation = undo.Rotation;
+            HasHand = true;
+            report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, undo.TilesGained);
+            MoveUndone?.Invoke(report);
+            return true;
         }
 
         /// <summary>

@@ -44,6 +44,16 @@ namespace MarsRomantik.Core.Play
             return new SeededRandom { _state = state };
         }
 
+        /// <summary>Üreteci kaydedilmiş bir duruma geri sarar (geri alma). Durum 0 olamaz.</summary>
+        public void Restore(uint state)
+        {
+            if (state == 0u)
+            {
+                throw new ArgumentOutOfRangeException(nameof(state), state, "Üreteç durumu 0 olamaz.");
+            }
+            _state = state;
+        }
+
         /// <summary>Sıradaki 32 bitlik değer.</summary>
         public uint NextUInt()
         {

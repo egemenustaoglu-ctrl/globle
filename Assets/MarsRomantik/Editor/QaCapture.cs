@@ -154,9 +154,26 @@ namespace MarsRomantik.EditorTools
             uiCamera.farClipPlane = 20f;
             uiCameraObject.transform.position = new Vector3(0f, -500f, -10f);
             CaptureFlat(uiCamera, "7-oyun-sonu");
-            Object.DestroyImmediate(uiCameraObject);
             Object.DestroyImmediate(panelObject);
             Object.DestroyImmediate(panelMesh);
+
+            // Oyun sürerken arayüz: sol altta ipucu, sağ altta kalan karo ve sıradaki iki karo (gerçek HudView).
+            var playObject = new GameObject("QA oyun");
+            playObject.AddComponent<MapView>().Configure(palette, material, 1f);
+            var playController = playObject.AddComponent<Game.Play.PlacementController>();
+            playController.Begin(new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default));
+            var hudObject = new GameObject("QA arayüz");
+            hudObject.transform.position = new Vector3(0f, -500f, 0f);
+            var hud = hudObject.AddComponent<Game.Play.HudView>();
+            hud.Configure(playController, null, material);
+            hud.Bind();
+            CaptureFlat(uiCamera, "9-arayuz");
+            hud.Unbind();
+            hud.ReleaseResources();
+            playController.ReleaseResources();
+            Object.DestroyImmediate(hudObject);
+            Object.DestroyImmediate(playObject);
+            Object.DestroyImmediate(uiCameraObject);
 
             view.ReleaseResources();
             Object.DestroyImmediate(mapObject);

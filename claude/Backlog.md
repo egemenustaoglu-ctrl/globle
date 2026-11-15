@@ -104,7 +104,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Tıkanma ölçülür (konsey, Parça 7 incelemesi): alta gönderme Parça 11'de geldiği için Parça 8–11 arasında elde konamayan karo kalabilir. Çok tohumlu bir benzetimle (ör. 1000 tohum × 40 karo) kaç oyunun tıkandığı ölçülür ve teslim notuna yazılır. Bu bir ölçümdür, oyun kuralı değildir; oran yüksekse çıkış yolu Ege'ye götürülür.
 - **Bağımlılık:** M0-3
 
-### M1-3 Kusursuz yerleştirme — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-3 Kusursuz yerleştirme — Bitti (2026-11-15; Ege denedi, onayladı)
 - Altı komşusu dolu ve altı kenarı uyumlu karo kusursuzdur.
 - Yerleştirme anında ya da sonradan komşu eklenince tetiklenir.
 - Tek hamle birden fazla karoyu kusursuz yapabilir; her biri ayrı ödül verir.
@@ -112,7 +112,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Ödül: desteye +1.
 - **Bağımlılık:** M1-1, M1-2
 
-### M1-4 Oyun oturumu ve oyun sonu — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-4 Oyun oturumu ve oyun sonu — Bitti (2026-11-15; Ege denedi, onayladı)
 - Hamle çekirdeğe tek komutla girer; sonuç olaylarla bildirilir.
 - Karo oyundan atılamaz; tek erteleme yolu alta göndermedir (M1-7).
 - Deste 0 olduğunda ve elde karo kalmadığında oyun biter.
@@ -121,19 +121,19 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Oyun sonu ekranı skoru gösterir; yeni oyun başlatılabilir.
 - **Bağımlılık:** M1-3
 
-### M1-5 Temel arayüz — Bekliyor
+### M1-5 Temel arayüz — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Kalan karo sayısı, eldeki karo ve sıradaki iki karo görünür.
 - Kusursuz yerleştirme kısa bir görsel geri bildirim verir.
 - **Bağımlılık:** M1-4
 
-### M1-6 Geri alma — Bekliyor
+### M1-6 Geri alma — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Oyuncu son eylemini (yerleştirme ya da alta gönderme) geri alabilir.
 - Geri alma tek adımdır: geri aldıktan sonra yeni bir eylem yapılmadan tekrar geri alınamaz.
 - Değişmez: geri al(uygula(durum, eylem)) = durum. Harita, deste sırası ve sayısı, kusursuzluk ödülleri, görev durumları, yeni çekilen görevler ve kalan alta gönderme hakkı eylemden önceki haline döner.
 - Alta gönderme geri alınınca hak (ücretli kullanımda çıkarılan karo) iade edilir.
 - Geri alınan karo tekrar ele gelir; sıradaki karolar değişmez (yeniden zar atılmaz).
 - Oyun sonu ekranından sonra geri alma yapılamaz.
-- Konsey (Parça 9 incelemesi): geri alma, kusursuz ödülünü alan hücreleri, kazanılan karo sayısını, desteye eklenen ödül karolarını ve destenin üreteç durumunu da geri yükler; "kusursuz → geri al → yeniden koy" ödülü iki kez vermez, kaybettirmez ve ödül karosu aynı kalır. Doğal oyun sonunun (son karo) geri alınıp alınamayacağı Ege'ye sorulacak.
+- Konsey (Parça 9 incelemesi): geri alma, kusursuz ödülünü alan hücreleri, kazanılan karo sayısını, desteye eklenen ödül karolarını ve destenin üreteç durumunu da geri yükler; "kusursuz → geri al → yeniden koy" ödülü iki kez vermez, kaybettirmez ve ödül karosu aynı kalır. Doğal oyun sonu kesindir (Ege'nin kararı, 2026-11-15): son karoyu koyup oyun bitince geri alınamaz.
 - **Bağımlılık:** M1-4
 
 ### M1-7 Alta gönderme — Bekliyor
@@ -145,6 +145,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Ücretsiz kullanımda destede eldeki karodan başka en az 1 karo, ücretli kullanımda en az 2 karo yoksa buton pasiftir.
 - Konamayan karo için özel bir kural yoktur: otomatik gönderme, otomatik oyun sonu ya da konabilirlik denetimi yapılmaz.
 - Ücretli kullanım geri alınınca çıkarılan karo desteye aynı yerine döner.
+- Konsey (Parça 10): alta gönderme geri alma kaydına yeni bir tür olarak eklenir (`UndoKind`). Deste değişmezine uyar: el destenin sonuna eklenir, ücretli kullanım karo silmez, sıradakini atlar. Test: alta gönder → geri al → durum aynı.
 - Yeni oyunda hak sayısı sıfırlanır.
 - **Bağımlılık:** M1-4, M1-5, M1-6
 
