@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace MarsRomantik.Tests.EditMode
 {
-    /// <summary>M1-2 testleri: kenar uyumu, hat kısıtı, kapalı hücre vurgusu, uyum önizlemesi, tıkanma ölçümü.</summary>
+    /// <summary>M1-2 testleri: kenar uyumu, hat kısıtı, kapalı hücre vurgusu, tıkanma ölçümü.</summary>
     public class EdgeRuleTests
     {
         private const EdgeType N = EdgeType.Neutral;
@@ -154,7 +154,6 @@ namespace MarsRomantik.Tests.EditMode
                 var mapView = host.AddComponent<MapView>();
                 mapView.Configure(palette, null, 1f);
                 var highlight = host.AddComponent<FrontierHighlightView>();
-                host.AddComponent<EdgePreviewView>();
                 var controller = host.AddComponent<PlacementController>();
                 controller.Configure(null, highlight, 1);
 
@@ -177,16 +176,6 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(handBefore, controller.Session.Hand);
                 Assert.IsTrue(controller.Session.HasHand);
                 Assert.Less(controller.HandObject.transform.localScale.x, 1f, "Kapalı hücrede el küçülmeli ki ⊘ görünsün.");
-                CollectionAssert.Contains(host.GetComponent<EdgePreviewView>().Fits, EdgeFit.TrackBlocked);
-
-                // Uyum önizlemesi eldeki karonun üstünde durduğu hücre için gösterilir.
-                var preview = host.GetComponent<EdgePreviewView>();
-                controller.HoverAt(mapView.Layout.CellToWorld(new HexCoord(-1, 0)));
-                Assert.IsTrue(preview.IsShowing);
-                Assert.AreEqual(1, CountOf(preview.Fits, EdgeFit.Match) + CountOf(preview.Fits, EdgeFit.Mismatch),
-                    "Yalnızca başlangıç karosuna bakan kenarın durumu var.");
-                controller.ClearHover();
-                Assert.IsFalse(preview.IsShowing);
             }
             finally
             {
@@ -194,7 +183,6 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     host.GetComponent<PlacementController>()?.ReleaseResources();
                     host.GetComponent<FrontierHighlightView>()?.ReleaseResources();
-                    host.GetComponent<EdgePreviewView>()?.ReleaseResources();
                     host.GetComponent<MapView>()?.ReleaseResources();
                 }
                 foreach (Object item in created)
@@ -227,36 +215,6 @@ namespace MarsRomantik.Tests.EditMode
             {
                 Object.DestroyImmediate(open);
                 Object.DestroyImmediate(blocked);
-                Object.DestroyImmediate(palette);
-            }
-        }
-
-        [Test]
-        public void EdgePreviewMesh_MarksOnlyScoringEdgesAndTrackClashes()
-        {
-            var palette = ScriptableObject.CreateInstance<TilePalette>();
-            Mesh none = TileMeshBuilder.BuildEdgePreviewMesh(palette, new EdgeFit[6], 0.5f);
-            Mesh one = TileMeshBuilder.BuildEdgePreviewMesh(palette,
-                new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
-            Mesh two = TileMeshBuilder.BuildEdgePreviewMesh(palette,
-                new[] { EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.TrackBlocked, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
-            Mesh onlyMismatch = TileMeshBuilder.BuildEdgePreviewMesh(palette,
-                new[] { EdgeFit.Mismatch, EdgeFit.Mismatch, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
-            try
-            {
-                Assert.AreEqual(0, none.vertexCount);
-                Assert.Greater(one.vertexCount, 0);
-                Assert.Greater(two.vertexCount, one.vertexCount, "Hat çakışması işaretlenir.");
-                Assert.AreEqual(0, onlyMismatch.vertexCount, "Uyuşmayan kenar hata değildir; işaretlenmez.");
-                Assert.GreaterOrEqual(one.bounds.min.y, 0.5f - 0.05f, "Çubuk istenen yükseklikte olmalı.");
-                Assert.Throws<System.ArgumentException>(() => TileMeshBuilder.BuildEdgePreviewMesh(palette, new EdgeFit[3], 0.5f));
-            }
-            finally
-            {
-                Object.DestroyImmediate(none);
-                Object.DestroyImmediate(one);
-                Object.DestroyImmediate(two);
-                Object.DestroyImmediate(onlyMismatch);
                 Object.DestroyImmediate(palette);
             }
         }
@@ -352,15 +310,6 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     count++;
                 }
-            }
-            return count;
-        }
-        private static int CountOf(EdgeFit[] fits, EdgeFit value)
-        {
-            int count = 0;
-            foreach (EdgeFit fit in fits)
-            {
-                count += fit == value ? 1 : 0;
             }
             return count;
         }

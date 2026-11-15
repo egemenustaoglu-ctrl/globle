@@ -75,7 +75,8 @@
 | 2026-11-15 | "4 ve üzeri" tip sayısı 4, 5 ya da 6'dır (eşit olasılık) | Ege'nin onayı (Parça 7 denemesi): altısı farklı karonun üretilebilmesi için 6'ya kadar çıkmalı | Yalnızca 4 |
 | 2026-11-15 | Yay bölünmesi her element yayı için ayrı ayrı %10; parçalar arasında en az bir kenar kalır, yer yoksa birleşir (gerçekleşen oran biraz düşük) | Ege'nin onayı (Parça 7 denemesi) | Karo başına tek bölünme denemesi |
 | 2026-11-15 | Beş element ve hat birlikte gelirse hat 1 kenara kırpılır | Ege'nin onayı (Parça 7 denemesi): her element en az bir kenar almalı | — |
-| 2026-11-15 | Kapalı hücre işareti ⊘ (koyu halka + tek çapraz çizgi); hat çakışması önizlemede çapraz çizgi; kapalı hücrede el küçülür ve tıklama konsola nedenini yazar. Vurgu yalnızca mevcut dönüşü gösterir; "hiçbir yere konamaz" sonucu çıkarılmaz | Konsey kod incelemesi (Parça 8, 3–0); Ege'nin "konabilirlik denetlenmez" kararıyla uyumlu | Çarpı (✚'ye benzer); hiçbir dönüşte konamayan hücrelerin ayrıca gösterilmesi |
+| 2026-11-15 | Kenar uyumu önizlemesi yok. Hatalı kenar diye bir şey yoktur: uyuşan kenar puan verir, uyuşmayan kenar yalnızca puan vermez; oyuncu bunu desenlerden görür | Ege'nin kararı (Dorfromantik'teki gibi) | Uyuşan kenarları çubukla işaretleyen önizleme |
+| 2026-11-15 | Kapalı hücre işareti ⊘ (koyu halka + tek çapraz çizgi); kapalı hücrede el küçülür ve tıklama konsola nedenini yazar. Vurgu yalnızca mevcut dönüşü gösterir; "hiçbir yere konamaz" sonucu çıkarılmaz | Konsey kod incelemesi (Parça 8, 3–0); Ege'nin "konabilirlik denetlenmez" kararıyla uyumlu | Çarpı (✚'ye benzer); hiçbir dönüşte konamayan hücrelerin ayrıca gösterilmesi |
 
 ## Varsayımlar
 

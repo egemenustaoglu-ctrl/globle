@@ -99,7 +99,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Beş element ve Nötr için uyumsuzluk yerleştirmeyi engellemez.
 - Hat kısıtı: bir hat kenarı ile hat olmayan bir kenar karşı karşıya gelecekse yerleştirme reddedilir (iki yönde de). Boş hücreye bakan hat kenarı serbesttir.
 - Eldeki karonun mevcut dönüşüyle konabileceği tüm sınır hücreleri vurgulanır; hat yüzünden kapalı olanlar ayrı bir işaretle gösterilir; karo döndürülünce vurgu yenilenir. Kapalı işareti Artı sembolüne (✚) benzememeli (konsey uyarısı, 2026-11-14).
-- Elde tutulan karo için, hedef hücrede hangi kenarların uyuşacağı (puan vereceği) önizlenir. Uyuşmayan kenar hata gibi gösterilmez; yalnızca puan vermez (Ege'nin düzeltmesi, 2026-11-15).
+- ~~Elde tutulan karo için kenar uyumu önizlenir.~~ Ege'nin kararıyla kaldırıldı (2026-11-15): Dorfromantik'teki gibi oyuncu uyumu desenlerden görür. Uyuşmayan kenar hata değildir, yalnızca puan vermez. Tek yasak hat kısıtıdır; o da hücredeki ⊘ ile gösterilir.
 - Vurgu yalnızca gösterimdir: oyun, karonun hiçbir yere konamadığı sonucunu çıkarmaz ve buna bağlı bir kural işletmez.
 - Tıkanma ölçülür (konsey, Parça 7 incelemesi): alta gönderme Parça 11'de geldiği için Parça 8–11 arasında elde konamayan karo kalabilir. Çok tohumlu bir benzetimle (ör. 1000 tohum × 40 karo) kaç oyunun tıkandığı ölçülür ve teslim notuna yazılır. Bu bir ölçümdür, oyun kuralı değildir; oran yüksekse çıkış yolu Ege'ye götürülür.
 - **Bağımlılık:** M0-3

@@ -132,7 +132,7 @@ Tüm roller aynı tanımı kullanır:
 - **Renkler:** Barınma turuncu, Gıda yeşil, Oksijen camgöbeği, Su mavi, Elektrik sarı, Yürüyen bant mor, Regolit kızıl kahve. Tek paletten okunur.
 - **Bant:** bant kenarları karonun merkezinde birleşen mor şeritlerle çizilir; hattın karonun içinden geçtiği görünür.
 - **İniş modülü:** gri çerçeveli, altı kenarı Regolit karo.
-- **Konulabilir hücre:** soluk çerçeve; eldeki karonun mevcut dönüşüyle geçersiz olan hücreler çarpı işaretiyle gösterilir. **Uyum önizlemesi:** elde tutulan karonun uyumlu olacak kenarları parlak, uyumsuz olacak kenarları soluk gösterilir. **Kusursuz karo:** kısa parlama. **Görev:** karo üstünde sayı etiketi.
+- **Konulabilir hücre:** soluk çerçeve; eldeki karonun mevcut dönüşüyle geçersiz olan hücreler çarpı işaretiyle gösterilir. ~~Uyum önizlemesi~~ (Ege'nin kararıyla kaldırıldı, 2026-11-15). **Kusursuz karo:** kısa parlama. **Görev:** karo üstünde sayı etiketi.
 - **Arayüz:** kalan karo sayısı, nüfus (skor), dört ihtiyaç değeri ve darboğaz vurgusu, eldeki karo ve sıradaki iki karonun önizlemesi, geri al düğmesi, destenin yanında kalan ücretsiz hakkı (haklar bitince "−1 karo" bedelini) gösteren alta gönder butonu, menüde oyunu bitir seçeneği.
 - **Yok:** dış model dosyası, doku, ses, animasyon, menü cilası. Bunlar M4 sonrasıdır.
 

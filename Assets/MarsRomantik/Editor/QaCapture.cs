@@ -94,7 +94,7 @@ namespace MarsRomantik.EditorTools
             highlight.ReleaseResources();
             Capture(camera, 4f, "4-tipler");
 
-            // Hat kısıtı: elde Batı'ya hat bakan karo; Doğu hücresi kapalı (⊘). Uyum önizlemesi Batı hücresinde.
+            // Hat kısıtı: elde Batı'ya hat bakan karo; hattın hat olmayan kenara baktığı hücreler kapalı (⊘).
             view.Clear();
             var trackWest = new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track,
                 EdgeType.Neutral, EdgeType.Neutral);
@@ -102,14 +102,7 @@ namespace MarsRomantik.EditorTools
             session.Map.TryPlace(new HexCoord(0, 1), Tile.Uniform(EdgeType.Circle));
             view.Rebuild(session.Map);
             highlight.Show(session.Map, session);
-            var preview = mapObject.AddComponent<Game.Play.EdgePreviewView>();
-            var westCell = new HexCoord(-1, 1);
-            preview.Show(westCell, session.GetHandEdgeFits(westCell), palette.Thickness + 0.25f);
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "5-hat-kisiti");
-            var eastCell = new HexCoord(1, 0);
-            preview.Show(eastCell, session.GetHandEdgeFits(eastCell), palette.Thickness + 0.25f);
-            Capture(camera, Game.Play.CameraController.DefaultMinSize, "6-hat-celiskisi");
-            preview.ReleaseResources();
             highlight.ReleaseResources();
 
             view.ReleaseResources();

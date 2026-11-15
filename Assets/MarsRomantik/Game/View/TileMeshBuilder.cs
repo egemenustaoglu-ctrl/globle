@@ -1,5 +1,4 @@
 using System;
-using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 using UnityEngine;
 
@@ -35,10 +34,6 @@ namespace MarsRomantik.Game.View
         private const float MarkerInner = 0.8f;
         private const float MarkerLift = 0.02f;
         private const float BlockedBarHalfWidth = 0.06f;
-        private const float PreviewInset = 0.7f;
-        private const float PreviewBarHalfLength = 0.2f;
-        private const float PreviewBarHalfWidth = 0.05f;
-        private const float PreviewBarHalfHeight = 0.015f;
         private const float StartMarkOuter = 0.34f;
         private const float StartMarkInner = 0.2f;
 
@@ -227,52 +222,6 @@ namespace MarsRomantik.Game.View
             return buffer.ToMesh("Kapalı hücre");
         }
 
-        /// <summary>
-        /// Eldeki karonun kenar uyumu önizlemesi (Backlog M1-2). Dorfromantik'teki gibi "hatalı" kenar yoktur: uyuşan
-        /// kenar puan verir (grup birleşir, kusursuzluğa sayılır), uyuşmayan kenar yalnızca puan vermez. Bu yüzden
-        /// yalnızca uyuşan kenarlar kâğıt çubukla (mürekkep konturlu) işaretlenir; uyuşmayan ve boş hücreye bakan
-        /// kenarda işaret yoktur. Tek istisna hat kısıtıdır (Ege'nin kararı): hat çakışması, karo oraya konamadığı
-        /// için çapraz dama çizgiyle (⊘'daki gibi) gösterilir. İşaretler <paramref name="height"/> yüksekliğinde,
-        /// karonun kenarının içinde durur. Çağıran mesh'i işi bitince yok etmelidir.
-        /// </summary>
-        public static Mesh BuildEdgePreviewMesh(TilePalette palette, EdgeFit[] fits, float height)
-        {
-            RequirePalette(palette);
-            if (fits == null || fits.Length != TileGeometry.SliceCount)
-            {
-                throw new ArgumentException("Altı kenar durumu gerekir.", nameof(fits));
-            }
-
-            var buffer = new MeshBuffer();
-            float radius = palette.CornerRadius;
-            float apothem = TileGeometry.Apothem(radius);
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
-            {
-                Vector3 direction = TileGeometry.EdgeDirection(i);
-                Vector3 tangent = TileGeometry.EdgeTangent(i);
-                Vector3 center = direction * (apothem * PreviewInset) + Up(height);
-                Vector3 half = new Vector3(radius * PreviewBarHalfLength, PreviewBarHalfHeight, radius * PreviewBarHalfWidth);
-                switch (fits[i])
-                {
-                    case EdgeFit.Open:
-                    case EdgeFit.Mismatch: // puan vermez ama hata değildir; işaretlenmez
-                        break;
-                    case EdgeFit.Match:
-                        PrimitiveShapes.Box(buffer, center, tangent, Vector3.up, direction,
-                            half + new Vector3(palette.SymbolBorder, 0f, palette.SymbolBorder), InkSurface.Ink);
-                        PrimitiveShapes.Box(buffer, center + Up(PreviewBarHalfHeight * 2f + 0.002f), tangent, Vector3.up, direction,
-                            new Vector3(half.x, 0.001f, half.z), InkSurface.Paper);
-                        break;
-
-                    default: // TrackBlocked
-                        AddSlash(buffer, radius * PreviewBarHalfLength, radius * PreviewBarHalfWidth, center, InkSurface.Checker,
-                            (tangent + direction).normalized);
-                        break;
-                }
-            }
-            return buffer.ToMesh("Kenar önizlemesi");
-        }
-
         /// <summary>Zemin düzeyinde düz altıgen halka.</summary>
         private static void AddHexRing(MeshBuffer buffer, float radius, InkSurface surface)
         {
@@ -288,11 +237,10 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Merkezi verilen noktada, yukarı bakan düz bir çapraz çizgi (varsayılan yön: ekranda sol alttan sağ üste).</summary>
-        private static void AddSlash(MeshBuffer buffer, float halfLength, float halfWidth, Vector3 center, InkSurface surface,
-            Vector3? along = null)
+        /// <summary>Merkezi verilen noktada, yukarı bakan düz bir çapraz çizgi (ekranda sol alttan sağ üste).</summary>
+        private static void AddSlash(MeshBuffer buffer, float halfLength, float halfWidth, Vector3 center, InkSurface surface)
         {
-            Vector3 a = along ?? new Vector3(1f, 0f, 1f).normalized;
+            Vector3 a = new Vector3(1f, 0f, 1f).normalized;
             Vector3 across = Vector3.Cross(Vector3.up, a).normalized;
             buffer.AddQuadOutward(
                 center - a * halfLength - across * halfWidth,

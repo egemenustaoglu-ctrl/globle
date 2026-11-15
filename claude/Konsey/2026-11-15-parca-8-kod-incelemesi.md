@@ -27,3 +27,6 @@
 ## Sonuç
 
 Testler 170/170 yeşil. QA görüntüleri: `QA-Captures/5-hat-kisiti.png`, `6-hat-celiskisi.png`.
+## Sonradan (Ege'nin kararı, 2026-11-15)
+
+Kenar uyumu önizlemesi tamamen kaldırıldı. Ege: hatalı kenar yoktur, yalnızca puan veren ve vermeyen kenar vardır; önizleme çubukları sembollerin üstüne biniyordu. Bulgu 1, 8 ve 11'in önizlemeyle ilgili kısımları geçersiz. Kapalı hücrede küçülen el ve konsol mesajı kalır.
