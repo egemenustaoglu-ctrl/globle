@@ -56,6 +56,7 @@ namespace MarsRomantik.Game.Play
 
         private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
         private EdgeGlowView _glow;
+        private EnergyView _energy;
         private MapView _mapView;
 
         private PlacementSession _session;
@@ -65,6 +66,9 @@ namespace MarsRomantik.Game.Play
         private HexCoord _hoverCell;
         private bool _armed = true;
         private Vector2 _lastPlacementScreen;
+
+        /// <summary>Enerjili grupların işareti (aynı nesnede; Begin'de yoksa eklenir).</summary>
+        public EnergyView EnergyView => _energy;
 
         /// <summary>Haritanın görünümü (aynı nesnede); arayüz karo mesh'lerini buradan alır.</summary>
         public MapView MapView => _mapView != null ? _mapView : GetComponent<MapView>();
@@ -131,12 +135,13 @@ namespace MarsRomantik.Game.Play
                     Debug.LogError("Oyun ayarları geçersiz; GDD'deki varsayılanlar kullanılıyor. " + exception.Message, config);
                 }
             }
-            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends);
+            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent);
             LogDeck();
         }
 
         /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer.</summary>
-        public void Begin(ITileSource source, int freeSends = GameConfig.DefaultFreeSends)
+        public void Begin(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
+            int energyPercent = GameConfig.DefaultEnergyPercent)
         {
             _mapView = GetComponent<MapView>();
             // Işıldama eski sahnelerde (bileşen eklenmeden kurulmuş) da çalışsın: yoksa eklenir.
@@ -145,13 +150,18 @@ namespace MarsRomantik.Game.Play
             {
                 _glow = gameObject.AddComponent<EdgeGlowView>();
             }
+            _energy = GetComponent<EnergyView>();
+            if (_energy == null)
+            {
+                _energy = gameObject.AddComponent<EnergyView>();
+            }
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
                 _session.MoveUndone -= OnMoveUndone;
                 _session.HandSentToBottom -= OnHandSent;
             }
-            _session = new PlacementSession(source, freeSends);
+            _session = new PlacementSession(source, freeSends, energyPercent);
             _session.GameEnded += OnGameEnded;
             _session.HandSentToBottom += OnHandSent;
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
@@ -161,6 +171,8 @@ namespace MarsRomantik.Game.Play
             InputEnabled = true;
 
             _mapView.Rebuild(_session.Map);
+            _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
+            _energy.Refresh(_session.Map);
             RefreshHighlight();
             RefreshHand();
             SessionStarted?.Invoke(_session);
@@ -311,6 +323,7 @@ namespace MarsRomantik.Game.Play
             }
 
             _mapView.SetTile(cell, placed); // haritadaki karo çizilir, eldeki kopya değil
+            _energy.Refresh(_session.Map);
             if (Application.isPlaying && _session.TilesGained > _lastGained)
             {
                 Debug.Log("Kusursuz! Desteye +" + (_session.TilesGained - _lastGained) + " karo.", this);
@@ -362,6 +375,7 @@ namespace MarsRomantik.Game.Play
             if (report.HasCell)
             {
                 _mapView.RemoveTile(report.Cell);
+                _energy.Refresh(_session.Map);
             }
             _lastGained = _session.TilesGained;
             _hasHover = false; // el bir sonraki karede imlecin altına yeniden yerleşir

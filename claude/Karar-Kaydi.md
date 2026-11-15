@@ -90,6 +90,9 @@
 | 2026-11-15 | Arayüzde **tuş ipuçları yerine 1-bit düğmeler**: oyunda sol altta Menü ve Geri al; menüde Devam et, Oyunu bitir, Yeni oyun; oyun sonunda Yeni oyun. Düğme: siyah içi, beyaz çerçeve, altta kalın kenar; üstüne gelince renkler döner; kapalıyken çerçeve noktalı. Kısayol tuşları çalışmaya devam eder. Düğmelerin ve deste kutusunun üstündeki tıklama haritaya karo koymaz | Ege'nin isteği (Parça 11'den önce) | Ekranda "Esc menü, Z geri al" yazıları |
 | 2026-11-15 | **Ücretli alta göndermenin bedeli:** destede en alttaki, daha önce alta gönderilmemiş karo. Saklanan karolar kaybolmaz; ödül karoları sıradan deste karosudur; bedel olabilecek karo yoksa düğme kapalı | Ege'nin kararı (Parça 11 konsey bulgusu: art arda ücretli gönderimde saklanan karo gidiyordu) | Harfiyen "önceki son karo" (saklanan ya da yeni ödül karosu gidebilir); sıradaki (en üstteki) karo |
 | 2026-11-15 | Alta gönder düğmesi deste kutusunun üstünde, sağ kenarına hizalı; etiket "Alta gönder 5", haklar bitince "Alta gönder -1 karo". Kısayol tuşu yok | Geliştirici kararı; konsey itiraz etmedi | Kutunun içinde düğme |
+| 2026-11-15 | Parça 13 ve 14 birlikte yapılır (tek konsey incelemesi, tek teslim) | Ege'nin kararı | Ayrı ayrı |
+| 2026-11-15 | Enerjili grubun 1-bit işareti: grubun her kenarının diliminde, dış kenara yakın, siyah çerçeveli beyaz zikzak (kıvılcım). Şimşek grupları da enerjiliyse işaretlenir | Geliştirici kararı; konsey itiraz etmedi (Şüpheci: Şimşek'in işaretlenmesi Ege'ye soruldu) | Dilim desenini ters çevirmek (yeni gölgelendirici desenleri gerekirdi); karo çerçevesi |
+| 2026-11-15 | Enerji çarpanı yapılandırmada yüzde olarak (200 = ×2, 100–1000); kesirlide ihtiyaç toplamı tek seferde aşağı yuvarlanır | Backlog M2-3 | Ondalıklı sayı |
 
 ## Varsayımlar
 

@@ -775,7 +775,7 @@ namespace MarsRomantik.Game.Play
 
         private static string NeedLine(PlacementSession session)
         {
-            int[] values = ScoreRules.NeedValues(session.Map);
+            int[] values = session.NeedValues();
             return "Daire " + values[0] + "  Üçgen " + values[1] + "  Kare " + values[2] + "  Artı " + values[3];
         }
         private void EnsurePanelObject()

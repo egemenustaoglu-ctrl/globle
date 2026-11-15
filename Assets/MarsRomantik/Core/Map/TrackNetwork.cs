@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Tiles;
+
+namespace MarsRomantik.Core.Map
+{
+    /// <summary>Bir hattın o anki durumu (GDD bölüm 6).</summary>
+    public readonly struct TrackLine
+    {
+        public TrackLine(int id, int length, int openEnds)
+        {
+            Id = id;
+            Length = length;
+            OpenEnds = openEnds;
+        }
+
+        /// <summary>Hattın o anki kimliği; birleşmede değişebilir, saklanmaz.</summary>
+        public int Id { get; }
+
+        /// <summary>Hat uzunluğu: hattaki karo sayısı (kenar sayısı değil).</summary>
+        public int Length { get; }
+
+        /// <summary>Açık uç sayısı: hattın boş hücreye bakan hat kenarları.</summary>
+        public int OpenEnds { get; }
+
+        /// <summary>Açık ucu kalmayan hat kapalıdır.</summary>
+        public bool IsClosed => OpenEnds == 0;
+    }
+
+    /// <summary>
+    /// Hatlar (Backlog M2-2, GDD bölüm 6). Hat karonun içinden geçer: aynı karodaki tüm hat kenarları, bitişik olsun
+    /// olmasın, birbirine bağlıdır; bu yüzden her hat karosu tek bir düğümdür. Uyumlu hat kenarlarıyla bağlanan karolar
+    /// tek hattır. Hat üretmez; skora girmez.
+    /// <para>
+    /// Hat kısıtı (bir hat kenarının karşısına yalnızca hat kenarı gelir) harita tarafından yerleştirmeden önce
+    /// denetlenir; bu yüzden bir hat kenarının karşısı ya boş hücre ya da başka bir hat kenarıdır. Güncelleme artımlıdır;
+    /// son yerleştirme <see cref="RollbackForest"/> ile birebir geri alınır.
+    /// </para>
+    /// </summary>
+    public sealed class TrackNetwork
+    {
+        private readonly RollbackForest _forest = new RollbackForest();
+        private readonly Dictionary<HexCoord, int> _nodeOf = new Dictionary<HexCoord, int>();
+        private readonly Dictionary<HexCoord, int> _trackMask = new Dictionary<HexCoord, int>();
+        private readonly List<HexCoord> _frames = new List<HexCoord>();
+
+        /// <summary>Haritadaki hat sayısı.</summary>
+        public int LineCount => _forest.RootCount;
+
+        /// <summary>Hat taşıyan karo sayısı.</summary>
+        public int TrackTileCount => _forest.NodeCount;
+
+        /// <summary>Hücredeki karo hat taşıyorsa hattını verir.</summary>
+        public bool TryGetLine(HexCoord cell, out TrackLine line)
+        {
+            line = default;
+            if (!_nodeOf.TryGetValue(cell, out int node))
+            {
+                return false;
+            }
+            line = Describe(_forest.Find(node));
+            return true;
+        }
+
+        /// <summary>Tüm hatlar (yeni bir liste).</summary>
+        public List<TrackLine> GetLines()
+        {
+            var lines = new List<TrackLine>(LineCount);
+            for (int node = 0; node < _forest.NodeCount; node++)
+            {
+                if (_forest.IsRoot(node))
+                {
+                    lines.Add(Describe(node));
+                }
+            }
+            return lines;
+        }
+
+        /// <summary>Karo hücreye kondu (harita çağırır, hat kısıtı denetlendikten sonra).</summary>
+        internal void OnPlaced(HexCoord cell, Tile tile)
+        {
+            _forest.BeginFrame();
+            _frames.Add(cell);
+
+            int mask = 0;
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                if (tile[(HexDirection)i] == EdgeType.Track)
+                {
+                    mask |= 1 << i;
+                }
+            }
+            int node = -1;
+            if (mask != 0)
+            {
+                node = _forest.Add(1); // büyüklük = karo sayısı
+                _nodeOf.Add(cell, node);
+                _trackMask.Add(cell, mask);
+            }
+
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                var direction = (HexDirection)i;
+                HexCoord neighborCell = cell.Neighbor(direction);
+                bool neighborFacesHere = _trackMask.TryGetValue(neighborCell, out int neighborMask)
+                    && (neighborMask & (1 << (int)HexDirections.Opposite(direction))) != 0;
+                if (neighborFacesHere)
+                {
+                    // Komşunun bu hücreye bakan hat ucu artık açık değil.
+                    _forest.AddOpen(_forest.Find(_nodeOf[neighborCell]), -1);
+                }
+                if ((mask & (1 << i)) == 0)
+                {
+                    continue;
+                }
+                if (neighborFacesHere)
+                {
+                    _forest.Union(node, _nodeOf[neighborCell]);
+                }
+                else
+                {
+                    // Hat kısıtı gereği komşu hücre boştur: açık uç.
+                    _forest.AddOpen(_forest.Find(node), 1);
+                }
+            }
+        }
+
+        /// <summary>Son konan karo kaldırıldı (geri alma; harita çağırır).</summary>
+        internal void OnRemoved(HexCoord cell)
+        {
+            if (_frames.Count == 0 || _frames[_frames.Count - 1] != cell)
+            {
+                throw new InvalidOperationException("Hatlar yalnızca son yerleştirmeyi geri alabilir.");
+            }
+            _frames.RemoveAt(_frames.Count - 1);
+            _forest.RollbackFrame();
+            _nodeOf.Remove(cell);
+            _trackMask.Remove(cell);
+        }
+
+        private TrackLine Describe(int root)
+        {
+            return new TrackLine(root, _forest.Size(root), _forest.Open(root));
+        }
+    }
+}

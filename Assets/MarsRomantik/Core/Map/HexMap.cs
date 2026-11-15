@@ -60,11 +60,15 @@ namespace MarsRomantik.Core.Map
         {
             _frontierView = new ReadOnlySetView(_frontier);
             Groups = new ElementGroups();
+            Tracks = new TrackNetwork();
             AddTile(StartCell, StartTile);
         }
 
         /// <summary>Element blokları ve grupları (Backlog M2-1); her yerleştirmede artımlı güncellenir.</summary>
         public ElementGroups Groups { get; }
+
+        /// <summary>Hatlar (Backlog M2-2); her yerleştirmede artımlı güncellenir.</summary>
+        public TrackNetwork Tracks { get; }
 
         /// <summary>Haritadaki karo sayısı (başlangıç karosu dahil).</summary>
         public int Count => _tiles.Count;
@@ -223,7 +227,17 @@ namespace MarsRomantik.Core.Map
 
         private void AddTile(HexCoord cell, Tile tile)
         {
-            Groups.OnPlaced(cell, tile); // önce gruplar: hata çıkarsa karo haritaya hiç girmez
+            // Önce gruplar ve hatlar: hata çıkarsa karo haritaya hiç girmez ve gruplar geri sarılır.
+            Groups.OnPlaced(cell, tile);
+            try
+            {
+                Tracks.OnPlaced(cell, tile);
+            }
+            catch
+            {
+                Groups.OnRemoved(cell);
+                throw;
+            }
             _tiles.Add(cell, tile);
             _placed.Add(cell);
             _frontier.Remove(cell);
@@ -252,6 +266,7 @@ namespace MarsRomantik.Core.Map
             _placed.RemoveAt(_placed.Count - 1);
             _tiles.Remove(cell);
             Groups.OnRemoved(cell);
+            Tracks.OnRemoved(cell);
             if (HasOccupiedNeighbor(cell))
             {
                 _frontier.Add(cell);

@@ -287,9 +287,9 @@ namespace MarsRomantik.Tests.EditMode
             var map = new HexMap();
             map.TryPlace(E, new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral));
             map.TryPlace(new HexCoord(-1, 0), new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, EdgeType.Neutral));
-            CollectionAssert.AreEqual(new[] { 3, 2, 2, 2 }, ScoreRules.NeedValues(map));
-            Assert.AreEqual(2, ScoreRules.Score(map));
-            Assert.AreEqual(0, ScoreRules.Score(new HexMap()), "Yalnızca başlangıç karosu varken skor 0.");
+            CollectionAssert.AreEqual(new[] { 3, 2, 2, 2 }, ScoreRules.NeedValues(map, GameConfig.DefaultEnergyPercent));
+            Assert.AreEqual(2, ScoreRules.Score(map, GameConfig.DefaultEnergyPercent));
+            Assert.AreEqual(0, ScoreRules.Score(new HexMap(), GameConfig.DefaultEnergyPercent), "Yalnızca başlangıç karosu varken skor 0.");
         }
 
         // ---------- Deste ödülü ----------

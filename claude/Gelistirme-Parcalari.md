@@ -9,6 +9,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 - Bir parçanın içinde: Developer kodu ve testleri yazar → konsey kodu inceler → QA kabul kriterlerini doğrular → teslim notu ve QA raporu yazılır → Ege'ye nasıl deneyeceği söylenir.
 - Parça bitince durulur; sonraki parçanın işine el atılmaz.
 - Kilometre taşını kapatan parçalar (6, 11, 15, 18, 20) bittiğinde Ege oyunu oynar; "sonraki parçaya geç" demesi o kilometre taşının onayı sayılır.
+- Ege'nin kararıyla (2026-11-15) Parça 13 ve 14 birlikte yapılır; tek konsey incelemesi, tek teslim.
 - Bir parçada kural belirsizliği çıkarsa Developer durur, konu konseye gider; konsey Ege'nin kararlarını değiştiremez.
 
 ## Ön koşul (Parça 1'den önce)
@@ -58,8 +59,10 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 9 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 188/188 yeşil; kusursuz yerleştirme, ödül karoları, oyun sonu, 1-bit arayüz (piksel yazı tipi). Ege denedi ve onayladı; ardından uyum ışıldaması ve halka Daire eklendi |
 | 10 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 199/199 yeşil; deste kutusu (kalan karo, sıradaki iki karo), Z ile tek adım geri alma; doğal oyun sonu kesin. Ege denedi ve onayladı |
 | 11 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 216/216 yeşil; alta gönder düğmesi (5 ücretsiz hak, sonra −1 karo), geri alınabilir; bedel kuralı Ege'nin kararıyla netleşti. **M1 tamam: Ege oynadı ve onayladı ("sonraki parçaya geç")** |
-| 12 | **Bitti** (2026-11-15): konsey 2 geçer + 1 şartlı geçer, bulgular işlendi; testler 226/226 yeşil; bloklar ve gruplar artımlı, geri almada birebir geri sarılıyor. Oyunda görünen bir değişiklik yok. Ege'nin onayı bekleniyor |
-| 13–20 | Bekliyor |
+| 12 | **Bitti** (2026-11-15): konsey 2 geçer + 1 şartlı geçer, bulgular işlendi; testler 226/226 yeşil; bloklar ve gruplar artımlı, geri almada birebir geri sarılıyor. Oyunda görünen bir değişiklik yok. Ege onayladı |
+| 13 | **Bitti** (2026-11-15, Parça 14 ile birlikte; Ege'nin kararı): konsey 2 geçer + 1 şartlı geçer, bulgular işlendi; testler 242/242 yeşil; hatlar (uzunluk = karo sayısı, açık uçlar) |
+| 14 | **Bitti** (2026-11-15, Parça 13 ile birlikte): Şimşek enerjisi (grubun tamamına yayılır, ×2, yapılandırmada), gruplardan üretim ve skor; enerjili gruplar kıvılcım zikzağıyla işaretli. Ege'nin denemesi bekleniyor |
+| 15–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
 

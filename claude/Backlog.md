@@ -151,7 +151,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M2 — Elementler ve skor
 
-### M2-1 Bloklar ve gruplar — Bitti (2026-11-15; Ege'nin onayı bekleniyor)
+### M2-1 Bloklar ve gruplar — Bitti (2026-11-15; Ege onayladı)
 - Beş elementin (Daire, Üçgen, Kare, Artı, Şimşek) hepsinde, bir karoda bitişik duran aynı tipten kenarlar tek bloktur; 5 ve 0 numaralı kenarlar bitişiktir.
 - Bitişik olmayan aynı tipten kenarlar ayrı bloklardır (ör. 0, 2, 4 numaralı Artı kenarları üç ayrı blok).
 - Altı kenarı aynı tipte olan karo tek bir 6'lık bloktur.
@@ -163,7 +163,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Güncelleme artımlıdır; tüm harita taranmaz.
 - **Bağımlılık:** M1-2
 
-### M2-2 Hat — Bekliyor
+### M2-2 Hat — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Aynı karodaki tüm hat kenarları, bitişik olmasa da birbirine bağlıdır (hat karonun içinden geçer).
 - Uyumlu hat kenarlarıyla bağlanan karolar tek hat oluşturur; iki hattın tek hamlede birleşmesi doğru işlenir.
 - Hat uzunluğu, hattaki karo sayısıdır (kenar sayısı değil).
@@ -171,7 +171,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Hat üretime ve verime katkı yapmaz.
 - **Bağımlılık:** M1-2
 
-### M2-3 Şimşek çarpanı — Bekliyor
+### M2-3 Şimşek çarpanı — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Bir Şimşek kenarı başka bir Şimşek kenarıyla uyumlu hale gelince aktif olur.
 - Aktif Şimşek kenarı taşıyan karoda kenarı bulunan her grup enerjilidir; enerji grubun tamamına yayılır.
 - Enerjisiz grup büyüklüğü kadar, enerjili grup büyüklüğünün çarpan katı kadar üretir. Çarpan yapılandırmadan okunur (başlangıç ×2).
@@ -180,7 +180,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Enerjili gruplar görsel olarak ayırt edilir (1-bit: renk değil desen ya da çerçeve).
 - **Bağımlılık:** M2-1
 
-### M2-4 Üretim ve skor — Bekliyor
+### M2-4 Üretim ve skor — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Her element kenarı 1 birim üretir; grup, büyüklüğü kadar üretir.
 - 3 bitişik Üçgen kenarlı tek bir karo, komşusu olmadan 3'lük bir grup oluşturur (enerjisizse 3, enerjiliyse 6 üretir).
 - Daire, Üçgen, Kare ve Artı değeri, o tipteki tüm grupların üretimlerinin toplamıdır. Artı için kaynak şartı yoktur.
@@ -193,6 +193,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Dört ihtiyaç değeri ve skor görünür.
 - Darboğaz olan ihtiyaç vurgulanır.
 - Karo elde tutulurken, konacağı hücre için değerlerdeki değişim önizlenir.
+- Konsey (Parça 13–14): önizleme haritayı, sınırı ve geri alma kaydını değiştirmeden yapılır (grupların ve hatların günlüğüyle bir deneme çerçevesi açılıp geri sarılır); ihtiyaç hesabı her denemede liste ayırmaz.
 - **Bağımlılık:** M2-4
 
 ## M3 — Görevler

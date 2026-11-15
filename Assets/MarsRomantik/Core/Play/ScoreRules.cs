@@ -1,40 +1,56 @@
-using MarsRomantik.Core.Hex;
+using System.Collections.Generic;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
 {
     /// <summary>
-    /// Skor (GDD bölüm 7–8): her element kenarı 1 üretir; bir ihtiyacın değeri o tipteki kenarların üretimleri toplamıdır;
-    /// skor dört ihtiyacın en düşüğüdür. Gruplar Parça 12'den beri <c>HexMap.Groups</c> içinde hesaplanır; Şimşek'in ×2'si
-    /// ve grupların skora etkisi Parça 14'te gelir. Gruplar üretimi değiştirmediği için (her kenar 1) bu hesap çarpan
-    /// dışında GDD ile aynıdır.
+    /// Üretim ve skor (Backlog M2-3, M2-4; GDD bölüm 7–8). Her element kenarı 1 birim üretir; bir grup büyüklüğü kadar,
+    /// enerjiliyse büyüklüğünün çarpan katı kadar üretir. Daire, Üçgen, Kare ve Artı değeri o tipteki tüm grupların
+    /// üretimleri toplamıdır; Şimşek ve hat skora girmez. Skor dört ihtiyacın en düşüğüdür.
+    /// <para>
+    /// Çarpan yüzde olarak verilir (200 = ×2). Tam sayı çarpanda yuvarlama yoktur; kesirli çarpanda yuvarlama tek
+    /// noktada, ihtiyaç toplamında aşağı doğru yapılır. Gruplar artımlı tutulduğu için hesap grup sayısı kadardır.
+    /// </para>
     /// </summary>
     public static class ScoreRules
     {
         /// <summary>Dört ihtiyaç, sırasıyla Daire, Üçgen, Kare, Artı.</summary>
-        public static readonly System.Collections.Generic.IReadOnlyList<EdgeType> Needs =
+        public static readonly IReadOnlyList<EdgeType> Needs =
             new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross };
 
-        /// <summary>Her ihtiyacın değeri (haritadaki o tipteki kenar sayısı), <see cref="Needs"/> sırasıyla.</summary>
-        public static int[] NeedValues(HexMap map)
+        /// <summary>Bir grubun üretimi, yüzde birim olarak (yuvarlanmadan): büyüklük × 100, enerjiliyse × çarpan.</summary>
+        public static long GroupProductionPercent(ElementGroup group, int energyPercent)
         {
-            var values = new int[Needs.Count];
-            foreach (HexCoord cell in map.OccupiedCells)
+            return (long)group.Size * (group.IsEnergized ? energyPercent : 100);
+        }
+
+        /// <summary>Her ihtiyacın değeri (o tipteki grupların üretimleri toplamı), <see cref="Needs"/> sırasıyla.</summary>
+        public static int[] NeedValues(HexMap map, int energyPercent)
+        {
+            GameConfig.ValidateEnergyPercent(energyPercent, nameof(energyPercent));
+            var totals = new long[EdgeTypes.Count];
+            foreach (ElementGroup group in map.Groups.GetGroups())
             {
-                map.TryGetTile(cell, out Tile tile);
-                for (int i = 0; i < Needs.Count; i++)
-                {
-                    values[i] += tile.CountOf(Needs[i]);
-                }
+                totals[(int)group.Type] += GroupProductionPercent(group, energyPercent);
+            }
+            var values = new int[Needs.Count];
+            for (int i = 0; i < Needs.Count; i++)
+            {
+                values[i] = (int)(totals[(int)Needs[i]] / 100); // tek yuvarlama noktası: aşağı
             }
             return values;
         }
 
         /// <summary>Skor: dört ihtiyacın en düşüğü.</summary>
-        public static int Score(HexMap map)
+        public static int Score(HexMap map, int energyPercent)
         {
-            int[] values = NeedValues(map);
+            return Min(NeedValues(map, energyPercent));
+        }
+
+        /// <summary>Dizinin en küçüğü.</summary>
+        public static int Min(int[] values)
+        {
             int min = values[0];
             for (int i = 1; i < values.Length; i++)
             {

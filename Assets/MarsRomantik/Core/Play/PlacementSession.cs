@@ -127,12 +127,16 @@ namespace MarsRomantik.Core.Play
 
         /// <param name="source">Karo kaynağı (deste).</param>
         /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
-        public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends)
+        /// <param name="energyPercent">Enerjili grubun üretim çarpanı, yüzde (GDD: 200 = ×2).</param>
+        public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
+            int energyPercent = GameConfig.DefaultEnergyPercent)
         {
             if (source == null)
             {
                 throw new ArgumentNullException(nameof(source));
             }
+            GameConfig.ValidateEnergyPercent(energyPercent, nameof(energyPercent));
+            EnergyPercent = energyPercent;
             if (freeSends < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(freeSends), freeSends, "Alta gönderme hakkı negatif olamaz.");
@@ -208,7 +212,16 @@ namespace MarsRomantik.Core.Play
         public int TilesGained { get; private set; }
 
         /// <summary>Şimdiki skor: dört ihtiyacın en düşüğü (<see cref="ScoreRules"/>).</summary>
-        public int Score => ScoreRules.Score(Map);
+        public int Score => ScoreRules.Min(NeedValues());
+
+        /// <summary>Enerjili grubun üretim çarpanı, yüzde (200 = ×2).</summary>
+        public int EnergyPercent { get; }
+
+        /// <summary>
+        /// Dört ihtiyacın değeri (Daire, Üçgen, Kare, Artı; <see cref="ScoreRules.Needs"/> sırasıyla): o tipteki
+        /// grupların üretimleri toplamı. Yalnızca bir eylem (yerleştirme ya da geri alma) değiştirir.
+        /// </summary>
+        public int[] NeedValues() => ScoreRules.NeedValues(Map, EnergyPercent);
 
         /// <summary>
         /// Son eylem geri alınabilir mi: bir yerleştirme ya da alta gönderme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.

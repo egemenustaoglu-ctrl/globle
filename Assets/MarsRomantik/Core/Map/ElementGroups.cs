@@ -5,16 +5,17 @@ using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Map
 {
-    /// <summary>Bir element grubunun o anki durumu (GDD bölüm 6).</summary>
+    /// <summary>Bir element grubunun o anki durumu (GDD bölüm 6–7).</summary>
     public readonly struct ElementGroup
     {
-        public ElementGroup(int id, EdgeType type, int size, int openEdges, int blockCount)
+        public ElementGroup(int id, EdgeType type, int size, int openEdges, int blockCount, bool isEnergized)
         {
             Id = id;
             Type = type;
             Size = size;
             OpenEdges = openEdges;
             BlockCount = blockCount;
+            IsEnergized = isEnergized;
         }
 
         /// <summary>
@@ -35,18 +36,30 @@ namespace MarsRomantik.Core.Map
         /// <summary>Gruptaki blok sayısı.</summary>
         public int BlockCount { get; }
 
+        /// <summary>
+        /// Grup enerjili mi (GDD 7, Backlog M2-3): grubun kenarı bulunan karolardan en az biri aktif Şimşek kenarı
+        /// taşıyor. Enerji grubun tamamına yayılır.
+        /// </summary>
+        public bool IsEnergized { get; }
+
         /// <summary>Açık kenarı kalmayan grup kapalıdır.</summary>
         public bool IsClosed => OpenEdges == 0;
     }
 
     /// <summary>
-    /// Element blokları ve grupları (Backlog M2-1, GDD bölüm 6). Bir karoda bitişik duran aynı element kenarları bir
-    /// bloktur (5 ile 0 bitişiktir); uyumlu iki kenarın blokları aynı gruptadır. Nötr ve hat blok oluşturmaz.
+    /// Element blokları ve grupları (Backlog M2-1, GDD bölüm 6) ve enerji (Backlog M2-3, GDD bölüm 7). Bir karoda bitişik
+    /// duran aynı element kenarları bir bloktur (5 ile 0 bitişiktir); uyumlu iki kenarın blokları aynı gruptadır. Nötr
+    /// ve hat blok oluşturmaz (hatlar <see cref="TrackNetwork"/>'te).
     /// <para>
-    /// Harita her yerleştirmede <see cref="OnPlaced"/> çağırır; güncelleme yalnızca yeni karoya ve altı komşusuna
-    /// bakar (artımlı, haritanın tamamı taranmaz). Gruplar ağaç olarak tutulur (birleşimde küçük grup büyüğün altına
-    /// girer, yol sıkıştırılmaz); böylece her değişiklik bir günlüğe yazılır ve son yerleştirme
-    /// (<see cref="OnRemoved"/>, geri alma) günlük geri sarılarak birebir geri alınır.
+    /// <b>Enerji:</b> Şimşek kenarı başka bir Şimşek kenarıyla uyumlu olunca aktiftir; aktif Şimşek kenarı taşıyan karo
+    /// enerjilidir. Enerjili karoda kenarı bulunan her grup enerjilidir. Kök, grubunun enerjili karo bağlantısı sayısını
+    /// tutar (birleşimde toplanır); sıfırdan büyükse grup enerjilidir. Aktif kenar bir daha pasifleşmez (karo kalkmaz,
+    /// yalnızca geri alınır).
+    /// </para>
+    /// <para>
+    /// Harita her yerleştirmede <see cref="OnPlaced"/> çağırır; güncelleme yalnızca yeni karoya ve altı komşusuna bakar
+    /// (artımlı). Değişiklikler <see cref="RollbackForest"/> günlüğüne yazılır; son yerleştirme (<see cref="OnRemoved"/>,
+    /// geri alma) birebir geri alınır.
     /// </para>
     /// <para>
     /// Grup kimliği (<see cref="ElementGroup.Id"/>) kök bloğun numarasıdır; birleşmede değişir, saklanmaz. Yerleştirmeden
@@ -56,66 +69,40 @@ namespace MarsRomantik.Core.Map
     /// </summary>
     public sealed class ElementGroups
     {
-        // Blok başına (blok kimliği = dizin). Kök bloklar grubun toplamlarını tutar.
-        private readonly List<int> _parent = new List<int>();
-        private readonly List<int> _size = new List<int>();
-        private readonly List<int> _open = new List<int>();
-        private readonly List<int> _blocks = new List<int>();
-        private readonly List<EdgeType> _type = new List<EdgeType>();
+        private readonly RollbackForest _forest = new RollbackForest();
+        private readonly List<EdgeType> _type = new List<EdgeType>(); // blok başına
 
-        // Hücre → altı kenarın blok kimliği (element olmayan kenar −1).
+        // Hücre → altı kenarın blok kimliği (element olmayan kenar −1). Başlangıç karosu dahil her dolu hücre kayıtlı.
         private readonly Dictionary<HexCoord, int[]> _edgeBlocks = new Dictionary<HexCoord, int[]>();
 
-        // Geri sarma günlüğü: her değişiklikten önce eski değer yazılır. Her yerleştirme bir çerçeve açar. Oyun yalnızca
-        // tek adım geri alır, ama günlük bilerek kırpılmaz: hamle başına birkaç düzine kayıt, blok listeleriyle aynı
-        // mertebede büyür. İleride kaydet/yükle gelirse günlüğü sıfırlayan bir nokta eklenir.
-        private readonly List<LogEntry> _log = new List<LogEntry>();
+        // Enerjili karolar ve hangi yerleştirmede enerjilendikleri (geri almada sondan silinir).
+        private readonly HashSet<HexCoord> _energized = new HashSet<HexCoord>();
+        private readonly List<HexCoord> _energizedLog = new List<HexCoord>();
         private readonly List<Frame> _frames = new List<Frame>();
         private readonly int[] _scratch = new int[HexDirections.Count];
-
-        private enum Field : byte
-        {
-            Parent,
-            Size,
-            Open,
-            Blocks,
-        }
-
-        private readonly struct LogEntry
-        {
-            public LogEntry(Field field, int block, int old)
-            {
-                Field = field;
-                Block = block;
-                Old = old;
-            }
-
-            public Field Field { get; }
-            public int Block { get; }
-            public int Old { get; }
-        }
+        private readonly List<HexCoord> _newlyEnergized = new List<HexCoord>();
+        private readonly List<int> _roots = new List<int>();
 
         private readonly struct Frame
         {
-            public Frame(HexCoord cell, int blockCount, int logCount, int groupCount)
+            public Frame(HexCoord cell, int energizedCount)
             {
                 Cell = cell;
-                BlockCount = blockCount;
-                LogCount = logCount;
-                GroupCount = groupCount;
+                EnergizedCount = energizedCount;
             }
 
             public HexCoord Cell { get; }
-            public int BlockCount { get; }
-            public int LogCount { get; }
-            public int GroupCount { get; }
+            public int EnergizedCount { get; }
         }
 
         /// <summary>Haritadaki element grubu sayısı.</summary>
-        public int GroupCount { get; private set; }
+        public int GroupCount => _forest.RootCount;
 
         /// <summary>Haritadaki blok sayısı.</summary>
-        public int BlockCount => _parent.Count;
+        public int BlockCount => _forest.NodeCount;
+
+        /// <summary>Enerjili karo sayısı (aktif Şimşek kenarı taşıyan karolar).</summary>
+        public int EnergizedTileCount => _energized.Count;
 
         /// <summary>
         /// Karonun bloklarını hesaplar (GDD 6): <paramref name="blockOfEdge"/>'in her kenarına karodaki blok sırası
@@ -166,37 +153,42 @@ namespace MarsRomantik.Core.Map
         public bool TryGetGroup(HexCoord cell, HexDirection edge, out ElementGroup group)
         {
             group = default;
-            if (!_edgeBlocks.TryGetValue(cell, out int[] blocks))
-            {
-                return false;
-            }
-            int block = blocks[(int)edge];
+            int block = BlockAt(cell, edge);
             if (block < 0)
             {
                 return false;
             }
-            group = Describe(Find(block));
+            group = Describe(_forest.Find(block));
             return true;
         }
 
-        /// <summary>Hücredeki karonun bu kenarının karodaki bloğunun kimliği; element değilse −1. Boş hücrede −1.</summary>
+        /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
         public int BlockAt(HexCoord cell, HexDirection edge)
         {
             return _edgeBlocks.TryGetValue(cell, out int[] blocks) ? blocks[(int)edge] : -1;
         }
 
+        /// <summary>Hücredeki karo enerjili mi (aktif Şimşek kenarı taşıyor).</summary>
+        public bool IsEnergizedTile(HexCoord cell) => _energized.Contains(cell);
+
         /// <summary>Tüm gruplar, kimliğe göre sıralı (yeni bir liste).</summary>
         public List<ElementGroup> GetGroups()
         {
             var groups = new List<ElementGroup>(GroupCount);
-            for (int block = 0; block < _parent.Count; block++)
+            GetGroups(groups);
+            return groups;
+        }
+
+        /// <summary>Tüm grupları verilen listeye ekler (bellek ayırmaz).</summary>
+        public void GetGroups(List<ElementGroup> into)
+        {
+            for (int block = 0; block < _forest.NodeCount; block++)
             {
-                if (_parent[block] == block)
+                if (_forest.IsRoot(block))
                 {
-                    groups.Add(Describe(block));
+                    into.Add(Describe(block));
                 }
             }
-            return groups;
         }
 
         /// <summary>
@@ -205,32 +197,34 @@ namespace MarsRomantik.Core.Map
         /// </summary>
         internal void OnPlaced(HexCoord cell, Tile tile)
         {
-            _frames.Add(new Frame(cell, _parent.Count, _log.Count, GroupCount));
+            _forest.BeginFrame();
+            _frames.Add(new Frame(cell, _energizedLog.Count));
 
             int localCount = ComputeBlocks(tile, _scratch);
-            int first = _parent.Count;
-            var edgeBlocks = new int[HexDirections.Count];
-            for (int b = 0; b < localCount; b++)
-            {
-                _parent.Add(first + b);
-                _size.Add(0);
-                _open.Add(0);
-                _blocks.Add(1);
-                _type.Add(EdgeType.Neutral);
-            }
+            var localSize = new int[localCount];
+            var localType = new EdgeType[localCount];
             for (int i = 0; i < HexDirections.Count; i++)
             {
-                int local = _scratch[i];
-                edgeBlocks[i] = local < 0 ? -1 : first + local;
-                if (local >= 0)
+                if (_scratch[i] >= 0)
                 {
-                    _size[first + local]++; // yeni bloklar henüz günlüğe girmez; geri almada tümüyle atılır
-                    _type[first + local] = tile[(HexDirection)i];
+                    localSize[_scratch[i]]++;
+                    localType[_scratch[i]] = tile[(HexDirection)i];
                 }
             }
+            int first = _forest.NodeCount;
+            for (int b = 0; b < localCount; b++)
+            {
+                _forest.Add(localSize[b]);
+                _type.Add(localType[b]);
+            }
+            var edgeBlocks = new int[HexDirections.Count];
+            for (int i = 0; i < HexDirections.Count; i++)
+            {
+                edgeBlocks[i] = _scratch[i] < 0 ? -1 : first + _scratch[i];
+            }
             _edgeBlocks.Add(cell, edgeBlocks);
-            GroupCount += localCount;
 
+            _newlyEnergized.Clear();
             for (int i = 0; i < HexDirections.Count; i++)
             {
                 var direction = (HexDirection)i;
@@ -240,7 +234,7 @@ namespace MarsRomantik.Core.Map
                 {
                     if (mine >= 0)
                     {
-                        AddOpen(Find(mine), 1); // boş hücreye bakan kenar açıktır
+                        _forest.AddOpen(_forest.Find(mine), 1); // boş hücreye bakan kenar açıktır
                     }
                     continue;
                 }
@@ -249,12 +243,46 @@ namespace MarsRomantik.Core.Map
                 int theirs = neighborBlocks[(int)HexDirections.Opposite(direction)];
                 if (theirs >= 0)
                 {
-                    AddOpen(Find(theirs), -1);
+                    _forest.AddOpen(_forest.Find(theirs), -1);
                 }
                 if (mine >= 0 && theirs >= 0 && _type[mine] == _type[theirs])
                 {
-                    Union(mine, theirs);
+                    _forest.Union(mine, theirs);
+                    if (_type[mine] == EdgeType.Bolt)
+                    {
+                        // İki Şimşek kenarı uyumlu: ikisi de aktif, iki karo da enerjili.
+                        AddEnergized(cell);
+                        AddEnergized(neighborCell);
+                    }
                 }
+            }
+
+            // Birleşimlerden sonra: yeni enerjilenen her karo, kenarı bulunan her grubu bir kez işaretler.
+            foreach (HexCoord energized in _newlyEnergized)
+            {
+                _roots.Clear();
+                foreach (int block in _edgeBlocks[energized])
+                {
+                    if (block < 0)
+                    {
+                        continue;
+                    }
+                    int root = _forest.Find(block);
+                    if (!_roots.Contains(root))
+                    {
+                        _roots.Add(root);
+                        _forest.AddMark(root, 1);
+                    }
+                }
+            }
+        }
+
+        private void AddEnergized(HexCoord cell)
+        {
+            if (_energized.Add(cell))
+            {
+                _energizedLog.Add(cell);
+                _newlyEnergized.Add(cell);
             }
         }
 
@@ -269,98 +297,20 @@ namespace MarsRomantik.Core.Map
             }
             Frame frame = _frames[_frames.Count - 1];
             _frames.RemoveAt(_frames.Count - 1);
-            for (int i = _log.Count - 1; i >= frame.LogCount; i--)
+            _forest.RollbackFrame();
+            _type.RemoveRange(_forest.NodeCount, _type.Count - _forest.NodeCount);
+            for (int i = _energizedLog.Count - 1; i >= frame.EnergizedCount; i--)
             {
-                LogEntry entry = _log[i];
-                switch (entry.Field)
-                {
-                    case Field.Parent:
-                        _parent[entry.Block] = entry.Old;
-                        break;
-                    case Field.Size:
-                        _size[entry.Block] = entry.Old;
-                        break;
-                    case Field.Open:
-                        _open[entry.Block] = entry.Old;
-                        break;
-                    case Field.Blocks:
-                        _blocks[entry.Block] = entry.Old;
-                        break;
-                    default:
-                        throw new InvalidOperationException("Bilinmeyen alan: " + entry.Field);
-                }
+                _energized.Remove(_energizedLog[i]);
             }
-            _log.RemoveRange(frame.LogCount, _log.Count - frame.LogCount);
-            int removed = _parent.Count - frame.BlockCount;
-            _parent.RemoveRange(frame.BlockCount, removed);
-            _size.RemoveRange(frame.BlockCount, removed);
-            _open.RemoveRange(frame.BlockCount, removed);
-            _blocks.RemoveRange(frame.BlockCount, removed);
-            _type.RemoveRange(frame.BlockCount, removed);
+            _energizedLog.RemoveRange(frame.EnergizedCount, _energizedLog.Count - frame.EnergizedCount);
             _edgeBlocks.Remove(cell);
-            GroupCount = frame.GroupCount;
         }
 
         private ElementGroup Describe(int root)
         {
-            return new ElementGroup(root, _type[root], _size[root], _open[root], _blocks[root]);
-        }
-
-        private int Find(int block)
-        {
-            while (_parent[block] != block)
-            {
-                block = _parent[block];
-            }
-            return block;
-        }
-
-        private void AddOpen(int root, int delta)
-        {
-            Set(Field.Open, root, _open[root] + delta);
-        }
-
-        private void Union(int a, int b)
-        {
-            int rootA = Find(a);
-            int rootB = Find(b);
-            if (rootA == rootB)
-            {
-                return; // başka bir kenardan zaten birleşmiş (ör. aynı karonun iki kenarı aynı bloğa bakıyor)
-            }
-            if (_size[rootA] < _size[rootB])
-            {
-                (rootA, rootB) = (rootB, rootA);
-            }
-            Set(Field.Parent, rootB, rootA);
-            Set(Field.Size, rootA, _size[rootA] + _size[rootB]);
-            Set(Field.Open, rootA, _open[rootA] + _open[rootB]);
-            Set(Field.Blocks, rootA, _blocks[rootA] + _blocks[rootB]);
-            GroupCount--;
-        }
-
-        private void Set(Field field, int block, int value)
-        {
-            List<int> list;
-            switch (field)
-            {
-                case Field.Parent:
-                    list = _parent;
-                    break;
-                case Field.Size:
-                    list = _size;
-                    break;
-                case Field.Open:
-                    list = _open;
-                    break;
-                case Field.Blocks:
-                    list = _blocks;
-                    break;
-                default:
-                    throw new InvalidOperationException("Bilinmeyen alan: " + field);
-            }
-            _log.Add(new LogEntry(field, block, list[block]));
-            list[block] = value;
+            return new ElementGroup(root, _type[root], _forest.Size(root), _forest.Open(root), _forest.Count(root),
+                _forest.Mark(root) > 0);
         }
     }
 }

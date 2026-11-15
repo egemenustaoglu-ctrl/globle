@@ -29,9 +29,12 @@ namespace MarsRomantik.Core.Play
         /// <param name="trackEdgesMin">Hat seçilen karoda en az hat kenarı.</param>
         /// <param name="trackEdgesMax">Hat seçilen karoda en çok hat kenarı.</param>
         /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
+        /// <param name="energyPercent">Enerjili grubun üretim çarpanı, yüzde (GDD: 200 = ×2).</param>
         public GameConfig(int startingDeckSize, int[] typeCountWeights, int[] typeWeights, int arcSplitPercent,
-            int trackEdgesMin, int trackEdgesMax, int freeSends = DefaultFreeSends)
+            int trackEdgesMin, int trackEdgesMax, int freeSends = DefaultFreeSends,
+            int energyPercent = DefaultEnergyPercent)
         {
+            ValidateEnergyPercent(energyPercent, nameof(energyPercent));
             if (freeSends < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(freeSends), freeSends, "Alta gönderme hakkı negatif olamaz.");
@@ -61,7 +64,27 @@ namespace MarsRomantik.Core.Play
             TrackEdgesMin = trackEdgesMin;
             TrackEdgesMax = trackEdgesMax;
             FreeSends = freeSends;
+            EnergyPercent = energyPercent;
         }
+
+        /// <summary>
+        /// Enerji çarpanı yüzde 100 ile <see cref="MaxEnergyPercent"/> arasında olmalı: 100'ün altı enerjili grubun
+        /// üretimini düşürür (GDD: hiçbir yerleştirme ihtiyacı düşürmez). Değilse ArgumentOutOfRangeException.
+        /// </summary>
+        public static void ValidateEnergyPercent(int energyPercent, string paramName)
+        {
+            if (energyPercent < 100 || energyPercent > MaxEnergyPercent)
+            {
+                throw new ArgumentOutOfRangeException(paramName, energyPercent,
+                    $"Enerji çarpanı yüzde 100 ile {MaxEnergyPercent} arasında olmalı.");
+            }
+        }
+
+        /// <summary>Enerji çarpanının başlangıç değeri, yüzde olarak (GDD: ×2).</summary>
+        public const int DefaultEnergyPercent = 200;
+
+        /// <summary>Enerji çarpanının üst sınırı (yüzde); toplamın taşmaması için.</summary>
+        public const int MaxEnergyPercent = 1000;
 
         /// <summary>Ücretsiz alta gönderme hakkının başlangıç değeri (GDD).</summary>
         public const int DefaultFreeSends = 5;
@@ -82,6 +105,12 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Oyun başına ücretsiz alta gönderme hakkı (Backlog M1-7).</summary>
         public int FreeSends { get; }
+
+        /// <summary>
+        /// Enerjili grubun üretim çarpanı, yüzde olarak (Backlog M2-3; 200 = ×2, 150 = ×1,5). Kesirli çarpanda yuvarlama
+        /// tek noktada, ihtiyaç toplamında aşağı doğru yapılır.
+        /// </summary>
+        public int EnergyPercent { get; }
 
         /// <summary>Tip sayısı kovasının ağırlığı (0, 1, 2, 3, 4 = "4 ve üzeri").</summary>
         public int TypeCountWeight(int bucket)

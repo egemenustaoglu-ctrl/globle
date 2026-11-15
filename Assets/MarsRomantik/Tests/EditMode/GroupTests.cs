@@ -14,26 +14,7 @@ namespace MarsRomantik.Tests.EditMode
     {
         // Karo yazımı: kenar 0'dan 5'e (Doğu, Güneydoğu, Güneybatı, Batı, Kuzeybatı, Kuzeydoğu) birer harf.
         // N Nötr, C Daire, T Üçgen, S Kare, X Artı, B Şimşek, H Hat.
-        private static Tile T(string edges)
-        {
-            Assert.AreEqual(6, edges.Length);
-            var types = new EdgeType[6];
-            for (int i = 0; i < 6; i++)
-            {
-                types[i] = edges[i] switch
-                {
-                    'N' => EdgeType.Neutral,
-                    'C' => EdgeType.Circle,
-                    'T' => EdgeType.Triangle,
-                    'S' => EdgeType.Square,
-                    'X' => EdgeType.Cross,
-                    'B' => EdgeType.Bolt,
-                    'H' => EdgeType.Track,
-                    _ => throw new ArgumentException(edges),
-                };
-            }
-            return Tile.FromEdges(types);
-        }
+        private static Tile T(string edges) => TileText.Parse(edges);
 
         private static int[] Blocks(string edges, out int count)
         {
@@ -94,7 +75,7 @@ namespace MarsRomantik.Tests.EditMode
             Blocks("NNNNNN", out int neutral);
             Assert.AreEqual(0, neutral, "Nötr karo blok oluşturmaz.");
             int[] track = Blocks("HHNHNN", out int trackCount);
-            Assert.AreEqual(0, trackCount, "Hat blok oluşturmaz (M2-2'de ayrı izlenir).");
+            Assert.AreEqual(0, trackCount, "Hat blok oluşturmaz (hatlar map.Tracks'te).");
             Assert.IsTrue(track.All(b => b == -1));
             Blocks("CTSXBN", out int five);
             Assert.AreEqual(5, five, "Beş element, beş blok.");
@@ -282,6 +263,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Incremental_MatchesAFullRecount_AndUndoRestoresIt_OverRealGames()
         {
             int multiMerges = 0;
+            int energizedMoves = 0;
             foreach (int seed in new[] { 1, 42, 2026 })
             {
                 var session = new PlacementSession(new TileDeck(seed, GameConfig.Default));
@@ -303,6 +285,7 @@ namespace MarsRomantik.Tests.EditMode
                     string before = Canonical(session.Map);
                     int blocksBefore = session.Map.Groups.BlockCount;
                     int groupsBefore = session.Map.Groups.GroupCount;
+                    int energizedBefore = session.Map.Groups.EnergizedTileCount;
                     Assert.AreEqual(Recount(session.Map), before, $"tohum {seed}, hamle {moves}: önce");
                     if (session.TilesLeft > 1)
                     {
@@ -319,6 +302,10 @@ namespace MarsRomantik.Tests.EditMode
                     }
                     Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
                     Assert.AreEqual(Recount(session.Map), Canonical(session.Map), $"tohum {seed}, hamle {moves}");
+                    if (session.Map.Groups.EnergizedTileCount > energizedBefore)
+                    {
+                        energizedMoves++; // bu hamle bir Şimşek eşleşmesi kurdu
+                    }
                     if (groupsBefore + newBlocks - session.Map.Groups.GroupCount >= 2)
                     {
                         multiMerges++; // tek hamlede en az iki birleşme
@@ -329,10 +316,11 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.Less(session.Map.Groups.GroupCount, session.Map.Groups.BlockCount, $"tohum {seed}: birleşme olmalı.");
             }
             Assert.Greater(multiMerges, 0, "Gerçek oyunlarda tek hamlede birden çok birleşme de denenmeli.");
+            Assert.Greater(energizedMoves, 0, "Gerçek oyunlarda enerji de baştan hesapla karşılaştırılmalı.");
         }
 
         // En çok uyumlu kenar veren hücre ve dönüş (birleşmeleri çoğaltmak için).
-        private static bool BestFit(PlacementSession session, out HexCoord best, out int bestRotation)
+        internal static bool BestFit(PlacementSession session, out HexCoord best, out int bestRotation)
         {
             best = default;
             bestRotation = 0;
@@ -390,11 +378,12 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(seen.Size, g.Size);
                 Assert.AreEqual(seen.OpenEdges, g.OpenEdges);
                 Assert.AreEqual(seen.BlockCount, g.BlockCount);
+                Assert.AreEqual(seen.IsEnergized, g.IsEnergized);
             }
             return Describe(members.Select(pair =>
             {
                 ElementGroup g = info[pair.Key];
-                return (pair.Value, g.Type, g.Size, g.OpenEdges, g.BlockCount);
+                return (pair.Value, g.Type, g.Size, g.OpenEdges, g.BlockCount, g.IsEnergized);
             }));
         }
 
@@ -440,7 +429,22 @@ namespace MarsRomantik.Tests.EditMode
                     }
                 }
             }
-            var groups = new Dictionary<string, (List<string> members, EdgeType type, int open, HashSet<string> blocks)>();
+            // Enerjili karolar: bir Şimşek kenarı komşunun Şimşek kenarıyla uyumlu.
+            var energized = new HashSet<HexCoord>();
+            foreach (HexCoord cell in map.OccupiedCells)
+            {
+                map.TryGetTile(cell, out Tile tile);
+                for (int i = 0; i < 6; i++)
+                {
+                    var direction = (HexDirection)i;
+                    if (tile[direction] == EdgeType.Bolt && map.TryGetTile(cell.Neighbor(direction), out Tile neighbor)
+                        && neighbor[HexDirections.Opposite(direction)] == EdgeType.Bolt)
+                    {
+                        energized.Add(cell);
+                    }
+                }
+            }
+            var groups = new Dictionary<string, (List<string> members, EdgeType type, int open, HashSet<string> blocks, bool energized)>();
             foreach (HexCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
@@ -455,10 +459,11 @@ namespace MarsRomantik.Tests.EditMode
                     string root = Find(node);
                     if (!groups.TryGetValue(root, out var group))
                     {
-                        group = (new List<string>(), tile[(HexDirection)i], 0, new HashSet<string>());
+                        group = (new List<string>(), tile[(HexDirection)i], 0, new HashSet<string>(), false);
                     }
                     group.members.Add(cell.Q + "," + cell.R + ":" + i);
                     group.blocks.Add(node);
+                    group.energized |= energized.Contains(cell); // grubun kenarı enerjili karoda
                     if (!map.IsOccupied(cell.Neighbor((HexDirection)i)))
                     {
                         group.open++;
@@ -466,16 +471,17 @@ namespace MarsRomantik.Tests.EditMode
                     groups[root] = group;
                 }
             }
-            return Describe(groups.Values.Select(g => (g.members, g.type, g.members.Count, g.open, g.blocks.Count)));
+            return Describe(groups.Values.Select(g => (g.members, g.type, g.members.Count, g.open, g.blocks.Count, g.energized)));
         }
 
-        private static string Describe(IEnumerable<(List<string> members, EdgeType type, int size, int open, int blocks)> groups)
+        private static string Describe(IEnumerable<(List<string> members, EdgeType type, int size, int open, int blocks, bool energized)> groups)
         {
             var lines = new List<string>();
             foreach (var group in groups)
             {
                 group.members.Sort(StringComparer.Ordinal);
-                lines.Add(group.type + " " + group.size + " açık " + group.open + " blok " + group.blocks + " [" + string.Join(" ", group.members) + "]");
+                lines.Add(group.type + " " + group.size + " açık " + group.open + " blok " + group.blocks
+                    + (group.energized ? " enerjili" : "") + " [" + string.Join(" ", group.members) + "]");
             }
             lines.Sort(StringComparer.Ordinal);
             return string.Join("\n", lines);

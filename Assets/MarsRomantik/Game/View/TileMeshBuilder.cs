@@ -399,6 +399,66 @@ namespace MarsRomantik.Game.View
             }            return buffer.ToMesh("Uyum ışıldaması");
         }
 
+        /// <summary>Enerji işaretinin zikzak sayısı ve konumu (köşe yarıçapına oran).</summary>
+        public const int EnergyZigCount = 5;
+        private const float EnergyInner = 0.8f;
+        private const float EnergyOuter = 0.92f;
+        private const float EnergyFrameHalfWidth = 0.035f;
+        private const float EnergyCoreHalfWidth = 0.015f;
+
+        /// <summary>
+        /// Enerjili grup işareti (Backlog M2-3; 1-bit: renk değil desen): enerjili grubun her kenarının diliminde, kenar
+        /// boyunca siyah çerçeveli beyaz bir zikzak (kıvılcım). <paramref name="edgeMask"/> bit i = kenar i. Zikzak dilimin
+        /// dış kenarına yakın durur; sembole ve kenar çizgisindeki uyum ışıldamasına değmez. Karonun üst yüzünün az üstünde.
+        /// </summary>
+        public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask)
+        {
+            RequirePalette(palette);
+            if (edgeMask < 0 || edgeMask >= 1 << TileGeometry.SliceCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(edgeMask), edgeMask, "Altı bitlik kenar maskesi gerekir.");
+            }
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            float top = palette.Thickness + Mathf.Max(palette.SymbolHeight, palette.TrackHeight);
+            Vector3 frameLift = Up(top + 0.006f);
+            Vector3 coreLift = Up(top + 0.009f);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if ((edgeMask & (1 << i)) == 0)
+                {
+                    continue;
+                }
+                Vector3 previous = ZigPoint(i, 0, radius);
+                for (int k = 1; k <= EnergyZigCount + 1; k++)
+                {
+                    Vector3 next = ZigPoint(i, k, radius);
+                    AddThickSegment(buffer, previous, next, EnergyFrameHalfWidth * radius, frameLift, InkSurface.Ink);
+                    AddThickSegment(buffer, previous, next, EnergyCoreHalfWidth * radius, coreLift, InkSurface.Paper);
+                    previous = next;
+                }
+            }
+            return buffer.ToMesh("Enerji " + edgeMask);
+        }
+
+        // Kenar i boyunca zikzağın k. noktası: köşeler arasında eşit aralıklı, yarıçapı içte ve dışta sırayla.
+        private static Vector3 ZigPoint(int edge, int k, float radius)
+        {
+            float t = 0.12f + 0.76f * k / (EnergyZigCount + 1);
+            float r = radius * (k % 2 == 0 ? EnergyInner : EnergyOuter);
+            return Vector3.Lerp(TileGeometry.CornerBefore(edge, r), TileGeometry.CornerAfter(edge, r), t);
+        }
+
+        // İki nokta arasında yatay, kalın düz parça (yukarı bakan dörtgen).
+        private static void AddThickSegment(MeshBuffer buffer, Vector3 a, Vector3 b, float halfWidth, Vector3 lift, InkSurface surface)
+        {
+            Vector3 along = (b - a).normalized;
+            Vector3 side = new Vector3(-along.z, 0f, along.x) * halfWidth;
+            Vector3 extend = along * halfWidth; // köşelerde boşluk kalmasın
+            buffer.AddQuadOutward(a - extend + side + lift, b + extend + side + lift, b + extend - side + lift, a - extend - side + lift,
+                surface, lift + Vector3.down);
+        }
+
         /// <summary>
         /// Kenar i boyunca, merkezden <paramref name="inner"/> ile <paramref name="outer"/> köşe yarıçapları arasında
         /// kalan düz şerit (altıgen halkanın bir kenarı).

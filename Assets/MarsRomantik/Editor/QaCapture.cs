@@ -122,6 +122,25 @@ namespace MarsRomantik.EditorTools
             glow.ReleaseResources();
             Object.DestroyImmediate(handObject);
 
+            // Enerji: (1,0)'ın Şimşeği (2,0)'ınkiyle uyumlu; (1,0)'daki Üçgen grubu (1,1)'e uzanır, ikisi de işaretli.
+            // (0,1)'deki Artı grubu enerjisiz, işaretsiz.
+            view.Clear();
+            var energyMap = new HexMap();
+            energyMap.TryPlace(new HexCoord(1, 0), new Tile(EdgeType.Bolt, EdgeType.Triangle, EdgeType.Neutral,
+                EdgeType.Neutral, EdgeType.Neutral, EdgeType.Square));
+            energyMap.TryPlace(new HexCoord(1, 1), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
+                EdgeType.Neutral, EdgeType.Triangle, EdgeType.Neutral));
+            energyMap.TryPlace(new HexCoord(0, 1), new Tile(EdgeType.Cross, EdgeType.Cross, EdgeType.Neutral,
+                EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
+            energyMap.TryPlace(new HexCoord(2, 0), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
+                EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral));
+            view.Rebuild(energyMap);
+            var energy = mapObject.AddComponent<Game.Play.EnergyView>();
+            energy.Refresh(energyMap);
+            Capture(camera, Game.Play.CameraController.DefaultMinSize, "11-enerji");
+            energy.ReleaseResources();
+            Object.DestroyImmediate(energy);
+
             // Oyun sonu paneli: arayüz kamerası gibi düz bakan, 1 birim = 1 piksel kamerayla.
             view.Clear();
             var panelBuffer = new MeshBuffer();
