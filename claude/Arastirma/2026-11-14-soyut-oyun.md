@@ -61,7 +61,7 @@ Kural kodu temaya bağlı değil; değişen yalnızca adlar ve görünüm. Örne
 | Şimdiki | Temasız karşılığı (öneri) | Sembol örneği |
 |---|---|---|
 | Barınma, Gıda, Oksijen, Su (dört ihtiyaç) | Dört **sembol** | ● ▲ ■ ✚ |
-| Elektrik (çarpan) | **Işıltı**: değdiği grubu ×2 yapar | ✦ |
+| Elektrik (çarpan) | **Işıltı**: başka bir ışıltı kenarıyla eşleşince etkinleşir; etkin kenarı taşıyan karoya değen her grubun tamamı ×2 üretir | ✦ (konsey: ✚ ile karışır; zikzak önerildi) |
 | Yürüyen bant (hat) | **Hat**: ray gibi; karşısına yalnızca hat gelir | dolu şerit |
 | Regolit (nötr) | **Boş** kenar | sembolsüz |
 | İniş modülü | **Merkez karo** | altı boş kenar + çerçeve |

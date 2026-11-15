@@ -107,5 +107,6 @@ Güncellenen dokümanlar: ...
 | 2026-11-14 | Parça 4 (M0-3 Sonsuz harita) | Kod incelemesi | `claude/Konsey/2026-11-14-parca-4-kod-incelemesi.md` |
 | 2026-11-14 | Parça 5 (M0-4 Karo görünümü) | Kod incelemesi | `claude/Konsey/2026-11-14-parca-5-kod-incelemesi.md` |
 | 2026-11-14 | Parça 6 (M0-5 Döndürme ve yerleştirme, M0-6 Kamera) | Kod incelemesi | `claude/Konsey/2026-11-14-parca-6-kod-incelemesi.md` |
+| 2026-11-14 | Mars teması kalksın mı, kenarlar sembolle mi ayrılsın (tavsiye, 7–0 C) | Tam oturum + Sanatkâr, tek tur | `claude/Konsey/2026-11-14-soyut-tema.md` |
 
 **Uygulama notu:** Oturumlarda Başkanlığı oturumu yürüten ana asistan yapıyor; oy sahibi üyeler ayrı ajanlar olarak bağımsız görüş veriyor.
