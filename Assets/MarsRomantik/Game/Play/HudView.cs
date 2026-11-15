@@ -18,6 +18,41 @@ namespace MarsRomantik.Game.Play
     /// komutunu oturuma iletir; kural kararı vermez.
     /// </para>
     /// </summary>
+    /// <summary>Arayüzdeki düğmeler.</summary>
+    public enum HudButton
+    {
+        None = 0,
+        Menu = 1,
+        Undo = 2,
+        Resume = 3,
+        EndGame = 4,
+        NewGame = 5,
+    }
+
+    /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
+    public readonly struct HudButtonSlot
+    {
+        public HudButtonSlot(HudButton id, string label, bool enabled, RectInt rect)
+        {
+            Id = id;
+            Label = label;
+            Enabled = enabled;
+            Rect = rect;
+        }
+
+        public HudButton Id { get; }
+        public string Label { get; }
+        public bool Enabled { get; }
+
+        /// <summary>Arayüz pikseli (merkez 0); <see cref="HudView.Buttons"/> listesinde boştur.</summary>
+        public RectInt Rect { get; }
+
+        public HudButtonSlot WithRect(RectInt rect)
+        {
+            return new HudButtonSlot(Id, Label, Enabled, rect);
+        }
+    }
+
     [DisallowMultipleComponent]
     public sealed class HudView : MonoBehaviour
     {
@@ -38,6 +73,8 @@ namespace MarsRomantik.Game.Play
         // Önizlemenin derinliği (panel z = 0'da): eğik karonun tamamı panelin önünde kalır.
         private const float PreviewDepth = -50f;
         private const float UiCameraDistance = 100f;
+        private const int ButtonGap = 4;
+        private const int CornerMargin = 6;
 
         [SerializeField] private PlacementController controller;
         [SerializeField] private PixelDisplay display;
@@ -55,6 +92,12 @@ namespace MarsRomantik.Game.Play
         private string _shownPreviewKey;
         private readonly GameObject[] _previewObjects = new GameObject[PreviewCount];
         private readonly MeshFilter[] _previewFilters = new MeshFilter[PreviewCount];
+        private readonly List<HudButtonSlot> _slots = new List<HudButtonSlot>();
+        private string _shownButtonsKey;
+        private HudButton _hovered;
+        private RectInt _deckRect;
+        private bool _hasDeckRect;
+        private int _clickFrame = -1;
 
         /// <summary>Duraklatma menüsü açık mı.</summary>
         public bool IsPaused { get; private set; }
@@ -89,6 +132,7 @@ namespace MarsRomantik.Game.Play
             }
             controller.SessionStarted -= Attach;
             controller.SessionStarted += Attach;
+            controller.PointerBlocked = IsPointerOverUi;
             if (controller.Session != null)
             {
                 Attach(controller.Session);
@@ -101,6 +145,10 @@ namespace MarsRomantik.Game.Play
             if (controller != null)
             {
                 controller.SessionStarted -= Attach;
+                if (controller.PointerBlocked == (System.Func<Vector2, bool>)IsPointerOverUi)
+                {
+                    controller.PointerBlocked = null;
+                }
             }
             Attach(null);
         }
@@ -126,6 +174,8 @@ namespace MarsRomantik.Game.Play
             // Yeni oturumda harita mesh'leri yeniden üretilir; önizleme eski mesh'le kalmasın diye her şey yeniden çizilir.
             _shownText = null;
             _shownPreviewKey = null;
+            _shownButtonsKey = null;
+            _hovered = HudButton.None;
             SetInput();
             Refresh();
         }
@@ -155,6 +205,99 @@ namespace MarsRomantik.Game.Play
             Refresh();
         }
 
+        /// <summary>Şu an gösterilen düğmeler ve ekrandaki yerleri (arayüz pikseli, merkez 0).</summary>
+        public IReadOnlyList<HudButtonSlot> ShownButtons => _slots;
+
+        /// <summary>Gösterilen bir düğmeyi bulur.</summary>
+        public bool TryGetButton(HudButton id, out HudButtonSlot slot)
+        {
+            foreach (HudButtonSlot candidate in _slots)
+            {
+                if (candidate.Id == id)
+                {
+                    slot = candidate;
+                    return true;
+                }
+            }
+            slot = default;
+            return false;
+        }
+
+        /// <summary>Arayüz pikselindeki düğme (kapalı düğmeler dahil); yoksa None.</summary>
+        public HudButton ButtonAt(Vector2Int pixel)
+        {
+            foreach (HudButtonSlot slot in _slots)
+            {
+                if (slot.Rect.Contains(pixel))
+                {
+                    return slot.Id;
+                }
+            }
+            return HudButton.None;
+        }
+
+        /// <summary>
+        /// Düğmeye basar: gösteriliyor ve açıksa işini yapar, true döner. Kısayol tuşları (Esc, Z, E, R) aynı işleri
+        /// görmeye devam eder; ekranda yazılmazlar.
+        /// </summary>
+        public bool Press(HudButton id)
+        {
+            if (!TryGetButton(id, out HudButtonSlot slot) || !slot.Enabled)
+            {
+                return false;
+            }
+            switch (id)
+            {
+                case HudButton.Menu:
+                case HudButton.Resume:
+                    TogglePause();
+                    return true;
+                case HudButton.Undo:
+                    return controller != null && controller.Undo();
+                case HudButton.EndGame:
+                    EndGameFromMenu();
+                    return true;
+                case HudButton.NewGame:
+                    if (controller == null)
+                    {
+                        return false;
+                    }
+                    controller.Begin();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// İmleç bir arayüz öğesinin (düğme, deste kutusu) üstünde mi, ya da bu karede bir düğmeye basıldı mı; öyleyse
+        /// denetleyici tıklamayı haritaya karo koymak için kullanmaz.
+        /// </summary>
+        public bool IsPointerOverUi(Vector2 screen)
+        {
+            if (_clickFrame == Time.frameCount)
+            {
+                return true;
+            }
+            if (!TryScreenToUi(screen, out Vector2Int pixel))
+            {
+                return false;
+            }
+            return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel));
+        }
+
+        // Ekran pikselini arayüz pikseline çevirir (merkez 0, 1 birim = 1 piksel).
+        private bool TryScreenToUi(Vector2 screen, out Vector2Int pixel)
+        {
+            pixel = default;
+            if (display == null || !display.IsActive || !display.TryScreenToTarget(screen, out Vector2 target))
+            {
+                return false;
+            }
+            pixel = new Vector2Int(Mathf.FloorToInt(target.x) - display.Width / 2, Mathf.FloorToInt(target.y) - display.Height / 2);
+            return true;
+        }
+
         private void Update()
         {
             Keyboard keyboard = Keyboard.current;
@@ -168,6 +311,24 @@ namespace MarsRomantik.Game.Play
                 {
                     EndGameFromMenu();
                 }
+            }
+
+            // Düğmeler: üstüne gelince renkleri döner, sol tıkla basılır. Tıklama haritaya geçmez (IsPointerOverUi).
+            Mouse mouse = Mouse.current;
+            HudButton hovered = HudButton.None;
+            if (mouse != null && TryScreenToUi(mouse.position.ReadValue(), out Vector2Int pointer))
+            {
+                hovered = ButtonAt(pointer);
+            }
+            if (hovered != _hovered)
+            {
+                _hovered = hovered;
+                Refresh();
+            }
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame && hovered != HudButton.None)
+            {
+                _clickFrame = Time.frameCount;
+                Press(hovered);
             }
 
             if (_toastUntil > 0f && Time.unscaledTime >= _toastUntil)
@@ -251,12 +412,17 @@ namespace MarsRomantik.Game.Play
             bool playing = _session != null && !_session.IsOver && !IsPaused;
             string text = string.Join("\n", lines);
             string previewKey = playing ? PreviewKey(_session) : string.Empty;
-            if (text == _shownText && previewKey == _shownPreviewKey)
+            List<HudButtonSlot> buttons = Buttons(_session, IsPaused);
+            string buttonsKey = ButtonsKey(buttons, _hovered);
+            if (text == _shownText && previewKey == _shownPreviewKey && buttonsKey == _shownButtonsKey)
             {
                 return;
             }
             _shownText = text;
             _shownPreviewKey = previewKey;
+            _shownButtonsKey = buttonsKey;
+            _slots.Clear();
+            _hasDeckRect = false;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -267,8 +433,16 @@ namespace MarsRomantik.Game.Play
             HidePreviews();
             if (playing)
             {
-                // Oyun sürerken: sol altta ipucu, sağ altta deste kutusu; kusursuzda üstte kısa bildirim.
-                PixelUi.AddText(buffer, HintLine, new Vector2Int(-width / 2 + 6, -height / 2 + 6), 1, InkSurface.Paper);
+                // Oyun sürerken: sol altta düğmeler (Menü, Geri al), sağ altta deste kutusu; kusursuzda üstte bildirim.
+                int x = -width / 2 + CornerMargin;
+                foreach (HudButtonSlot button in buttons)
+                {
+                    var rect = new RectInt(x, -height / 2 + CornerMargin, PixelUi.ButtonWidth(button.Label, 1),
+                        PixelUi.ButtonHeight(1));
+                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
+                    _slots.Add(button.WithRect(rect));
+                    x += rect.width + ButtonGap;
+                }
                 AddDeckPanel(buffer, width, height);
                 if (_toastUntil > 0f && _toastGained > 0)
                 {
@@ -277,7 +451,7 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                PixelUi.AddMessagePanel(buffer, lines, 3, 1);
+                AddMenu(buffer, lines, buttons, _hovered, _slots);
             }
 
             if (buffer.TriangleCount == 0)
@@ -294,8 +468,104 @@ namespace MarsRomantik.Game.Play
             _panelObject.SetActive(true);
         }
 
-        /// <summary>Oyun sürerken köşedeki kalıcı ipucu.</summary>
-        public const string HintLine = "Esc menü   Z geri al";
+        /// <summary>
+        /// Gösterilecek düğmeler (yerleri boş): oyun sürerken Menü ve Geri al (geri alınacak hamle yoksa kapalı); menüde
+        /// Devam et, Oyunu bitir, Yeni oyun; oyun sonunda Yeni oyun.
+        /// </summary>
+        public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused)
+        {
+            var buttons = new List<HudButtonSlot>();
+            if (session == null)
+            {
+                return buttons;
+            }
+            if (session.IsOver)
+            {
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, "Yeni oyun", true, default));
+            }
+            else if (paused)
+            {
+                buttons.Add(new HudButtonSlot(HudButton.Resume, "Devam et", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.EndGame, "Oyunu bitir", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, "Yeni oyun", true, default));
+            }
+            else
+            {
+                buttons.Add(new HudButtonSlot(HudButton.Menu, "Menü", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Undo, "Geri al", session.CanUndo, default));
+            }
+            return buttons;
+        }
+
+        private static ButtonState StateOf(HudButtonSlot button, HudButton hovered)
+        {
+            if (!button.Enabled)
+            {
+                return ButtonState.Disabled;
+            }
+            return button.Id == hovered ? ButtonState.Hover : ButtonState.Normal;
+        }
+
+        private static string ButtonsKey(List<HudButtonSlot> buttons, HudButton hovered)
+        {
+            var key = new System.Text.StringBuilder();
+            foreach (HudButtonSlot button in buttons)
+            {
+                key.Append((int)StateOf(button, hovered)).Append(button.Id).Append(',');
+            }
+            return key.ToString();
+        }
+
+        /// <summary>
+        /// Ortada bir menü kutusu: satırlar (ilki büyük başlık) ve altlarında alt alta, aynı genişlikte düğmeler.
+        /// Düğmelerin yerleri <paramref name="slots"/> listesine eklenir. Kutunun yerini döndürür.
+        /// </summary>
+        public static RectInt AddMenu(MeshBuffer buffer, IReadOnlyList<string> lines, IReadOnlyList<HudButtonSlot> buttons,
+            HudButton hovered, List<HudButtonSlot> slots)
+        {
+            const int padding = 10;
+            const int lineGap = 6;
+            const int buttonsGap = 10;
+            const int titleScale = 3;
+            int buttonWidth = 0;
+            foreach (HudButtonSlot button in buttons)
+            {
+                buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16);
+            }
+            int buttonHeight = PixelUi.ButtonHeight(1);
+            int width = buttonWidth;
+            int height = 0;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int scale = i == 0 ? titleScale : 1;
+                width = Mathf.Max(width, PixelFont.Measure(lines[i]) * scale);
+                height += PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
+            }
+            if (buttons.Count > 0)
+            {
+                height += buttonsGap + buttons.Count * buttonHeight + (buttons.Count - 1) * ButtonGap;
+            }
+            var panel = new RectInt(-(width / 2) - padding, -(height / 2) - padding, width + 2 * padding, height + 2 * padding);
+            PixelUi.AddPanel(buffer, panel, 2, InkSurface.Ink, InkSurface.Paper);
+
+            int top = panel.yMax - padding;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                int scale = i == 0 ? titleScale : 1;
+                top -= PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
+                PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Paper);
+            }
+            top -= buttonsGap;
+            foreach (HudButtonSlot button in buttons)
+            {
+                top -= buttonHeight;
+                var rect = new RectInt(-(buttonWidth / 2), top, buttonWidth, buttonHeight);
+                PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, hovered));
+                slots?.Add(button.WithRect(rect));
+                top -= ButtonGap;
+            }
+            return panel;
+        }
 
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
         public static string CounterText(PlacementSession session)
@@ -320,6 +590,8 @@ namespace MarsRomantik.Game.Play
         {
             var rect = new RectInt(width / 2 - DeckPanelMargin - DeckPanelWidth, -height / 2 + DeckPanelMargin,
                 DeckPanelWidth, DeckPanelHeight);
+            _deckRect = rect;
+            _hasDeckRect = true;
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
             string counter = CounterText(_session);
             int counterX = rect.x + 30;
@@ -424,7 +696,6 @@ namespace MarsRomantik.Game.Play
                 lines.Add("Skor " + session.Score);
                 lines.Add(NeedLine(session));
                 lines.Add("Konan karo " + session.PlacedCount + "   Kusursuz " + session.PerfectCount);
-                lines.Add("R  yeni oyun");
                 return lines;
             }
             if (paused)
@@ -432,12 +703,8 @@ namespace MarsRomantik.Game.Play
                 lines.Add("Duraklatıldı");
                 lines.Add("Skor " + session.Score + "   Kalan karo " + session.TilesLeft);
                 lines.Add(NeedLine(session));
-                lines.Add("E  oyunu bitir");
-                lines.Add("R  yeni oyun");
-                lines.Add("Esc  devam et");
                 return lines;
             }
-            lines.Add(HintLine);
             string counter = CounterText(session);
             if (counter.Length > 0)
             {

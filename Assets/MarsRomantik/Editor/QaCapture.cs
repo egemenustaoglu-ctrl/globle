@@ -138,7 +138,8 @@ namespace MarsRomantik.EditorTools
                 }
             }
             endedSession.EndGame();
-            PixelUi.AddMessagePanel(panelBuffer, Game.Play.HudView.Lines(endedSession, false, 0), 3, 1);
+            Game.Play.HudView.AddMenu(panelBuffer, Game.Play.HudView.Lines(endedSession, false, 0),
+                Game.Play.HudView.Buttons(endedSession, false), Game.Play.HudButton.None, null);
             var panelMesh = panelBuffer.ToMesh("QA paneli");
             var panelObject = new GameObject("QA paneli", typeof(MeshFilter), typeof(MeshRenderer)) { layer = Game.Play.HudView.UiLayer };
             panelObject.transform.position = new Vector3(0f, -500f, 0f);
@@ -173,6 +174,8 @@ namespace MarsRomantik.EditorTools
             uiCameraObject.transform.position = new Vector3(0f, -500f, -100f);
             uiCamera.farClipPlane = 200f;
             CaptureFlat(uiCamera, "9-arayuz");
+            hud.TogglePause();
+            CaptureFlat(uiCamera, "10-menu");
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();

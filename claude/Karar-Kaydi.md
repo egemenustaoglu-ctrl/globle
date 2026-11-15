@@ -87,6 +87,7 @@
 | 2026-11-15 | **Doğal oyun sonu kesindir:** son karo konup oyun bitince geri alınamaz | Ege'nin kararı (Parça 10 sorusu) | Son hamlenin geri alınabilmesi |
 | 2026-11-15 | Geri alma tuşu **Z** (Ctrl+Z de çalışır); deste kutusu sağ altta: kalan karo (eldeki dahil) ve sıradaki iki karo, yukarıdan görünüşleriyle | Geliştirici kararı; konsey itiraz etmedi. Tuş düzeni (F klavye) M3'teki tuş atamasına | Ayrı geri al düğmesi (fareyle) |
 | 2026-11-15 | Deste kutusundaki karolar **oyun kamerasının açısıyla** (55°) çizilir; sahadaki karolarla aynı oranda kısalır, kalınlıkları da aynı oranda görünür | Ege: kutudaki altıgenler sahadakilerden fazla dikine görünüyordu (tam tepeden çiziliyordu) | Tam tepeden görünüş |
+| 2026-11-15 | Arayüzde **tuş ipuçları yerine 1-bit düğmeler**: oyunda sol altta Menü ve Geri al; menüde Devam et, Oyunu bitir, Yeni oyun; oyun sonunda Yeni oyun. Düğme: siyah içi, beyaz çerçeve, altta kalın kenar; üstüne gelince renkler döner; kapalıyken çerçeve noktalı. Kısayol tuşları çalışmaya devam eder. Düğmelerin ve deste kutusunun üstündeki tıklama haritaya karo koymaz | Ege'nin isteği (Parça 11'den önce) | Ekranda "Esc menü, Z geri al" yazıları |
 
 ## Varsayımlar
 

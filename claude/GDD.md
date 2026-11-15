@@ -214,8 +214,9 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - Sol tık: karoyu yerleştirir.
 - Sağ tık: karoyu saat yönünde 60° döndürür.
 - Alta gönder butonu: eldeki karoyu destenin altına gönderir (5 ücretsiz hak, sonra kullanım başına 1 karo).
-- Z: son eylemi geri alır (tek adım). Oyun bitince geri alma yoktur.
-- Esc: menü (E oyunu bitir, R yeni oyun).
+- Sol altta **Menü** ve **Geri al** düğmeleri. Geri al son eylemi geri alır (tek adım); geri alınacak bir şey yoksa düğme kapalıdır (noktalı çerçeve). Oyun bitince geri alma yoktur.
+- Menüde **Devam et**, **Oyunu bitir**, **Yeni oyun** düğmeleri; oyun sonunda **Yeni oyun**.
+- Kısayollar ekranda yazılmaz ama çalışır: Esc menü, Z geri al, E oyunu bitir (menüde), R yeni oyun (menüde ya da oyun sonunda).
 - Kamera kaydırma ve yakınlaştırma tuşlarını Developer önerir.
 
 ## 12. Açık sorular

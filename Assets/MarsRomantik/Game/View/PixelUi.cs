@@ -8,6 +8,14 @@ namespace MarsRomantik.Game.View
     /// Arayüz kamerası düz baktığı için (XY düzlemi, kamera +Z'ye bakar) yüzler −Z'ye dönüktür. Kenarlar tam sayı
     /// piksellere oturur; gri ton oluşmaz.
     /// </summary>
+    /// <summary>Düğmenin görünümü.</summary>
+    public enum ButtonState
+    {
+        Normal = 0,
+        Hover = 1,
+        Disabled = 2,
+    }
+
     public static class PixelUi
     {
         /// <summary>
@@ -50,6 +58,63 @@ namespace MarsRomantik.Game.View
             AddRect(buffer, rect, border);
             AddRect(buffer, new RectInt(rect.x + borderWidth, rect.y + borderWidth,
                 rect.width - 2 * borderWidth, rect.height - 2 * borderWidth), fill);
+        }
+
+        /// <summary>Düğmenin metinle kenarı arasındaki boşluk (piksel).</summary>
+        public const int ButtonPadding = 4;
+
+        /// <summary>Düğme yüksekliği: bir satır, üstte ve altta boşluk, altta bir piksellik gölge.</summary>
+        public static int ButtonHeight(int scale)
+        {
+            return PixelFont.LineHeight * Mathf.Max(1, scale) + 2 * ButtonPadding + 1;
+        }
+
+        /// <summary>Etiketi sığdıran en dar düğme genişliği.</summary>
+        public static int ButtonWidth(string label, int scale)
+        {
+            return PixelFont.Measure(label) * Mathf.Max(1, scale) + 2 * (ButtonPadding + 3);
+        }
+
+        /// <summary>
+        /// 1-bit düğme. Normal: siyah içi, beyaz çerçeve, altta kalın kenar (basılabilir görünür). Üstüne gelince renkler
+        /// döner (beyaz içi, siyah yazı). Kapalı: çerçeve noktalıdır, altta kalın kenar yoktur.
+        /// </summary>
+        public static void AddButton(MeshBuffer buffer, RectInt rect, string label, int scale, ButtonState state)
+        {
+            scale = Mathf.Max(1, scale);
+            InkSurface text = InkSurface.Paper;
+            switch (state)
+            {
+                case ButtonState.Hover:
+                    AddRect(buffer, rect, InkSurface.Paper);
+                    text = InkSurface.Ink;
+                    break;
+                case ButtonState.Disabled:
+                    AddRect(buffer, rect, InkSurface.Ink);
+                    AddDottedFrame(buffer, new RectInt(rect.x, rect.y + 1, rect.width, rect.height - 1));
+                    break;
+                default:
+                    AddRect(buffer, rect, InkSurface.Paper);
+                    AddRect(buffer, new RectInt(rect.x + 1, rect.y + 2, rect.width - 2, rect.height - 3), InkSurface.Ink);
+                    break;
+            }
+            int baseline = rect.y + 1 + ButtonPadding + PixelFont.Below * scale;
+            AddCenteredText(buffer, label, rect.x + rect.width / 2, baseline, scale, text);
+        }
+
+        // Bir atlayarak çizilen çerçeve: köşeler dahil her ikinci piksel.
+        private static void AddDottedFrame(MeshBuffer buffer, RectInt rect)
+        {
+            for (int x = rect.xMin; x < rect.xMax; x += 2)
+            {
+                AddRect(buffer, new RectInt(x, rect.yMin, 1, 1), InkSurface.Paper);
+                AddRect(buffer, new RectInt(x, rect.yMax - 1, 1, 1), InkSurface.Paper);
+            }
+            for (int y = rect.yMin + 2; y < rect.yMax - 1; y += 2)
+            {
+                AddRect(buffer, new RectInt(rect.xMin, y, 1, 1), InkSurface.Paper);
+                AddRect(buffer, new RectInt(rect.xMax - 1, y, 1, 1), InkSurface.Paper);
+            }
         }
 
         /// <summary>Üstte ortalanmış kısa bildirim şeridi; <paramref name="top"/> şeridin üst kenarı.</summary>

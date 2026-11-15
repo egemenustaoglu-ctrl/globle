@@ -631,6 +631,16 @@ namespace MarsRomantik.Tests.EditMode
             all.AddRange(HudView.Lines(session, true, 0));
             session.EndGame();
             all.AddRange(HudView.Lines(session, false, 0));
+            foreach (bool paused in new[] { false, true })
+            {
+                foreach (PlacementSession s in new[] { new PlacementSession(new ListSource(Blanks(3))), session })
+                {
+                    foreach (HudButtonSlot button in HudView.Buttons(s, paused))
+                    {
+                        all.Add(button.Label);
+                    }
+                }
+            }
             foreach (string line in all)
             {
                 foreach (char c in line)
@@ -684,6 +694,105 @@ namespace MarsRomantik.Tests.EditMode
             foreach (Vector3 normal in buffer.Normals)
             {
                 Assert.Less(Vector3.Distance(Vector3.back, normal), 1e-4f, "Yüzler arayüz kamerasına (−Z) bakmalı.");
+            }
+        }
+
+        [Test]
+        public void Hud_Buttons_ReplaceTheKeyHints_AndDoTheSameJobs()
+        {
+            var created = new List<UnityEngine.Object>();
+            HudView hud = null;
+            PlacementController controller = null;
+            try
+            {
+                var palette = ScriptableObject.CreateInstance<TilePalette>();
+                created.Add(palette);
+                var host = new GameObject("Düğme testi");
+                created.Add(host);
+                var mapView = host.AddComponent<MapView>();
+                mapView.Configure(palette, null, 1f);
+                controller = host.AddComponent<PlacementController>();
+                controller.Begin(new ListSource(Blanks(5)));
+                hud = host.AddComponent<HudView>();
+                hud.Configure(controller, null, null);
+                hud.Bind();
+                Assert.IsNotNull(controller.PointerBlocked, "Arayüz, tıklamanın haritaya geçmesini engeller.");
+
+                // Oyun sürerken: sol altta Menü ve Geri al; geri alınacak hamle yokken Geri al kapalı.
+                Assert.IsTrue(hud.TryGetButton(HudButton.Menu, out HudButtonSlot menu) && menu.Enabled);
+                Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out HudButtonSlot undo));
+                Assert.IsFalse(undo.Enabled, "Geri alınacak hamle yok.");
+                Assert.IsFalse(hud.Press(HudButton.Undo));
+                Assert.Less(menu.Rect.xMax, undo.Rect.xMin, "Yan yana, soldan sağa.");
+                Assert.AreEqual(HudButton.Menu, hud.ButtonAt(menu.Rect.position + Vector2Int.one));
+                Assert.AreEqual(HudButton.None, hud.ButtonAt(Vector2Int.zero), "Ekranın ortası haritadır.");
+                Assert.Less(menu.Rect.yMin, -PixelDisplay.DefaultHeight / 2 + 10, "Sol alt köşede.");
+
+                controller.HoverAt(mapView.Layout.CellToWorld(E));
+                Assert.IsTrue(controller.PlaceAtHover());
+                Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && undo.Enabled, "Hamleden sonra açılır.");
+                Assert.IsTrue(hud.Press(HudButton.Undo));
+                Assert.AreEqual(1, controller.Session.Map.Count, "Geri al düğmesi Z ile aynı işi yapar.");
+                Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && !undo.Enabled, "Tek adım.");
+
+                // Menü: Devam et, Oyunu bitir, Yeni oyun alt alta.
+                Assert.IsTrue(hud.Press(HudButton.Menu));
+                Assert.IsTrue(hud.IsPaused);
+                Assert.IsFalse(hud.TryGetButton(HudButton.Menu, out _), "Menüde köşe düğmeleri yok.");
+                Assert.IsTrue(hud.TryGetButton(HudButton.Resume, out HudButtonSlot resume));
+                Assert.IsTrue(hud.TryGetButton(HudButton.EndGame, out HudButtonSlot endGame));
+                Assert.IsTrue(hud.TryGetButton(HudButton.NewGame, out HudButtonSlot newGame));
+                Assert.Greater(resume.Rect.yMin, endGame.Rect.yMax - 1, "Devam et en üstte.");
+                Assert.Greater(endGame.Rect.yMin, newGame.Rect.yMax - 1);
+                Assert.AreEqual(resume.Rect.width, newGame.Rect.width, "Menü düğmeleri aynı genişlikte.");
+                Assert.IsTrue(hud.Press(HudButton.Resume));
+                Assert.IsFalse(hud.IsPaused);
+                Assert.IsTrue(controller.InputEnabled);
+
+                Assert.IsTrue(hud.Press(HudButton.Menu));
+                Assert.IsTrue(hud.Press(HudButton.EndGame));
+                Assert.IsTrue(controller.Session.IsOver);
+                Assert.IsTrue(hud.TryGetButton(HudButton.NewGame, out _), "Oyun sonunda Yeni oyun.");
+                Assert.IsFalse(hud.TryGetButton(HudButton.Undo, out _), "Oyun sonu kesin.");
+                PlacementSession ended = controller.Session;
+                // Yeni oyun gerçek desteyle başlar (Begin(), R ile aynı).
+                Assert.IsTrue(hud.Press(HudButton.NewGame));
+                Assert.AreNotSame(ended, controller.Session);
+                Assert.IsFalse(controller.Session.IsOver);
+                Assert.IsTrue(hud.TryGetButton(HudButton.Menu, out _));
+                hud.Unbind();
+                Assert.IsNull(controller.PointerBlocked, "Ayrılınca engel kalkar.");
+            }
+            finally
+            {
+                hud?.ReleaseResources();
+                controller?.ReleaseResources();
+                foreach (UnityEngine.Object item in created)
+                {
+                    if (item != null)
+                    {
+                        UnityEngine.Object.DestroyImmediate(item);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void Buttons_AreDrawnInTwoColours_OnWholePixels()
+        {
+            foreach (ButtonState state in new[] { ButtonState.Normal, ButtonState.Hover, ButtonState.Disabled })
+            {
+                var buffer = new MeshBuffer();
+                var rect = new RectInt(-20, -7, PixelUi.ButtonWidth("Geri al", 1), PixelUi.ButtonHeight(1));
+                PixelUi.AddButton(buffer, rect, "Geri al", 1, state);
+                Assert.Greater(buffer.TriangleCount, 0);
+                foreach (Vector3 vertex in buffer.Vertices)
+                {
+                    Assert.AreEqual(Mathf.Round(vertex.x), vertex.x, 1e-5f, state + ": köşeler tam piksele oturmalı.");
+                    Assert.AreEqual(Mathf.Round(vertex.y), vertex.y, 1e-5f);
+                    Assert.IsTrue(vertex.x >= rect.xMin && vertex.x <= rect.xMax && vertex.y >= rect.yMin && vertex.y <= rect.yMax,
+                        state + ": düğmenin dışına taşmamalı.");
+                }
             }
         }
 
@@ -753,7 +862,8 @@ namespace MarsRomantik.Tests.EditMode
                 hud.Configure(controller, null, null);
                 hud.Bind();
 
-                StringAssert.StartsWith(HudView.HintLine + "\nKalan 5", hud.ShownText, "Oyun sürerken ipucu ve kalan karo.");
+                StringAssert.StartsWith("Kalan 5", hud.ShownText, "Oyun sürerken kalan karo.");
+                StringAssert.DoesNotContain("Esc", hud.ShownText, "Tuş yazılmaz; düğmeler var.");
                 Assert.IsTrue(hud.IsPreviewShowing(0) && hud.IsPreviewShowing(1), "Sıradaki iki karo görünmeli.");
                 hud.TogglePause();
                 Assert.IsTrue(hud.IsPaused);
@@ -768,7 +878,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 controller.Begin(new ListSource(Blanks(3)));
                 Assert.IsTrue(controller.InputEnabled, "Yeni oyunda girdi açılır.");
-                StringAssert.StartsWith(HudView.HintLine + "\nKalan 3", hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
+                StringAssert.StartsWith("Kalan 3", hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
                 hud.Unbind();
             }
             finally

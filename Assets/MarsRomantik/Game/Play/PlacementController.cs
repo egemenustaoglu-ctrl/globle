@@ -78,6 +78,12 @@ namespace MarsRomantik.Game.Play
         /// <summary>Fare girdisi açık mı; duraklatma menüsü kapatır. Oyun bitince fare girdisi zaten yok sayılır.</summary>
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>
+        /// İmleç (ekran pikseli) bir arayüz öğesinin üstündeyse true döndüren denetim; o zaman el gizlenir ve tıklama
+        /// karo koymaz ya da döndürmez. Arayüz bağlanınca ayarlar.
+        /// </summary>
+        public Func<Vector2, bool> PointerBlocked { get; set; }
+
         /// <summary>Eldeki karo bir hücrenin üstünde mi.</summary>
         public bool HasHover => _hasHover;
 
@@ -146,7 +152,7 @@ namespace MarsRomantik.Game.Play
             }
             _session = new PlacementSession(source);
             _session.GameEnded += OnGameEnded;
-            // Görünüm, geri almayı kim çağırırsa çağırsın (tuş, ileride düğme) olaydan yenilenir.
+            // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
             _hasHover = false;
@@ -165,7 +171,7 @@ namespace MarsRomantik.Game.Play
             RefreshHand();
             if (Application.isPlaying)
             {
-                Debug.Log("Oyun bitti. Skor: " + score + ". Yeniden başlamak için R.", this);
+                Debug.Log("Oyun bitti. Skor: " + score + ".", this);
             }
         }
 
@@ -215,6 +221,11 @@ namespace MarsRomantik.Game.Play
             }
 
             Vector2 screen = mouse.position.ReadValue();
+            if (PointerBlocked != null && PointerBlocked(screen))
+            {
+                ClearHover();
+                return;
+            }
             if (TryScreenToMapPoint(screen, out WorldPoint point))
             {
                 HoverAt(point);
@@ -343,7 +354,7 @@ namespace MarsRomantik.Game.Play
             }
             Debug.Log(_session.HasHand
                 ? "Kalan karo: " + _session.TilesLeft + " (elde 1, destede " + _session.DeckRemaining + ")"
-                : "Deste bitti; elde karo kalmadı. Yeniden başlamak için R.", this);
+                : "Deste bitti; elde karo kalmadı.", this);
         }
 
         /// <summary>Eldeki karo nesnesini bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
