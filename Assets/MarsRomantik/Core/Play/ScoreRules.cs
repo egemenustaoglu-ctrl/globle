@@ -6,8 +6,9 @@ namespace MarsRomantik.Core.Play
 {
     /// <summary>
     /// Skor (GDD bölüm 7–8): her element kenarı 1 üretir; bir ihtiyacın değeri o tipteki kenarların üretimleri toplamıdır;
-    /// skor dört ihtiyacın en düşüğüdür. Bu parçada (M1) enerji çarpanı yoktur; Şimşek'in ×2'si ve gruplar M2'de
-    /// (Parça 12–14) eklenir. Gruplar üretimi değiştirmediği için (her kenar 1) bu hesap çarpan dışında GDD ile aynıdır.
+    /// skor dört ihtiyacın en düşüğüdür. Gruplar Parça 12'den beri <c>HexMap.Groups</c> içinde hesaplanır; Şimşek'in ×2'si
+    /// ve grupların skora etkisi Parça 14'te gelir. Gruplar üretimi değiştirmediği için (her kenar 1) bu hesap çarpan
+    /// dışında GDD ile aynıdır.
     /// </summary>
     public static class ScoreRules
     {

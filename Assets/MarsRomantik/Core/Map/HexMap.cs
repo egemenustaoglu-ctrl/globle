@@ -51,14 +51,20 @@ namespace MarsRomantik.Core.Map
 
         private readonly Dictionary<HexCoord, Tile> _tiles = new Dictionary<HexCoord, Tile>();
         private readonly HashSet<HexCoord> _frontier = new HashSet<HexCoord>();
+        // Konuş sırası (başlangıç karosu dahil); yalnızca en son konan karo kaldırılabilir.
+        private readonly List<HexCoord> _placed = new List<HexCoord>();
         private readonly ReadOnlySetView _frontierView;
 
         /// <summary>Başlangıç karosuyla başlayan yeni harita.</summary>
         public HexMap()
         {
             _frontierView = new ReadOnlySetView(_frontier);
+            Groups = new ElementGroups();
             AddTile(StartCell, StartTile);
         }
+
+        /// <summary>Element blokları ve grupları (Backlog M2-1); her yerleştirmede artımlı güncellenir.</summary>
+        public ElementGroups Groups { get; }
 
         /// <summary>Haritadaki karo sayısı (başlangıç karosu dahil).</summary>
         public int Count => _tiles.Count;
@@ -217,7 +223,9 @@ namespace MarsRomantik.Core.Map
 
         private void AddTile(HexCoord cell, Tile tile)
         {
+            Groups.OnPlaced(cell, tile); // önce gruplar: hata çıkarsa karo haritaya hiç girmez
             _tiles.Add(cell, tile);
+            _placed.Add(cell);
             _frontier.Remove(cell);
             for (int i = 0; i < HexDirections.Count; i++)
             {
@@ -231,16 +239,19 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>
         /// Hücredeki karoyu kaldırır (geri alma, Backlog M1-6). Boşalan hücre dolu komşusu varsa sınıra döner; başka
-        /// dolu komşusu kalmayan boş komşular sınırdan çıkar. Başlangıç karosu kaldırılamaz. Boş hücrede false döner.
-        /// Yalnızca son yerleştirmenin geri alınması (son giren ilk çıkar) içindir; ortadan karo kaldırmak haritayı
-        /// bağlantısız bırakabilir.
+        /// dolu komşusu kalmayan boş komşular sınırdan çıkar; gruplar yerleştirmeden önceki haline döner. Yalnızca en son
+        /// konan karo kaldırılabilir (son giren ilk çıkar); başka bir hücrede, başlangıç karosunda ya da boş hücrede
+        /// hiçbir şey değişmez ve false döner.
         /// </summary>
         public bool TryRemove(HexCoord cell)
         {
-            if (IsStartCell(cell) || !_tiles.Remove(cell))
+            if (IsStartCell(cell) || _placed.Count == 0 || _placed[_placed.Count - 1] != cell)
             {
                 return false;
             }
+            _placed.RemoveAt(_placed.Count - 1);
+            _tiles.Remove(cell);
+            Groups.OnRemoved(cell);
             if (HasOccupiedNeighbor(cell))
             {
                 _frontier.Add(cell);

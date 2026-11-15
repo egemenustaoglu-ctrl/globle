@@ -136,7 +136,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Konsey (Parça 9 incelemesi): geri alma, kusursuz ödülünü alan hücreleri, kazanılan karo sayısını, desteye eklenen ödül karolarını ve destenin üreteç durumunu da geri yükler; "kusursuz → geri al → yeniden koy" ödülü iki kez vermez, kaybettirmez ve ödül karosu aynı kalır. Doğal oyun sonu kesindir (Ege'nin kararı, 2026-11-15): son karoyu koyup oyun bitince geri alınamaz.
 - **Bağımlılık:** M1-4
 
-### M1-7 Alta gönderme — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-7 Alta gönderme — Bitti (2026-11-15; Ege oynadı ve onayladı, M1 tamam)
 - Destenin yanında, kalan hak sayısını gösteren küçük bir buton vardır.
 - Oyun başına hak sayısı yapılandırmadan okunur (başlangıç değeri 5).
 - Butona basınca eldeki karo destenin en altına gider, sıradaki karo ele gelir; deste sayısı değişmez.
@@ -151,7 +151,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M2 — Elementler ve skor
 
-### M2-1 Bloklar ve gruplar — Bekliyor
+### M2-1 Bloklar ve gruplar — Bitti (2026-11-15; Ege'nin onayı bekleniyor)
 - Beş elementin (Daire, Üçgen, Kare, Artı, Şimşek) hepsinde, bir karoda bitişik duran aynı tipten kenarlar tek bloktur; 5 ve 0 numaralı kenarlar bitişiktir.
 - Bitişik olmayan aynı tipten kenarlar ayrı bloklardır (ör. 0, 2, 4 numaralı Artı kenarları üç ayrı blok).
 - Altı kenarı aynı tipte olan karo tek bir 6'lık bloktur.
