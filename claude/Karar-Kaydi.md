@@ -70,7 +70,15 @@
 | 2026-11-15 | **Görsel stil Minit gibi 1-bit siyah-beyaz.** Gri yok; renk yerine piksel desenleri; kenarlar desen + sembol ile ayrılır; semboller karoyla dönmez. 3D prizma ve 55° kamera kalır; kamera 640×360 hedefe çizer, görüntü tam sayı katıyla büyütülür (Return of the Obra Dinn yolu). M0-4'teki renkli dilim ve şekil kararlarının (kubbe, sera, kule...) yerini alır | Ege'nin kararı ("hem tarz hem siyah beyaz"). Araştırma: `claude/Arastirma/2026-11-15-minit-stili.md` | Tamamen 2D piksel sanat; sıcak iki ton; tek vurgu renkli melez stil |
 | 2026-11-15 | Kod adları: `Neutral, Circle, Triangle, Square, Cross, Bolt, Track`; `HexMap.StartCell/StartTile`. Sayısal değerler değişmez | Geliştirici kararı; konseyde şekil adı (Stratejist, Mimar) ile işlev adı (Şüpheci) ayrışmıştı; çoğunluk şekil adı yönünde | `NeedA–D`, `Multiplier`, `Line` |
 | 2026-11-15 | En uzak yakınlaştırma 12'den 4,5'e indi | Geliştirici kararı: 640×360 ekranda daha uzakta semboller ve desenler seçilemiyor (Parça 6b QA) | — |
+| 2026-11-15 | Üreteç `NextInt` değeri üst bitlerden alır; eski tohumlar başka karolar verir. Bundan sonra üretecin ya da üretim sırasının değişmesi altın değer testini bozar ve buraya yazılır | Konsey notu (Parça 6) ve kod incelemesi (Parça 7, 3–0) | Alt bitlerden mod |
+| 2026-11-15 | Oyun 40 karoluk tohumlu desteyle oynanır; sayılar `Data/GameConfig.asset`'tan okunur. "Kalan karo" deste ile eldeki karonun toplamıdır (başta 40) | Backlog M1-1; konsey kod incelemesi (Parça 7) | Kalan sayısına eldeki karonun katılmaması |
 
 ## Varsayımlar
 
-Onay bekleyen varsayım yok (2026-11-14 itibarıyla tümü onaylandı). Yeni varsayımlar buraya yazılır ve Ege onaylayınca tabloya taşınır.
+Yeni varsayımlar buraya yazılır ve Ege onaylayınca tabloya taşınır.
+
+| Tarih | Varsayım | Gerekçe |
+|---|---|---|
+| 2026-11-15 | "4 ve üzeri" tip sayısı 4, 5 ya da 6'dır (eşit olasılık) | GDD üst sınırı vermiyor; altısı farklı karonun üretilebilmesi için 6'ya kadar çıkmalı (Parça 7) |
+| 2026-11-15 | Yay bölünmesi her element yayı için ayrı ayrı %10; yer yoksa parçalar birleşir | GDD "bir yay" diyor; ayrı ayrı deneme en basit ve tek anlamlı yorum (Parça 7) |
+| 2026-11-15 | Beş element ve hat birlikte gelirse hat 1 kenara kırpılır | Her element en az bir kenar almalı (Parça 7) |

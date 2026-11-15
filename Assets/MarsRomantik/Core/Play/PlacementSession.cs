@@ -6,9 +6,10 @@ using MarsRomantik.Core.Tiles;
 namespace MarsRomantik.Core.Play
 {
     /// <summary>
-    /// M0 yerleştirme oturumu: harita, eldeki karo ve dönüşü. Oyuncunun iki eylemi vardır: eldeki
-    /// karoyu döndürmek ve bir hücreye koymak. Kural kararını harita verir; oturum yalnızca eli
-    /// yönetir. Deste, oyun sonu, geri alma ve olaylar sonraki parçalarda gelir (Parça 7, 9, 10).
+    /// Yerleştirme oturumu: harita, karo kaynağı (deste), eldeki karo ve dönüşü. Oyuncunun iki eylemi vardır:
+    /// eldeki karoyu döndürmek ve bir hücreye koymak. Kural kararını harita verir; oturum eli ve desteyi yönetir.
+    /// Kaynak bitince el boşalır ve yerleştirme <see cref="PlacementResult.NoHand"/> döner. Oyun sonu, geri alma
+    /// ve olaylar sonraki parçalarda gelir (Parça 9, 10).
     /// </summary>
     public sealed class PlacementSession
     {
@@ -30,27 +31,58 @@ namespace MarsRomantik.Core.Play
         /// <summary>Harita; başlangıç karosuyla başlar.</summary>
         public HexMap Map { get; }
 
+        /// <summary>Elde karo var mı. Deste bitince false olur.</summary>
+        public bool HasHand { get; private set; }
+
+        /// <summary>Destede kalan karo sayısı (eldeki karo hariç); sınırsız kaynakta <see cref="TileSources.Unlimited"/>.</summary>
+        public int DeckRemaining => _source.Remaining;
+
+        /// <summary>
+        /// Oyuncunun koyabileceği karo sayısı: destede kalanlar ve eldeki karo. Oyun başında başlangıç destesine
+        /// eşittir (GDD: 40); arayüzdeki "kalan karo" bu sayıdır. Sınırsız kaynakta <see cref="TileSources.Unlimited"/>.
+        /// </summary>
+        public int TilesLeft => DeckRemaining == TileSources.Unlimited
+            ? TileSources.Unlimited
+            : DeckRemaining + (HasHand ? 1 : 0);
+
         /// <summary>Eldeki karonun saat yönünde kaç adım döndürüldüğü (0–5).</summary>
         public int HandRotation => _rotation;
 
-        /// <summary>Eldeki karo, dönüşü uygulanmış haliyle.</summary>
-        public Tile Hand => _drawn.RotatedClockwise(_rotation);
+        /// <summary>Eldeki karo, dönüşü uygulanmış haliyle. Elde karo yoksa InvalidOperationException fırlatır.</summary>
+        public Tile Hand
+        {
+            get
+            {
+                if (!HasHand)
+                {
+                    throw new InvalidOperationException("Elde karo yok; deste bitti.");
+                }
+                return _drawn.RotatedClockwise(_rotation);
+            }
+        }
 
         /// <summary>Oyuncunun yerleştirdiği karo sayısı (başlangıç karosu hariç).</summary>
         public int PlacedCount { get; private set; }
 
-        /// <summary>Eldeki karoyu saat yönünde 60° döndürür.</summary>
+        /// <summary>Eldeki karoyu saat yönünde 60° döndürür. Elde karo yoksa bir şey yapmaz.</summary>
         public void RotateHandClockwise()
         {
-            _rotation = (_rotation + 1) % HexDirections.Count;
+            if (HasHand)
+            {
+                _rotation = (_rotation + 1) % HexDirections.Count;
+            }
         }
 
         /// <summary>
-        /// Eldeki karoyu (mevcut dönüşüyle) hücreye koymayı dener. Başarılıysa yeni karo ele gelir
+        /// Eldeki karoyu (mevcut dönüşüyle) hücreye koymayı dener. Başarılıysa desteden yeni karo ele gelir
         /// ve dönüş sıfırlanır; reddedilirse el ve harita değişmez.
         /// </summary>
         public PlacementResult TryPlaceHand(HexCoord cell)
         {
+            if (!HasHand)
+            {
+                return PlacementResult.NoHand;
+            }
             PlacementResult result = Map.TryPlace(cell, Hand);
             if (result == PlacementResult.Ok)
             {
@@ -62,7 +94,7 @@ namespace MarsRomantik.Core.Play
 
         private void Draw()
         {
-            _drawn = _source.Next();
+            HasHand = _source.TryDraw(out _drawn);
             _rotation = 0;
         }
     }

@@ -1,0 +1,69 @@
+using MarsRomantik.Core.Play;
+using UnityEngine;
+
+namespace MarsRomantik.Game.Play
+{
+    /// <summary>
+    /// Oyunun ayarlanabilir sayılarının Unity varlığı (Backlog M1-1; GDD bölüm 9). Çekirdek Unity'ye bağlı
+    /// olmadığı için değerler <see cref="ToConfig"/> ile <see cref="GameConfig"/>'e çevrilir; çeviri
+    /// değerleri doğrular. Varsayılan değerler GDD'deki başlangıç değerleridir.
+    /// </summary>
+    [CreateAssetMenu(fileName = "GameConfig", menuName = "MarsRomantik/Oyun Ayarları")]
+    public sealed class GameConfigAsset : ScriptableObject
+    {
+        [Header("Deste")]
+        [Tooltip("Başlangıç destesindeki karo sayısı.")]
+        [SerializeField, Min(1)] private int startingDeckSize = 40;
+
+        [Header("Karo üretimi (GDD bölüm 9)")]
+        [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
+        [SerializeField] private int[] typeCountWeights = { 10, 50, 27, 10, 3 };
+        [Tooltip("Tip ağırlıkları: Daire, Üçgen, Kare, Artı, Şimşek, Hat.")]
+        [SerializeField] private int circleWeight = 21;
+        [SerializeField] private int triangleWeight = 21;
+        [SerializeField] private int squareWeight = 21;
+        [SerializeField] private int crossWeight = 21;
+        [SerializeField] private int boltWeight = 10;
+        [SerializeField] private int trackWeight = 6;
+        [Tooltip("Bir element yayının ikiye bölünme olasılığı (yüzde).")]
+        [SerializeField, Range(0, 100)] private int arcSplitPercent = 10;
+        [Tooltip("Hat seçilen karodaki hat kenarı sayısı aralığı.")]
+        [SerializeField, Range(1, GameConfig.MaxTrackEdges)] private int trackEdgesMin = 1;
+        [SerializeField, Range(1, GameConfig.MaxTrackEdges)] private int trackEdgesMax = 3;
+
+        private void OnValidate()
+        {
+            // Inspector'da dizi boyu bozulursa düzeltilir; en az > en çok olursa en çok yukarı çekilir.
+            if (typeCountWeights == null || typeCountWeights.Length != GameConfig.TypeCountBuckets)
+            {
+                var fixedWeights = new int[GameConfig.TypeCountBuckets];
+                for (int i = 0; i < fixedWeights.Length && typeCountWeights != null && i < typeCountWeights.Length; i++)
+                {
+                    fixedWeights[i] = typeCountWeights[i];
+                }
+                typeCountWeights = fixedWeights;
+            }
+            trackEdgesMax = Mathf.Max(trackEdgesMin, trackEdgesMax);
+            try
+            {
+                ToConfig();
+            }
+            catch (System.ArgumentException exception)
+            {
+                Debug.LogWarning("Oyun ayarları geçersiz: " + exception.Message, this);
+            }
+        }
+
+        /// <summary>Varlıktaki değerlerden doğrulanmış çekirdek yapılandırması kurar.</summary>
+        public GameConfig ToConfig()
+        {
+            return new GameConfig(
+                startingDeckSize,
+                typeCountWeights,
+                new[] { 0, circleWeight, triangleWeight, squareWeight, crossWeight, boltWeight, trackWeight },
+                arcSplitPercent,
+                trackEdgesMin,
+                trackEdgesMax);
+        }
+    }
+}

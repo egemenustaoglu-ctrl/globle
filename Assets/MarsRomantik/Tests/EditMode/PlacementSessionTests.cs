@@ -93,7 +93,7 @@ namespace MarsRomantik.Tests.EditMode
             var b = new RandomTileSource(123);
             for (int i = 0; i < 100; i++)
             {
-                Assert.AreEqual(a.Next(), b.Next());
+                Assert.AreEqual(Draw(a), Draw(b));
             }
         }
 
@@ -107,7 +107,7 @@ namespace MarsRomantik.Tests.EditMode
 
             for (int i = 0; i < 500; i++)
             {
-                Tile tile = source.Next();
+                Tile tile = Draw(source);
                 Assert.AreEqual(0, tile.CountOf(EdgeType.Track), "M0 kaynağı hat üretmemeli.");
                 distinct.Add(tile.PackedKey);
                 sawNeutralOnly |= tile == Tile.Uniform(EdgeType.Neutral);
@@ -123,12 +123,18 @@ namespace MarsRomantik.Tests.EditMode
         public void FixedTileSource_CyclesThroughTiles_AndRejectsEmpty()
         {
             var source = new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Triangle));
-            Assert.AreEqual(Mixed, source.Next());
-            Assert.AreEqual(Tile.Uniform(EdgeType.Triangle), source.Next());
-            Assert.AreEqual(Mixed, source.Next());
+            Assert.AreEqual(Mixed, Draw(source));
+            Assert.AreEqual(Tile.Uniform(EdgeType.Triangle), Draw(source));
+            Assert.AreEqual(Mixed, Draw(source));
 
             Assert.Throws<ArgumentException>(() => new FixedTileSource());
             Assert.Throws<ArgumentNullException>(() => new FixedTileSource(null));
+        }
+
+        private static Tile Draw(ITileSource source)
+        {
+            Assert.IsTrue(source.TryDraw(out Tile tile), "Sınırsız kaynak karo vermeli.");
+            return tile;
         }
 
         // ---------- PlacementSession ----------

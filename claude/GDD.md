@@ -175,6 +175,8 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 4. Hat seçildiyse karoya 1 ile 3 arasında hat kenarı verilir; konumları rastgeledir ve bitişik olmak zorunda değildir (düz, kavisli ve çatallı hatlar).
 5. Kalan kenarlar Nötr olur.
 
+**Uygulamadaki yorumlar (Parça 7; Ege'nin onayına sunuldu):** "4 ve üzeri" 4, 5 ya da 6 tiptir (eşit olasılık). Yay bölünmesi her element yayı için ayrı ayrı denenir ve parçalar arasında en az bir kenar kalır; yer yoksa parçalar birleşir, bu yüzden gerçekleşen bölünme oranı %10'dan biraz düşüktür (5–6 kenarlık yay bölünemez). Yay uzunlukları elementlere rastgele sırayla verilir. Hat kenarları yaylardan boş kalan kenarlardan seçilir; beş element ve hat birlikte gelirse hat 1 kenara kırpılır.
+
 **Kısıt:** bir karoda en az bir kenar hat dışı olmalıdır; altı kenarı hat olan karo üretilmez. Bu, hat kısıtına rağmen karonun oynanabilmesi içindir.
 
 ## 10. Görevler

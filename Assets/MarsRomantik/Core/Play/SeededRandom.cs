@@ -3,8 +3,9 @@ using System;
 namespace MarsRomantik.Core.Play
 {
     /// <summary>
-    /// Tohumlu, deterministik sayı üreteci (xorshift32). Çalışma ortamından bağımsızdır: aynı tohum
-    /// her platformda aynı diziyi verir. System.Random bu güvenceyi vermediği için kullanılmaz.
+    /// Tohumlu, deterministik sayı üreteci (xorshift32). Çalışma ortamından bağımsızdır: aynı tohum her
+    /// platformda aynı diziyi verir. System.Random bu güvenceyi vermediği için kullanılmaz.
+    /// Durumu okunup geri yüklenebilir (<see cref="State"/>, <see cref="FromState"/>); geri alma ve kayıt için.
     /// </summary>
     public sealed class SeededRandom
     {
@@ -26,6 +27,23 @@ namespace MarsRomantik.Core.Play
             }
         }
 
+        private SeededRandom()
+        {
+        }
+
+        /// <summary>Üretecin şimdiki durumu; <see cref="FromState"/> ile aynı noktadan devam edilir.</summary>
+        public uint State => _state;
+
+        /// <summary>Kaydedilmiş bir durumdan üreteç kurar. Durum 0 olamaz (xorshift orada kilitlenir).</summary>
+        public static SeededRandom FromState(uint state)
+        {
+            if (state == 0u)
+            {
+                throw new ArgumentOutOfRangeException(nameof(state), state, "Üreteç durumu 0 olamaz.");
+            }
+            return new SeededRandom { _state = state };
+        }
+
         /// <summary>Sıradaki 32 bitlik değer.</summary>
         public uint NextUInt()
         {
@@ -37,14 +55,17 @@ namespace MarsRomantik.Core.Play
             return x;
         }
 
-        /// <summary>[0, maxExclusive) aralığında tam sayı. maxExclusive pozitif olmalı.</summary>
+        /// <summary>
+        /// [0, maxExclusive) aralığında tam sayı. maxExclusive pozitif olmalı. Değerin üst bitlerinden alınır
+        /// (çarpıp kaydırma); xorshift'in zayıf alt bitlerine dayanan mod işlemi kullanılmaz.
+        /// </summary>
         public int NextInt(int maxExclusive)
         {
             if (maxExclusive <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(maxExclusive), maxExclusive, "Üst sınır pozitif olmalı.");
             }
-            return (int)(NextUInt() % (uint)maxExclusive);
+            return (int)(((ulong)NextUInt() * (ulong)maxExclusive) >> 32);
         }
     }
 }

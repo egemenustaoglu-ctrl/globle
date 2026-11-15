@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b371f905ea34354bcac562dc795ba0a, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.GameConfigAsset
+  startingDeckSize: 40
+  typeCountWeights: 0a000000320000001b0000000a00000003000000
+  circleWeight: 21
+  triangleWeight: 21
+  squareWeight: 21
+  crossWeight: 21
+  boltWeight: 10
+  trackWeight: 6
+  arcSplitPercent: 10
+  trackEdgesMin: 1
+  trackEdgesMax: 3

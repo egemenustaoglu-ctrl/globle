@@ -16,6 +16,9 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>Hücrenin dolu komşusu yok.</summary>
         NoNeighbor = 2,
+
+        /// <summary>Oturumda elde karo yok (deste bitti); harita bu sonucu vermez.</summary>
+        NoHand = 3,
     }
 
     /// <summary>

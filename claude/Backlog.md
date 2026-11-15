@@ -82,7 +82,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M1 — Deste ve oyun döngüsü
 
-### M1-1 Tohumlu deste — Bekliyor
+### M1-1 Tohumlu deste — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
 - Karo üretimi GDD bölüm 9'daki beş adımı izler: tip sayısı seçimi, ağırlıklı tip seçimi, element yayları ve yay bölme, hat kenarı ataması, kalanların Nötr olması.
 - Tip sayısı dağılımı, tip ağırlıkları, yay bölme olasılığı ve karo başına hat kenarı aralığı `GameConfig` içinden okunur.
 - Yeterince büyük bir örneklemde tamamı Nötr, tek tipli, karışık, altısı aynı element ve altısı farklı karoların hepsi üretilebilir.
@@ -101,6 +101,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Eldeki karonun mevcut dönüşüyle konabileceği tüm sınır hücreleri vurgulanır; hat yüzünden kapalı olanlar ayrı bir işaretle gösterilir; karo döndürülünce vurgu yenilenir. Kapalı işareti Artı sembolüne (✚) benzememeli (konsey uyarısı, 2026-11-14).
 - Elde tutulan karo için, hedef hücrede hangi kenarların uyumlu olacağı önizlenir.
 - Vurgu yalnızca gösterimdir: oyun, karonun hiçbir yere konamadığı sonucunu çıkarmaz ve buna bağlı bir kural işletmez.
+- Tıkanma ölçülür (konsey, Parça 7 incelemesi): alta gönderme Parça 11'de geldiği için Parça 8–11 arasında elde konamayan karo kalabilir. Çok tohumlu bir benzetimle (ör. 1000 tohum × 40 karo) kaç oyunun tıkandığı ölçülür ve teslim notuna yazılır. Bu bir ölçümdür, oyun kuralı değildir; oran yüksekse çıkış yolu Ege'ye götürülür.
 - **Bağımlılık:** M0-3
 
 ### M1-3 Kusursuz yerleştirme — Bekliyor

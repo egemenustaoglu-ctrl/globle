@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using MarsRomantik.Core.Hex;
 using MarsRomantik.Core.Tiles;
 
@@ -7,14 +8,84 @@ namespace MarsRomantik.Core.Play
     /// <summary>Ele gelecek karoları sırayla veren kaynak.</summary>
     public interface ITileSource
     {
-        /// <summary>Sıradaki karo (döndürülmemiş haliyle).</summary>
-        Tile Next();
+        /// <summary>Kaynakta kalan karo sayısı; sınırsız kaynakta <see cref="TileSources.Unlimited"/>.</summary>
+        int Remaining { get; }
+
+        /// <summary>Sıradaki karoyu (döndürülmemiş haliyle) çeker; kaynak bittiyse false döner.</summary>
+        bool TryDraw(out Tile tile);
+    }
+
+    /// <summary>Karo kaynaklarının ortak değerleri.</summary>
+    public static class TileSources
+    {
+        /// <summary>Sınırsız kaynağın <see cref="ITileSource.Remaining"/> değeri.</summary>
+        public const int Unlimited = int.MaxValue;
     }
 
     /// <summary>
-    /// M0 için geçici, tohumlu rastgele karo kaynağı (Backlog M0-5: "yeni karo ele gelir, M0'da
-    /// rastgele"). Gerçek deste Parça 7'de gelir. Hat kenarı üretmez: hat kısıtı Parça 8'de
-    /// eklenene kadar haritaya geçersiz hat yerleşimi girmesin diye.
+    /// Tohumlu deste (Backlog M1-1). Başlangıçta yapılandırmadaki sayıda karo, GDD bölüm 9'daki kurala göre
+    /// üretilir; aynı tohum ve yapılandırma aynı diziyi verir. Her çekiş desteyi 1 azaltır. Deste bitince
+    /// <see cref="TryDraw"/> false döner. Ödül karoları (+1, +5), alta gönderme ve geri alma sonraki
+    /// parçalarda gelir (Parça 9–11).
+    /// </summary>
+    public sealed class TileDeck : ITileSource
+    {
+        private readonly List<Tile> _tiles;
+        private readonly SeededRandom _random;
+        private int _next;
+
+        public TileDeck(int seed, GameConfig config)
+        {
+            if (config == null)
+            {
+                throw new ArgumentNullException(nameof(config));
+            }
+            Seed = seed;
+            Config = config;
+            // Destenin kendi üreteci; dışarı açılmaz. Görevler gibi başka sistemler ayrı bir akış kullanmalı,
+            // yoksa deste dizisi kayar. Ödül karoları (Parça 9) ve geri alma (Parça 10) bu üreteçten devam eder.
+            _random = new SeededRandom(seed);
+            _tiles = new List<Tile>(config.StartingDeckSize);
+            for (int i = 0; i < config.StartingDeckSize; i++)
+            {
+                _tiles.Add(TileGenerator.Generate(_random, config));
+            }
+        }
+
+        /// <summary>Destenin tohumu.</summary>
+        public int Seed { get; }
+
+        public GameConfig Config { get; }
+
+
+        public int Remaining => _tiles.Count - _next;
+
+        /// <summary>Çekilmeden sıradaki karoya bakar (arayüzdeki "sıradaki iki karo" Parça 10'da).</summary>
+        public Tile Peek(int offset)
+        {
+            if (offset < 0 || offset >= Remaining)
+            {
+                throw new ArgumentOutOfRangeException(nameof(offset), offset, "Destede o kadar karo yok.");
+            }
+            return _tiles[_next + offset];
+        }
+
+        public bool TryDraw(out Tile tile)
+        {
+            if (_next >= _tiles.Count)
+            {
+                tile = default;
+                return false;
+            }
+            tile = _tiles[_next];
+            _next++;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// M0'ın geçici, tohumlu, sınırsız rastgele karo kaynağı. Hat kenarı üretmez. Oyun artık
+    /// <see cref="TileDeck"/> kullanır; bu kaynak testler ve deneme için kalır.
     /// </summary>
     public sealed class RandomTileSource : ITileSource
     {
@@ -30,7 +101,9 @@ namespace MarsRomantik.Core.Play
             _random = new SeededRandom(seed);
         }
 
-        public Tile Next()
+        public int Remaining => TileSources.Unlimited;
+
+        public bool TryDraw(out Tile tile)
         {
             var edges = new EdgeType[HexDirections.Count]; // hepsi Nötr
 
@@ -53,11 +126,12 @@ namespace MarsRomantik.Core.Play
                 }
             }
 
-            return Tile.FromEdges(edges);
+            tile = Tile.FromEdges(edges);
+            return true;
         }
     }
 
-    /// <summary>Verilen karoları sırayla, bitince baştan veren kaynak (test ve deneme için).</summary>
+    /// <summary>Verilen karoları sırayla, bitince baştan veren sınırsız kaynak (test ve deneme için).</summary>
     public sealed class FixedTileSource : ITileSource
     {
         private readonly Tile[] _tiles;
@@ -76,11 +150,13 @@ namespace MarsRomantik.Core.Play
             _tiles = (Tile[])tiles.Clone();
         }
 
-        public Tile Next()
+        public int Remaining => TileSources.Unlimited;
+
+        public bool TryDraw(out Tile tile)
         {
-            Tile tile = _tiles[_next];
+            tile = _tiles[_next];
             _next = (_next + 1) % _tiles.Length;
-            return tile;
+            return true;
         }
     }
 }

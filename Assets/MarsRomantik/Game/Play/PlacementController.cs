@@ -22,14 +22,16 @@ namespace MarsRomantik.Game.Play
     [DisallowMultipleComponent]
     public sealed class PlacementController : MonoBehaviour
     {
-        /// <summary>M0'daki rastgele karo dizisinin varsayılan tohumu.</summary>
+        /// <summary>Destenin varsayılan tohumu.</summary>
         public const int DefaultSeed = 20261114;
 
         [SerializeField] private Camera viewCamera;
         [SerializeField] private FrontierHighlightView highlight;
         [Tooltip("Kamera düşük çözünürlüklü piksel ekrana çiziyorsa o ekran; imleç onun pikseline çevrilir.")]
         [SerializeField] private PixelDisplay display;
-        [Tooltip("M0'daki rastgele karo dizisinin tohumu; aynı tohum aynı karoları verir.")]
+        [Tooltip("Oyunun sayıları (deste, karo üretimi). Boşsa GDD'deki varsayılanlar kullanılır.")]
+        [SerializeField] private GameConfigAsset config;
+        [Tooltip("Destenin tohumu; aynı tohum aynı karoları aynı sırayla verir.")]
         [SerializeField] private int seed = DefaultSeed;
         [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (altıgen boyutu 1 iken).")]
         [SerializeField, Range(0f, 1f)] private float handLift = 0.18f;
@@ -73,10 +75,29 @@ namespace MarsRomantik.Game.Play
             display = newDisplay;
         }
 
-        /// <summary>Tohumlu rastgele karolarla yeni bir oturum başlatır.</summary>
+        /// <summary>Oyun ayarları varlığını ayarlar (sahne kurulumu için); null ise varsayılanlar kullanılır.</summary>
+        public void SetConfig(GameConfigAsset newConfig)
+        {
+            config = newConfig;
+        }
+
+        /// <summary>Tohumlu desteyle yeni bir oturum başlatır.</summary>
         public void Begin()
         {
-            Begin(new RandomTileSource(seed));
+            GameConfig gameConfig = GameConfig.Default;
+            if (config != null)
+            {
+                try
+                {
+                    gameConfig = config.ToConfig();
+                }
+                catch (ArgumentException exception)
+                {
+                    Debug.LogError("Oyun ayarları geçersiz; GDD'deki varsayılanlar kullanılıyor. " + exception.Message, config);
+                }
+            }
+            Begin(new TileDeck(seed, gameConfig));
+            LogDeck();
         }
 
         /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer.</summary>
@@ -107,6 +128,14 @@ namespace MarsRomantik.Game.Play
         {
             if (_session == null)
             {
+                return;
+            }
+
+            // Deneme kolaylığı: R aynı tohumla yeni bir oyun başlatır (oyun sonu ve menü Parça 9'da).
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame)
+            {
+                Begin();
                 return;
             }
 
@@ -151,7 +180,8 @@ namespace MarsRomantik.Game.Play
         public void HoverAt(WorldPoint mapPoint)
         {
             RequireSession();
-            _hasHover = FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
+            // Deste bitince elde karo yoktur; el gösterilmez ve tıklama karo koymaz.
+            _hasHover = _session.HasHand && FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
                 snapDistance * _mapView.HexSize, out _hoverCell);
             RefreshHand();
         }
@@ -197,7 +227,23 @@ namespace MarsRomantik.Game.Play
             _hasHover = false; // hücre doldu; imleç bir sonraki karede yeniden yerleşir
             RefreshHighlight();
             RefreshHand();
+            LogDeck();
             return true;
+        }
+
+        /// <summary>
+        /// Destede kalan karoyu konsola yazar. Arayüzdeki sayaç Parça 10'da gelir; o zamana kadar Ege desteyi
+        /// buradan izler.
+        /// </summary>
+        private void LogDeck()
+        {
+            if (!Application.isPlaying || _session.DeckRemaining == TileSources.Unlimited)
+            {
+                return;
+            }
+            Debug.Log(_session.HasHand
+                ? "Kalan karo: " + _session.TilesLeft + " (elde 1, destede " + _session.DeckRemaining + ")"
+                : "Deste bitti; elde karo kalmadı. Yeniden başlamak için R.", this);
         }
 
         /// <summary>Eldeki karo nesnesini bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
