@@ -9,7 +9,7 @@ namespace MarsRomantik.Game.Play
 {
     /// <summary>
     /// Eldeki karonun, üstünde durduğu hücrede hangi kenarlarının uyumlu olacağını gösterir (Backlog M1-2):
-    /// uyumlu kenarda kâğıt çubuk, zararsız uyumsuzlukta koyu çubuk, hat kısıtını bozan kenarda çapraz çizgi.
+    /// puan veren (uyuşan) kenarda kâğıt çubuk, hat kısıtını bozan kenarda çapraz çizgi; uyuşmayan kenar hata değildir, işaretlenmez.
     /// Yalnızca gösterimdir; kural kararını harita verir. Mesh yalnızca kenar durumları ya da yükseklik
     /// değişince yeniden üretilir.
     /// </summary>

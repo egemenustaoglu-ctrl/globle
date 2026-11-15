@@ -228,11 +228,12 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Eldeki karonun kenar uyumu önizlemesi (Backlog M1-2): komşusu olan her kenarın orta noktasında kısa bir
-        /// işaret. Uyumlu kenar kâğıt çubuk (mürekkep konturlu), zararsız uyumsuzluk koyu (mürekkepte nokta) çubuk,
-        /// hat kısıtını bozan kenar kenara dik çapraz dama çizgidir (⊘'daki gibi). Boş hücreye bakan kenarda işaret
-        /// yoktur. İşaretler <paramref name="height"/> yüksekliğinde, karonun kenarının içinde durur. Çağıran mesh'i
-        /// işi bitince yok etmelidir.
+        /// Eldeki karonun kenar uyumu önizlemesi (Backlog M1-2). Dorfromantik'teki gibi "hatalı" kenar yoktur: uyuşan
+        /// kenar puan verir (grup birleşir, kusursuzluğa sayılır), uyuşmayan kenar yalnızca puan vermez. Bu yüzden
+        /// yalnızca uyuşan kenarlar kâğıt çubukla (mürekkep konturlu) işaretlenir; uyuşmayan ve boş hücreye bakan
+        /// kenarda işaret yoktur. Tek istisna hat kısıtıdır (Ege'nin kararı): hat çakışması, karo oraya konamadığı
+        /// için çapraz dama çizgiyle (⊘'daki gibi) gösterilir. İşaretler <paramref name="height"/> yüksekliğinde,
+        /// karonun kenarının içinde durur. Çağıran mesh'i işi bitince yok etmelidir.
         /// </summary>
         public static Mesh BuildEdgePreviewMesh(TilePalette palette, EdgeFit[] fits, float height)
         {
@@ -254,6 +255,7 @@ namespace MarsRomantik.Game.View
                 switch (fits[i])
                 {
                     case EdgeFit.Open:
+                    case EdgeFit.Mismatch: // puan vermez ama hata değildir; işaretlenmez
                         break;
                     case EdgeFit.Match:
                         PrimitiveShapes.Box(buffer, center, tangent, Vector3.up, direction,
@@ -261,9 +263,7 @@ namespace MarsRomantik.Game.View
                         PrimitiveShapes.Box(buffer, center + Up(PreviewBarHalfHeight * 2f + 0.002f), tangent, Vector3.up, direction,
                             new Vector3(half.x, 0.001f, half.z), InkSurface.Paper);
                         break;
-                    case EdgeFit.Mismatch:
-                        PrimitiveShapes.Box(buffer, center, tangent, Vector3.up, direction, half, InkSurface.InkDots);
-                        break;
+
                     default: // TrackBlocked
                         AddSlash(buffer, radius * PreviewBarHalfLength, radius * PreviewBarHalfWidth, center, InkSurface.Checker,
                             (tangent + direction).normalized);

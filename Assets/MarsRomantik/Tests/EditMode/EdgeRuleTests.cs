@@ -232,19 +232,22 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void EdgePreviewMesh_HasABarOnlyWhereThereIsANeighbor()
+        public void EdgePreviewMesh_MarksOnlyScoringEdgesAndTrackClashes()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             Mesh none = TileMeshBuilder.BuildEdgePreviewMesh(palette, new EdgeFit[6], 0.5f);
             Mesh one = TileMeshBuilder.BuildEdgePreviewMesh(palette,
                 new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
             Mesh two = TileMeshBuilder.BuildEdgePreviewMesh(palette,
-                new[] { EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
+                new[] { EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.TrackBlocked, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
+            Mesh onlyMismatch = TileMeshBuilder.BuildEdgePreviewMesh(palette,
+                new[] { EdgeFit.Mismatch, EdgeFit.Mismatch, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.5f);
             try
             {
                 Assert.AreEqual(0, none.vertexCount);
                 Assert.Greater(one.vertexCount, 0);
-                Assert.Greater(two.vertexCount, one.vertexCount);
+                Assert.Greater(two.vertexCount, one.vertexCount, "Hat çakışması işaretlenir.");
+                Assert.AreEqual(0, onlyMismatch.vertexCount, "Uyuşmayan kenar hata değildir; işaretlenmez.");
                 Assert.GreaterOrEqual(one.bounds.min.y, 0.5f - 0.05f, "Çubuk istenen yükseklikte olmalı.");
                 Assert.Throws<System.ArgumentException>(() => TileMeshBuilder.BuildEdgePreviewMesh(palette, new EdgeFit[3], 0.5f));
             }
@@ -253,6 +256,7 @@ namespace MarsRomantik.Tests.EditMode
                 Object.DestroyImmediate(none);
                 Object.DestroyImmediate(one);
                 Object.DestroyImmediate(two);
+                Object.DestroyImmediate(onlyMismatch);
                 Object.DestroyImmediate(palette);
             }
         }
