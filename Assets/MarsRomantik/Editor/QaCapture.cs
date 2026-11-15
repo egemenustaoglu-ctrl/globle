@@ -105,6 +105,23 @@ namespace MarsRomantik.EditorTools
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "5-hat-kisiti");
             highlight.ReleaseResources();
 
+            // Uyum ışıldaması: elde Batı'sı Nötr, Güneybatı'sı Daire olan karo, (1,0) hücresinin üstünde.
+            view.Clear();
+            var glowMap = new HexMap();
+            glowMap.TryPlace(new HexCoord(0, 1), Tile.Uniform(EdgeType.Circle));
+            view.Rebuild(glowMap);
+            var hand = new Tile(EdgeType.Triangle, EdgeType.Triangle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Triangle, EdgeType.Triangle);
+            var handObject = new GameObject("QA eldeki karo", typeof(MeshFilter), typeof(MeshRenderer));
+            handObject.transform.SetParent(mapObject.transform, false);
+            handObject.transform.localPosition = view.CellToLocalPosition(new HexCoord(1, 0)) + new Vector3(0f, 0.18f, 0f);
+            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, false);
+            handObject.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var glow = mapObject.AddComponent<Game.Play.EdgeGlowView>();
+            glow.Show(new HexCoord(1, 0), glowMap.GetEdgeFits(new HexCoord(1, 0), hand), palette.Thickness + 0.18f + 0.006f);
+            Capture(camera, Game.Play.CameraController.DefaultMinSize, "8-isildama");
+            glow.ReleaseResources();
+            Object.DestroyImmediate(handObject);
+
             // Oyun sonu paneli: arayüz kamerası gibi düz bakan, 1 birim = 1 piksel kamerayla.
             view.Clear();
             var panelBuffer = new MeshBuffer();

@@ -36,6 +36,8 @@ namespace MarsRomantik.Game.View
         private const float MarkerInner = 0.84f;
         private const float MarkerLift = 0.02f;
         private const float BlockedBarHalfWidth = 0.06f;
+        private const float GlowFrameHalfWidth = 0.075f;
+        private const float GlowCoreHalfWidth = 0.035f;
         private const float BlockSymbolSize = 1.5f;
         private const float FullBlockSymbolSize = 2.2f;
         private const float TrackClearance = 0.04f;
@@ -364,6 +366,51 @@ namespace MarsRomantik.Game.View
             AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
                 InkSurface.Checker);
             return buffer.ToMesh("Kapalı hücre");
+        }
+
+        /// <summary>
+        /// Uyumlu kenar ışıldaması (Dorfromantik'teki "uyan kenar beyaz yanar"ın 1-bit karşılığı): uyumlu her kenarın
+        /// çizgisinde, siyah çerçeveli kalın bir beyaz çizgi. <paramref name="height"/> yüksekliğinde, yukarı bakar.
+        /// Karonun kenarında kalır; sembollere girmez.
+        /// </summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height)
+        {
+            RequirePalette(palette);
+            if (fits == null || fits.Length != TileGeometry.SliceCount)
+            {
+                throw new ArgumentException("Altı kenar durumu gerekir.", nameof(fits));
+            }
+
+            // 1-bit'te "yanan" kenar kontrastla okunur: kenarın tam üstünde, iki karonun arasında, siyah çerçeveli kalın
+            // bir beyaz çizgi. Hem açık dilimde (çerçeve) hem koyu dilimde (beyaz çekirdek) görünür.
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            float edgeLine = 1f; // iki karonun ortak kenar çizgisi (boşluğun ortası)
+            Vector3 frameLift = Up(height);
+            Vector3 coreLift = Up(height + 0.003f);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if (fits[i] != Core.Map.EdgeFit.Match)
+                {
+                    continue;
+                }
+                AddEdgeBand(buffer, i, edgeLine - GlowFrameHalfWidth, edgeLine + GlowFrameHalfWidth, frameLift, InkSurface.Ink);
+                AddEdgeBand(buffer, i, edgeLine - GlowCoreHalfWidth, edgeLine + GlowCoreHalfWidth, coreLift, InkSurface.Paper);
+            }            return buffer.ToMesh("Uyum ışıldaması");
+        }
+
+        /// <summary>
+        /// Kenar i boyunca, merkezden <paramref name="inner"/> ile <paramref name="outer"/> köşe yarıçapları arasında
+        /// kalan düz şerit (altıgen halkanın bir kenarı).
+        /// </summary>
+        private static void AddEdgeBand(MeshBuffer buffer, int edge, float inner, float outer, Vector3 lift, InkSurface surface)
+        {
+            buffer.AddQuadOutward(
+                TileGeometry.CornerBefore(edge, outer) + lift,
+                TileGeometry.CornerAfter(edge, outer) + lift,
+                TileGeometry.CornerAfter(edge, inner) + lift,
+                TileGeometry.CornerBefore(edge, inner) + lift,
+                surface, lift + Vector3.down);
         }
 
         /// <summary>Zemin düzeyinde düz altıgen halka.</summary>

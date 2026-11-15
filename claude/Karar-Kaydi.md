@@ -82,6 +82,8 @@
 | 2026-11-15 | Kusursuz ödülü hücreye bağlıdır ve bir kez verilir; başlangıç karosu da kusursuz olabilir (GDD istisna koymuyor). Ödül karoları destenin sonuna aynı üreteçten eklenir | Konsey kod incelemesi (Parça 9, 3–0) | Başlangıç karosunun hariç tutulması |
 | 2026-11-15 | M1'de skor = dört ihtiyacın kenar sayılarının en küçüğü; Şimşek ×2 M2'de eklenir. Menü ve oyun sonunda dört değer gösterilir | Geliştirici kararı, konsey itiraz etmedi; GDD 7–8 | Skoru M2'ye kadar göstermemek |
 | 2026-11-15 | Arayüz 1-bit: kodla çizilen 5×7 piksel yazı tipi (dış font yok), üst kamera ile piksel ekrana çizilir. Klavye: Esc menü, E oyunu bitir, R yeni oyun (yalnızca oyun bitince ya da menüde) | Geliştirici kararı; konsey (Parça 9): R oyun ortasında oturumu kaybettirmesin | Unity'nin hazır fontu (gri kenarlı); R'nin her an çalışması |
+| 2026-11-15 | **Uyum ışıldaması:** eldeki karo bir hücrenin üstündeyken komşusuyla uyuşan her kenar yanar (Dorfromantik'teki beyaz kenar ışığının 1-bit karşılığı): kenar çizgisinde, siyah çerçeveli kalın beyaz çizgi. Uyuşmayan kenar yanmaz (hata değildir); kapalı (⊘) hücrede ışık yoktur | Ege'nin isteği; gösterim, kurala dokunmaz | Kenar önizleme çubukları (Ege kaldırttı); dama desenli parıltı (1-bit'te okunmadı) |
+| 2026-11-15 | **Daire sembolü halka (○):** dolu daire uzak zumda dolu kareyle karışıyordu | Ege'nin isteği ("semboller karışmamalı") | Dolu daire (●) |
 
 ## Varsayımlar
 

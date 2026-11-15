@@ -219,6 +219,107 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
+        [Test]
+        public void GlowMesh_LightsOnlyMatchingEdges_OnTheEdgeLine_FacingUp()
+        {
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            var one = new EdgeFit[6];
+            one[2] = EdgeFit.Match;
+            one[0] = EdgeFit.Mismatch;
+            one[1] = EdgeFit.Open;
+            var three = new EdgeFit[6];
+            three[0] = three[3] = three[5] = EdgeFit.Match;
+            three[1] = EdgeFit.TrackBlocked;
+            Mesh single = TileMeshBuilder.BuildEdgeGlowMesh(palette, one, 0.5f);
+            Mesh triple = TileMeshBuilder.BuildEdgeGlowMesh(palette, three, 0.5f);
+            try
+            {
+                Assert.Greater(single.vertexCount, 0);
+                Assert.AreEqual(single.vertexCount * 3, triple.vertexCount, "Her uyumlu kenar aynı miktarda ışık eklemeli.");
+                foreach (Vector3 normal in triple.normals)
+                {
+                    Assert.Less(Vector3.Distance(Vector3.up, normal), 1e-4f, "Işık yukarı bakmalı.");
+                }
+                // Işık kenar çizgisinde: sembollerin bulunduğu karonun içine girmez, karonun yüksekliğinin üstündedir.
+                Vector3 edgeDirection = TileGeometry.CornerBefore(2, 1f) + TileGeometry.CornerAfter(2, 1f);
+                edgeDirection.y = 0f;
+                edgeDirection.Normalize();
+                float apothem = Mathf.Sqrt(3f) / 2f;
+                foreach (Vector3 vertex in single.vertices)
+                {
+                    Assert.GreaterOrEqual(vertex.y, 0.5f - 1e-4f);
+                    float along = Vector3.Dot(new Vector3(vertex.x, 0f, vertex.z), edgeDirection);
+                    Assert.Greater(along, apothem * 0.85f, "Işık karonun içine, sembollere girmemeli.");
+                    Assert.Less(along, apothem * 1.15f);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(single);
+                Object.DestroyImmediate(triple);
+                Object.DestroyImmediate(palette);
+            }
+        }
+
+        [Test]
+        public void Glow_FollowsTheHoveredCell_AndHidesOnBlockedCells()
+        {
+            var created = new List<Object>();
+            GameObject host = null;
+            try
+            {
+                var palette = ScriptableObject.CreateInstance<TilePalette>();
+                created.Add(palette);
+                host = new GameObject("Işıldama testi");
+                created.Add(host);
+                var mapView = host.AddComponent<MapView>();
+                mapView.Configure(palette, null, 1f);
+                var highlight = host.AddComponent<FrontierHighlightView>();
+                var glow = host.AddComponent<EdgeGlowView>();
+                var controller = host.AddComponent<PlacementController>();
+                controller.Configure(null, highlight, 1);
+                controller.Begin(new FixedTileSource(TrackWest));
+
+                var fits = new EdgeFit[6];
+                foreach (HexCoord cell in controller.Session.Map.GetFrontierSorted())
+                {
+                    controller.HoverAt(mapView.Layout.CellToWorld(cell));
+                    controller.Session.Map.GetEdgeFits(cell, controller.Session.Hand, fits);
+                    int expected = 0;
+                    foreach (EdgeFit fit in fits)
+                    {
+                        expected += fit == EdgeFit.Match ? 1 : 0;
+                    }
+                    if (highlight.IsBlocked(cell))
+                    {
+                        Assert.IsFalse(glow.IsShowing, "Kapalı hücrede ışık yanmamalı.");
+                        continue;
+                    }
+                    Assert.AreEqual(expected > 0, glow.IsShowing, cell.ToString());
+                    Assert.AreEqual(expected, glow.GlowingEdges, cell.ToString());
+                }
+
+                glow.Show(East, new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.3f);
+                Assert.IsTrue(glow.IsShowing);
+                glow.Show(East, new EdgeFit[6], 0.3f);
+                Assert.IsFalse(glow.IsShowing, "Uyumlu kenar yoksa ışık sönmeli.");
+            }
+            finally
+            {
+                if (host != null)
+                {
+                    host.GetComponent<PlacementController>()?.ReleaseResources();
+                    host.GetComponent<EdgeGlowView>()?.ReleaseResources();
+                    host.GetComponent<FrontierHighlightView>()?.ReleaseResources();
+                    host.GetComponent<MapView>()?.ReleaseResources();
+                }
+                foreach (Object item in created)
+                {
+                    Object.DestroyImmediate(item);
+                }
+            }
+        }
+
         // ---------- Tıkanma ölçümü ----------
         // Ölçüm, kural değil (Backlog M1-2; Ege'nin kararı: oyun konabilirliği denetlemez). Alta gönderme
         // olmadan (Parça 11'e kadar) her karo, oyuncu modelinin seçtiği geçerli bir yere konur. Elde hiçbir

@@ -50,6 +50,11 @@ namespace MarsRomantik.Game.Play
         private HexCoord _shownCell;
         private int _shownHandKey = -1;
 
+        // Uyum ışıldamasının eldeki karonun üst yüzünden yüksekliği.
+        private const float GlowClearance = 0.006f;
+
+        private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
+        private EdgeGlowView _glow;
         private MapView _mapView;
 
         private PlacementSession _session;
@@ -121,6 +126,7 @@ namespace MarsRomantik.Game.Play
         public void Begin(ITileSource source)
         {
             _mapView = GetComponent<MapView>();
+            _glow = GetComponent<EdgeGlowView>();
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
@@ -352,6 +358,10 @@ namespace MarsRomantik.Game.Play
                 {
                     _handObject.SetActive(false);
                 }
+                if (_glow != null)
+                {
+                    _glow.Hide();
+                }
 
                 return;
             }
@@ -375,6 +385,20 @@ namespace MarsRomantik.Game.Play
             float handScale = blocked ? size * BlockedHandScale : size;
             _handObject.transform.localScale = new Vector3(handScale, handScale, handScale);
             _handObject.SetActive(true);
+
+            // Dorfromantik'teki gibi: komşusuyla uyuşan kenarlar yanar (kapalı hücrede el küçük olduğu için yanmaz).
+            if (_glow != null)
+            {
+                if (blocked)
+                {
+                    _glow.Hide();
+                }
+                else
+                {
+                    _session.Map.GetEdgeFits(_hoverCell, _session.Hand, _fits);
+                    _glow.Show(_hoverCell, _fits, _mapView.Palette.Thickness + handLift + GlowClearance);
+                }
+            }
 
         }
 

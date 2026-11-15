@@ -20,7 +20,8 @@ namespace MarsRomantik.Game.View
 
         private static readonly Vector2[][] None = new Vector2[0][];
 
-        private static readonly Vector2[][] CircleShape = { RegularPolygon(16, 0.7f, 0f) };
+        // Daire içi boş bir halkadır (○): dolu kareyle küçük boyutta karışmasın. Halka dışbükey dilimlerden kurulur.
+        private static readonly Vector2[][] CircleShape = Ring(16, 0.42f, 0.74f);
 
         // Eşkenar üçgen, tepesi yukarıda; ağırlık merkezi orijinde.
         private static readonly Vector2[][] TriangleShape = { RegularPolygon(3, 0.8f, 90f) };
@@ -116,6 +117,20 @@ namespace MarsRomantik.Game.View
                 }
             }
             return true;
+        }
+
+        private static Vector2[][] Ring(int segments, float inner, float outer)
+        {
+            var parts = new Vector2[segments][];
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = 2f * Mathf.PI * i / segments;
+                float a1 = 2f * Mathf.PI * (i + 1) / segments;
+                var d0 = new Vector2(Mathf.Cos(a0), Mathf.Sin(a0));
+                var d1 = new Vector2(Mathf.Cos(a1), Mathf.Sin(a1));
+                parts[i] = new[] { d0 * inner, d0 * outer, d1 * outer, d1 * inner };
+            }
+            return parts;
         }
 
         private static Vector2[] RegularPolygon(int sides, float radius, float startDegrees)

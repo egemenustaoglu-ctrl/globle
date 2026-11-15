@@ -74,7 +74,7 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 | Kenar tipi | Sınıf | Sembol | Dilim deseni | İşlev | Dorfromantik'te benzediği |
 |---|---|---|---|---|---|
-| Daire | Element | ● | Nokta | İhtiyaç | Köy |
+| Daire | Element | ○ (halka) | Nokta | İhtiyaç | Köy |
 | Üçgen | Element | ▲ | Çapraz çizgi | İhtiyaç | Tarla |
 | Kare | Element | ■ | Yatay çizgi | İhtiyaç | Orman |
 | Artı | Element | ✚ | Dikey çizgi | İhtiyaç | Köy, tarla, orman gibi davranır |
