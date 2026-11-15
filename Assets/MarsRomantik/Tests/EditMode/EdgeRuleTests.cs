@@ -275,12 +275,15 @@ namespace MarsRomantik.Tests.EditMode
                 var mapView = host.AddComponent<MapView>();
                 mapView.Configure(palette, null, 1f);
                 var highlight = host.AddComponent<FrontierHighlightView>();
-                var glow = host.AddComponent<EdgeGlowView>();
+                // Bileşen elle eklenmez: eski sahnelerde de ışık yanması için denetleyici kendisi eklemeli.
                 var controller = host.AddComponent<PlacementController>();
                 controller.Configure(null, highlight, 1);
                 controller.Begin(new FixedTileSource(TrackWest));
+                var glow = host.GetComponent<EdgeGlowView>();
+                Assert.IsNotNull(glow, "Denetleyici ışıldama bileşenini kendisi eklemeli.");
 
                 var fits = new EdgeFit[6];
+                int litCells = 0;
                 foreach (HexCoord cell in controller.Session.Map.GetFrontierSorted())
                 {
                     controller.HoverAt(mapView.Layout.CellToWorld(cell));
@@ -297,7 +300,9 @@ namespace MarsRomantik.Tests.EditMode
                     }
                     Assert.AreEqual(expected > 0, glow.IsShowing, cell.ToString());
                     Assert.AreEqual(expected, glow.GlowingEdges, cell.ToString());
+                    litCells += glow.IsShowing ? 1 : 0;
                 }
+                Assert.Greater(litCells, 0, "Başlangıç karosunun yanında en az bir hücrede ışık yanmalı.");
 
                 glow.Show(East, new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.3f);
                 Assert.IsTrue(glow.IsShowing);

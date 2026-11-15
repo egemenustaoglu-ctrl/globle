@@ -126,7 +126,12 @@ namespace MarsRomantik.Game.Play
         public void Begin(ITileSource source)
         {
             _mapView = GetComponent<MapView>();
+            // Işıldama eski sahnelerde (bileşen eklenmeden kurulmuş) da çalışsın: yoksa eklenir.
             _glow = GetComponent<EdgeGlowView>();
+            if (_glow == null)
+            {
+                _glow = gameObject.AddComponent<EdgeGlowView>();
+            }
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
