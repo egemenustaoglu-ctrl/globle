@@ -161,12 +161,17 @@ namespace MarsRomantik.EditorTools
             var playObject = new GameObject("QA oyun");
             playObject.AddComponent<MapView>().Configure(palette, material, 1f);
             var playController = playObject.AddComponent<Game.Play.PlacementController>();
+            // Önizleme karoları oyun kamerasının açısıyla (55°) çizilir; QA kamerası onun yerine geçer.
+            playController.Configure(camera, null, Game.Play.PlacementController.DefaultSeed);
             playController.Begin(new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default));
             var hudObject = new GameObject("QA arayüz");
             hudObject.transform.position = new Vector3(0f, -500f, 0f);
             var hud = hudObject.AddComponent<Game.Play.HudView>();
             hud.Configure(playController, null, material);
             hud.Bind();
+            // Eğik önizleme derinlikte yer kaplar: HudView'in kendi arayüz kamerası gibi uzaktan bak.
+            uiCameraObject.transform.position = new Vector3(0f, -500f, -100f);
+            uiCamera.farClipPlane = 200f;
             CaptureFlat(uiCamera, "9-arayuz");
             hud.Unbind();
             hud.ReleaseResources();

@@ -88,6 +88,9 @@ namespace MarsRomantik.Game.Play
         public GameObject HandObject => _handObject;
 
         /// <summary>Kamerayı, vurgu görünümünü ve tohumu ayarlar (sahne kurulumu ve testler için).</summary>
+        /// <summary>Haritaya bakan oyun kamerası (yoksa null).</summary>
+        public Camera ViewCamera => viewCamera;
+
         public void Configure(Camera newCamera, FrontierHighlightView newHighlight, int newSeed)
         {
             viewCamera = newCamera;

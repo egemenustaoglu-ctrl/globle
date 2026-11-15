@@ -35,6 +35,9 @@ namespace MarsRomantik.Game.Play
         private const int DeckPanelMargin = 6;
         private static readonly int[] PreviewRadius = { 34, 27 };
         private static readonly int[] PreviewOffsetX = { 94, 161 };
+        // Önizlemenin derinliği (panel z = 0'da): eğik karonun tamamı panelin önünde kalır.
+        private const float PreviewDepth = -50f;
+        private const float UiCameraDistance = 100f;
 
         [SerializeField] private PlacementController controller;
         [SerializeField] private PixelDisplay display;
@@ -339,12 +342,30 @@ namespace MarsRomantik.Game.Play
                     continue;
                 }
                 ShowPreview(i, mapView.GetTileMesh(tile, false),
-                    new Vector3(rect.x + PreviewOffsetX[i], centerY, -1f), PreviewRadius[i]);
+                    new Vector3(rect.x + PreviewOffsetX[i], centerY, PreviewDepth), PreviewRadius[i]);
             }
         }
 
-        // Karo mesh'i (XZ düzlemi, +Y yukarı) X ekseninde −90° döndürülür: üst yüz arayüz kamerasına bakar, kuzey
-        // ekranın yukarısıdır; oyunda yukarıdan bakınca görünen karonun aynısı.
+        /// <summary>
+        /// Önizleme karosunun arayüz kamerasına göre dönüşü: haritadaki bir karonun oyun kamerasına göre dönüşünün aynısı
+        /// (kameranın dönüşünün tersi). Böylece önizleme sahadaki karolarla aynı eğimle görünür: üst yüz aynı oranda kısalır,
+        /// güney yan yüzü görünür. Kamera yoksa tam tepeden (X'te −90°) bakılır.
+        /// </summary>
+        public static Quaternion PreviewRotation(Camera viewCamera)
+        {
+            return viewCamera != null ? Quaternion.Inverse(viewCamera.transform.rotation) : Quaternion.Euler(-90f, 0f, 0f);
+        }
+
+        private Camera ViewCamera()
+        {
+            if (controller != null && controller.ViewCamera != null)
+            {
+                return controller.ViewCamera;
+            }
+            return display != null ? display.SourceCamera : null;
+        }
+
+        // Karo mesh'i (XZ düzlemi, +Y yukarı) oyun kamerasının açısıyla döndürülür (PreviewRotation); kuzey ekranın yukarısıdır.
         private void ShowPreview(int index, Mesh mesh, Vector3 position, float radius)
         {
             if (_previewObjects[index] == null)
@@ -361,9 +382,10 @@ namespace MarsRomantik.Game.Play
             _previewFilters[index].sharedMesh = mesh;
             Transform previewTransform = _previewObjects[index].transform;
             previewTransform.localPosition = position;
-            previewTransform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-            // Yükseklik ölçeklenmez: karo kalınlığı ve semboller arayüz kamerasının yakın düzlemine taşmasın.
-            previewTransform.localScale = new Vector3(radius, 1f, radius);
+            previewTransform.localRotation = PreviewRotation(ViewCamera());
+            // Her eksende aynı ölçek: kalınlık sahadaki oranında görünür. Eğik karo derinlikte ±radius kadar yer kaplar;
+            // PreviewDepth ve kamera uzaklığı bunu panelin önünde ve kameranın görüş aralığında tutar.
+            previewTransform.localScale = new Vector3(radius, radius, radius);
             _previewObjects[index].SetActive(true);
         }
 
@@ -464,12 +486,12 @@ namespace MarsRomantik.Game.Play
             {
                 var cameraObject = new GameObject("Arayüz kamerası");
                 cameraObject.transform.SetParent(transform, false);
-                cameraObject.transform.localPosition = new Vector3(0f, 0f, -10f);
+                cameraObject.transform.localPosition = new Vector3(0f, 0f, -UiCameraDistance);
                 _uiCamera = cameraObject.AddComponent<Camera>();
                 _uiCamera.orthographic = true;
                 _uiCamera.cullingMask = 1 << UiLayer;
                 _uiCamera.nearClipPlane = 0.1f;
-                _uiCamera.farClipPlane = 20f;
+                _uiCamera.farClipPlane = UiCameraDistance * 2f;
                 _uiCamera.allowHDR = false;
                 _uiCamera.allowMSAA = false;
                 _uiCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;

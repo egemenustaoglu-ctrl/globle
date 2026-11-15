@@ -86,6 +86,7 @@
 | 2026-11-15 | **Daire sembolü halka (○):** dolu daire uzak zumda dolu kareyle karışıyordu | Ege'nin isteği ("semboller karışmamalı") | Dolu daire (●) |
 | 2026-11-15 | **Doğal oyun sonu kesindir:** son karo konup oyun bitince geri alınamaz | Ege'nin kararı (Parça 10 sorusu) | Son hamlenin geri alınabilmesi |
 | 2026-11-15 | Geri alma tuşu **Z** (Ctrl+Z de çalışır); deste kutusu sağ altta: kalan karo (eldeki dahil) ve sıradaki iki karo, yukarıdan görünüşleriyle | Geliştirici kararı; konsey itiraz etmedi. Tuş düzeni (F klavye) M3'teki tuş atamasına | Ayrı geri al düğmesi (fareyle) |
+| 2026-11-15 | Deste kutusundaki karolar **oyun kamerasının açısıyla** (55°) çizilir; sahadaki karolarla aynı oranda kısalır, kalınlıkları da aynı oranda görünür | Ege: kutudaki altıgenler sahadakilerden fazla dikine görünüyordu (tam tepeden çiziliyordu) | Tam tepeden görünüş |
 
 ## Varsayımlar
 

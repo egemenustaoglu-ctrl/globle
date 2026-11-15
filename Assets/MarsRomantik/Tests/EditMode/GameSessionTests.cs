@@ -688,6 +688,32 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void PreviewRotation_ShowsTheTileAtTheFieldCameraAngle()
+        {
+            var cameraObject = new GameObject("Oyun kamerası");
+            try
+            {
+                cameraObject.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+                Quaternion rotation = HudView.PreviewRotation(cameraObject.AddComponent<Camera>());
+                // Arayüz kamerası +Z'ye bakar: ekranda x sağ, y yukarı.
+                Vector3 north = rotation * Vector3.forward;
+                Vector3 up = rotation * Vector3.up;
+                Assert.AreEqual(Mathf.Sin(55f * Mathf.Deg2Rad), north.y, 1e-4f, "Kuzey–güney, sahadaki gibi sin(55°) kısalmalı.");
+                Assert.AreEqual(0f, north.x, 1e-4f);
+                Assert.AreEqual(Mathf.Cos(55f * Mathf.Deg2Rad), up.y, 1e-4f, "Karonun kalınlığı (güney yan yüzü) görünmeli.");
+                Assert.Greater(north.z, 0f, "Kuzey kenar kameradan uzakta olmalı.");
+                Assert.AreEqual(1f, (rotation * Vector3.right).x, 1e-4f, "Doğu–batı kısalmaz.");
+
+                Vector3 topDown = HudView.PreviewRotation(null) * Vector3.forward;
+                Assert.AreEqual(1f, topDown.y, 1e-4f, "Kamera yoksa tam tepeden bakılır.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+            }
+        }
+
+        [Test]
         public void Hud_PauseBlocksInput_EndsGame_AndShowsTheScore()
         {
             var created = new List<UnityEngine.Object>();
