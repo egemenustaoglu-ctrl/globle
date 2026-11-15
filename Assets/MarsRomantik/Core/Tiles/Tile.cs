@@ -7,11 +7,11 @@ namespace MarsRomantik.Core.Tiles
 {
     /// <summary>
     /// Altı bağımsız kenarı olan karo (GDD bölüm 4). Karonun kendine ait bir tipi yoktur; karoyu
-    /// altı kenarının dizilişi tanımlar. Her diziliş modelde geçerlidir; altı kenarı bant olan karo
+    /// altı kenarının dizilişi tanımlar. Her diziliş modelde geçerlidir; altı kenarı hat olan karo
     /// yalnızca üretimde engellenir (Parça 7).
     /// <para>
     /// Değer tipidir ve değişmez: döndürme yeni bir karo döndürür, asıl karo değişmez.
-    /// default(Tile) altı kenarı Regolit olan karodur.
+    /// default(Tile) altı kenarı Nötr olan karodur.
     /// </para>
     /// <para>
     /// <b>Tile bir kimlik değildir.</b> Aynı dizilişteki iki karo eşittir. Görev iliştirme,
@@ -20,7 +20,7 @@ namespace MarsRomantik.Core.Tiles
     /// </para>
     /// <para>
     /// <b>default(Tile) boş hücre demek değildir.</b> Haritada boşluk yalnızca TryGetValue ile sorulur;
-    /// iniş modülü kenarlarından değil, (0, 0) koordinatından tanınır.
+    /// başlangıç karosu kenarlarından değil, (0, 0) koordinatından tanınır.
     /// </para>
     /// </summary>
     public readonly struct Tile : IEquatable<Tile>

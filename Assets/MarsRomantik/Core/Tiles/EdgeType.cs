@@ -3,31 +3,32 @@ using System;
 namespace MarsRomantik.Core.Tiles
 {
     /// <summary>
-    /// Bir karo kenarının tipi (GDD bölüm 4). Yedi tip vardır. Regolit 0'dır; böylece varsayılan
-    /// (default) karo altı kenarı Regolit olan geçerli bir karodur.
+    /// Bir karo kenarının tipi (GDD bölüm 4). Yedi tip vardır; adları kenarın üstündeki sembolden gelir.
+    /// Nötr 0'dır; böylece varsayılan (default) karo altı kenarı nötr olan geçerli bir karodur.
+    /// Sayısal değerler kalıcıdır (PackedKey ve tohumlar bunlara bağlı); sıra değiştirilmez.
     /// </summary>
     public enum EdgeType : byte
     {
-        /// <summary>Nötr kenar; işlevi yok (Dorfromantik'te çayır).</summary>
-        Regolith = 0,
+        /// <summary>Nötr kenar; sembolü ve işlevi yok (Dorfromantik'te çayır).</summary>
+        Neutral = 0,
 
-        /// <summary>Barınma: nüfus ihtiyacı.</summary>
-        Habitat = 1,
+        /// <summary>Daire (●): dört ihtiyaçtan biri.</summary>
+        Circle = 1,
 
-        /// <summary>Gıda: nüfus ihtiyacı.</summary>
-        Food = 2,
+        /// <summary>Üçgen (▲): dört ihtiyaçtan biri.</summary>
+        Triangle = 2,
 
-        /// <summary>Oksijen: nüfus ihtiyacı.</summary>
-        Oxygen = 3,
+        /// <summary>Kare (■): dört ihtiyaçtan biri.</summary>
+        Square = 3,
 
-        /// <summary>Su: nüfus ihtiyacı.</summary>
-        Water = 4,
+        /// <summary>Artı (✚): dört ihtiyaçtan biri.</summary>
+        Cross = 4,
 
-        /// <summary>Elektrik: çarpan; nüfus ihtiyacı değildir.</summary>
-        Electricity = 5,
+        /// <summary>Şimşek: çarpan; ihtiyaç değildir.</summary>
+        Bolt = 5,
 
-        /// <summary>Yürüyen bant: hat; üretmez (Dorfromantik'te ray).</summary>
-        Conveyor = 6,
+        /// <summary>Hat: üretmez, ray gibi kısıtlıdır (Dorfromantik'te ray).</summary>
+        Track = 6,
     }
 
     /// <summary>Kenar tiplerinin sınıfları (GDD bölüm 4 tablosu).</summary>
@@ -42,18 +43,18 @@ namespace MarsRomantik.Core.Tiles
             return (byte)type < Count;
         }
 
-        /// <summary>Beş elementten biri mi (Barınma, Gıda, Oksijen, Su, Elektrik).</summary>
+        /// <summary>Beş elementten biri mi (dört ihtiyaç ve Şimşek).</summary>
         public static bool IsElement(EdgeType type)
         {
             Validate(type);
-            return type >= EdgeType.Habitat && type <= EdgeType.Electricity;
+            return type >= EdgeType.Circle && type <= EdgeType.Bolt;
         }
 
-        /// <summary>Dört nüfus ihtiyacından biri mi (Barınma, Gıda, Oksijen, Su).</summary>
+        /// <summary>Dört ihtiyaçtan biri mi (Daire, Üçgen, Kare, Artı).</summary>
         public static bool IsNeed(EdgeType type)
         {
             Validate(type);
-            return type >= EdgeType.Habitat && type <= EdgeType.Water;
+            return type >= EdgeType.Circle && type <= EdgeType.Cross;
         }
 
         /// <summary>Tanımsız bir değer gelirse ArgumentOutOfRangeException fırlatır.</summary>

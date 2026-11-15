@@ -17,16 +17,15 @@ namespace MarsRomantik.EditorTools
         public const string ScenePath = "Assets/MarsRomantik/Scenes/Main.unity";
         public const string PalettePath = "Assets/MarsRomantik/Data/TilePalette.asset";
         public const string MaterialPath = "Assets/MarsRomantik/Data/TileMaterial.mat";
-        public const string ShaderName = "MarsRomantik/VertexColorUnlit";
+        public const string ShaderName = "MarsRomantik/OneBit";
 
-        // Kamera yukarıdan bakar ama dik değil: tam dik bakışta karonun kalınlığı ve şekiller görünmez.
-        private const float CameraPitch = 55f;
+        // Kamera yukarıdan bakar ama dik değil: tam dik bakışta karonun kalınlığı ve semboller görünmez.
+        public const float CameraPitch = 55f;
         private const float CameraDistance = 30f;
-        private const float CameraOrthographicSize = 4.6f;
-        private static readonly Color BackgroundColor = new Color(0.16f, 0.09f, 0.07f);
+        public const float CameraOrthographicSize = 4f;
 
         [MenuItem("MarsRomantik/Main sahnesini kur")]
-        public static void CreateMainScene()
+        public static void CreateMainSceneFromMenu()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
             {
@@ -44,13 +43,18 @@ namespace MarsRomantik.EditorTools
             {
                 return;
             }
+            Build();
+        }
 
+        /// <summary>Sahneyi soru sormadan kurar (menü ve komut satırı için). Başarılıysa true döner.</summary>
+        public static bool Build()
+        {
             EnsureFolder("Assets/MarsRomantik", "Data");
             EnsureFolder("Assets/MarsRomantik", "Scenes");
 
             if (LoadOrCreateMaterial() == null)
             {
-                return;
+                return false;
             }
             LoadOrCreatePalette();
             AssetDatabase.SaveAssets();
@@ -63,20 +67,23 @@ namespace MarsRomantik.EditorTools
             if (palette == null || material == null)
             {
                 Debug.LogError("Palet ya da malzeme yüklenemedi: " + PalettePath + ", " + MaterialPath);
-                return;
+                return false;
             }
             Camera camera = CreateCamera();
-            CreateMap(palette, material, camera);
+            PixelDisplay display = CreateDisplay(camera);
+            camera.GetComponent<CameraController>().SetDisplay(display);
+            CreateMap(palette, material, camera, display);
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {
                 Debug.LogError("Main sahnesi kaydedilemedi: " + ScenePath);
-                return;
+                return false;
             }
 
             AddToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
             Debug.Log("Main sahnesi kuruldu: " + ScenePath);
+            return true;
         }
 
         private static void EnsureFolder(string parent, string name)
@@ -128,9 +135,11 @@ namespace MarsRomantik.EditorTools
             camera.orthographic = true;
             camera.orthographicSize = CameraOrthographicSize;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = BackgroundColor;
+            camera.backgroundColor = Color.black; // 1-bit: zemin mürekkep
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
             cameraObject.AddComponent<AudioListener>();
 
             Transform cameraTransform = cameraObject.transform;
@@ -141,7 +150,16 @@ namespace MarsRomantik.EditorTools
             return camera;
         }
 
-        private static void CreateMap(TilePalette palette, Material material, Camera camera)
+        private static PixelDisplay CreateDisplay(Camera camera)
+        {
+            var displayObject = new GameObject("Piksel ekran");
+            var display = displayObject.AddComponent<PixelDisplay>();
+            display.Configure(camera, PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight);
+            EditorUtility.SetDirty(display);
+            return display;
+        }
+
+        private static void CreateMap(TilePalette palette, Material material, Camera camera, PixelDisplay display)
         {
             var mapObject = new GameObject("Map");
             var mapView = mapObject.AddComponent<MapView>();
@@ -150,6 +168,7 @@ namespace MarsRomantik.EditorTools
             var highlight = mapObject.AddComponent<FrontierHighlightView>();
             var placement = mapObject.AddComponent<PlacementController>();
             placement.Configure(camera, highlight, PlacementController.DefaultSeed);
+            placement.SetDisplay(display);
 
             EditorUtility.SetDirty(mapView);
             EditorUtility.SetDirty(placement);

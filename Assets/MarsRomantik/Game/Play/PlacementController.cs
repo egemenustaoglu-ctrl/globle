@@ -27,6 +27,8 @@ namespace MarsRomantik.Game.Play
 
         [SerializeField] private Camera viewCamera;
         [SerializeField] private FrontierHighlightView highlight;
+        [Tooltip("Kamera düşük çözünürlüklü piksel ekrana çiziyorsa o ekran; imleç onun pikseline çevrilir.")]
+        [SerializeField] private PixelDisplay display;
         [Tooltip("M0'daki rastgele karo dizisinin tohumu; aynı tohum aynı karoları verir.")]
         [SerializeField] private int seed = DefaultSeed;
         [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (altıgen boyutu 1 iken).")]
@@ -63,6 +65,12 @@ namespace MarsRomantik.Game.Play
             viewCamera = newCamera;
             highlight = newHighlight;
             seed = newSeed;
+        }
+
+        /// <summary>Kameranın çizdiği piksel ekranı ayarlar; null ise imleç doğrudan kamera pikselidir.</summary>
+        public void SetDisplay(PixelDisplay newDisplay)
+        {
+            display = newDisplay;
         }
 
         /// <summary>Tohumlu rastgele karolarla yeni bir oturum başlatır.</summary>
@@ -208,6 +216,10 @@ namespace MarsRomantik.Game.Play
         private bool TryScreenToMapPoint(Vector2 screenPosition, out WorldPoint point)
         {
             point = default;
+            if (display != null && display.IsActive && !display.TryScreenToTarget(screenPosition, out screenPosition))
+            {
+                return false;
+            }
             if (viewCamera == null || !viewCamera.pixelRect.Contains(screenPosition))
             {
                 return false;

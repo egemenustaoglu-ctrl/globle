@@ -50,3 +50,6 @@ desktop.ini
 .utmp/
 .gradle/
 *.stackdump
+
+# Görsel QA aracının çıktıları (MarsRomantik → QA ekran görüntüleri)
+/QA-Captures/

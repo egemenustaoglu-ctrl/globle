@@ -12,7 +12,7 @@ namespace MarsRomantik.Tests.EditMode
     public class PlacementSessionTests
     {
         private static readonly Tile Mixed = new Tile(
-            EdgeType.Habitat, EdgeType.Habitat, EdgeType.Water, EdgeType.Regolith, EdgeType.Regolith, EdgeType.Food);
+            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Triangle);
 
         // ---------- SeededRandom ----------
 
@@ -98,33 +98,33 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void RandomTileSource_NeverProducesConveyor_AndVariesTiles()
+        public void RandomTileSource_NeverProducesTrack_AndVariesTiles()
         {
             var source = new RandomTileSource(2026);
             var distinct = new HashSet<int>();
-            bool sawRegolithOnly = false;
+            bool sawNeutralOnly = false;
             bool sawMultipleTypes = false;
 
             for (int i = 0; i < 500; i++)
             {
                 Tile tile = source.Next();
-                Assert.AreEqual(0, tile.CountOf(EdgeType.Conveyor), "M0 kaynağı bant üretmemeli.");
+                Assert.AreEqual(0, tile.CountOf(EdgeType.Track), "M0 kaynağı hat üretmemeli.");
                 distinct.Add(tile.PackedKey);
-                sawRegolithOnly |= tile == Tile.Uniform(EdgeType.Regolith);
+                sawNeutralOnly |= tile == Tile.Uniform(EdgeType.Neutral);
                 sawMultipleTypes |= new HashSet<EdgeType>(tile.ToArray()).Count >= 3;
             }
 
             Assert.Greater(distinct.Count, 30, "Karolar yeterince çeşitli değil.");
-            Assert.IsTrue(sawRegolithOnly, "Tamamı Regolit karo hiç gelmedi.");
+            Assert.IsTrue(sawNeutralOnly, "Tamamı Nötr karo hiç gelmedi.");
             Assert.IsTrue(sawMultipleTypes, "Karışık karo hiç gelmedi.");
         }
 
         [Test]
         public void FixedTileSource_CyclesThroughTiles_AndRejectsEmpty()
         {
-            var source = new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Food));
+            var source = new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Triangle));
             Assert.AreEqual(Mixed, source.Next());
-            Assert.AreEqual(Tile.Uniform(EdgeType.Food), source.Next());
+            Assert.AreEqual(Tile.Uniform(EdgeType.Triangle), source.Next());
             Assert.AreEqual(Mixed, source.Next());
 
             Assert.Throws<ArgumentException>(() => new FixedTileSource());
@@ -134,7 +134,7 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- PlacementSession ----------
 
         [Test]
-        public void Session_StartsWithLandingModule_AndAHand()
+        public void Session_StartsWithStartTile_AndAHand()
         {
             var session = new PlacementSession(new FixedTileSource(Mixed));
             Assert.AreEqual(1, session.Map.Count);
@@ -175,7 +175,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Session_Place_PutsRotatedHandOnTheMap_AndDrawsNextTile()
         {
-            Tile second = Tile.Uniform(EdgeType.Oxygen);
+            Tile second = Tile.Uniform(EdgeType.Square);
             var session = new PlacementSession(new FixedTileSource(Mixed, second));
             var cell = new HexCoord(1, 0);
 
@@ -193,10 +193,10 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Session_RejectedPlacement_KeepsHandRotationAndMap()
         {
-            var session = new PlacementSession(new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Oxygen)));
+            var session = new PlacementSession(new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Square)));
             session.RotateHandClockwise();
 
-            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(HexMap.LandingCell));
+            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(HexMap.StartCell));
             Assert.AreEqual(PlacementResult.NoNeighbor, session.TryPlaceHand(new HexCoord(5, 5)));
 
             Assert.AreEqual(1, session.Map.Count);

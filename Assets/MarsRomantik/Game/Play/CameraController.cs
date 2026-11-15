@@ -1,3 +1,4 @@
+using MarsRomantik.Game.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -44,13 +45,24 @@ namespace MarsRomantik.Game.Play
     public sealed class CameraController : MonoBehaviour
     {
         [Tooltip("En yakın görünüm (ortografik boyut).")]
-        [SerializeField, Min(0.5f)] private float minSize = 2.5f;
-        [Tooltip("En uzak görünüm (ortografik boyut).")]
-        [SerializeField, Min(0.5f)] private float maxSize = 12f;
+        [SerializeField, Min(0.5f)] private float minSize = DefaultMinSize;
+        [Tooltip("En uzak görünüm (ortografik boyut). 1-bit ekranda sembollerin okunduğu sınır.")]
+        [SerializeField, Min(0.5f)] private float maxSize = DefaultMaxSize;
         [Tooltip("Tekerleğin bir çentiğinde boyutun küçülme oranı.")]
         [SerializeField, Range(0.02f, 0.5f)] private float zoomStep = 0.12f;
         [Tooltip("Tuşlarla kaydırma hızı: saniyede kaç ekran yüksekliği.")]
         [SerializeField, Min(0.1f)] private float keyPanSpeed = 0.5f;
+        [Tooltip("Kamera düşük çözünürlüklü piksel ekrana çiziyorsa o ekran; sürükleme ekran boyuna göre ölçülür.")]
+        [SerializeField] private PixelDisplay display;
+
+        /// <summary>Varsayılan en yakın görünüm.</summary>
+        public const float DefaultMinSize = 2.5f;
+
+        /// <summary>
+        /// Varsayılan en uzak görünüm. 360 piksellik 1-bit ekranda bu boyutta bir sembolün kısa kenarı (eğik bakışla) en az 8 piksel
+        /// kalır; daha uzakta semboller ve desenler seçilemez (Backlog M0-7).
+        /// </summary>
+        public const float DefaultMaxSize = 4.5f;
 
         private const float MaxFrameSeconds = 0.1f;
         private const float MaxNotchesPerFrame = 3f;
@@ -78,6 +90,12 @@ namespace MarsRomantik.Game.Play
         private void Start()
         {
             RememberHome();
+        }
+
+        /// <summary>Kameranın çizdiği piksel ekranı ayarlar (sahne kurulumu için).</summary>
+        public void SetDisplay(PixelDisplay newDisplay)
+        {
+            display = newDisplay;
         }
 
         /// <summary>Şimdiki konumu ve yakınlığı başlangıç görünümü olarak kaydeder.</summary>
@@ -143,8 +161,10 @@ namespace MarsRomantik.Game.Play
 
             if (mouse.middleButton.isPressed)
             {
+                // Fare kayması ekran pikselidir; kamera piksel ekrana çiziyorsa görüntünün ekrandaki boyu kullanılır.
+                float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
                 Vector2 ground = CameraMath.ScreenDeltaToGround(mouse.delta.ReadValue(),
-                    TargetCamera.orthographicSize, TargetCamera.pixelHeight, transform.eulerAngles.x);
+                    TargetCamera.orthographicSize, viewHeight, transform.eulerAngles.x);
                 Pan(-ground); // zemin imleçle birlikte sürüklenir
             }
 

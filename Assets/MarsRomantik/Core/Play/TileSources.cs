@@ -13,14 +13,14 @@ namespace MarsRomantik.Core.Play
 
     /// <summary>
     /// M0 için geçici, tohumlu rastgele karo kaynağı (Backlog M0-5: "yeni karo ele gelir, M0'da
-    /// rastgele"). Gerçek deste Parça 7'de gelir. Bant kenarı üretmez: bant kısıtı Parça 8'de
-    /// eklenene kadar haritaya geçersiz bant yerleşimi girmesin diye.
+    /// rastgele"). Gerçek deste Parça 7'de gelir. Hat kenarı üretmez: hat kısıtı Parça 8'de
+    /// eklenene kadar haritaya geçersiz hat yerleşimi girmesin diye.
     /// </summary>
     public sealed class RandomTileSource : ITileSource
     {
         private static readonly EdgeType[] Elements =
         {
-            EdgeType.Habitat, EdgeType.Food, EdgeType.Oxygen, EdgeType.Water, EdgeType.Electricity,
+            EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt,
         };
 
         private readonly SeededRandom _random;
@@ -32,7 +32,7 @@ namespace MarsRomantik.Core.Play
 
         public Tile Next()
         {
-            var edges = new EdgeType[HexDirections.Count]; // hepsi Regolit
+            var edges = new EdgeType[HexDirections.Count]; // hepsi Nötr
 
             int roll = _random.NextInt(100);
             int typeCount = roll < 10 ? 0 : roll < 60 ? 1 : roll < 90 ? 2 : 3;
@@ -46,7 +46,7 @@ namespace MarsRomantik.Core.Play
                 for (int k = 0; k < length; k++)
                 {
                     int index = (start + k) % HexDirections.Count;
-                    if (edges[index] == EdgeType.Regolith)
+                    if (edges[index] == EdgeType.Neutral)
                     {
                         edges[index] = type;
                     }

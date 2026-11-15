@@ -27,7 +27,7 @@ namespace MarsRomantik.Core.Play
             Draw();
         }
 
-        /// <summary>Harita; iniş modülüyle başlar.</summary>
+        /// <summary>Harita; başlangıç karosuyla başlar.</summary>
         public HexMap Map { get; }
 
         /// <summary>Eldeki karonun saat yönünde kaç adım döndürüldüğü (0–5).</summary>
@@ -36,7 +36,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Eldeki karo, dönüşü uygulanmış haliyle.</summary>
         public Tile Hand => _drawn.RotatedClockwise(_rotation);
 
-        /// <summary>Oyuncunun yerleştirdiği karo sayısı (iniş modülü hariç).</summary>
+        /// <summary>Oyuncunun yerleştirdiği karo sayısı (başlangıç karosu hariç).</summary>
         public int PlacedCount { get; private set; }
 
         /// <summary>Eldeki karoyu saat yönünde 60° döndürür.</summary>

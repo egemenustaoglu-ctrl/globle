@@ -3,7 +3,8 @@
     "rootNamespace": "MarsRomantik.Game",
     "references": [
         "MarsRomantik.Core",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

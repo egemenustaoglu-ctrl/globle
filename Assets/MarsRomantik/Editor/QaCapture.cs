@@ -1,0 +1,149 @@
+using System.IO;
+using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Tiles;
+using MarsRomantik.Game.Samples;
+using MarsRomantik.Game.View;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace MarsRomantik.EditorTools
+{
+    /// <summary>
+    /// Görsel QA için ekran görüntüleri üretir (menü: MarsRomantik → QA ekran görüntüleri). Vitrin haritasını
+    /// boş bir sahnede, oyundaki kamera açısıyla ve oyundaki düşük çözünürlükle çizer; en yakın, varsayılan
+    /// ve en uzak yakınlaştırmada 3 kat büyütülmüş PNG'ler kaydeder. Komut satırından:
+    /// <c>Unity -batchmode -projectPath ... -executeMethod MarsRomantik.EditorTools.QaCapture.Run -quit</c>
+    /// </summary>
+    public static class QaCapture
+    {
+        public const string OutputFolder = "QA-Captures";
+        private const int Upscale = 3;
+
+        /// <summary>Komut satırı için: önce Main sahnesini kurar, sonra görüntüleri alır.</summary>
+        public static void RunAfterSetup()
+        {
+            if (!MainSceneSetup.Build() || !Run())
+            {
+                EditorApplication.Exit(1);
+            }
+        }
+
+        [MenuItem("MarsRomantik/QA ekran görüntüleri")]
+        public static void RunFromMenu()
+        {
+            Run();
+        }
+
+        /// <summary>Görüntüleri alır; palet ya da malzeme yoksa false döner.</summary>
+        public static bool Run()
+        {
+            var palette = AssetDatabase.LoadAssetAtPath<TilePalette>(MainSceneSetup.PalettePath);
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MainSceneSetup.MaterialPath);
+            if (palette == null || material == null)
+            {
+                Debug.LogError("QA: palet ya da malzeme yok; önce Main sahnesi kurulmalı.");
+                return false;
+            }
+
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Directory.CreateDirectory(OutputFolder);
+
+            // Yeni sahne bellekteki varlıkları boşaltabilir; diskten yeniden alınır.
+            palette = AssetDatabase.LoadAssetAtPath<TilePalette>(MainSceneSetup.PalettePath);
+            material = AssetDatabase.LoadAssetAtPath<Material>(MainSceneSetup.MaterialPath);
+
+            var mapObject = new GameObject("Map");
+            var view = mapObject.AddComponent<MapView>();
+            view.Configure(palette, material, 1f);
+            HexMap map = SampleMaps.CreateShowcase();
+            view.Rebuild(map);
+
+            // Eldeki karo gibi havada duran bir karo ve konulabilir hücre halkaları.
+            var highlight = mapObject.AddComponent<Game.Play.FrontierHighlightView>();
+            highlight.Show(map);
+
+            var cameraObject = new GameObject("QA kamerası");
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 100f;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+            cameraObject.transform.rotation = Quaternion.Euler(MainSceneSetup.CameraPitch, 0f, 0f);
+            cameraObject.transform.position = -cameraObject.transform.forward * 30f;
+
+            Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
+            Capture(camera, MainSceneSetup.CameraOrthographicSize, "2-varsayilan");
+            Capture(camera, Game.Play.CameraController.DefaultMaxSize, "3-en-uzak");
+
+            // Her tipin tek tipli karosu yakından: sembol ve desen okunuyor mu.
+            view.Clear();
+            int column = 0;
+            foreach (EdgeType type in new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square,
+                         EdgeType.Cross, EdgeType.Bolt, EdgeType.Track })
+            {
+                view.SetTile(new HexCoord(column - 4, 1), type == EdgeType.Track
+                    ? new Tile(EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral)
+                    : Tile.Uniform(type));
+                column++;
+            }
+            highlight.ReleaseResources();
+            Capture(camera, 4f, "4-tipler");
+
+            view.ReleaseResources();
+            Object.DestroyImmediate(mapObject);
+            Object.DestroyImmediate(cameraObject);
+            Debug.Log("QA ekran görüntüleri kaydedildi: " + Path.GetFullPath(OutputFolder));
+            return true;
+        }
+
+        private static void Capture(Camera camera, float orthographicSize, string name)
+        {
+            camera.orthographicSize = orthographicSize;
+            var target = new RenderTexture(PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24, RenderTextureFormat.ARGB32)
+            {
+                filterMode = FilterMode.Point,
+                antiAliasing = 1,
+            };
+            target.Create();
+
+            Vector3 original = camera.transform.position;
+            camera.transform.position = PixelMath.SnapToTexel(original, camera.transform.rotation,
+                PixelMath.TexelWorldSize(orthographicSize, target.height));
+            camera.targetTexture = target;
+            camera.Render();
+            camera.targetTexture = null;
+            camera.transform.position = original;
+
+            RenderTexture previous = RenderTexture.active;
+            RenderTexture.active = target;
+            var small = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            small.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            small.Apply();
+            RenderTexture.active = previous;
+
+            var big = new Texture2D(target.width * Upscale, target.height * Upscale, TextureFormat.RGB24, false);
+            Color32[] source = small.GetPixels32();
+            var pixels = new Color32[big.width * big.height];
+            for (int y = 0; y < big.height; y++)
+            {
+                for (int x = 0; x < big.width; x++)
+                {
+                    pixels[y * big.width + x] = source[(y / Upscale) * target.width + x / Upscale];
+                }
+            }
+            big.SetPixels32(pixels);
+            big.Apply();
+            File.WriteAllBytes(Path.Combine(OutputFolder, name + ".png"), big.EncodeToPNG());
+
+            Object.DestroyImmediate(small);
+            Object.DestroyImmediate(big);
+            target.Release();
+            Object.DestroyImmediate(target);
+        }
+    }
+}

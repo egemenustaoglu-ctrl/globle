@@ -21,13 +21,13 @@ namespace MarsRomantik.Core.Map
     /// <summary>
     /// Sonsuz harita: koordinat → karo sözlüğü, sabit boyutu yok (GDD bölüm 3 ve 5).
     /// <para>
-    /// Harita, (0, 0) hücresinde altı kenarı Regolit olan iniş modülüyle başlar. İniş modülü
+    /// Harita, (0, 0) hücresinde altı kenarı Nötr olan başlangıç karosuyla başlar. Başlangıç karosu
     /// kenarlarından değil koordinatından tanınır. Boş hücre yalnızca <see cref="TryGetTile"/> ve
     /// <see cref="IsOccupied"/> ile sorulur; boş hücre için varsayılan bir karo döndürülmez.
     /// </para>
     /// <para>
     /// Bu parçada (M0) yerleştirme yalnızca iki koşulla reddedilir: hücre doluysa ya da dolu komşusu
-    /// yoksa. Bant kısıtı Parça 8'de eklenir; bu yüzden kontrol karoyu (dönüşü uygulanmış haliyle) da alır.
+    /// yoksa. Hat kısıtı Parça 8'de eklenir; bu yüzden kontrol karoyu (dönüşü uygulanmış haliyle) da alır.
     /// </para>
     /// <para>
     /// Dışarı açılan koleksiyonlar salt okunurdur ve canlıdır: üzerlerinde dolaşırken TryPlace
@@ -36,24 +36,24 @@ namespace MarsRomantik.Core.Map
     /// </summary>
     public sealed class HexMap
     {
-        /// <summary>İniş modülünün hücresi.</summary>
-        public static readonly HexCoord LandingCell = HexCoord.Origin;
+        /// <summary>Başlangıç karosunun hücresi.</summary>
+        public static readonly HexCoord StartCell = HexCoord.Origin;
 
-        /// <summary>İniş modülü: altı kenarı Regolit.</summary>
-        public static readonly Tile LandingTile = Tile.Uniform(EdgeType.Regolith);
+        /// <summary>Başlangıç karosu: altı kenarı Nötr.</summary>
+        public static readonly Tile StartTile = Tile.Uniform(EdgeType.Neutral);
 
         private readonly Dictionary<HexCoord, Tile> _tiles = new Dictionary<HexCoord, Tile>();
         private readonly HashSet<HexCoord> _frontier = new HashSet<HexCoord>();
         private readonly ReadOnlySetView _frontierView;
 
-        /// <summary>İniş modülüyle başlayan yeni harita.</summary>
+        /// <summary>Başlangıç karosuyla başlayan yeni harita.</summary>
         public HexMap()
         {
             _frontierView = new ReadOnlySetView(_frontier);
-            AddTile(LandingCell, LandingTile);
+            AddTile(StartCell, StartTile);
         }
 
-        /// <summary>Haritadaki karo sayısı (iniş modülü dahil).</summary>
+        /// <summary>Haritadaki karo sayısı (başlangıç karosu dahil).</summary>
         public int Count => _tiles.Count;
 
         /// <summary>Dolu hücreler. Sıra tanımsızdır; sıra önemliyse çağıran sıralar.</summary>
@@ -83,8 +83,8 @@ namespace MarsRomantik.Core.Map
             return byQ != 0 ? byQ : a.R.CompareTo(b.R);
         }
 
-        /// <summary>Hücre iniş modülünün hücresi mi.</summary>
-        public static bool IsLandingCell(HexCoord cell) => cell == LandingCell;
+        /// <summary>Hücre başlangıç karosunun hücresi mi.</summary>
+        public static bool IsStartCell(HexCoord cell) => cell == StartCell;
 
         /// <summary>Hücrede karo var mı.</summary>
         public bool IsOccupied(HexCoord cell) => _tiles.ContainsKey(cell);
@@ -107,7 +107,7 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>
         /// Haritayı değiştirmeden, karonun (dönüşü uygulanmış haliyle) hücreye konup konamayacağını söyler.
-        /// M0'da karonun kenarları sonucu etkilemez; bant kısıtı Parça 8'de buraya eklenir.
+        /// M0'da karonun kenarları sonucu etkilemez; hat kısıtı Parça 8'de buraya eklenir.
         /// </summary>
         public PlacementResult CheckPlacement(HexCoord cell, Tile tile)
         {
@@ -150,7 +150,7 @@ namespace MarsRomantik.Core.Map
         }
 
         // Geri alma (Parça 10) için not: karo silinirken silinen hücre dolu komşusu varsa sınıra döner,
-        // başka dolu komşusu kalmayan boş komşular sınırdan çıkar, iniş hücresi hiçbir zaman silinmez.
+        // başka dolu komşusu kalmayan boş komşular sınırdan çıkar, başlangıç hücresi hiçbir zaman silinmez.
 
         /// <summary>HashSet'i türe dönüştürülüp değiştirilemeyecek biçimde dışarı açar.</summary>
         private sealed class ReadOnlySetView : IReadOnlyCollection<HexCoord>

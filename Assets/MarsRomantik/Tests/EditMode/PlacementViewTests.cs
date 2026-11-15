@@ -16,7 +16,7 @@ namespace MarsRomantik.Tests.EditMode
         private const float Tolerance = 1e-4f;
 
         private static readonly Tile Mixed = new Tile(
-            EdgeType.Habitat, EdgeType.Habitat, EdgeType.Water, EdgeType.Regolith, EdgeType.Regolith, EdgeType.Food);
+            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Triangle);
 
         private readonly List<Object> _created = new List<Object>();
         private TilePalette _palette;
@@ -205,7 +205,7 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Yerleştirme denetçisi ----------
 
         [Test]
-        public void Controller_Begin_DrawsLandingModule_AndHighlights_WithHiddenHand()
+        public void Controller_Begin_DrawsStartTile_AndHighlights_WithHiddenHand()
         {
             _controller.Begin(new FixedTileSource(Mixed));
 
@@ -246,7 +246,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.HandObject.activeSelf);
             Assert.IsFalse(_controller.PlaceAtHover());
 
-            _controller.HoverAt(CenterOf(HexMap.LandingCell));
+            _controller.HoverAt(CenterOf(HexMap.StartCell));
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin ortasında el bir komşuya atlamamalı.");
             Assert.AreEqual(1, _controller.Session.Map.Count);
         }
@@ -283,7 +283,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Controller_Place_PutsRotatedTileOnMap_RefreshesHighlights_AndDrawsNewHand()
         {
-            Tile second = Tile.Uniform(EdgeType.Oxygen);
+            Tile second = Tile.Uniform(EdgeType.Square);
             _controller.Begin(new FixedTileSource(Mixed, second));
             var cell = new HexCoord(1, 0);
             _controller.HoverAt(CenterOf(cell));

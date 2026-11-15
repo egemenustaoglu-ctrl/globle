@@ -1,14 +1,25 @@
-// Köşe rengini olduğu gibi çizen, ışıktan etkilenmeyen URP shader'ı.
-// Karoların rengi ve gömülü gölgesi mesh'in köşe renklerinde durur (TileMeshBuilder).
-Shader "MarsRomantik/VertexColorUnlit"
+// 1-bit karo shader'ı (Backlog M0-7). Ekrana yalnızca iki renk çıkar: mürekkep ve kâğıt.
+// Yüzey türü köşe renginin kırmızı kanalında sayı olarak gelir (MeshBuffer.Encode, InkSurface):
+//   0 kâğıt, 1 mürekkep, 2 nokta, 3 çapraz çizgi, 4 yatay çizgi, 5 dikey çizgi, 6 dama, 7 mürekkepte nokta.
+// Tanımsız bir değer 1 piksellik dikey çizgilerle (hata deseni) çizilir.
+// Desenin bir birimi, düşük çözünürlüklü hedefin bir pikselidir (PixelDisplay). Desen ekrana değil dünyaya
+// kilitlidir: her parçada noktanın kameranın sağ ve yukarı eksenlerindeki konumu piksel boyuna bölünür. Kamera
+// piksel adımına oturduğu için desen kamera kayarken yüzmez, eldeki karoyla birlikte hareket eder. Işık yoktur.
+Shader "MarsRomantik/OneBit"
 {
+    Properties
+    {
+        _Ink ("Mürekkep", Color) = (0, 0, 0, 1)
+        _Paper ("Kâğıt", Color) = (1, 1, 1, 1)
+    }
+
     SubShader
     {
         Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
 
         Pass
         {
-            Name "Unlit"
+            Name "OneBit"
 
             HLSLPROGRAM
             #pragma vertex vert
@@ -16,6 +27,11 @@ Shader "MarsRomantik/VertexColorUnlit"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                half4 _Ink;
+                half4 _Paper;
+            CBUFFER_END
 
             struct Attributes
             {
@@ -27,35 +43,57 @@ Shader "MarsRomantik/VertexColorUnlit"
             struct Varyings
             {
                 float4 positionHCS : SV_POSITION;
-                float4 color : COLOR;
+                float3 positionWS : TEXCOORD1;
+                nointerpolation float surface : TEXCOORD0;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
-
-            // sRGB → doğrusal (tam eğri). Paket sürümüne bağlı kalmamak için burada tanımlı.
-            half3 SrgbToLinearColor(half3 c)
-            {
-                half3 low = c / 12.92;
-                half3 high = pow(max((c + 0.055) / 1.055, 0.0), 2.4);
-                return lerp(high, low, step(c, 0.04045));
-            }
 
             Varyings vert(Attributes input)
             {
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-                output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
-                output.color = input.color;
+                output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionHCS = TransformWorldToHClip(output.positionWS);
+                output.surface = round(input.color.r * 255.0);
                 return output;
+            }
+
+            // Negatif sayılarda da 0..n−1 veren kalan.
+            int Wrap(int a, int n)
+            {
+                return ((a % n) + n) % n;
+            }
+
+            // 1 = mürekkep, 0 = kâğıt.
+            float InkAt(float surface, int2 p)
+            {
+                if (surface < 0.5) return 0.0;                                                  // kâğıt
+                if (surface < 1.5) return 1.0;                                                  // mürekkep
+                if (surface < 2.5) return (Wrap(p.x, 3) == 0 && Wrap(p.y, 3) == 0) ? 1.0 : 0.0; // nokta
+                if (surface < 3.5) return (Wrap(p.x + p.y, 4) == 0) ? 1.0 : 0.0;               // çapraz çizgi
+                if (surface < 4.5) return (Wrap(p.y, 3) == 0) ? 1.0 : 0.0;                      // yatay çizgi
+                if (surface < 5.5) return (Wrap(p.x, 3) == 0) ? 1.0 : 0.0;                      // dikey çizgi
+                if (surface < 6.5) return (Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0;               // dama
+                if (surface < 7.5) return (Wrap(p.x, 3) == 1 && Wrap(p.y, 3) == 1) ? 0.0 : 1.0; // mürekkepte nokta
+                return (Wrap(p.x, 2) == 0) ? 1.0 : 0.0;                                         // hata deseni
+            }
+
+            // Noktanın dünyaya kilitli piksel koordinatı (ortografik kamera).
+            int2 PatternPixel(float3 positionWS)
+            {
+                float texel = 2.0 * unity_OrthoParams.y / max(_ScreenParams.y, 1.0);
+                float3 right = UNITY_MATRIX_V[0].xyz;
+                float3 up = UNITY_MATRIX_V[1].xyz;
+                float2 c = float2(dot(positionWS, right), dot(positionWS, up)) / max(texel, 1e-6);
+                return int2(floor(c));
             }
 
             half4 frag(Varyings input) : SV_Target
             {
-                half3 color = input.color.rgb;
-                // Köşe renkleri palette göründüğü gibi (sRGB) saklanır; doğrusal renk uzayında çevrilir.
-                #ifndef UNITY_COLORSPACE_GAMMA
-                color = SrgbToLinearColor(color);
-                #endif
+                int2 p = PatternPixel(input.positionWS);
+                // Malzeme renkleri Unity tarafından çalışma renk uzayına çevrilmiş gelir; ek dönüşüm gerekmez.
+                half3 color = InkAt(input.surface, p) > 0.5 ? _Ink.rgb : _Paper.rgb;
                 return half4(color, 1.0);
             }
             ENDHLSL

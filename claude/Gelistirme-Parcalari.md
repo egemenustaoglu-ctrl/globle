@@ -26,6 +26,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 4 | Sonsuz harita | M0-3 | M0 | Harita testleri yeşil |
 | 5 | Karo görünümü (prizma ve ilkel şekiller) | M0-4 | M0 | Sahnede kalın, renkli altıgenler ve üstlerinde tipini anlatan küçük şekiller görünüyor |
 | 6 | Döndürme, yerleştirme ve kamera | M0-5, M0-6 | **M0 sonu** | Karoyu sağ tıkla döndürüp sol tıkla haritaya koyuyorum; kamerayı kaydırıp yakınlaştırıyorum |
+| 6b | Soyut 1-bit görünüm (Ege'nin kararıyla araya girdi) | M0-7 | **M0 sonu** | Oyun siyah-beyaz ve piksel piksel; kenarları desen ve sembolden tanıyorum; döndürme, yerleştirme ve kamera hâlâ çalışıyor |
 | 7 | Tohumlu deste | M1-1 | M1 | Aynı tohum aynı karoları veriyor; deste sayısı azalıyor |
 | 8 | Kenar uyumu ve bant kısıtı | M1-2 | M1 | Geçerli hücreler vurgulu, bant yüzünden kapalılar çarpılı; döndürünce yenileniyor |
 | 9 | Kusursuz yerleştirme ve oyun sonu | M1-3, M1-4 | M1 | Kusursuz karo +1 veriyor; deste bitince oyun bitiyor; menüden bitirebiliyorum |
@@ -51,6 +52,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 4 | **Bitti** (2026-11-14): konsey 3–0, testler 50/50 yeşil |
 | 5 | **Bitti** (2026-11-14): konsey 3–0 şartlı onay, bulgular işlendi; testler 88/88 yeşil; Main sahnesi Play'de doğrulandı. Ege kamera açısını (55°) onayladı; şekil ölçüleri Parça 6 sırasında palete taşındı |
 | 6 | **Bitti** (2026-11-14): konsey 3–0 şartlı onay, bulgular işlendi; testler 130/130 yeşil; döndürme, yerleştirme, yakınlaştırma ve kaydırma Play'de denendi. **M0 tamam: Ege'nin oynayıp onaylaması bekleniyor** |
+| 6b | **Kod bitti, Ege'nin denemesi bekleniyor** (2026-11-15): Mars teması kalktı, Minit gibi 1-bit görünüm; testler 134/134 yeşil; QA ekran görüntüleriyle doğrulandı. Play modunda Ege dener. M0 onayı bu parçadan sonra |
 | 7–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
