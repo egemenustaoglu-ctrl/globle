@@ -77,6 +77,7 @@
 | 2026-11-15 | Beş element ve hat birlikte gelirse hat 1 kenara kırpılır | Ege'nin onayı (Parça 7 denemesi): her element en az bir kenar almalı | — |
 | 2026-11-15 | Kenar uyumu önizlemesi yok. Hatalı kenar diye bir şey yoktur: uyuşan kenar puan verir, uyuşmayan kenar yalnızca puan vermez; oyuncu bunu desenlerden görür | Ege'nin kararı (Dorfromantik'teki gibi) | Uyuşan kenarları çubukla işaretleyen önizleme |
 | 2026-11-15 | Kapalı hücre işareti ⊘ (koyu halka + tek çapraz çizgi); kapalı hücrede el küçülür ve tıklama konsola nedenini yazar. Vurgu yalnızca mevcut dönüşü gösterir; "hiçbir yere konamaz" sonucu çıkarılmaz | Konsey kod incelemesi (Parça 8, 3–0); Ege'nin "konabilirlik denetlenmez" kararıyla uyumlu | Çarpı (✚'ye benzer); hiçbir dönüşte konamayan hücrelerin ayrıca gösterilmesi |
+| 2026-11-15 | Hat kısıtı kalır: hattın karşısına yalnızca hat gelebilir. Oyundaki tek yerleştirme yasağı budur; element ve Nötr uyumsuzluğu yalnızca puan vermez | Ege'nin onayı (Parça 8 sonrası, önizleme kaldırılınca yeniden soruldu) | Hattın da serbest olması |
 
 ## Varsayımlar
 
