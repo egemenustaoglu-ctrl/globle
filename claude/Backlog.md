@@ -121,12 +121,12 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Oyun sonu ekranı skoru gösterir; yeni oyun başlatılabilir.
 - **Bağımlılık:** M1-3
 
-### M1-5 Temel arayüz — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-5 Temel arayüz — Bitti (2026-11-15; Ege denedi ve onayladı)
 - Kalan karo sayısı, eldeki karo ve sıradaki iki karo görünür.
 - Kusursuz yerleştirme kısa bir görsel geri bildirim verir.
 - **Bağımlılık:** M1-4
 
-### M1-6 Geri alma — Bitti (2026-11-15; Ege'nin denemesi bekleniyor)
+### M1-6 Geri alma — Bitti (2026-11-15; Ege denedi ve onayladı)
 - Oyuncu son eylemini (yerleştirme ya da alta gönderme) geri alabilir.
 - Geri alma tek adımdır: geri aldıktan sonra yeni bir eylem yapılmadan tekrar geri alınamaz.
 - Değişmez: geri al(uygula(durum, eylem)) = durum. Harita, deste sırası ve sayısı, kusursuzluk ödülleri, görev durumları, yeni çekilen görevler ve kalan alta gönderme hakkı eylemden önceki haline döner.

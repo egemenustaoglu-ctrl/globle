@@ -56,7 +56,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 7 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 158/158 yeşil; oyun 40 karoluk tohumlu desteyle oynanıyor. Ege denedi ve onayladı; üç GDD yorumu onaylandı |
 | 8 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 170/170 yeşil; hat kısıtı ve kapalı hücre işareti (uyum önizlemesi Ege'nin kararıyla kaldırıldı); tıkanma ölçümü 0. Ege denedi ve onayladı |
 | 9 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 188/188 yeşil; kusursuz yerleştirme, ödül karoları, oyun sonu, 1-bit arayüz (piksel yazı tipi). Ege denedi ve onayladı; ardından uyum ışıldaması ve halka Daire eklendi |
-| 10 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 199/199 yeşil; deste kutusu (kalan karo, sıradaki iki karo), Z ile tek adım geri alma; doğal oyun sonu kesin. Ege'nin denemesi bekleniyor |
+| 10 | **Bitti** (2026-11-15): konsey 3–0 şartlı onay, bulgular işlendi; testler 199/199 yeşil; deste kutusu (kalan karo, sıradaki iki karo), Z ile tek adım geri alma; doğal oyun sonu kesin. Ege denedi ve onayladı |
 | 11–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
