@@ -26,4 +26,4 @@ Tarih: 2026-11-15.
 
 ## Denenmeyenler
 
-Fareyle gerçek tıklama ve üstüne gelme (Play gerekir): Ege'nin denemesi.
+Fareyle gerçek tıklama ve üstüne gelme: Ege Play'de denedi ve onayladı (2026-11-15).
