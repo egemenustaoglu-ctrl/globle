@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1198145831
+--- !u!1 &568211867
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,11 +127,11 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1198145836}
-  - component: {fileID: 1198145835}
-  - component: {fileID: 1198145833}
-  - component: {fileID: 1198145834}
-  - component: {fileID: 1198145832}
+  - component: {fileID: 568211872}
+  - component: {fileID: 568211871}
+  - component: {fileID: 568211869}
+  - component: {fileID: 568211870}
+  - component: {fileID: 568211868}
   m_Layer: 0
   m_Name: Map
   m_TagString: Untagged
@@ -139,57 +139,57 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1198145832
+--- !u!114 &568211868
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1198145831}
+  m_GameObject: {fileID: 568211867}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7985ea73cf143c445a4e89222a36ad42, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.PlacementController
-  viewCamera: {fileID: 1810000297}
-  highlight: {fileID: 1198145833}
-  display: {fileID: 1370298826}
+  viewCamera: {fileID: 1678160085}
+  highlight: {fileID: 568211869}
+  display: {fileID: 2001434539}
   config: {fileID: 11400000, guid: 5267cfeb8ed8a1d4598b25ed6123a722, type: 2}
   seed: 20261114
   handLift: 0.18
   snapDistance: 1.25
   rearmPixels: 6
---- !u!114 &1198145833
+--- !u!114 &568211869
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1198145831}
+  m_GameObject: {fileID: 568211867}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c4843d212b8513a429f24e4d961841fd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.FrontierHighlightView
---- !u!114 &1198145834
+--- !u!114 &568211870
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1198145831}
+  m_GameObject: {fileID: 568211867}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3ce3cbfdeccf41beb96a55c40ea93647, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.EdgeGlowView
---- !u!114 &1198145835
+--- !u!114 &568211871
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1198145831}
+  m_GameObject: {fileID: 568211867}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3a699706c3330db4788043a00ae7899e, type: 3}
@@ -198,13 +198,13 @@ MonoBehaviour:
   palette: {fileID: 11400000, guid: a5dcc234d493c1d459700623720bf0a1, type: 2}
   tileMaterial: {fileID: 2100000, guid: 970bf2bfc96dd0744a5fc5da23991c7e, type: 2}
   hexSize: 1
---- !u!4 &1198145836
+--- !u!4 &568211872
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1198145831}
+  m_GameObject: {fileID: 568211867}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -213,7 +213,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1370298825
+--- !u!1 &1014538522
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -221,56 +221,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1370298827}
-  - component: {fileID: 1370298826}
-  m_Layer: 0
-  m_Name: Piksel ekran
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!114 &1370298826
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1370298825}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 4c7073effcd14250ada058de354d23b9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.View.PixelDisplay
-  sourceCamera: {fileID: 1810000297}
-  width: 640
-  height: 360
-  letterbox: {r: 0, g: 0, b: 0, a: 1}
---- !u!4 &1370298827
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1370298825}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1538871528
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1538871530}
-  - component: {fileID: 1538871529}
+  - component: {fileID: 1014538524}
+  - component: {fileID: 1014538523}
   m_Layer: 5
   m_Name: "Aray\xFCz"
   m_TagString: Untagged
@@ -278,28 +230,28 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1538871529
+--- !u!114 &1014538523
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1538871528}
+  m_GameObject: {fileID: 1014538522}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9f59fb73972a457e961682825d1fb6e3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.HudView
-  controller: {fileID: 1198145832}
-  display: {fileID: 1370298826}
+  controller: {fileID: 568211868}
+  display: {fileID: 2001434539}
   material: {fileID: 2100000, guid: 970bf2bfc96dd0744a5fc5da23991c7e, type: 2}
---- !u!4 &1538871530
+--- !u!4 &1014538524
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1538871528}
+  m_GameObject: {fileID: 1014538522}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -308,7 +260,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1810000296
+--- !u!1 &1678160084
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -316,10 +268,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1810000300}
-  - component: {fileID: 1810000297}
-  - component: {fileID: 1810000299}
-  - component: {fileID: 1810000298}
+  - component: {fileID: 1678160088}
+  - component: {fileID: 1678160085}
+  - component: {fileID: 1678160087}
+  - component: {fileID: 1678160086}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -327,13 +279,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!20 &1810000297
+--- !u!20 &1678160085
 Camera:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810000296}
+  m_GameObject: {fileID: 1678160084}
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
@@ -378,13 +330,13 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!114 &1810000298
+--- !u!114 &1678160086
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810000296}
+  m_GameObject: {fileID: 1678160084}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b98acac6300435e4f8cb12d81ccdc289, type: 3}
@@ -394,25 +346,73 @@ MonoBehaviour:
   maxSize: 4.5
   zoomStep: 0.12
   keyPanSpeed: 0.5
-  display: {fileID: 1370298826}
---- !u!81 &1810000299
+  display: {fileID: 2001434539}
+--- !u!81 &1678160087
 AudioListener:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810000296}
+  m_GameObject: {fileID: 1678160084}
   m_Enabled: 1
---- !u!4 &1810000300
+--- !u!4 &1678160088
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1810000296}
+  m_GameObject: {fileID: 1678160084}
   serializedVersion: 2
   m_LocalRotation: {x: 0.46174863, y: 0, z: 0, w: 0.8870109}
   m_LocalPosition: {x: -0, y: 24.574564, z: -17.207294}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2001434538
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2001434540}
+  - component: {fileID: 2001434539}
+  m_Layer: 0
+  m_Name: Piksel ekran
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &2001434539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2001434538}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c7073effcd14250ada058de354d23b9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.View.PixelDisplay
+  sourceCamera: {fileID: 1678160085}
+  width: 640
+  height: 360
+  letterbox: {r: 0, g: 0, b: 0, a: 1}
+--- !u!4 &2001434540
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2001434538}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -422,7 +422,7 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1810000300}
-  - {fileID: 1370298827}
-  - {fileID: 1198145836}
-  - {fileID: 1538871530}
+  - {fileID: 1678160088}
+  - {fileID: 2001434540}
+  - {fileID: 568211872}
+  - {fileID: 1014538524}

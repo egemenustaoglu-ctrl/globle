@@ -18,75 +18,6 @@ namespace MarsRomantik.Tests.EditMode
         private static readonly HexCoord O = HexCoord.Origin;
         private static readonly HexCoord E = new HexCoord(1, 0);
 
-        /// <summary>Verilen karoları sırayla veren sonlu kaynak; ödül olarak Nötr karo ekler.</summary>
-        private sealed class ListSource : ITileSource
-        {
-            private readonly List<Tile> _tiles;
-            private int _next;
-
-            public ListSource(params Tile[] tiles)
-            {
-                _tiles = new List<Tile>(tiles);
-            }
-
-            public int Added { get; private set; }
-
-            public int Remaining => _tiles.Count - _next;
-
-            public bool TryDraw(out Tile tile)
-            {
-                if (!TryPeek(0, out tile))
-                {
-                    return false;
-                }
-                _next++;
-                return true;
-            }
-
-            public void AddTiles(int count)
-            {
-                Added += count;
-                for (int i = 0; i < count; i++)
-                {
-                    _tiles.Add(Blank);
-                }
-            }
-
-            public bool TryPeek(int offset, out Tile tile)
-            {
-                if (offset < 0 || offset >= Remaining)
-                {
-                    tile = default;
-                    return false;
-                }
-                tile = _tiles[_next + offset];
-                return true;
-            }
-
-            public TileSourceState SaveState() => new TileSourceState(_next, _tiles.Count, 1u);
-
-            public void RestoreState(TileSourceState state)
-            {
-                _tiles.RemoveRange(state.Count, _tiles.Count - state.Count);
-                _next = state.Next;
-            }
-
-            // Yalnızca ücretsiz gönderim; ücretli gönderim gerçek destede (TileDeck) sınanır. Sayı eşiği ücretli için de
-            // doğru söylenir (CanSendToBottom testleri), ama gönderim yapılmaz.
-            public bool CanSendToBottom(bool paid) => _next > 0 && Remaining >= (paid ? 2 : 1);
-
-            public bool TrySendDrawnToBottom(bool paid, out Tile removed)
-            {
-                removed = default;
-                if (paid || !CanSendToBottom(false))
-                {
-                    return false;
-                }
-                _tiles.Add(_tiles[_next - 1]);
-                return true;
-            }
-        }
-
         private static Tile[] Blanks(int count)
         {
             var tiles = new Tile[count];
@@ -533,7 +464,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             var deck = new TileDeck(11, GameConfig.Default);
             Assert.IsTrue(deck.TryDraw(out Tile _));
-            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _, out int _));
             var peeked = new List<Tile>();
             for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
             {
@@ -559,7 +490,7 @@ namespace MarsRomantik.Tests.EditMode
                 original.Add(tile);
             }
             Assert.IsTrue(deck.TryDraw(out Tile first));
-            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile removed)); // 6. karo (yer 5) çıkar, 1. karo sona
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile removed, out int _)); // 6. karo (yer 5) çıkar, 1. karo sona
             Assert.AreEqual(original[5], removed);
             for (int i = 1; i <= 4; i++)
             {
@@ -568,7 +499,7 @@ namespace MarsRomantik.Tests.EditMode
             }
             // Şimdi sıradaki yer işaretli karo; eldeki 5. karo (yer 4) gönderilir.
             TileSourceState saved = deck.SaveState();
-            Assert.IsTrue(deck.TrySendDrawnToBottom(false, out Tile _));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(false, out Tile _, out int _));
             Assert.IsTrue(deck.TryPeek(0, out Tile next));
             Assert.AreEqual(first, next, "Çıkan karo atlanır, önce saklanan karo gelir.");
             Assert.IsTrue(deck.TryPeek(1, out Tile last));
@@ -586,7 +517,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(deck.TryDraw(out Tile hand));
             TileSourceState beforeSend = deck.SaveState();
             List<Tile> original = PeekAll(deck);
-            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _, out int _));
             TileSourceState afterSend = deck.SaveState();
             List<Tile> sent = PeekAll(deck);
             deck.AddTiles(2);
@@ -619,7 +550,7 @@ namespace MarsRomantik.Tests.EditMode
                 all.Add(tile);
             }
             TileSourceState saved = deck.SaveState();
-            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _));
+            Assert.IsTrue(deck.TrySendDrawnToBottom(true, out Tile _, out int _));
             Assert.AreEqual(all.Count, deck.Remaining, "Bir çıktı, bir eklendi.");
             Assert.IsTrue(deck.TryPeek(all.Count - 1, out Tile bottom));
             Assert.AreEqual(hand, bottom);
@@ -635,7 +566,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(fresh.CanSendToBottom(false), "Çekilmiş karo yokken gönderilecek bir şey yok.");
             Assert.IsTrue(fresh.TryDraw(out Tile _));
             int before = fresh.Remaining;
-            Assert.IsTrue(fresh.TrySendDrawnToBottom(false, out Tile _));
+            Assert.IsTrue(fresh.TrySendDrawnToBottom(false, out Tile _, out int _));
             Assert.AreEqual(before + 1, fresh.Remaining, "Ücretsiz gönderim yalnızca sona ekler.");
         }
 
@@ -911,7 +842,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(1, controller.Session.Map.Count);
                 Assert.AreEqual(4, controller.Session.TilesLeft);
                 StringAssert.Contains("Kalan 4", hud.ShownText, "Sayaç geri almadan sonra yenilenir.");
-                Assert.IsTrue(hud.IsPreviewShowing(0) && hud.IsPreviewShowing(1));
+                Assert.IsTrue(hud.IsUpcomingShowing(0) && hud.IsUpcomingShowing(1));
                 Assert.IsFalse(controller.Undo(), "Tek adım.");
 
                 // Geri alma kim çağırırsa çağırsın görünüm yenilenir (ör. ileride bir düğme oturumu doğrudan çağırır).
@@ -1157,13 +1088,13 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void PreviewRotation_ShowsTheTileAtTheFieldCameraAngle()
+        public void UpcomingRotation_ShowsTheTileAtTheFieldCameraAngle()
         {
             var cameraObject = new GameObject("Oyun kamerası");
             try
             {
                 cameraObject.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
-                Quaternion rotation = HudView.PreviewRotation(cameraObject.AddComponent<Camera>());
+                Quaternion rotation = HudView.UpcomingRotation(cameraObject.AddComponent<Camera>());
                 // Arayüz kamerası +Z'ye bakar: ekranda x sağ, y yukarı.
                 Vector3 north = rotation * Vector3.forward;
                 Vector3 up = rotation * Vector3.up;
@@ -1173,7 +1104,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.Greater(north.z, 0f, "Kuzey kenar kameradan uzakta olmalı.");
                 Assert.AreEqual(1f, (rotation * Vector3.right).x, 1e-4f, "Doğu–batı kısalmaz.");
 
-                Vector3 topDown = HudView.PreviewRotation(null) * Vector3.forward;
+                Vector3 topDown = HudView.UpcomingRotation(null) * Vector3.forward;
                 Assert.AreEqual(1f, topDown.y, 1e-4f, "Kamera yoksa tam tepeden bakılır.");
             }
             finally
@@ -1203,10 +1134,10 @@ namespace MarsRomantik.Tests.EditMode
 
                 StringAssert.StartsWith("Kalan 5", hud.ShownText, "Oyun sürerken kalan karo.");
                 StringAssert.DoesNotContain("Esc", hud.ShownText, "Tuş yazılmaz; düğmeler var.");
-                Assert.IsTrue(hud.IsPreviewShowing(0) && hud.IsPreviewShowing(1), "Sıradaki iki karo görünmeli.");
+                Assert.IsTrue(hud.IsUpcomingShowing(0) && hud.IsUpcomingShowing(1), "Sıradaki iki karo görünmeli.");
                 hud.TogglePause();
                 Assert.IsTrue(hud.IsPaused);
-                Assert.IsFalse(hud.IsPreviewShowing(0), "Menü açıkken önizleme gizlenir.");
+                Assert.IsFalse(hud.IsUpcomingShowing(0), "Menü açıkken önizleme gizlenir.");
                 Assert.IsFalse(controller.InputEnabled, "Menü açıkken tıklama karo koymamalı.");
                 StringAssert.Contains("DURAKLATILDI", PixelFont.Upper(hud.ShownText));
 

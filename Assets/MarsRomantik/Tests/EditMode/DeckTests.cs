@@ -92,6 +92,11 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(core.StartingDeckSize, fromAsset.StartingDeckSize);
                 Assert.AreEqual(core.FreeSends, fromAsset.FreeSends, "Alta gönderme hakkı varlıktan geçmeli.");
                 Assert.AreEqual(core.EnergyPercent, fromAsset.EnergyPercent, "Enerji çarpanı varlıktan geçmeli.");
+                Assert.AreEqual(core.QuestChancePercent, fromAsset.QuestChancePercent, "Görev ayarları varlıktan geçmeli.");
+                Assert.AreEqual(core.QuestDecayPercent, fromAsset.QuestDecayPercent);
+                Assert.AreEqual(core.GrowBase, fromAsset.GrowBase);
+                Assert.AreEqual(core.GrowBaseStep, fromAsset.GrowBaseStep);
+                Assert.AreEqual(core.QuestReward, fromAsset.QuestReward);
                 for (int bucket = 0; bucket < GameConfig.TypeCountBuckets; bucket++)
                 {
                     Assert.AreEqual(core.TypeCountWeight(bucket), fromAsset.TypeCountWeight(bucket));

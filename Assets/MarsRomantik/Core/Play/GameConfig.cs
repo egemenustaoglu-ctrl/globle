@@ -32,8 +32,11 @@ namespace MarsRomantik.Core.Play
         /// <param name="energyPercent">Enerjili grubun üretim çarpanı, yüzde (GDD: 200 = ×2).</param>
         public GameConfig(int startingDeckSize, int[] typeCountWeights, int[] typeWeights, int arcSplitPercent,
             int trackEdgesMin, int trackEdgesMax, int freeSends = DefaultFreeSends,
-            int energyPercent = DefaultEnergyPercent)
+            int energyPercent = DefaultEnergyPercent, int questChancePercent = DefaultQuestChancePercent,
+            int questDecayPercent = DefaultQuestDecayPercent, int growBase = DefaultGrowBase,
+            int growBaseStep = DefaultGrowBaseStep, int questReward = DefaultQuestReward)
         {
+            ValidateQuests(questChancePercent, questDecayPercent, growBase, growBaseStep, questReward);
             ValidateEnergyPercent(energyPercent, nameof(energyPercent));
             if (freeSends < 0)
             {
@@ -65,6 +68,36 @@ namespace MarsRomantik.Core.Play
             TrackEdgesMax = trackEdgesMax;
             FreeSends = freeSends;
             EnergyPercent = energyPercent;
+            QuestChancePercent = questChancePercent;
+            QuestDecayPercent = questDecayPercent;
+            GrowBase = growBase;
+            GrowBaseStep = growBaseStep;
+            QuestReward = questReward;
+        }
+
+        /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10).</summary>
+        public const int DefaultQuestChancePercent = 15;
+        public const int DefaultQuestDecayPercent = 85;
+        public const int DefaultGrowBase = 4;
+        public const int DefaultGrowBaseStep = 25;
+        public const int DefaultQuestReward = 5;
+
+        /// <summary>Görev sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
+        public static void ValidateQuests(int chancePercent, int decayPercent, int growBase, int growBaseStep, int reward)
+        {
+            if (chancePercent < 0 || chancePercent > 100)
+            {
+                throw new ArgumentOutOfRangeException(nameof(chancePercent), chancePercent, "Görev olasılığı 0 ile 100 arasında olmalı.");
+            }
+            if (decayPercent < 0 || decayPercent > 100)
+            {
+                throw new ArgumentOutOfRangeException(nameof(decayPercent), decayPercent, "Görev çarpanı 0 ile 100 arasında olmalı.");
+            }
+            if (growBase < 0 || growBaseStep < 1 || reward < 0)
+            {
+                throw new ArgumentOutOfRangeException(growBase < 0 ? nameof(growBase) : growBaseStep < 1 ? nameof(growBaseStep) : nameof(reward),
+                    "Taban ve ödül negatif olamaz; taban artış aralığı en az 1 olmalı.");
+            }
         }
 
         /// <summary>
@@ -111,6 +144,21 @@ namespace MarsRomantik.Core.Play
         /// tek noktada, ihtiyaç toplamında aşağı doğru yapılır.
         /// </summary>
         public int EnergyPercent { get; }
+
+        /// <summary>Karo başına görev olasılığı, yüzde (GDD: 15).</summary>
+        public int QuestChancePercent { get; }
+
+        /// <summary>Açık her görevin olasılığa çarpanı, yüzde (GDD: 85 = ×0,85).</summary>
+        public int QuestDecayPercent { get; }
+
+        /// <summary>Büyütme hedefinin başlangıç tabanı (GDD: 4).</summary>
+        public int GrowBase { get; }
+
+        /// <summary>Taban her bu kadar yerleştirilen karoda 1 artar (GDD: 25).</summary>
+        public int GrowBaseStep { get; }
+
+        /// <summary>Tamamlanan görevin ödülü, karo (GDD: 5).</summary>
+        public int QuestReward { get; }
 
         /// <summary>Tip sayısı kovasının ağırlığı (0, 1, 2, 3, 4 = "4 ve üzeri").</summary>
         public int TypeCountWeight(int bucket)

@@ -162,6 +162,16 @@ namespace MarsRomantik.Core.Map
             return true;
         }
 
+        /// <summary>Bloğun (kimliği haritada kalıcıdır) şimdiki grubu; görevler buna bağlanır.</summary>
+        public ElementGroup GroupOfBlock(int block)
+        {
+            if (block < 0 || block >= _forest.NodeCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(block), block, "Haritada böyle bir blok yok.");
+            }
+            return Describe(_forest.Find(block));
+        }
+
         /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
         public int BlockAt(HexCoord cell, HexDirection edge)
         {

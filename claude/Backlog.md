@@ -189,7 +189,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Her hamleden sonra yeniden hesaplanır; hamle dışında değişmez.
 - **Bağımlılık:** M2-1, M2-3
 
-### M2-5 İhtiyaç arayüzü — Bekliyor
+### M2-5 İhtiyaç arayüzü — Bitti (2026-11-16; Ege'nin denemesi bekleniyor)
 - Dört ihtiyaç değeri ve skor görünür.
 - Darboğaz olan ihtiyaç vurgulanır.
 - Karo elde tutulurken, konacağı hücre için değerlerdeki değişim önizlenir.
@@ -198,7 +198,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M3 — Görevler
 
-### M3-1 Büyütme görevi — Bekliyor
+### M3-1 Büyütme görevi — Bitti (2026-11-16; Ege'nin denemesi bekleniyor. Hat seçimi ve Enerji istisnası Parça 17'de; görev işareti karoda Parça 18'de)
 - Element ya da hat kenarı taşıyan karo, yapılandırmadaki olasılıkla görev taşır; karodaki bloklardan ya da hattan biri rastgele seçilir. Yalnızca Nötr taşıyan karoya görev gelmez.
 - Element bloğu seçilirse Büyütme görevi gelir (Enerji görevi istisnası için bkz. M3-3); hat seçilirse Hat görevi gelir.
 - Görevin hedefi karo ele geldiği anda hesaplanır ve sonradan değişmez.
@@ -208,6 +208,8 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Görev karosu görev tamamlanmadan da sıradan karo gibi oynanabilir.
 - Hedefe ulaşılınca görev tamamlanır; desteye +5.
 - Hedefi aşmak görevi bozmaz. Görev süresizdir.
+- Ege'nin kararları (2026-11-16): her karo için zar bir kez atılır (görevsiz karo alta gönderilip geri gelince yeniden atılmaz); görevli karo geri gelince hedef o anki haritaya göre yeniden kurulur; grubu hedefe ulaşmadan kapanan görev ceza olmadan düşer ve olasılığı düşürmez.
+- Konsey (Parça 15–16), Parça 17'nin ilk adımı: görev akışı zar → tür seçimi → hedef olarak ayrılır, tamamlanma türe göre değerlendirilir; görev bağlantısı genelleşir (hat düğümü, enerji, kapalılık).
 - **Bağımlılık:** M2-1
 
 ### M3-2 Kapatma görevi — Bekliyor

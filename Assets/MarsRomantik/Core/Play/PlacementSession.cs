@@ -9,14 +9,27 @@ namespace MarsRomantik.Core.Play
     /// <summary>Bir yerleştirmenin sonucu (Backlog M1-4: "sonuç olaylarla bildirilir").</summary>
     public sealed class MoveReport
     {
-        public MoveReport(HexCoord cell, Tile placed, IReadOnlyList<HexCoord> perfectCells, int tilesGained, bool endedGame)
+        public MoveReport(HexCoord cell, Tile placed, IReadOnlyList<HexCoord> perfectCells, int tilesGained, bool endedGame,
+            IReadOnlyList<Quest> completedQuests = null, int questTilesGained = 0, IReadOnlyList<Quest> droppedQuests = null)
         {
             Cell = cell;
             Placed = placed;
             PerfectCells = perfectCells;
             TilesGained = tilesGained;
             EndedGame = endedGame;
+            CompletedQuests = completedQuests ?? Array.Empty<Quest>();
+            QuestTilesGained = questTilesGained;
+            DroppedQuests = droppedQuests ?? Array.Empty<Quest>();
         }
+
+        /// <summary>Bu hamleyle grubu hedefe ulaşmadan kapandığı için düşen görevler.</summary>
+        public IReadOnlyList<Quest> DroppedQuests { get; }
+
+        /// <summary>Bu hamleyle tamamlanan görevler (Backlog M3-1).</summary>
+        public IReadOnlyList<Quest> CompletedQuests { get; }
+
+        /// <summary>Bu hamlede görevlerden desteye eklenen karo sayısı.</summary>
+        public int QuestTilesGained { get; }
 
         /// <summary>Karonun konduğu hücre.</summary>
         public HexCoord Cell { get; }
@@ -86,7 +99,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Kusursuzluk ödülü geri alınan hücreler.</summary>
         public IReadOnlyList<HexCoord> RevokedPerfectCells { get; }
 
-        /// <summary>Desteden geri çıkan ödül karosu sayısı.</summary>
+        /// <summary>Desteden geri çıkan ödül karosu sayısı (kusursuz ve görev ödülleri).</summary>
         public int TilesRevoked { get; }
     }
 
@@ -96,6 +109,8 @@ namespace MarsRomantik.Core.Play
     /// (<see cref="TryPlaceHand"/>) girer; sonuç <see cref="MoveCompleted"/> ve <see cref="GameEnded"/> olaylarıyla
     /// bildirilir. Kural kararını harita verir. Oyuncu karoyu koymak yerine destenin altına gönderebilir
     /// (<see cref="TrySendHandToBottom"/>, Backlog M1-7). Son eylem bir kez geri alınabilir (<see cref="TryUndo"/>, Backlog M1-6).
+    /// Görevler (<see cref="Quests"/>, Backlog M3-1) karo ele gelince doğar, konunca bloğa bağlanır; ihtiyaçlar konmadan
+    /// önizlenebilir (<see cref="TryPreviewNeeds"/>, Backlog M2-5).
     /// </summary>
     public sealed class PlacementSession
     {
@@ -123,13 +138,16 @@ namespace MarsRomantik.Core.Play
             public HexCoord[] RewardedCells;
             public int TilesGained;
             public int FreeSendsLeft;
+            public QuestBook.State Quests;
+            public int QuestTiles;
         }
 
         /// <param name="source">Karo kaynağı (deste).</param>
         /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
         /// <param name="energyPercent">Enerjili grubun üretim çarpanı, yüzde (GDD: 200 = ×2).</param>
+        /// <param name="quests">Görev kuralları (Backlog M3-1); null ise görev gelmez (testler ve deneme).</param>
         public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
-            int energyPercent = GameConfig.DefaultEnergyPercent)
+            int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null)
         {
             if (source == null)
             {
@@ -143,6 +161,7 @@ namespace MarsRomantik.Core.Play
             }
             _source = source;
             FreeSendsLeft = freeSends;
+            Quests = quests == null ? null : new QuestBook(quests);
             Map = new HexMap();
             Draw();
             if (!HasHand)
@@ -224,6 +243,15 @@ namespace MarsRomantik.Core.Play
         public int[] NeedValues() => ScoreRules.NeedValues(Map, EnergyPercent);
 
         /// <summary>
+        /// Önizleme (Backlog M2-5): eldeki karo (şimdiki dönüşüyle) hücreye konsaydı dört ihtiyaç ne olurdu. Oturum ve
+        /// harita değişmez. Elde karo yoksa ya da oraya konamıyorsa false.
+        /// </summary>
+        public bool TryPreviewNeeds(HexCoord cell, int[] into)
+        {
+            return HasHand && !IsOver && ScoreRules.TryPreviewNeeds(Map, cell, Hand, EnergyPercent, into);
+        }
+
+        /// <summary>
         /// Son eylem geri alınabilir mi: bir yerleştirme ya da alta gönderme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.
         /// Geri alma tek adımdır; doğal oyun sonu (son karo) ve menüden bitirme kesindir.
         /// </summary>
@@ -234,6 +262,12 @@ namespace MarsRomantik.Core.Play
         /// "sıradaki iki karo" için.
         /// </summary>
         public bool TryPeekNext(int offset, out Tile tile) => _source.TryPeek(offset, out tile);
+
+        /// <summary>Görevler (Backlog M3-1); görevsiz oturumda null.</summary>
+        public QuestBook Quests { get; }
+
+        /// <summary>Tamamlanan görevlerle kazanılan toplam karo.</summary>
+        public int QuestTilesGained { get; private set; }
 
         /// <summary>Kalan ücretsiz alta gönderme hakkı.</summary>
         public int FreeSendsLeft { get; private set; }
@@ -276,6 +310,7 @@ namespace MarsRomantik.Core.Play
             }
             Tile placed = Hand;
             TileSourceState sourceBefore = _source.SaveState();
+            QuestBook.State questsBefore = Quests?.Save();
             PlacementResult result = Map.TryPlace(cell, placed);
             if (result != PlacementResult.Ok)
             {
@@ -296,6 +331,23 @@ namespace MarsRomantik.Core.Play
                 TilesGained += gained;
             }
 
+            // Görevler: eldeki karonun görevi bloğuna bağlanır, hedefe ulaşan görevler tamamlanır (ödül desteye; kusursuz
+            // ödülü gibi bu da yeni karo çekilmeden önce eklenir, oyun sonunu önleyebilir).
+            var completed = new List<Quest>();
+            var dropped = new List<Quest>();
+            int questGained = 0;
+            if (Quests != null)
+            {
+                Quests.OnPlaced(Map, cell, _rotation);
+                Quests.Settle(Map, completed, dropped);
+                questGained = completed.Count * Quests.Rules.Reward;
+                if (questGained > 0)
+                {
+                    _source.AddTiles(questGained);
+                    QuestTilesGained += questGained;
+                }
+            }
+
             _undo = new UndoRecord
             {
                 Kind = UndoKind.Place,
@@ -305,6 +357,8 @@ namespace MarsRomantik.Core.Play
                 Cell = cell,
                 RewardedCells = perfect.ToArray(), // rapordaki liste abonelere açık; kayıt kendi kopyasını tutar
                 TilesGained = gained,
+                Quests = questsBefore,
+                QuestTiles = questGained,
             };
             Draw();
             bool ended = !HasHand;
@@ -312,7 +366,7 @@ namespace MarsRomantik.Core.Play
             {
                 IsOver = true; // durum olaylardan önce kurulur; aboneler tutarlı bir oturum görür
             }
-            MoveCompleted?.Invoke(new MoveReport(cell, placed, perfect, gained, ended));
+            MoveCompleted?.Invoke(new MoveReport(cell, placed, perfect, gained, ended, completed, questGained, dropped));
             if (ended)
             {
                 RaiseGameEnded();
@@ -335,10 +389,12 @@ namespace MarsRomantik.Core.Play
             bool paid = SendCost > 0;
             Tile sent = _drawn;
             TileSourceState sourceBefore = _source.SaveState();
-            if (!_source.TrySendDrawnToBottom(paid, out Tile removed))
+            QuestBook.State questsBefore = Quests?.Save();
+            if (!_source.TrySendDrawnToBottom(paid, out Tile removed, out int newEntry))
             {
                 return false;
             }
+            Quests?.OnSent(newEntry); // görev karoyla birlikte destenin altına gider
             _undo = new UndoRecord
             {
                 Kind = UndoKind.SendToBottom,
@@ -347,6 +403,7 @@ namespace MarsRomantik.Core.Play
                 Source = sourceBefore,
                 RewardedCells = Array.Empty<HexCoord>(),
                 FreeSendsLeft = FreeSendsLeft,
+                Quests = questsBefore,
             };
             if (!paid)
             {
@@ -403,10 +460,15 @@ namespace MarsRomantik.Core.Play
                     throw new InvalidOperationException("Bilinmeyen eylem türü: " + undo.Kind);
             }
             _source.RestoreState(undo.Source);
+            if (Quests != null)
+            {
+                Quests.Restore(undo.Quests);
+                QuestTilesGained -= undo.QuestTiles;
+            }
             _drawn = undo.Drawn;
             _rotation = undo.Rotation;
             HasHand = true;
-            report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, undo.TilesGained);
+            report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, undo.TilesGained + undo.QuestTiles);
             MoveUndone?.Invoke(report);
             return true;
         }
@@ -467,6 +529,10 @@ namespace MarsRomantik.Core.Play
         {
             HasHand = _source.TryDraw(out _drawn);
             _rotation = 0;
+            if (HasHand && Quests != null)
+            {
+                Quests.OnDrawn(_source.DrawnIndex, _drawn, Map, PlacedCount);
+            }
         }
     }
 }

@@ -135,13 +135,13 @@ namespace MarsRomantik.Game.Play
                     Debug.LogError("Oyun ayarları geçersiz; GDD'deki varsayılanlar kullanılıyor. " + exception.Message, config);
                 }
             }
-            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent);
+            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed));
             LogDeck();
         }
 
         /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer.</summary>
         public void Begin(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
-            int energyPercent = GameConfig.DefaultEnergyPercent)
+            int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null)
         {
             _mapView = GetComponent<MapView>();
             // Işıldama eski sahnelerde (bileşen eklenmeden kurulmuş) da çalışsın: yoksa eklenir.
@@ -161,7 +161,7 @@ namespace MarsRomantik.Game.Play
                 _session.MoveUndone -= OnMoveUndone;
                 _session.HandSentToBottom -= OnHandSent;
             }
-            _session = new PlacementSession(source, freeSends, energyPercent);
+            _session = new PlacementSession(source, freeSends, energyPercent, quests);
             _session.GameEnded += OnGameEnded;
             _session.HandSentToBottom += OnHandSent;
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.

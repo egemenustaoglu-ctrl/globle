@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using MarsRomantik.Core.Hex;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 
@@ -28,18 +29,59 @@ namespace MarsRomantik.Core.Play
         /// <summary>Her ihtiyacın değeri (o tipteki grupların üretimleri toplamı), <see cref="Needs"/> sırasıyla.</summary>
         public static int[] NeedValues(HexMap map, int energyPercent)
         {
+            var values = new int[Needs.Count];
+            NeedValues(map, energyPercent, values);
+            return values;
+        }
+
+        // Ana iş parçacığında tekrar kullanılan tamponlar: önizleme her hücre ve dönüş için çağrılabilir.
+        [System.ThreadStatic] private static List<ElementGroup> _groupBuffer;
+        [System.ThreadStatic] private static long[] _totalBuffer;
+
+        /// <summary><see cref="NeedValues(HexMap, int)"/>'in bellek ayırmayan biçimi: sonuç 4 elemanlı diziye yazılır.</summary>
+        public static void NeedValues(HexMap map, int energyPercent, int[] into)
+        {
             GameConfig.ValidateEnergyPercent(energyPercent, nameof(energyPercent));
-            var totals = new long[EdgeTypes.Count];
-            foreach (ElementGroup group in map.Groups.GetGroups())
+            if (into == null || into.Length != Needs.Count)
+            {
+                throw new System.ArgumentException("Dört elemanlı dizi gerekir.", nameof(into));
+            }
+            List<ElementGroup> groups = _groupBuffer ?? (_groupBuffer = new List<ElementGroup>());
+            long[] totals = _totalBuffer ?? (_totalBuffer = new long[EdgeTypes.Count]);
+            groups.Clear();
+            System.Array.Clear(totals, 0, totals.Length);
+            map.Groups.GetGroups(groups);
+            foreach (ElementGroup group in groups)
             {
                 totals[(int)group.Type] += GroupProductionPercent(group, energyPercent);
             }
-            var values = new int[Needs.Count];
             for (int i = 0; i < Needs.Count; i++)
             {
-                values[i] = (int)(totals[(int)Needs[i]] / 100); // tek yuvarlama noktası: aşağı
+                into[i] = (int)(totals[(int)Needs[i]] / 100); // tek yuvarlama noktası: aşağı
             }
-            return values;
+        }
+
+        /// <summary>
+        /// Önizleme (Backlog M2-5): karo (dönüşü uygulanmış haliyle) hücreye konsaydı ihtiyaçlar ne olurdu. Harita, sınır
+        /// ve geri alma kaydı değişmez: yalnızca grupların günlüğünde bir deneme çerçevesi açılır ve hemen geri sarılır.
+        /// Karo oraya konamıyorsa false.
+        /// </summary>
+        public static bool TryPreviewNeeds(HexMap map, HexCoord cell, Tile tile, int energyPercent, int[] into)
+        {
+            if (map.CheckPlacement(cell, tile) != PlacementResult.Ok)
+            {
+                return false;
+            }
+            map.Groups.OnPlaced(cell, tile);
+            try
+            {
+                NeedValues(map, energyPercent, into);
+            }
+            finally
+            {
+                map.Groups.OnRemoved(cell);
+            }
+            return true;
         }
 
         /// <summary>Skor: dört ihtiyacın en düşüğü.</summary>

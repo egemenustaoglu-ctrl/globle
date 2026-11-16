@@ -41,9 +41,17 @@ namespace MarsRomantik.Core.Play
         /// <summary>
         /// Alta gönderme (Backlog M1-7): son çekilen karo (eldeki) destenin en altına eklenir; değer değil deste girdisi
         /// taşınır. <paramref name="paid"/> ise bedel olarak en alttaki, daha önce alta gönderilmemiş karo oyundan çıkar
-        /// (<paramref name="removed"/>). Gönderilemiyorsa hiçbir şey değişmez ve false döner.
+        /// (<paramref name="removed"/>). <paramref name="newEntry"/> gönderilen karonun yeni deste girdisidir (görevi onunla
+        /// gider). Gönderilemiyorsa hiçbir şey değişmez ve false döner.
         /// </summary>
-        bool TrySendDrawnToBottom(bool paid, out Tile removed);
+        bool TrySendDrawnToBottom(bool paid, out Tile removed, out int newEntry);
+
+        /// <summary>
+        /// Son çekilen karonun (eldeki) deste girdisi; alta gönderilen karo bununla izlenir (görevi onunla gider).
+        /// Girdisi olmayan kaynakta −1.
+        /// </summary>
+        int DrawnIndex { get; }
+
     }
 
     /// <summary>
@@ -232,14 +240,17 @@ namespace MarsRomantik.Core.Play
             return true;
         }
 
+        public int DrawnIndex => _next - 1;
+
         public bool CanSendToBottom(bool paid)
         {
             return _next > 0 && (paid ? Remaining >= 2 && CostIndex() >= 0 : Remaining >= 1);
         }
 
-        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed, out int newEntry)
         {
             removed = default;
+            newEntry = -1;
             if (!CanSendToBottom(paid))
             {
                 return false;
@@ -252,7 +263,8 @@ namespace MarsRomantik.Core.Play
                 _removedSet.Add(cost);
             }
             // Son çekilen karo (eldeki) girdisiyle sona eklenir; M3'te karoya bağlı görev de böylece onunla gider.
-            _sentSet.Add(_tiles.Count);
+            newEntry = _tiles.Count;
+            _sentSet.Add(newEntry);
             _tiles.Add(_tiles[_next - 1]);
             return true;
         }
@@ -349,12 +361,15 @@ namespace MarsRomantik.Core.Play
 
         public void RestoreState(TileSourceState state) => _random.Restore(state.Random);
 
-        /// <summary>Sınırsız kaynakta alta gönderme yoktur.</summary>
+        /// <summary>Sınırsız kaynakta alta gönderme ve deste girdisi yoktur.</summary>
         public bool CanSendToBottom(bool paid) => false;
 
-        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        public int DrawnIndex => -1;
+
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed, out int newEntry)
         {
             removed = default;
+            newEntry = -1;
             return false;
         }
     }
@@ -418,12 +433,15 @@ namespace MarsRomantik.Core.Play
             _next = state.Next;
         }
 
-        /// <summary>Sınırsız kaynakta alta gönderme yoktur.</summary>
+        /// <summary>Sınırsız kaynakta alta gönderme ve deste girdisi yoktur.</summary>
         public bool CanSendToBottom(bool paid) => false;
 
-        public bool TrySendDrawnToBottom(bool paid, out Tile removed)
+        public int DrawnIndex => -1;
+
+        public bool TrySendDrawnToBottom(bool paid, out Tile removed, out int newEntry)
         {
             removed = default;
+            newEntry = -1;
             return false;
         }
     }

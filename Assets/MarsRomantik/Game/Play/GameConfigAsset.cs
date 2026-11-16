@@ -21,6 +21,18 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Enerjili grubun üretim çarpanı, yüzde: 200 = ×2, 150 = ×1,5. Kesirliyse ihtiyaç toplamı aşağı yuvarlanır.")]
         [SerializeField, Range(100, GameConfig.MaxEnergyPercent)] private int energyPercent = GameConfig.DefaultEnergyPercent;
 
+        [Header("Görevler (GDD bölüm 10)")]
+        [Tooltip("Karo başına görev olasılığı, yüzde.")]
+        [SerializeField, Range(0, 100)] private int questChancePercent = GameConfig.DefaultQuestChancePercent;
+        [Tooltip("Açık her görevin olasılığa çarpanı, yüzde (85 = ×0,85).")]
+        [SerializeField, Range(0, 100)] private int questDecayPercent = GameConfig.DefaultQuestDecayPercent;
+        [Tooltip("Büyütme hedefinin başlangıç tabanı.")]
+        [SerializeField, Min(0)] private int growBase = GameConfig.DefaultGrowBase;
+        [Tooltip("Taban her bu kadar yerleştirilen karoda 1 artar.")]
+        [SerializeField, Min(1)] private int growBaseStep = GameConfig.DefaultGrowBaseStep;
+        [Tooltip("Tamamlanan görevin ödülü (karo).")]
+        [SerializeField, Min(0)] private int questReward = GameConfig.DefaultQuestReward;
+
         [Header("Karo üretimi (GDD bölüm 9)")]
         [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
         [SerializeField] private int[] typeCountWeights = { 10, 50, 27, 10, 3 };
@@ -71,7 +83,12 @@ namespace MarsRomantik.Game.Play
                 trackEdgesMin,
                 trackEdgesMax,
                 freeSends,
-                energyPercent);
+                energyPercent,
+                questChancePercent,
+                questDecayPercent,
+                growBase,
+                growBaseStep,
+                questReward);
         }
     }
 }

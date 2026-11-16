@@ -96,6 +96,12 @@
 | 2026-11-16 | **Sembolden desen:** dört ihtiyacın dilim deseni kendi sembolünün minik tekrarı: Daire seyrek nokta, Üçgen minik üçgenler, Kare 3×3 minik kareler, Artı minik artılar. Şimşek değişmedi | Ege'nin kararı (seçenek B; araştırma: çizgi açısı zayıf bir ayırıcı) | Bugünkü açıyla ayrılan çizgiler; koyuluk basamakları (A); kenar bandı (C); desensiz seçenekler (D, E, F) |
 | 2026-11-16 | Başlangıç karosu **işaretsiz** (her Nötr karo gibi) | Ege'nin kararı (B ile birlikte): altıgen halkası Daire'ye benziyordu | Halka ve çerçeve |
 | 2026-11-16 | Tek dilimlik blokta sembol dilime sığan en büyük boyutta (her şekil kendi sınırına kadar) | Ege'nin kararı (B ile birlikte): küçük semboller okunmuyordu | Ortak sembol çarpanını büyütmek (Şimşek taşıyordu) |
+| 2026-11-16 | Parça 15 ve 16 birlikte yapılır | Ege'nin kararı | Ayrı ayrı |
+| 2026-11-16 | Görevli karo alta gönderilip geri gelince **hedef yeniden hesaplanır** | Ege'nin kararı (Parça 16 konsey sorusu: alta göndermeyle görev saklama) | İlk hedef korunur |
+| 2026-11-16 | Görevsiz karo alta gönderilip geri gelince **yeniden zar atılmaz** | Ege'nin kararı (Mimar: alta gönderme ikinci görev şansı veriyordu) | Her gelişte zar |
+| 2026-11-16 | Grubu hedefe ulaşmadan kapanan görev **düşer** (ceza yok, olasılığı düşürmez) | Ege'nin kararı (Şüpheci: tamamlanamaz görevler olasılığı kalıcı düşürüyordu) | Açık kalsın |
+| 2026-11-16 | İhtiyaç paneli sol üstte: skor, dört ihtiyaç, darboğaz ters renkte, önizleme "+n"; görevler aynı panelde (eldeki görev, haritadaki görevler ilerlemesiyle). Karo üstündeki görev işareti Parça 18'de | Geliştirici kararı; konsey itiraz etmedi | Ayrı görev paneli |
+| 2026-11-16 | Görev zarı tam sayı (milyonda bir) aritmetiğiyle atılır; görev üreteci desteden ayrı, aynı tohumdan | Konsey (Mimar): tekrar oynatmada platform farkı olmasın, deste dizisi kaymasın | Ondalıklı olasılık |
 
 ## Varsayımlar
 

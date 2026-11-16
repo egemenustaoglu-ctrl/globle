@@ -186,7 +186,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - Görev, desteden çekilen bir karoya rastgele iliştirilir ve o karodaki bir element bloğuna ya da hatna bağlanır.
 - Karo başına görev olasılığı %15'tir. Açık her görev bu olasılığı düşürür (açık görev başına ×0,85); sabit bir üst sınır yoktur.
 - Görev gelen karoda bloklardan ya da hattan biri rastgele seçilir. Hat seçilirse Hat görevi gelir. Element bloğu seçilirse Büyütme görevi gelir; blok bir ihtiyaç elementine aitse ve enerjili değilse %20 olasılıkla onun yerine Enerji görevi gelir. Yalnızca Nötr taşıyan karoya görev gelmez.
-- Görevin hedefi karo ele geldiği anda hesaplanır ve sonradan değişmez.
+- Görevin hedefi karo ele geldiği anda hesaplanır ve elde değişmez. Görevli karo alta gönderilip geri gelirse hedef o anki haritaya göre yeniden hesaplanır; görevsiz karo geri gelince yeniden görev zarı atılmaz (Ege'nin kararı, 2026-11-16).
 - Görevi tamamlamak zorunlu değildir; görev karosu sıradan karo gibi oynanabilir.
 
 **Türler**
@@ -204,6 +204,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - **Büyütme hedefi:** N = o tipteki en büyük açık grubun büyüklüğü + taban. Taban 4'ten başlar ve yerleştirilen her 25 karoda 1 artar.
 - **Hat hedefi:** N = en uzun açık hattın uzunluğu + taban. Taban 3'ten başlar ve yerleştirilen her 40 karoda 1 artar.
 - Hedefi aşmak görevi bozmaz. "Tam N" görevi ilk sürümde yoktur (konsey kararı).
+- Grubu hedefe ulaşmadan kapanan Büyütme görevi ceza olmadan düşer ve yeni görev olasılığını düşürmeye devam etmez (Ege'nin kararı, 2026-11-16).
 - Büyütme ya da Hat görevi tamamlanınca %50 olasılıkla aynı grup ya da hat için bir Kapatma görevi (bayrak) doğar.
 - Aynı grupta birden çok bayrak birikebilir; grup kapandığında hepsi birden ödenir.
 - Bayrağın süresi yoktur; ne zaman kapatılacağına oyuncu karar verir.
