@@ -51,6 +51,19 @@ namespace MarsRomantik.Core.Map
         /// <summary>Hat taşıyan karo sayısı.</summary>
         public int TrackTileCount => _forest.NodeCount;
 
+        /// <summary>Hücredeki karonun hat düğümü (kimliği haritada kalıcıdır; görevler buna bağlanır); hat yoksa −1.</summary>
+        public int NodeAt(HexCoord cell) => _nodeOf.TryGetValue(cell, out int node) ? node : -1;
+
+        /// <summary>Düğümün şimdiki hattı.</summary>
+        public TrackLine LineOfNode(int node)
+        {
+            if (node < 0 || node >= _forest.NodeCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(node), node, "Haritada böyle bir hat düğümü yok.");
+            }
+            return Describe(_forest.Find(node));
+        }
+
         /// <summary>Hücredeki karo hat taşıyorsa hattını verir.</summary>
         public bool TryGetLine(HexCoord cell, out TrackLine line)
         {

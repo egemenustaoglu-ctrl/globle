@@ -172,6 +172,46 @@ namespace MarsRomantik.Core.Map
             return Describe(_forest.Find(block));
         }
 
+        /// <summary>
+        /// Bloğun grubu bundan sonra enerjilenebilir mi: zaten enerjili, ya da grubun kenarı bulunan karolardan birinde boş
+        /// hücreye bakan bir Şimşek kenarı var (oraya gelecek bir Şimşek o karoyu enerjiler). Haritanın tamamına bakar;
+        /// yalnızca grup kapandığında (Enerji görevinin düşmesi için) çağrılır.
+        /// </summary>
+        public bool CanStillBeEnergized(int block)
+        {
+            int root = GroupOfBlock(block).Id;
+            if (_forest.Mark(root) > 0)
+            {
+                return true;
+            }
+            foreach (KeyValuePair<HexCoord, int[]> pair in _edgeBlocks)
+            {
+                int[] blocks = pair.Value;
+                bool inGroup = false;
+                foreach (int b in blocks)
+                {
+                    if (b >= 0 && _forest.Find(b) == root)
+                    {
+                        inGroup = true;
+                        break;
+                    }
+                }
+                if (!inGroup)
+                {
+                    continue;
+                }
+                for (int i = 0; i < HexDirections.Count; i++)
+                {
+                    if (blocks[i] >= 0 && _type[blocks[i]] == EdgeType.Bolt
+                        && !_edgeBlocks.ContainsKey(pair.Key.Neighbor((HexDirection)i)))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
         public int BlockAt(HexCoord cell, HexDirection edge)
         {

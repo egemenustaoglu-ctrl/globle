@@ -117,5 +117,6 @@ Güncellenen dokümanlar: ...
 | 2026-11-15 | Parça 12 (M2-1 Bloklar ve gruplar) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-12-kod-incelemesi.md` |
 | 2026-11-15 | Parça 13–14 (M2-2, M2-3, M2-4) | Kod incelemesi | `claude/Konsey/2026-11-15-parca-13-14-kod-incelemesi.md` |
 | 2026-11-16 | Parça 15–16 (M2-5, M3-1) | Kod incelemesi | `claude/Konsey/2026-11-16-parca-15-16-kod-incelemesi.md` |
+| 2026-11-16 | Parça 17 (M3-2, M3-3) | Kod incelemesi | `claude/Konsey/2026-11-16-parca-17-kod-incelemesi.md` |
 
 **Uygulama notu:** Oturumlarda Başkanlığı oturumu yürüten ana asistan yapıyor; oy sahibi üyeler ayrı ajanlar olarak bağımsız görüş veriyor.

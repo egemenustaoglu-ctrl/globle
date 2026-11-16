@@ -97,6 +97,10 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(core.GrowBase, fromAsset.GrowBase);
                 Assert.AreEqual(core.GrowBaseStep, fromAsset.GrowBaseStep);
                 Assert.AreEqual(core.QuestReward, fromAsset.QuestReward);
+                Assert.AreEqual(core.TrackQuestBase, fromAsset.TrackQuestBase);
+                Assert.AreEqual(core.TrackQuestBaseStep, fromAsset.TrackQuestBaseStep);
+                Assert.AreEqual(core.EnergyQuestPercent, fromAsset.EnergyQuestPercent);
+                Assert.AreEqual(core.FlagPercent, fromAsset.FlagPercent);
                 for (int bucket = 0; bucket < GameConfig.TypeCountBuckets; bucket++)
                 {
                     Assert.AreEqual(core.TypeCountWeight(bucket), fromAsset.TypeCountWeight(bucket));

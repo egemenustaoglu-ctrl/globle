@@ -1,0 +1,291 @@
+using System.Linq;
+using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Play;
+using MarsRomantik.Core.Tiles;
+using MarsRomantik.Game.Play;
+using NUnit.Framework;
+
+namespace MarsRomantik.Tests.EditMode
+{
+    /// <summary>M3-2 (Kapatma görevi, bayrak) ve M3-3 (Hat ve Enerji görevleri) testleri.</summary>
+    public class QuestKindTests
+    {
+        private static ListSource Source(params string[] tiles) => new ListSource(tiles.Select(TileText.Parse).ToArray());
+
+        private static QuestRules Rules(int growBase = 4, int trackBase = 3, int energy = 0, int flag = 0)
+        {
+            return new QuestRules(9, chancePercent: 100, decayPercent: 100, growBase: growBase, trackBase: trackBase,
+                energyPercent: energy, flagPercent: flag);
+        }
+
+        private static Quest HandQuest(PlacementSession session)
+        {
+            Assert.IsTrue(session.Quests.TryGetHandQuest(out Quest quest), "Elde görev olmalı.");
+            return quest;
+        }
+
+        private static void Place(PlacementSession session, int q, int r)
+        {
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(q, r)), $"({q},{r})");
+        }
+
+        [Test]
+        public void Config_QuestKindNumbers_ComeFromTheGdd()
+        {
+            GameConfig config = GameConfig.Default;
+            Assert.AreEqual(3, config.TrackQuestBase);
+            Assert.AreEqual(40, config.TrackQuestBaseStep);
+            Assert.AreEqual(20, config.EnergyQuestPercent);
+            Assert.AreEqual(50, config.FlagPercent);
+            var rules = QuestRules.From(config, 1);
+            Assert.AreEqual(3, rules.TrackBaseAt(39));
+            Assert.AreEqual(4, rules.TrackBaseAt(40), "Hat tabanı her 40 karoda 1 artar.");
+        }
+
+        // ---------- M3-3 Hat görevi ----------
+
+        [Test]
+        public void TrackQuest_TargetIsLongestOpenLinePlusBase_CompletesAtNTiles_AndAShortClosedLineDrops()
+        {
+            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
+            Quest a = HandQuest(session);
+            Assert.AreEqual(QuestKind.Track, a.Kind);
+            Assert.AreEqual(0 + 2, a.Target, "Hat yokken hedef taban kadar.");
+            Place(session, 1, 0); // Doğu hat ucu (2,0)'a bakar
+            Assert.AreEqual(1, QuestBook.Progress(session.Map, session.Quests.OpenQuests.Single()), "Hat 1 karo.");
+            Quest b = HandQuest(session);
+            Assert.AreEqual(QuestKind.Track, b.Kind);
+            Assert.AreEqual(1 + 2, b.Target, "En uzun açık hat 1 + taban 2.");
+
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 2, 0); // Batı hat ucu uyumlu: 2 karoluk hat, açık ucu kalmadı
+            Assert.AreEqual(a.Id, report.CompletedQuests.Single().Id, "Hat 2 karoya ulaştı: tamam.");
+            Assert.AreEqual(5, report.QuestTilesGained);
+            Assert.AreEqual(b.Id, report.DroppedQuests.Single().Id, "Hat hedefe ulaşmadan kapandı: düşer.");
+        }
+
+        [Test]
+        public void TheTrackIsOneCandidate_AmongTheBlocks_ChosenEvenly()
+        {
+            int tracks = 0, triangles = 0;
+            for (int seed = 0; seed < 2000; seed++)
+            {
+                var rules = new QuestRules(seed, chancePercent: 100, energyPercent: 0);
+                var session = new PlacementSession(Source("THNNNN", "NNNNNN"), quests: rules);
+                if (HandQuest(session).Kind == QuestKind.Track)
+                {
+                    tracks++;
+                }
+                else
+                {
+                    triangles++;
+                }
+            }
+            Assert.AreEqual(0.5, tracks / 2000.0, 0.05, "Bir blok ve bir hat: yarı yarıya.");
+            Assert.Greater(triangles, 0);
+        }
+
+        // ---------- M3-3 Enerji görevi ----------
+
+        [Test]
+        public void EnergyQuest_CompletesWhenTheGroupIsEnergized_ByAnotherTile()
+        {
+            // (1,0) Üçgen (Enerji görevi), (2,0) Üçgen gruba katılır ve Kuzeydoğusunda Şimşek taşır; (3,-1)'deki Şimşek onunla
+            // eşleşince (2,0) enerjilenir; grubun tamamı (görevin bloğu dahil) enerjili olur.
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNB", "NNBNNN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            Quest quest = HandQuest(session);
+            Assert.AreEqual(QuestKind.Energy, quest.Kind);
+            Assert.AreEqual(EdgeType.Triangle, quest.Type);
+            Place(session, 1, 0);
+            Place(session, 2, 0);
+            Assert.IsTrue(session.Quests.OpenQuests.Any(q => q.Id == quest.Id), "Henüz enerjisiz.");
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 3, -1);
+            Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == quest.Id), "Grup enerjilenince tamam.");
+            Assert.AreEqual(5 * report.CompletedQuests.Count, report.QuestTilesGained);
+        }
+
+        [Test]
+        public void EnergyQuest_ComesOnlyOnNeedBlocks_OfTilesWithoutABolt()
+        {
+            var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: Rules(energy: 100));
+            Assert.AreEqual(QuestKind.Energy, HandQuest(session).Kind);
+            var bolt = new PlacementSession(Source("BNNNNN", "NNNNNN"), quests: Rules(energy: 100));
+            Assert.AreEqual(QuestKind.Grow, HandQuest(bolt).Kind, "Şimşek bloğuna Enerji görevi gelmez.");
+            // Ege'nin kararı (2026-11-16): Şimşek taşıyan karoya hiç Enerji görevi gelmez (kendi kendini enerjilemesin).
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var mixed = new PlacementSession(Source("TNNNNB", "NNNNNN"),
+                    quests: new QuestRules(seed, chancePercent: 100, energyPercent: 100));
+                Assert.AreNotEqual(QuestKind.Energy, HandQuest(mixed).Kind, "tohum " + seed);
+            }
+        }
+
+        [Test]
+        public void EnergyQuest_Rate_IsAbout20Percent()
+        {
+            int energy = 0;
+            const int runs = 2000;
+            for (int seed = 0; seed < runs; seed++)
+            {
+                var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: new QuestRules(seed, chancePercent: 100));
+                if (HandQuest(session).Kind == QuestKind.Energy)
+                {
+                    energy++;
+                }
+            }
+            Assert.AreEqual(0.20, energy / (double)runs, 0.04);
+        }
+
+        [Test]
+        public void EnergyQuest_DropsWhenTheClosedGroupCanNoLongerBeEnergized_ButNotWhileABoltEdgeIsOpen()
+        {
+            // Ege'nin kararı (2026-11-16): grup kapandı ve gruptaki karolarda boşa bakan Şimşek kenarı yoksa görev düşer.
+            var dead = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            Quest quest = HandQuest(dead);
+            MoveReport report = null;
+            dead.MoveCompleted += r => report = r;
+            Place(dead, 1, 0);
+            Place(dead, 2, 0); // 2'lik Üçgen grubu kapandı, hiçbir yerde Şimşek yok
+            Assert.IsTrue(report.DroppedQuests.Any(q => q.Id == quest.Id), "Artık enerjilenemez: düşer.");
+
+            var alive = new PlacementSession(Source("TNNNNN", "NNNTBN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            Quest stays = HandQuest(alive);
+            Place(alive, 1, 0);
+            Place(alive, 2, 0); // grup kapandı ama (2,0)'ın Kuzeybatı Şimşek kenarı boşa bakıyor
+            Assert.IsTrue(alive.Quests.OpenQuests.Any(q => q.Id == stays.Id), "Hâlâ enerjilenebilir: açık kalır.");
+        }
+        // ---------- M3-2 Kapatma görevi (bayrak) ----------
+
+        [Test]
+        public void Flag_IsBornWhenAGrowQuestCompletes_AndPaysWhenTheGroupCloses()
+        {
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
+            Quest a = HandQuest(session);
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam, bayrak doğar; grup açık
+            Assert.AreEqual(a.Id, report.CompletedQuests.Single().Id);
+            Quest flag = session.Quests.OpenQuests.Single();
+            Assert.AreEqual(QuestKind.Close, flag.Kind, "Bayrak aynı grup için.");
+            Assert.AreEqual(report.CompletedQuests.Single().Anchor, flag.Anchor, "Aynı bloğa bağlı.");
+            Assert.AreEqual(1, QuestBook.Progress(session.Map, flag), "Bir açık kenar kaldı.");
+
+            Place(session, 2, 0); // grup kapanır
+            Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == flag.Id), "Grup kapanınca bayrak ödenir.");
+            Assert.AreEqual(5 * report.CompletedQuests.Count, report.QuestTilesGained);
+            Assert.AreEqual(0, session.Quests.OpenQuests.Count);
+        }
+
+        [Test]
+        public void SeveralFlags_OnOneGroup_AreEachPaid()
+        {
+            // İki Büyütme görevi aynı gruba bağlanır ve tamamlanır; iki bayrak doğar, grup kapanınca ikisi de ödenir.
+            var session = new PlacementSession(Source("TTNNNN", "NNNNTN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
+            Place(session, 1, 0);  // Doğu ve Güneydoğu Üçgen; görev tamam, bayrak 1
+            Place(session, 1, 1);  // Kuzeybatı Üçgen (1,0)'ın Güneydoğusuyla uyumlu; görev tamam, bayrak 2
+            Assert.AreEqual(2, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close));
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            int before = session.QuestTilesGained;
+            // (2,0): Batı kenarı Nötr, (1,0)'ın Doğu Üçgen kenarını kapatır (uyumsuz da olsa kenar artık boşa bakmıyor).
+            Place(session, 2, 0);
+            Assert.AreEqual(2, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "İki bayrak ayrı ayrı ödenir.");
+            Assert.AreEqual(before + 10, session.QuestTilesGained);
+        }
+
+        [Test]
+        public void Undo_RestoresFlagsAndTheirRandomRolls()
+        {
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: new QuestRules(4, chancePercent: 100,
+                decayPercent: 100, growBase: 1, energyPercent: 0, flagPercent: 100));
+            Place(session, 1, 0);
+            Assert.AreEqual(1, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close), "Bayrak doğdu.");
+            string after = Describe(session);
+            Assert.IsTrue(session.TryUndo());
+            Place(session, 1, 0);
+            Assert.AreEqual(after, Describe(session), "Bayrak zarı geri almada geri sarılır: aynı sonuç.");
+        }
+
+        private static string Describe(PlacementSession session)
+        {
+            return string.Join(",", session.Quests.OpenQuests.Select(q => q.Id + ":" + q.Kind + ":" + q.Anchor))
+                + "|" + session.Quests.CompletedCount + "|" + session.QuestTilesGained;
+        }
+
+        [Test]
+        public void TrackTarget_IgnoresClosedLines()
+        {
+            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "HNNNNN", "NNNHNN"), quests: Rules(trackBase: 2));
+            Place(session, 1, 0);
+            Place(session, 2, 0); // 2 karoluk kapalı hat
+            Place(session, 0, 1); // 1 karoluk açık hat (Doğu ucu boşa bakar)
+            Quest quest = HandQuest(session);
+            Assert.AreEqual(QuestKind.Track, quest.Kind);
+            Assert.AreEqual(1 + 2, quest.Target, "Kapalı 2'lik hat sayılmaz; en uzun açık hat 1 + taban 2.");
+        }
+
+        [Test]
+        public void Flag_BornOnAnAlreadyClosedGroup_IsPaidAtOnce()
+        {
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 2, flag: 100));
+            Place(session, 1, 0);
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 2, 0); // grup 2'ye ulaşır ve aynı hamlede kapanır
+            Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Grow));
+            Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "Doğan bayrak hemen ödenir.");
+            Assert.AreEqual(10, report.QuestTilesGained);
+            Assert.AreEqual(0, session.Quests.OpenQuests.Count);
+        }
+
+        [Test]
+        public void TrackFlags_ArePaidWhenTheLineHasNoOpenEnds()
+        {
+            var session = new PlacementSession(Source("HNNNNN", "NNNHHN", "NHNNNN", "NNNNNN"), quests: Rules(trackBase: 2, flag: 100));
+            Place(session, 1, 0);
+            Place(session, 2, 0); // hat 2 karo, Kuzeybatı ucu açık: ilk Hat görevi tamam, bayrak doğar
+            Quest flag = session.Quests.OpenQuests.Single(q => q.Kind == QuestKind.Close);
+            Assert.IsTrue(flag.IsTrack);
+            Assert.AreEqual(1, QuestBook.Progress(session.Map, flag), "Bir açık uç kaldı.");
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 2, -1); // hat kapanır (3 karo): ikinci Hat görevi tamam, iki bayrak da ödenir
+            Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == flag.Id));
+            Assert.AreEqual(2, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close && q.IsTrack));
+        }
+
+        [Test]
+        public void Flag_Rate_IsAbout50Percent()
+        {
+            int flags = 0;
+            const int runs = 2000;
+            for (int seed = 0; seed < runs; seed++)
+            {
+                var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: new QuestRules(seed, chancePercent: 100,
+                    growBase: 1, energyPercent: 0));
+                Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam
+                flags += session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close);
+            }
+            Assert.AreEqual(0.5, flags / (double)runs, 0.05);
+        }
+        [Test]
+        public void Panel_NamesEveryQuestKind()
+        {
+            Assert.AreEqual("Büyüt Üçgen 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
+            Assert.AreEqual("Hat 5+", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)));
+            Assert.AreEqual("Enerji Kare", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
+            Assert.AreEqual("Bayrak Artı", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
+            foreach (string text in new[] { "Büyüt Şimşek 99/99", "Bayrak Hat 9 açık", "Elde Enerji Üçgen" })
+            {
+                foreach (char c in text)
+                {
+                    Assert.IsTrue(c == ' ' || Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
+                }
+            }
+        }
+    }
+}

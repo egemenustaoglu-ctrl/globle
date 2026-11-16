@@ -34,7 +34,7 @@ namespace MarsRomantik.Game.Play
             {
                 if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
                 {
-                    rows.Add(("Elde görev " + NeedName(hand.Type) + " " + hand.Target + "+", false));
+                    rows.Add(("Elde " + QuestLabel(hand), false));
                 }
                 int shown = 0;
                 foreach (Quest open in quests.OpenQuests)
@@ -44,15 +44,52 @@ namespace MarsRomantik.Game.Play
                         rows.Add(("+" + (quests.OpenQuests.Count - shown) + " görev daha", false));
                         break;
                     }
-                    rows.Add(("Görev " + NeedName(open.Type) + " " + QuestBook.Progress(session.Map, open) + "/" + open.Target, false));
+                    rows.Add((QuestRow(session, open), false));
                     shown++;
                 }
             }
             return rows;
         }
 
+        /// <summary>
+        /// Görevin kısa adı: "Büyüt Üçgen 7+", "Hat 5+", "Enerji Üçgen", "Bayrak Üçgen" (Kapatma), "Bayrak Hat".
+        /// </summary>
+        public static string QuestLabel(Quest quest)
+        {
+            switch (quest.Kind)
+            {
+                case QuestKind.Grow:
+                    return "Büyüt " + NeedName(quest.Type) + " " + quest.Target + "+";
+                case QuestKind.Track:
+                    return "Hat " + quest.Target + "+";
+                case QuestKind.Energy:
+                    return "Enerji " + NeedName(quest.Type);
+                default:
+                    return "Bayrak " + NeedName(quest.Type);
+            }
+        }
+
+        /// <summary>
+        /// Haritadaki görevin satırı, ilerlemesiyle: "Büyüt Üçgen 5/7", "Hat 2/5", "Enerji Üçgen", "Bayrak Üçgen 3 açık".
+        /// </summary>
+        public static string QuestRow(PlacementSession session, Quest quest)
+        {
+            int progress = QuestBook.Progress(session.Map, quest);
+            switch (quest.Kind)
+            {
+                case QuestKind.Grow:
+                    return "Büyüt " + NeedName(quest.Type) + " " + progress + "/" + quest.Target;
+                case QuestKind.Track:
+                    return "Hat " + progress + "/" + quest.Target;
+                case QuestKind.Energy:
+                    return "Enerji " + NeedName(quest.Type);
+                default:
+                    return "Bayrak " + NeedName(quest.Type) + " " + progress + " açık";
+            }
+        }
+
         /// <summary>Panelin en dar genişliği (piksel): "+n" gelip gidince panel ve tıklanmayan alan zıplamasın.</summary>
-        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Elde görev Şimşek 99+");
+        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Bayrak Şimşek 99 açık");
 
         /// <summary>Kenar türünün Türkçe adı.</summary>
         public static string NeedName(EdgeType type)

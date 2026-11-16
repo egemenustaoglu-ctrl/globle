@@ -34,9 +34,12 @@ namespace MarsRomantik.Core.Play
             int trackEdgesMin, int trackEdgesMax, int freeSends = DefaultFreeSends,
             int energyPercent = DefaultEnergyPercent, int questChancePercent = DefaultQuestChancePercent,
             int questDecayPercent = DefaultQuestDecayPercent, int growBase = DefaultGrowBase,
-            int growBaseStep = DefaultGrowBaseStep, int questReward = DefaultQuestReward)
+            int growBaseStep = DefaultGrowBaseStep, int questReward = DefaultQuestReward,
+            int trackQuestBase = DefaultTrackQuestBase, int trackQuestBaseStep = DefaultTrackQuestBaseStep,
+            int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent)
         {
             ValidateQuests(questChancePercent, questDecayPercent, growBase, growBaseStep, questReward);
+            ValidateQuestKinds(trackQuestBase, trackQuestBaseStep, energyQuestPercent, flagPercent);
             ValidateEnergyPercent(energyPercent, nameof(energyPercent));
             if (freeSends < 0)
             {
@@ -73,6 +76,31 @@ namespace MarsRomantik.Core.Play
             GrowBase = growBase;
             GrowBaseStep = growBaseStep;
             QuestReward = questReward;
+            TrackQuestBase = trackQuestBase;
+            TrackQuestBaseStep = trackQuestBaseStep;
+            EnergyQuestPercent = energyQuestPercent;
+            FlagPercent = flagPercent;
+        }
+
+        /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
+        public const int DefaultTrackQuestBase = 3;
+        public const int DefaultTrackQuestBaseStep = 40;
+        public const int DefaultEnergyQuestPercent = 20;
+        public const int DefaultFlagPercent = 50;
+
+        /// <summary>Hat, Enerji ve Kapatma görevi sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
+        public static void ValidateQuestKinds(int trackBase, int trackBaseStep, int energyPercent, int flagPercent)
+        {
+            if (trackBase < 0 || trackBaseStep < 1)
+            {
+                throw new ArgumentOutOfRangeException(trackBase < 0 ? nameof(trackBase) : nameof(trackBaseStep),
+                    "Hat görevi tabanı negatif olamaz; artış aralığı en az 1 olmalı.");
+            }
+            if (energyPercent < 0 || energyPercent > 100 || flagPercent < 0 || flagPercent > 100)
+            {
+                throw new ArgumentOutOfRangeException(energyPercent < 0 || energyPercent > 100 ? nameof(energyPercent) : nameof(flagPercent),
+                    "Olasılıklar 0 ile 100 arasında olmalı.");
+            }
         }
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10).</summary>
@@ -159,6 +187,18 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Tamamlanan görevin ödülü, karo (GDD: 5).</summary>
         public int QuestReward { get; }
+
+        /// <summary>Hat görevi hedefinin başlangıç tabanı (GDD: 3).</summary>
+        public int TrackQuestBase { get; }
+
+        /// <summary>Hat görevi tabanı her bu kadar yerleştirilen karoda 1 artar (GDD: 40).</summary>
+        public int TrackQuestBaseStep { get; }
+
+        /// <summary>İhtiyaç bloğuna gelen görevin Büyütme yerine Enerji görevi olma olasılığı, yüzde (GDD: 20).</summary>
+        public int EnergyQuestPercent { get; }
+
+        /// <summary>Büyütme ya da Hat görevi tamamlanınca Kapatma görevi (bayrak) doğma olasılığı, yüzde (GDD: 50).</summary>
+        public int FlagPercent { get; }
 
         /// <summary>Tip sayısı kovasının ağırlığı (0, 1, 2, 3, 4 = "4 ve üzeri").</summary>
         public int TypeCountWeight(int bucket)

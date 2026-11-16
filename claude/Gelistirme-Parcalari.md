@@ -64,7 +64,8 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 14 | **Bitti** (2026-11-15, Parça 13 ile birlikte): Şimşek enerjisi (grubun tamamına yayılır, ×2, yapılandırmada), gruplardan üretim ve skor; enerjili gruplar kıvılcım zikzağıyla işaretli. Ege'nin denemesi bekleniyor |
 | 15 | **Bitti** (2026-11-16, Parça 16 ile birlikte; Ege'nin kararı): konsey 3 şartlı geçer, bulgular işlendi; testler 259/259 yeşil; sol üstte skor ve dört ihtiyaç, darboğaz ters renkte, karo bir hücrenin üstündeyken değişim önizlemesi (haritaya dokunmadan). Ege'nin denemesi bekleniyor |
 | 16 | **Bitti** (2026-11-16, Parça 15 ile birlikte): Büyütme görevi (%15, açık görev başına ×0,85, hedef en büyük açık grup + taban, +5 karo); görevler panelde. Hat ve Enerji görevleri Parça 17'de, karo üstündeki görev işareti Parça 18'de. Ege'nin denemesi bekleniyor |
-| 17–20 | Bekliyor |
+| 17 | **Bitti** (2026-11-16): konsey 1 geçer + 2 şartlı geçer, bulgular ve Ege'nin üç kararı işlendi; testler 274/274 yeşil; Hat, Enerji ve Kapatma (bayrak) görevleri. Ege'nin denemesi bekleniyor |
+| 18–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
 

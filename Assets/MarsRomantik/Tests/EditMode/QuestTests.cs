@@ -24,7 +24,8 @@ namespace MarsRomantik.Tests.EditMode
         // Her karoya görev gelir (olasılık %100, açık görevler düşürmez); taban verilen değer, her 25 karoda +1.
         private static QuestRules Always(int growBase = 4, int decay = 100)
         {
-            return new QuestRules(7, chancePercent: 100, decayPercent: decay, growBase: growBase);
+            // Tür seçimini sabitlemek için: Enerji görevi ve bayrak yok (kendi testleri ayrı).
+            return new QuestRules(7, chancePercent: 100, decayPercent: decay, growBase: growBase, energyPercent: 0, flagPercent: 0);
         }
 
         private static Quest HandQuest(PlacementSession session)
@@ -76,7 +77,7 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(Source("NNNNNN", "HNNNNN", "NNNNNN"), quests: Always());
             Assert.IsFalse(session.Quests.TryGetHandQuest(out _), "Yalnızca Nötr taşıyan karoya görev gelmez.");
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
-            Assert.IsFalse(session.Quests.TryGetHandQuest(out _), "Bu sürümde hat görevi yok (Parça 17).");
+            Assert.AreEqual(QuestKind.Track, HandQuest(session).Kind, "Yalnız hat taşıyan karoya Hat görevi gelir.");
         }
 
         [Test]
@@ -315,7 +316,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             QuestBook quests = session.Quests;
             string hand = quests.TryGetHandQuest(out Quest h) ? h.Id + ":" + h.Type + ":" + h.Target + ":" + h.Edge : "-";
-            string open = string.Join(",", quests.OpenQuests.Select(q => q.Id + ":" + q.Target + ":" + q.Block + ":"
+            string open = string.Join(",", quests.OpenQuests.Select(q => q.Id + ":" + q.Kind + ":" + q.Target + ":" + q.Anchor + ":"
                 + QuestBook.Progress(session.Map, q)));
             return hand + "|" + open + "|" + quests.WaitingCount + "|" + quests.CompletedCount + "|" + session.QuestTilesGained
                 + "|" + session.TilesLeft + "|" + session.Map.Count + "|" + (session.HasHand ? session.Hand.PackedKey : -1);
@@ -366,7 +367,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual("Skor 0", rows[0].text);
             Assert.AreEqual(("Daire 0", true), rows[1], "Darboğaz işaretli.");
             Assert.IsTrue(rows[2].bottleneck && rows[3].bottleneck && rows[4].bottleneck, "Hepsi 0: hepsi darboğaz.");
-            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Elde görev ")), "Eldeki görev görünür.");
+            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Elde Büyüt ")), "Eldeki görev görünür.");
 
             var preview = new int[4];
             Assert.IsTrue(session.TryPreviewNeeds(new HexCoord(1, 0), preview));
@@ -379,7 +380,7 @@ namespace MarsRomantik.Tests.EditMode
             rows = HudText.NeedsPanel(session, null);
             Assert.IsFalse(rows[1].bottleneck, "Daire 1 artık darboğaz değil.");
             Assert.IsTrue(rows[3].bottleneck, "Kare 0 darboğaz.");
-            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Görev ")), "Haritadaki görev ilerlemesiyle görünür.");
+            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Büyüt ") && r.text.Contains("/")), "Haritadaki görev ilerlemesiyle görünür.");
             foreach ((string text, bool _) in rows)
             {
                 foreach (char c in text)

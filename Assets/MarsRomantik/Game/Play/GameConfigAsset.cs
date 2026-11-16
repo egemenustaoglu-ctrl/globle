@@ -32,6 +32,14 @@ namespace MarsRomantik.Game.Play
         [SerializeField, Min(1)] private int growBaseStep = GameConfig.DefaultGrowBaseStep;
         [Tooltip("Tamamlanan görevin ödülü (karo).")]
         [SerializeField, Min(0)] private int questReward = GameConfig.DefaultQuestReward;
+        [Tooltip("Hat görevi hedefinin başlangıç tabanı.")]
+        [SerializeField, Min(0)] private int trackQuestBase = GameConfig.DefaultTrackQuestBase;
+        [Tooltip("Hat görevi tabanı her bu kadar yerleştirilen karoda 1 artar.")]
+        [SerializeField, Min(1)] private int trackQuestBaseStep = GameConfig.DefaultTrackQuestBaseStep;
+        [Tooltip("İhtiyaç bloğuna gelen görevin Enerji görevi olma olasılığı, yüzde.")]
+        [SerializeField, Range(0, 100)] private int energyQuestPercent = GameConfig.DefaultEnergyQuestPercent;
+        [Tooltip("Büyütme ya da Hat görevi tamamlanınca bayrak (Kapatma görevi) doğma olasılığı, yüzde.")]
+        [SerializeField, Range(0, 100)] private int flagPercent = GameConfig.DefaultFlagPercent;
 
         [Header("Karo üretimi (GDD bölüm 9)")]
         [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
@@ -88,7 +96,11 @@ namespace MarsRomantik.Game.Play
                 questDecayPercent,
                 growBase,
                 growBaseStep,
-                questReward);
+                questReward,
+                trackQuestBase,
+                trackQuestBaseStep,
+                energyQuestPercent,
+                flagPercent);
         }
     }
 }

@@ -198,7 +198,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M3 — Görevler
 
-### M3-1 Büyütme görevi — Bitti (2026-11-16; Ege'nin denemesi bekleniyor. Hat seçimi ve Enerji istisnası Parça 17'de; görev işareti karoda Parça 18'de)
+### M3-1 Büyütme görevi — Bitti (2026-11-16; Ege'nin denemesi bekleniyor. Hat seçimi ve Enerji istisnası Parça 17'de yapıldı; görev işareti karoda Parça 18'de)
 - Element ya da hat kenarı taşıyan karo, yapılandırmadaki olasılıkla görev taşır; karodaki bloklardan ya da hattan biri rastgele seçilir. Yalnızca Nötr taşıyan karoya görev gelmez.
 - Element bloğu seçilirse Büyütme görevi gelir (Enerji görevi istisnası için bkz. M3-3); hat seçilirse Hat görevi gelir.
 - Görevin hedefi karo ele geldiği anda hesaplanır ve sonradan değişmez.
@@ -212,18 +212,20 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Konsey (Parça 15–16), Parça 17'nin ilk adımı: görev akışı zar → tür seçimi → hedef olarak ayrılır, tamamlanma türe göre değerlendirilir; görev bağlantısı genelleşir (hat düğümü, enerji, kapalılık).
 - **Bağımlılık:** M2-1
 
-### M3-2 Kapatma görevi — Bekliyor
+### M3-2 Kapatma görevi — Bitti (2026-11-16; Ege'nin denemesi bekleniyor)
 - Büyütme görevi tamamlanınca yapılandırmadaki olasılıkla aynı grup için bir kapatma görevi (bayrak) doğar.
-- Grubun açık kenarı (hatnda açık ucu) kalmayınca tamamlanır; ödül desteye +5.
+- Grubun açık kenarı (hatta açık ucu) kalmayınca tamamlanır; ödül desteye +5.
 - Aynı grupta birden çok bayrak birikebilir; grup kapanınca hepsi ayrı ayrı ödenir.
 - Bayrağın süresi yoktur.
 - **Bağımlılık:** M3-1
 
-### M3-3 Hat ve enerji görevleri — Bekliyor
+### M3-3 Hat ve enerji görevleri — Bitti (2026-11-16; Ege'nin denemesi bekleniyor)
 - Hat görevi: göreve bağlı hat en az N karoya ulaşınca tamamlanır. N = en uzun açık hattın uzunluğu + taban; taban yapılandırmadan okunur ve yerleştirilen karo sayısıyla artar.
 - Enerji görevi: görev için seçilen blok bir ihtiyaç elementine aitse ve enerjili değilse, yapılandırmadaki olasılıkla (başlangıç %20) Büyütme yerine Enerji görevi gelir. Göreve bağlı grup enerjili olunca tamamlanır.
 - İkisinin de ödülü desteye +5; ikisi de süresizdir.
 - Hat görevi tamamlanınca yapılandırmadaki olasılıkla hat için kapatma görevi doğar.
+- Ege'nin kararları (2026-11-16): Enerji görevi yalnızca Şimşek kenarı taşımayan karonun ihtiyaç bloğuna gelir ("blok enerjili değilse" böyle okunur); grubu kapanmış ve artık hiç enerjilenemeyen Enerji görevi düşer; bayraklar açık görev sayılır (olasılığı düşürür). Hattı hedefe ulaşmadan kapanan Hat görevi de Büyütme gibi düşer (yorum).
+- M3-4 için konsey (Parça 17): görev işaretleri hücre başına yığın olarak çizilir (bayrak ana görevinin hücresini taşır); açık kenar ve uçların vurgusu için çekirdeğe "grubun açık kenarları" ve "hattın açık uçları" sorguları eklenir, görünüm kural hesaplamaz.
 - **Bağımlılık:** M2-2, M2-3, M3-1
 
 ### M3-4 Görev arayüzü — Bekliyor

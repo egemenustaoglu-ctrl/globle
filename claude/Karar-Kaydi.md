@@ -101,6 +101,10 @@
 | 2026-11-16 | Görevsiz karo alta gönderilip geri gelince **yeniden zar atılmaz** | Ege'nin kararı (Mimar: alta gönderme ikinci görev şansı veriyordu) | Her gelişte zar |
 | 2026-11-16 | Grubu hedefe ulaşmadan kapanan görev **düşer** (ceza yok, olasılığı düşürmez) | Ege'nin kararı (Şüpheci: tamamlanamaz görevler olasılığı kalıcı düşürüyordu) | Açık kalsın |
 | 2026-11-16 | İhtiyaç paneli sol üstte: skor, dört ihtiyaç, darboğaz ters renkte, önizleme "+n"; görevler aynı panelde (eldeki görev, haritadaki görevler ilerlemesiyle). Karo üstündeki görev işareti Parça 18'de | Geliştirici kararı; konsey itiraz etmedi | Ayrı görev paneli |
+| 2026-11-16 | Enerji görevi yalnızca **Şimşek taşımayan karonun** ihtiyaç bloğuna gelir | Ege'nin kararı (Mimar, Şüpheci: aynı hamlede bedava +5) | Harfiyen "blok enerjili değilse" (hep doğru); konunca enerjiliyse Büyütme'ye dönsün |
+| 2026-11-16 | Grubu kapanmış, artık enerjilenemeyen Enerji görevi **düşer** | Ege'nin kararı (Mimar, Şüpheci) | Açık kalsın |
+| 2026-11-16 | Bayraklar açık görev **sayılır** (olasılığı düşürür) | Ege'nin kararı (Şüpheci: 8 bayrakta %15 → %4) | Bayraklar sayılmasın |
+| 2026-11-16 | Hattı hedefe ulaşmadan kapanan Hat görevi düşer | Geliştirici yorumu (Büyütme kararının hatta karşılığı); konsey itiraz etmedi | Açık kalsın |
 | 2026-11-16 | Görev zarı tam sayı (milyonda bir) aritmetiğiyle atılır; görev üreteci desteden ayrı, aynı tohumdan | Konsey (Mimar): tekrar oynatmada platform farkı olmasın, deste dizisi kaymasın | Ondalıklı olasılık |
 
 ## Varsayımlar
