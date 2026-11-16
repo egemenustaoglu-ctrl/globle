@@ -26,7 +26,7 @@ Not: Zanaatkâr, küçük bozulmada A'nın köşesinin de "aynı köşe anahtar�
 
 ## 3. Teknik tasarım
 
-### 3.1 Çekirdek (saf C#, Unity'siz) — `Core/Hex/HexCorners.cs`
+### 3.1 Çekirdek (saf C#, Unity'siz) — `Core/Hex/OrganicHexField.cs`, `CornerKey.cs`
 - **Köşe anahtarı:** Sivri uçlu ızgarada her köşe tam bir hücrenin **üst** ya da **alt** köşesidir → `CornerKey(HexCoord Owner, bool Top)`. Kenar sözleşmesine eşleme (c_i = `CornerBefore(i)`, açı 30° − 60°·i):
 
   | c_i | açı | sahip ofseti | tip |
@@ -65,7 +65,7 @@ Not: Zanaatkâr, küçük bozulmada A'nın köşesinin de "aynı köşe anahtar�
 ### 3.5 Başlangıç parametreleri (Görsel tasarımcı)
 | Parametre | Değer |
 |---|---|
-| Titreme yarıçapı | 0,12R (ayar aralığı 0,08–0,16; kod sınırı < 0,25) |
+| Titreme yarıçapı | 0,12R (ayar aralığı 0,08–0,16; kod sınırı 0,2 — analitik dışbükeylik sınırı 0,25'e pay) |
 | Dağılım | disk içinde düzgün |
 | Kavisli kenar | 0 (yalnız deney bayrağı, sagitta 0,04R) |
 | Hücre boşluğu | kenar başına 1 texel |
@@ -102,6 +102,11 @@ Not: Zanaatkâr, küçük bozulmada A'nın köşesinin de "aynı köşe anahtar�
 | O5 | Titreme açılır (0,12R), GameConfig ayarı, QA görüntüleri, Ege ayarlar | **Evet** |
 
 Bunlar iki "parça" halinde paketlenebilir: **18b-1 = O1+O2** (altyapı, görünmez), **18b-2 = O3+O4+O5** (açılış ve ayar).
+
+## 6b. Uygulama durumu
+
+- **Organik-1 (O1 + O2) bitti** (2026-11-16): [Teslim/Organik-1.md](Teslim/Organik-1.md). Adlar plandan farklı: `HexCorners` yerine `OrganicHexField` + `CornerKey`, testler tek dosyada (`OrganicHexTests`), `EdgeMidpoint` yerine `Port`, `MinInradius` yerine `MinApothem`. Ege şimdi başlanmasını istedi (Parça 18'den önce).
+- Sıradaki: Organik-2 (O3 + O4 + O5).
 
 ## 7. Ege'nin kararı gereken noktalar
 1. ~~B (köşe-titretme) onayı.~~ Onaylandı.

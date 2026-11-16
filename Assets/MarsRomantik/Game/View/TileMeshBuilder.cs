@@ -46,9 +46,18 @@ namespace MarsRomantik.Game.View
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
         public static Mesh BuildMesh(Tile tile, TilePalette palette)
         {
+            return BuildMesh(tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>
+        /// Karonun verilen hücre şeklindeki mesh'i (organik altıgen; şekil boyut 1 için, boşluksuz). Düzenli şekil
+        /// <see cref="BuildMesh(Tile, TilePalette)"/> ile aynı mesh'i verir. Çağıran mesh'i işi bitince yok etmelidir.
+        /// </summary>
+        public static Mesh BuildMesh(Tile tile, TilePalette palette, CellShape shape)
+        {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            Build(buffer, tile, palette);
+            Build(buffer, tile, palette, shape);
             return buffer.ToMesh("Tile " + tile.PackedKey);
         }
 
@@ -58,12 +67,19 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
+            Build(buffer, tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>Karonun tamamını verilen hücre şekliyle (boyut 1, boşluksuz) biriktiriciye ekler.</summary>
+        public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape)
+        {
             RequireBuffer(buffer);
             RequirePalette(palette);
 
-            AddBase(buffer, tile, palette);
-            AddSymbols(buffer, tile, palette);
-            AddTrack(buffer, tile, palette);
+            CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
+            AddBaseBody(buffer, tile, palette, body);
+            AddSymbolsBody(buffer, tile, palette, body);
+            AddTrackBody(buffer, tile, palette, body);
         }
 
         /// <summary>
@@ -72,10 +88,20 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static void AddBase(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
+            AddBase(buffer, tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>Prizma gövdesi, verilen hücre şekliyle (boyut 1, boşluksuz; boşluk paletten açılır).</summary>
+        public static void AddBase(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape)
+        {
             RequireBuffer(buffer);
             RequirePalette(palette);
+            AddBaseBody(buffer, tile, palette, shape.Inset(palette.Gap));
+        }
 
-            float radius = palette.CornerRadius;
+        // Gövde: boşluğu açılmış şekil.
+        private static void AddBaseBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        {
             Vector3 lift = Up(palette.Thickness);
             Vector3 interior = Up(palette.Thickness * 0.5f);
 
@@ -83,15 +109,15 @@ namespace MarsRomantik.Game.View
             {
                 buffer.AddTriangleOutward(
                     lift,
-                    TileGeometry.CornerBefore(i, radius) + lift,
-                    TileGeometry.CornerAfter(i, radius) + lift,
+                    body.CornerBefore(i) + lift,
+                    body.CornerAfter(i) + lift,
                     TilePalette.SliceSurface(tile.GetEdge(i)), interior);
             }
 
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                Vector3 a = TileGeometry.CornerBefore(i, radius);
-                Vector3 b = TileGeometry.CornerAfter(i, radius);
+                Vector3 a = body.CornerBefore(i);
+                Vector3 b = body.CornerAfter(i);
                 buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurface, interior);
             }
         }
@@ -104,9 +130,19 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static void AddSymbols(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
+            AddSymbols(buffer, tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>Blok sembolleri, verilen hücre şeklinin dilimlerine yerleşmiş (boyut 1, boşluksuz).</summary>
+        public static void AddSymbols(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape)
+        {
             RequireBuffer(buffer);
             RequirePalette(palette);
+            AddSymbolsBody(buffer, tile, palette, shape.Inset(palette.Gap));
+        }
 
+        private static void AddSymbolsBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        {
             foreach ((int start, int length) in Runs(tile))
             {
                 EdgeType type = tile.GetEdge(start);
@@ -114,7 +150,7 @@ namespace MarsRomantik.Game.View
                 {
                     continue;
                 }
-                PlaceRunSymbol(buffer, tile, type, start, length, palette);
+                PlaceRunSymbol(buffer, tile, type, start, length, palette, body);
             }
         }
 
@@ -171,7 +207,7 @@ namespace MarsRomantik.Game.View
         }
 
         private static void PlaceRunSymbol(MeshBuffer buffer, Tile tile, EdgeType type, int start, int length,
-            TilePalette palette)
+            TilePalette palette, CellShape body)
         {
             float radius = palette.CornerRadius;
             Vector3 anchor;
@@ -180,13 +216,13 @@ namespace MarsRomantik.Game.View
             if (length >= TileGeometry.SliceCount)
             {
                 anchor = Vector3.zero;
-                roomRadius = TileGeometry.Apothem(radius);
+                roomRadius = body.MinApothem;
                 target = FullBlockSymbolSize;
             }
             else if (length == 1)
             {
-                anchor = TileGeometry.SliceAnchor(start, radius);
-                roomRadius = TileGeometry.SliceInradius(radius);
+                anchor = body.SliceAnchor(start);
+                roomRadius = body.SliceInradius(start);
                 // Tek dilimlik blokta sembol dilime sığan en büyük boyutta (her şekil kendi sınırına kadar büyür):
                 // küçük semboller okunur kalsın (Ege'nin kararı, 2026-11-15).
                 target = SingleSymbolSize;
@@ -196,17 +232,30 @@ namespace MarsRomantik.Game.View
                 // Ortadaki iki dilimin oluşturduğu eşkenar dörtgenin ortası.
                 int a = (start + length / 2 - 1) % TileGeometry.SliceCount;
                 int b = (a + 1) % TileGeometry.SliceCount;
-                anchor = (TileGeometry.SliceAnchor(a, radius) + TileGeometry.SliceAnchor(b, radius)) * 0.5f;
-                roomRadius = TileGeometry.Apothem(radius) * 0.5f;
+                anchor = (body.SliceAnchor(a) + body.SliceAnchor(b)) * 0.5f;
+                roomRadius = Mathf.Min(body.EdgeApothem(a), body.EdgeApothem(b)) * 0.5f;
                 target = BlockSymbolSize;
             }
             else
             {
                 // Ortadaki dilimin yönünde, üç dilimlik yarım altıgenin iç çemberinin ortası.
                 int middle = (start + length / 2) % TileGeometry.SliceCount;
-                anchor = TileGeometry.EdgeDirection(middle) * (TileGeometry.Apothem(radius) * 0.5f);
-                roomRadius = TileGeometry.Apothem(radius) * 0.5f;
+                int before = (middle + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount;
+                int after = (middle + 1) % TileGeometry.SliceCount;
+                anchor = body.PortDirection(middle) * (body.EdgeApothem(middle) * 0.5f);
+                roomRadius = Mathf.Min(body.EdgeApothem(middle),
+                    Mathf.Min(body.EdgeApothem(before), body.EdgeApothem(after))) * 0.5f;
                 target = BlockSymbolSize;
+            }
+
+            if (!body.IsRegular && length > 1 && length < TileGeometry.SliceCount)
+            {
+                // Organik dilimler simetrik değil: oda, çapanın bloğun orta dilimlerinden oluşan bölgenin sınırına
+                // (kenarlar ve merkezden köşelere uzanan dilim çizgileri) uzaklığıdır (konsey incelemesi).
+                int first = length % 2 == 0
+                    ? (start + length / 2 - 1) % TileGeometry.SliceCount
+                    : (start + length / 2 + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount;
+                roomRadius = RegionRoom(body, anchor, first, length % 2 == 0 ? 2 : 3);
             }
 
             float unitReach = SymbolReach(type, 1f, palette); // temel boyutta sembolün merkezden en uzak noktası
@@ -216,8 +265,56 @@ namespace MarsRomantik.Game.View
                 // Göbeğe ve şeritlere değmesin.
                 room = Mathf.Min(room, anchor.magnitude - palette.HubRadius * radius - TrackClearance);
             }
-            float size = Mathf.Max(1f, Mathf.Min(target, room / unitReach));
+            float fit = Mathf.Min(target, room / unitReach);
+            // Düzenli dilimde temel boyut her zaman sığar (alt sınır 1 bugünkü görünüm). Organik dilim daralabilir:
+            // sembol taşmasın diye alt sınır yoktur (konsey incelemesi; okunurluk QA'da Ege'yle ayarlanır).
+            float size = body.IsRegular ? Mathf.Max(1f, fit) : ShrinkToFit(type, fit, room, palette);
             AddSymbolAt(buffer, type, anchor, size, palette);
+        }
+
+        /// <summary>
+        /// Noktanın, merkez ile <paramref name="first"/>'ten başlayan <paramref name="count"/> dilimin oluşturduğu bölgenin
+        /// sınırına uzaklığı (sınır parçalarına en kısa uzaklık).
+        /// </summary>
+        private static float RegionRoom(CellShape body, Vector3 point, int first, int count)
+        {
+            float room = float.MaxValue;
+            Vector3 previous = Vector3.zero;
+            for (int k = 0; k <= count; k++)
+            {
+                Vector3 corner = body.CornerBefore((first + k) % TileGeometry.SliceCount);
+                room = Mathf.Min(room, SegmentDistance(point, previous, corner));
+                previous = corner;
+            }
+            return Mathf.Min(room, SegmentDistance(point, previous, Vector3.zero));
+        }
+
+        private static float SegmentDistance(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Vector3.Dot(ab, ab));
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        /// <summary>
+        /// Boyutu, sembol (kontur dahil) odaya sığana dek küçültür. Kontur boyutla ölçeklenmediğinden erişim boyutla
+        /// doğrusal değildir (erişim ≈ a·boyut + kontur); doğrusal tahmin sonra adım adım doğrulanır.
+        /// </summary>
+        private static float ShrinkToFit(EdgeType type, float size, float room, TilePalette palette)
+        {
+            if (SymbolReach(type, size, palette) <= room)
+            {
+                return size;
+            }
+            float full = SymbolReach(type, 1f, palette);
+            float half = SymbolReach(type, 0.5f, palette);
+            float slope = (full - half) * 2f;
+            float fitted = Mathf.Min(size, (room - (full - slope)) / slope);
+            for (int k = 0; k < 20 && fitted > 0.05f && SymbolReach(type, fitted, palette) > room; k++)
+            {
+                fitted *= 0.97f;
+            }
+            return Mathf.Max(0.05f, fitted);
         }
 
         /// <summary>Sembolün, verilen boyut çarpanında (kontur dahil) merkezden en uzak noktası.</summary>
@@ -287,17 +384,30 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static void AddTrack(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
+            AddTrack(buffer, tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>
+        /// Hat şeritleri, verilen hücre şeklinin kenar kapılarına uzanır (boyut 1, boşluksuz). Komşu karolar kenarı
+        /// paylaştığından kapılar boşluğun iki yanında karşı karşıya düşer.
+        /// </summary>
+        public static void AddTrack(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape)
+        {
             RequireBuffer(buffer);
             RequirePalette(palette);
+            AddTrackBody(buffer, tile, palette, shape.Inset(palette.Gap));
+        }
 
+        private static void AddTrackBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        {
             if (tile.CountOf(EdgeType.Track) == 0)
             {
                 return;
             }
 
             float radius = palette.CornerRadius;
-            float apothem = TileGeometry.Apothem(radius);
             float thickness = palette.Thickness;
+            float halfWidth = palette.TrackHalfWidth * radius;
 
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
@@ -305,15 +415,51 @@ namespace MarsRomantik.Game.View
                 {
                     continue;
                 }
-                Vector3 direction = TileGeometry.EdgeDirection(i);
-                Vector3 center = direction * (apothem * 0.5f) + Up(thickness + palette.TrackHeight * 0.5f);
-                PrimitiveShapes.Box(buffer, center, TileGeometry.EdgeTangent(i), Vector3.up, direction,
-                    new Vector3(palette.TrackHalfWidth * radius, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Ink);
+                if (body.IsRegular)
+                {
+                    // Düzenli şekil bugünkü kutuyu birebir korur (kenar yöne dik olduğu için uç kenara paralel).
+                    Vector3 direction = TileGeometry.EdgeDirection(i);
+                    float apothem = body.PortDistance(i);
+                    Vector3 center = direction * (apothem * 0.5f) + Up(thickness + palette.TrackHeight * 0.5f);
+                    PrimitiveShapes.Box(buffer, center, TileGeometry.EdgeTangent(i), Vector3.up, direction,
+                        new Vector3(halfWidth, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Ink);
+                }
+                else
+                {
+                    AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight);
+                }
             }
 
             PrimitiveShapes.ConvexPrism(buffer, HexPolygon(palette.HubRadius * radius), Up(thickness), 1f,
                 palette.TrackHeight + 0.01f, InkSurface.Ink, InkSurface.Ink);
         }
+
+        /// <summary>
+        /// Organik hücrede hat şeridi: merkezden kapıya uzanır, ucu kutu gibi kapıya dik değil, kenar doğrusunda biter
+        /// (yoksa eğik kenarda bir köşesi boşluğa taşar; konsey incelemesi). Komşunun şeridi aynı kenarın öbür yanında
+        /// biter.
+        /// </summary>
+        private static void AddOrganicTrackStrip(MeshBuffer buffer, CellShape body, int edge, float halfWidth,
+            float thickness, float height)
+        {
+            Vector3 direction = body.PortDirection(edge);
+            Vector3 side = new Vector3(-direction.z, 0f, direction.x) * halfWidth;
+            Vector3 a = body.CornerBefore(edge);
+            Vector3 along = body.CornerAfter(edge) - a;
+            float denominator = Cross2(direction, along);
+            Vector3 endLeft = side + direction * (Cross2(a - side, along) / denominator);
+            Vector3 endRight = -side + direction * (Cross2(a + side, along) / denominator);
+            var polygon = new[]
+            {
+                new Vector2(side.x, side.z),
+                new Vector2(endLeft.x, endLeft.z),
+                new Vector2(endRight.x, endRight.z),
+                new Vector2(-side.x, -side.z),
+            };
+            PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, InkSurface.Ink, InkSurface.Ink);
+        }
+
+        private static float Cross2(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
 
         /// <summary>
         /// Konulabilir hücreyi gösteren düz altıgen halka (zemin düzeyinde, 1-bit gri). Çağıran mesh'i işi

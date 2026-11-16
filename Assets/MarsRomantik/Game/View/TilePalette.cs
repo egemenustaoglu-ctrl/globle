@@ -39,6 +39,9 @@ namespace MarsRomantik.Game.View
         /// <summary>Altıgen boyutu 1 iken karonun köşe yarıçapı (boşluk düşülmüş).</summary>
         public float CornerRadius => 1f - gap;
 
+        /// <summary>Karolar arası boşluk (altıgen boyutu 1 iken köşe yarıçapından düşülen pay).</summary>
+        public float Gap => gap;
+
         public float SymbolScale => symbolScale;
         public float SymbolHeight => symbolHeight;
         public float SymbolBorder => symbolBorder;
