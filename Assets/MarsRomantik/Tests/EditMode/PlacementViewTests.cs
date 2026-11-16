@@ -231,7 +231,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(expected.x, actual.x, Tolerance);
             Assert.AreEqual(expected.z, actual.z, Tolerance);
             Assert.Greater(actual.y, 0f, "Eldeki karo hücrenin üstünde durmalı.");
-            Assert.AreSame(_mapView.GetTileMesh(Mixed, false), _controller.HandObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreSame(_mapView.GetTileMesh(Mixed), _controller.HandObject.GetComponent<MeshFilter>().sharedMesh);
         }
 
         [Test]
@@ -275,7 +275,7 @@ namespace MarsRomantik.Tests.EditMode
 
             Assert.AreEqual(1, _controller.Session.HandRotation);
             Assert.AreEqual(Mixed.RotatedClockwise(1), _controller.Session.Hand);
-            Assert.AreSame(_mapView.GetTileMesh(Mixed.RotatedClockwise(1), false),
+            Assert.AreSame(_mapView.GetTileMesh(Mixed.RotatedClockwise(1)),
                 _controller.HandObject.GetComponent<MeshFilter>().sharedMesh);
             Assert.AreEqual(1, _controller.Session.Map.Count, "Döndürme haritayı değiştirmemeli.");
         }
@@ -296,7 +296,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Mixed.RotatedClockwise(1), placed);
             Assert.AreEqual(2, _mapView.TileViewCount);
             Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
-            Assert.AreSame(_mapView.GetTileMesh(placed, false), tileObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreSame(_mapView.GetTileMesh(placed), tileObject.GetComponent<MeshFilter>().sharedMesh);
             Assert.AreEqual(session.Map.FrontierCells.Count, _highlight.MarkerCount);
             Assert.AreEqual(second, session.Hand);
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin üstünde el kalmamalı.");

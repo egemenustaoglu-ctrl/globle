@@ -7,12 +7,10 @@ namespace MarsRomantik.Game.View
 {
     /// <summary>
     /// Karo mesh'lerinin önbelleği. Aynı kenar dizilişi tek mesh'i paylaşır; anahtar karonun
-    /// kimliği değil dizilişidir (PackedKey) ve başlangıç karosu ayrı tutulur.
+    /// kimliği değil dizilişidir (PackedKey).
     /// </summary>
     public sealed class TileMeshLibrary : IDisposable
     {
-        private const int StartFlag = 1 << 18;
-
         private readonly TilePalette _palette;
         private readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
 
@@ -29,12 +27,12 @@ namespace MarsRomantik.Game.View
         public int Count => _meshes.Count;
 
         /// <summary>Karonun mesh'i; ilk istekte üretilir. Mesh kütüphaneye aittir, çağıran yok etmez.</summary>
-        public Mesh Get(Tile tile, bool isStartTile)
+        public Mesh Get(Tile tile)
         {
-            int key = tile.PackedKey | (isStartTile ? StartFlag : 0);
+            int key = tile.PackedKey;
             if (!_meshes.TryGetValue(key, out Mesh mesh) || mesh == null)
             {
-                mesh = TileMeshBuilder.BuildMesh(tile, isStartTile, _palette);
+                mesh = TileMeshBuilder.BuildMesh(tile, _palette);
                 _meshes[key] = mesh;
             }
             return mesh;

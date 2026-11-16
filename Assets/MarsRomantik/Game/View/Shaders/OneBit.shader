@@ -1,6 +1,8 @@
 // 1-bit karo shader'ı (Backlog M0-7). Ekrana yalnızca iki renk çıkar: mürekkep ve kâğıt.
 // Yüzey türü köşe renginin kırmızı kanalında sayı olarak gelir (MeshBuffer.Encode, InkSurface):
-//   0 kâğıt, 1 mürekkep, 2 nokta, 3 çapraz çizgi, 4 yatay çizgi, 5 dikey çizgi, 6 dama, 7 mürekkepte nokta.
+//   0 kâğıt, 1 mürekkep, 2 seyrek nokta (Daire), 3 minik üçgenler (Üçgen), 4 minik kareler (Kare),
+//   5 minik artılar (Artı), 6 dama, 7 mürekkepte nokta (Şimşek). Dört ihtiyacın deseni kendi sembolünün minik
+//   tekrarıdır (Ege'nin kararı, 2026-11-15): desenler açıyla değil cinsle ayrılır.
 // Tanımsız bir değer 1 piksellik dikey çizgilerle (hata deseni) çizilir.
 // Desenin bir birimi, düşük çözünürlüklü hedefin bir pikselidir (PixelDisplay). Desen ekrana değil dünyaya
 // kilitlidir: her parçada noktanın kameranın sağ ve yukarı eksenlerindeki konumu piksel boyuna bölünür. Kamera
@@ -65,15 +67,35 @@ Shader "MarsRomantik/OneBit"
                 return ((a % n) + n) % n;
             }
 
+            // Minik üçgenler: 5 piksel geniş, 3 piksel yüksek, sivri ucu yukarıda; 8×5'lik hücrelerde, satırlar
+            // yarım hücre kaydırılmış. y yukarı doğru artar.
+            float MicroTriangle(int2 p)
+            {
+                int row = (p.y - Wrap(p.y, 5)) / 5;
+                int a = Wrap(p.x + Wrap(row, 2) * 4, 8);
+                int b = 4 - Wrap(p.y, 5); // 1 = tepe, 3 = taban
+                return ((b == 1 && a == 2) || (b == 2 && a >= 1 && a <= 3) || (b == 3 && a <= 4)) ? 1.0 : 0.0;
+            }
+
+            // Minik artılar: 3×3; 6×6'lık hücrelerde, satırlar yarım hücre kaydırılmış.
+            float MicroPlus(int2 p)
+            {
+                int row = (p.y - Wrap(p.y, 6)) / 6;
+                int a = Wrap(p.x + Wrap(row, 2) * 3, 6);
+                int b = Wrap(p.y, 6);
+                return ((a == 2 && b >= 1 && b <= 3) || (b == 2 && a >= 1 && a <= 3)) ? 1.0 : 0.0;
+            }
+
             // 1 = mürekkep, 0 = kâğıt.
             float InkAt(float surface, int2 p)
             {
                 if (surface < 0.5) return 0.0;                                                  // kâğıt
                 if (surface < 1.5) return 1.0;                                                  // mürekkep
-                if (surface < 2.5) return (Wrap(p.x, 3) == 0 && Wrap(p.y, 3) == 0) ? 1.0 : 0.0; // nokta
-                if (surface < 3.5) return (Wrap(p.x + p.y, 4) == 0) ? 1.0 : 0.0;               // çapraz çizgi
-                if (surface < 4.5) return (Wrap(p.y, 4) == 0) ? 1.0 : 0.0;                      // yatay çizgi (4 pikselde 1)
-                if (surface < 5.5) return (Wrap(p.x, 4) == 0) ? 1.0 : 0.0;                      // dikey çizgi (4 pikselde 1)
+                if (surface < 2.5) return (Wrap(p.x, 6) == 1 && Wrap(p.y, 6) == 1) ? 1.0 : 0.0; // seyrek nokta
+                if (surface < 3.5) return MicroTriangle(p);                                     // minik üçgenler
+                if (surface < 4.5) return (Wrap(p.x, 7) >= 1 && Wrap(p.x, 7) <= 3
+                                       && Wrap(p.y, 7) >= 1 && Wrap(p.y, 7) <= 3) ? 1.0 : 0.0; // minik kareler (3×3)
+                if (surface < 5.5) return MicroPlus(p);                                         // minik artılar
                 if (surface < 6.5) return (Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0;               // dama
                 if (surface < 7.5) return (Wrap(p.x, 3) == 1 && Wrap(p.y, 3) == 1) ? 0.0 : 1.0; // mürekkepte nokta
                 return (Wrap(p.x, 2) == 0) ? 1.0 : 0.0;                                         // hata deseni

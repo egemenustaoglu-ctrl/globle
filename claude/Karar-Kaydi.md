@@ -93,6 +93,9 @@
 | 2026-11-15 | Parça 13 ve 14 birlikte yapılır (tek konsey incelemesi, tek teslim) | Ege'nin kararı | Ayrı ayrı |
 | 2026-11-15 | Enerjili grubun 1-bit işareti: grubun her kenarının diliminde, dış kenara yakın, siyah çerçeveli beyaz zikzak (kıvılcım). **Yalnızca dört ihtiyacın grupları** işaretlenir; Şimşek grupları skora girmediği için işaretlenmez | Geliştirici kararı; Şimşek'in işaretlenmemesi Ege'nin kararı (Şüpheci'nin sorusu üzerine) | Dilim desenini ters çevirmek (yeni gölgelendirici desenleri gerekirdi); karo çerçevesi |
 | 2026-11-15 | Enerji çarpanı yapılandırmada yüzde olarak (200 = ×2, 100–1000); kesirlide ihtiyaç toplamı tek seferde aşağı yuvarlanır | Backlog M2-3 | Ondalıklı sayı |
+| 2026-11-16 | **Sembolden desen:** dört ihtiyacın dilim deseni kendi sembolünün minik tekrarı: Daire seyrek nokta, Üçgen minik üçgenler, Kare 3×3 minik kareler, Artı minik artılar. Şimşek değişmedi | Ege'nin kararı (seçenek B; araştırma: çizgi açısı zayıf bir ayırıcı) | Bugünkü açıyla ayrılan çizgiler; koyuluk basamakları (A); kenar bandı (C); desensiz seçenekler (D, E, F) |
+| 2026-11-16 | Başlangıç karosu **işaretsiz** (her Nötr karo gibi) | Ege'nin kararı (B ile birlikte): altıgen halkası Daire'ye benziyordu | Halka ve çerçeve |
+| 2026-11-16 | Tek dilimlik blokta sembol dilime sığan en büyük boyutta (her şekil kendi sınırına kadar) | Ege'nin kararı (B ile birlikte): küçük semboller okunmuyordu | Ortak sembol çarpanını büyütmek (Şimşek taşıyordu) |
 
 ## Varsayımlar
 

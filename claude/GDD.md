@@ -74,10 +74,10 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 | Kenar tipi | Sınıf | Sembol | Dilim deseni | İşlev | Dorfromantik'te benzediği |
 |---|---|---|---|---|---|
-| Daire | Element | ○ (halka) | Nokta | İhtiyaç | Köy |
-| Üçgen | Element | ▲ | Çapraz çizgi | İhtiyaç | Tarla |
-| Kare | Element | ■ | Yatay çizgi | İhtiyaç | Orman |
-| Artı | Element | ✚ | Dikey çizgi | İhtiyaç | Köy, tarla, orman gibi davranır |
+| Daire | Element | ○ (halka) | Seyrek nokta | İhtiyaç | Köy |
+| Üçgen | Element | ▲ | Minik üçgenler | İhtiyaç | Tarla |
+| Kare | Element | ■ | Minik kareler | İhtiyaç | Orman |
+| Artı | Element | ✚ | Minik artılar | İhtiyaç | Köy, tarla, orman gibi davranır |
 | Şimşek | Element | Şimşek (zikzak) | Siyah üstünde beyaz nokta | Çarpan: değdiği grupları enerjilendirir; enerjili grup 2 katını üretir | Köy, tarla, orman gibi davranır |
 | Hat | Hat | Siyah şerit | Düz beyaz | Üretmez; görev ve kusursuzlukla karo kazandırır | Ray |
 | Nötr | Nötr | Yok | Düz beyaz | İşlevi yok; boşluk | Çayır |

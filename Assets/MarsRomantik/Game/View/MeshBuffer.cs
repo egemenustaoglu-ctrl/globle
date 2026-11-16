@@ -18,17 +18,17 @@ namespace MarsRomantik.Game.View
         /// <summary>Düz mürekkep (siyah).</summary>
         Ink = 1,
 
-        /// <summary>Kâğıt üstünde seyrek noktalar.</summary>
+        /// <summary>Kâğıt üstünde seyrek noktalar (Daire).</summary>
         Dots = 2,
 
-        /// <summary>Kâğıt üstünde çapraz çizgiler.</summary>
-        Diagonal = 3,
+        /// <summary>Kâğıt üstünde minik üçgenler (Üçgen sembolünün tekrarı).</summary>
+        MicroTriangles = 3,
 
-        /// <summary>Kâğıt üstünde yatay çizgiler.</summary>
-        HorizontalLines = 4,
+        /// <summary>Kâğıt üstünde 3×3 minik kareler (Kare sembolünün tekrarı); Daire'nin tek piksellik noktalarından iri.</summary>
+        MicroSquares = 4,
 
-        /// <summary>Kâğıt üstünde dikey çizgiler.</summary>
-        VerticalLines = 5,
+        /// <summary>Kâğıt üstünde minik artılar (Artı sembolünün tekrarı).</summary>
+        MicroPluses = 5,
 
         /// <summary>Yarı yarıya dama (1-bit gri); karo yan yüzleri ve konulabilir hücre halkası.</summary>
         Checker = 6,

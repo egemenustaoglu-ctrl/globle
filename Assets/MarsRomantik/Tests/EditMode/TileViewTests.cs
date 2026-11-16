@@ -71,8 +71,19 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Desenler (renk yerine) ----------
 
         [Test]
-        public void Surfaces_FourNeeds_HaveFourDifferentPatterns_AndBoltIsSolidInk()
+        public void Surfaces_FourNeeds_HaveFourDifferentPatterns_AndBoltIsDark()
         {
+            // Sembolden desen (Ege'nin kararı, 2026-11-15): her ihtiyacın deseni kendi sembolünün minik tekrarı.
+            Assert.AreEqual(InkSurface.Dots, TilePalette.SliceSurface(EdgeType.Circle));
+            Assert.AreEqual(InkSurface.MicroTriangles, TilePalette.SliceSurface(EdgeType.Triangle));
+            Assert.AreEqual(InkSurface.MicroSquares, TilePalette.SliceSurface(EdgeType.Square));
+            Assert.AreEqual(InkSurface.MicroPluses, TilePalette.SliceSurface(EdgeType.Cross));
+            // Sayısal değerler shader'daki dallarla ve OneBit.shader başlık yorumuyla aynı (değiştirilirse ikisi birlikte).
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, new[]
+            {
+                (int)InkSurface.Paper, (int)InkSurface.Ink, (int)InkSurface.Dots, (int)InkSurface.MicroTriangles,
+                (int)InkSurface.MicroSquares, (int)InkSurface.MicroPluses, (int)InkSurface.Checker, (int)InkSurface.InkDots,
+            });
             var patterns = new HashSet<InkSurface>();
             foreach (EdgeType need in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
             {
@@ -319,6 +330,18 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(widths[1], widths[0], "İki dilimlik bloğun sembolü tek dilimlikten büyük olmalı.");
             Assert.GreaterOrEqual(widths[2], widths[1], "Üç dilimlik blok en az iki dilimlik kadar.");
             Assert.Greater(widths[3], widths[2], "Altısı aynı karonun sembolü en büyük olmalı.");
+
+            // Tek dilimlik sembol temel boyuttan (AddSymbol, boyut 1) belirgin büyük: dilime sığan en büyük boyut
+            // (Ege'nin kararı, 2026-11-15: küçük semboller okunmuyordu).
+            var baseBuffer = new MeshBuffer();
+            TileMeshBuilder.AddSymbol(baseBuffer, EdgeType.Circle, 0, _palette);
+            float baseMin = float.MaxValue, baseMax = float.MinValue;
+            foreach (Vector3 vertex in baseBuffer.Vertices)
+            {
+                baseMin = Mathf.Min(baseMin, vertex.x);
+                baseMax = Mathf.Max(baseMax, vertex.x);
+            }
+            Assert.Greater(widths[0], (baseMax - baseMin) * 1.15f, "Tek dilimlik sembol büyümeli.");
         }
 
         [Test]
@@ -525,24 +548,21 @@ namespace MarsRomantik.Tests.EditMode
 
             foreach (Tile tile in tiles)
             {
-                foreach (bool start in new[] { false, true })
+                var buffer = new MeshBuffer();
+                TileMeshBuilder.Build(buffer, tile, _palette);
+
+                Assert.Greater(buffer.TriangleCount, 0);
+                Assert.AreEqual(0, buffer.Vertices.Count % 3);
+                Assert.AreEqual(buffer.Vertices.Count, buffer.Normals.Count);
+                Assert.AreEqual(buffer.Vertices.Count, buffer.Colors.Count);
+
+                for (int index = 0; index < buffer.Vertices.Count; index++)
                 {
-                    var buffer = new MeshBuffer();
-                    TileMeshBuilder.Build(buffer, tile, start, _palette);
-
-                    Assert.Greater(buffer.TriangleCount, 0);
-                    Assert.AreEqual(0, buffer.Vertices.Count % 3);
-                    Assert.AreEqual(buffer.Vertices.Count, buffer.Normals.Count);
-                    Assert.AreEqual(buffer.Vertices.Count, buffer.Colors.Count);
-
-                    for (int index = 0; index < buffer.Vertices.Count; index++)
-                    {
-                        Vector3 vertex = buffer.Vertices[index];
-                        Assert.IsTrue(IsInsideHex(vertex, _palette.CornerRadius), tile + " karonun dışına taşıyor: " + vertex);
-                        Assert.GreaterOrEqual(vertex.y, -Tolerance);
-                        Assert.AreEqual(1f, buffer.Normals[index].magnitude, 1e-3f);
-                        Assert.IsTrue(System.Enum.IsDefined(typeof(InkSurface), buffer.SurfaceAt(index)));
-                    }
+                    Vector3 vertex = buffer.Vertices[index];
+                    Assert.IsTrue(IsInsideHex(vertex, _palette.CornerRadius), tile + " karonun dışına taşıyor: " + vertex);
+                    Assert.GreaterOrEqual(vertex.y, -Tolerance);
+                    Assert.AreEqual(1f, buffer.Normals[index].magnitude, 1e-3f);
+                    Assert.IsTrue(System.Enum.IsDefined(typeof(InkSurface), buffer.SurfaceAt(index)));
                 }
             }
         }
@@ -552,8 +572,8 @@ namespace MarsRomantik.Tests.EditMode
         {
             var first = new MeshBuffer();
             var second = new MeshBuffer();
-            TileMeshBuilder.Build(first, SixDifferent, false, _palette);
-            TileMeshBuilder.Build(second, SixDifferent, false, _palette);
+            TileMeshBuilder.Build(first, SixDifferent, _palette);
+            TileMeshBuilder.Build(second, SixDifferent, _palette);
 
             Assert.AreEqual(first.Vertices.Count, second.Vertices.Count);
             for (int index = 0; index < first.Vertices.Count; index++)
@@ -564,32 +584,24 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Mesh_StartTile_HasAnInkFrame_UnlikePlainNeutral()
+        public void Mesh_StartTile_IsPlain_NoMarkThatLooksLikeACircle()
         {
-            var plain = new MeshBuffer();
+            // Ege'nin kararı (2026-11-15): başlangıç karosunun halkası Daire'ye benziyordu; artık işaretsiz, her Nötr
+            // karo gibi. Üst yüzde mürekkep yok.
             var start = new MeshBuffer();
-            TileMeshBuilder.Build(plain, HexMap.StartTile, false, _palette);
-            TileMeshBuilder.Build(start, HexMap.StartTile, true, _palette);
-
-            Assert.Greater(start.TriangleCount, plain.TriangleCount);
-            bool plainHasInkTop = false;
-            for (int index = 0; index < plain.Vertices.Count; index++)
-            {
-                plainHasInkTop |= plain.Normals[index].y > 0.5f && plain.SurfaceAt(index) == InkSurface.Ink;
-            }
-            bool startHasInkTop = false;
+            TileMeshBuilder.Build(start, HexMap.StartTile, _palette);
+            Assert.AreEqual(TileMeshBuilder.BaseTriangleCount, start.TriangleCount, "Yalnızca gövde: işaret yok.");
             for (int index = 0; index < start.Vertices.Count; index++)
             {
-                startHasInkTop |= start.Normals[index].y > 0.5f && start.SurfaceAt(index) == InkSurface.Ink;
+                Assert.IsFalse(start.Normals[index].y > 0.5f && start.SurfaceAt(index) == InkSurface.Ink,
+                    "Başlangıç karosunun üstünde mürekkep olmamalı.");
             }
-            Assert.IsFalse(plainHasInkTop, "Düz nötr karoda mürekkep yüz olmamalı.");
-            Assert.IsTrue(startHasInkTop, "Başlangıç karosunda mürekkep çerçeve yok.");
         }
 
         [Test]
         public void BuildMesh_ProducesMeshWithColorsAndBounds()
         {
-            Mesh mesh = TileMeshBuilder.BuildMesh(SixDifferent, false, _palette);
+            Mesh mesh = TileMeshBuilder.BuildMesh(SixDifferent, _palette);
             _created.Add(mesh);
 
             Assert.Greater(mesh.vertexCount, 0);
@@ -601,7 +613,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Builder_NullArguments_Throw()
         {
-            Assert.Throws<System.ArgumentNullException>(() => TileMeshBuilder.BuildMesh(SixDifferent, false, null));
+            Assert.Throws<System.ArgumentNullException>(() => TileMeshBuilder.BuildMesh(SixDifferent, null));
             Assert.Throws<System.ArgumentNullException>(() => TileMeshBuilder.AddBase(null, SixDifferent, _palette));
         }
 
@@ -698,21 +710,20 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Mesh kütüphanesi ----------
 
         [Test]
-        public void Library_SharesMeshForSameArrangement_AndSeparatesStartTile()
+        public void Library_SharesMeshForSameArrangement()
         {
             using (var library = new TileMeshLibrary(_palette))
             {
-                Mesh first = library.Get(SixDifferent, false);
+                Mesh first = library.Get(SixDifferent);
                 Mesh again = library.Get(new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square,
-                    EdgeType.Cross, EdgeType.Bolt, EdgeType.Track), false);
-                Mesh rotated = library.Get(SixDifferent.RotatedClockwise(), false);
-                Mesh start = library.Get(HexMap.StartTile, true);
-                Mesh neutral = library.Get(HexMap.StartTile, false);
+                    EdgeType.Cross, EdgeType.Bolt, EdgeType.Track));
+                Mesh rotated = library.Get(SixDifferent.RotatedClockwise());
+                Mesh neutral = library.Get(HexMap.StartTile);
 
                 Assert.AreSame(first, again);
                 Assert.AreNotSame(first, rotated);
-                Assert.AreNotSame(start, neutral);
-                Assert.AreEqual(4, library.Count);
+                Assert.AreSame(neutral, library.Get(Tile.Uniform(EdgeType.Neutral)), "Başlangıç karosu her Nötr karoyla aynı.");
+                Assert.AreEqual(3, library.Count);
             }
         }
 
@@ -775,7 +786,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void MapView_StartCell_UsesStartMesh()
+        public void MapView_StartCell_UsesTheSameMeshAsAnyNeutralTile()
         {
             MapView view = NewMapView(1f);
             view.SetTile(HexMap.StartCell, HexMap.StartTile);
@@ -783,7 +794,7 @@ namespace MarsRomantik.Tests.EditMode
 
             view.TryGetTileObject(HexMap.StartCell, out GameObject start);
             view.TryGetTileObject(new HexCoord(1, 0), out GameObject plain);
-            Assert.AreNotSame(start.GetComponent<MeshFilter>().sharedMesh, plain.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreSame(start.GetComponent<MeshFilter>().sharedMesh, plain.GetComponent<MeshFilter>().sharedMesh);
         }
 
         [Test]
@@ -794,7 +805,7 @@ namespace MarsRomantik.Tests.EditMode
             view.SetTile(cell, SixDifferent);
 
             view.TryGetTileObject(cell, out GameObject tileObject);
-            Assert.AreSame(tileObject.GetComponent<MeshFilter>().sharedMesh, view.GetTileMesh(SixDifferent, false));
+            Assert.AreSame(tileObject.GetComponent<MeshFilter>().sharedMesh, view.GetTileMesh(SixDifferent));
         }
 
         [Test]
@@ -803,14 +814,14 @@ namespace MarsRomantik.Tests.EditMode
             MapView view = NewMapView(1f);
             HexMap map = SampleMaps.CreateShowcase();
             view.Rebuild(map);
-            float heightBefore = view.GetTileMesh(SixDifferent, false).bounds.size.y;
+            float heightBefore = view.GetTileMesh(SixDifferent).bounds.size.y;
 
             var serialized = new SerializedObject(_palette);
             serialized.FindProperty("thickness").floatValue = 0.6f;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             view.Rebuild(map);
 
-            Assert.Greater(view.GetTileMesh(SixDifferent, false).bounds.size.y, heightBefore + 0.2f,
+            Assert.Greater(view.GetTileMesh(SixDifferent).bounds.size.y, heightBefore + 0.2f,
                 "Yeniden çizimde yeni palet değerleri kullanılmadı.");
         }
 

@@ -38,32 +38,30 @@ namespace MarsRomantik.Game.View
         private const float BlockedBarHalfWidth = 0.06f;
         private const float GlowFrameHalfWidth = 0.075f;
         private const float GlowCoreHalfWidth = 0.035f;
+        private const float SingleSymbolSize = 1.4f;
         private const float BlockSymbolSize = 1.5f;
         private const float FullBlockSymbolSize = 2.2f;
         private const float TrackClearance = 0.04f;
-        private const float StartMarkOuter = 0.34f;
-        private const float StartMarkInner = 0.2f;
 
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
-        public static Mesh BuildMesh(Tile tile, bool isStartTile, TilePalette palette)
+        public static Mesh BuildMesh(Tile tile, TilePalette palette)
         {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            Build(buffer, tile, isStartTile, palette);
-            return buffer.ToMesh(isStartTile ? "Tile " + tile.PackedKey + " (başlangıç)" : "Tile " + tile.PackedKey);
+            Build(buffer, tile, palette);
+            return buffer.ToMesh("Tile " + tile.PackedKey);
         }
 
-        /// <summary>Karonun tamamını (gövde, semboller, hat) biriktiriciye ekler.</summary>
-        public static void Build(MeshBuffer buffer, Tile tile, bool isStartTile, TilePalette palette)
+        /// <summary>
+        /// Karonun tamamını (gövde, semboller, hat) biriktiriciye ekler. Başlangıç karosu işaretsizdir; her Nötr karo
+        /// gibi çizilir (Ege'nin kararı, 2026-11-15: halkası Daire'ye benziyordu).
+        /// </summary>
+        public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
             RequireBuffer(buffer);
             RequirePalette(palette);
 
             AddBase(buffer, tile, palette);
-            if (isStartTile)
-            {
-                AddStartMark(buffer, palette);
-            }
             AddSymbols(buffer, tile, palette);
             AddTrack(buffer, tile, palette);
         }
@@ -189,7 +187,9 @@ namespace MarsRomantik.Game.View
             {
                 anchor = TileGeometry.SliceAnchor(start, radius);
                 roomRadius = TileGeometry.SliceInradius(radius);
-                target = 1f;
+                // Tek dilimlik blokta sembol dilime sığan en büyük boyutta (her şekil kendi sınırına kadar büyür):
+                // küçük semboller okunur kalsın (Ege'nin kararı, 2026-11-15).
+                target = SingleSymbolSize;
             }
             else if (length % 2 == 0)
             {
@@ -315,32 +315,6 @@ namespace MarsRomantik.Game.View
                 palette.TrackHeight + 0.01f, InkSurface.Ink, InkSurface.Ink);
         }
 
-        /// <summary>Başlangıç karosu: kenarı boyunca mürekkep çerçeve ve merkezde hedef biçimli işaret.</summary>
-        public static void AddStartMark(MeshBuffer buffer, TilePalette palette)
-        {
-            RequireBuffer(buffer);
-            RequirePalette(palette);
-
-            float radius = palette.CornerRadius;
-            float inner = radius - palette.StartFrameWidth;
-            Vector3 lift = Up(palette.Thickness + BorderLift);
-
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
-            {
-                buffer.AddQuadOutward(
-                    TileGeometry.CornerBefore(i, radius) + lift,
-                    TileGeometry.CornerAfter(i, radius) + lift,
-                    TileGeometry.CornerAfter(i, inner) + lift,
-                    TileGeometry.CornerBefore(i, inner) + lift,
-                    InkSurface.Ink, lift + Vector3.down);
-            }
-
-            PrimitiveShapes.ConvexPrism(buffer, HexPolygon(StartMarkOuter * radius), lift, 1f, 0f,
-                InkSurface.Ink, InkSurface.Ink);
-            PrimitiveShapes.ConvexPrism(buffer, HexPolygon(StartMarkInner * radius), Up(palette.Thickness + SymbolLift), 1f,
-                palette.SymbolHeight, InkSurface.Paper, InkSurface.Ink);
-        }
-
         /// <summary>
         /// Konulabilir hücreyi gösteren düz altıgen halka (zemin düzeyinde, 1-bit gri). Çağıran mesh'i işi
         /// bitince yok etmelidir.
@@ -403,7 +377,7 @@ namespace MarsRomantik.Game.View
         public const int EnergyZigCount = 5;
         private const float EnergyInner = 0.8f;
         private const float EnergyOuter = 0.92f;
-        private const float EnergyFrameHalfWidth = 0.035f;
+        private const float EnergyFrameHalfWidth = 0.05f; // desenli dilimde de seçilsin (konsey, desen incelemesi)
         private const float EnergyCoreHalfWidth = 0.015f;
 
         /// <summary>

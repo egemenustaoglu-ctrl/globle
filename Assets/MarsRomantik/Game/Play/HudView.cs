@@ -669,7 +669,7 @@ namespace MarsRomantik.Game.Play
                 {
                     continue;
                 }
-                ShowPreview(i, mapView.GetTileMesh(tile, false),
+                ShowPreview(i, mapView.GetTileMesh(tile),
                     new Vector3(rect.x + PreviewOffsetX[i], centerY, PreviewDepth), PreviewRadius[i]);
             }
         }

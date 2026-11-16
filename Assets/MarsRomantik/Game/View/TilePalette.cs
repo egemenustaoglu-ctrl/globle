@@ -34,10 +34,6 @@ namespace MarsRomantik.Game.View
         [Tooltip("Merkezdeki göbeğin yarıçapı.")]
         [SerializeField, Range(0.12f, 0.28f)] private float hubRadius = 0.18f;
 
-        [Header("Başlangıç karosu")]
-        [Tooltip("Başlangıç karosunun kenarındaki mürekkep çerçevenin genişliği.")]
-        [SerializeField, Range(0.04f, 0.2f)] private float startFrameWidth = 0.1f;
-
         public float Thickness => thickness;
 
         /// <summary>Altıgen boyutu 1 iken karonun köşe yarıçapı (boşluk düşülmüş).</summary>
@@ -49,12 +45,12 @@ namespace MarsRomantik.Game.View
         public float TrackHalfWidth => trackHalfWidth;
         public float TrackHeight => trackHeight;
         public float HubRadius => hubRadius;
-        public float StartFrameWidth => startFrameWidth;
 
         /// <summary>
-        /// Kenar tipinin dilim deseni. Dört ihtiyacın her biri ayrı desen, Şimşek noktalı mürekkep (koyu), Nötr ve
-        /// Hat düz kâğıttır (Hat şeridiyle ayrılır). Desen, grubu uzaktan bir bölge olarak gösterir;
-        /// sembol tipi yakından doğrular.
+        /// Kenar tipinin dilim deseni. Dört ihtiyacın deseni kendi sembolünün minik tekrarıdır (Daire seyrek nokta,
+        /// Üçgen minik üçgenler, Kare minik kareler, Artı minik artılar; Ege'nin kararı, 2026-11-15). Şimşek noktalı
+        /// mürekkep (koyu), Nötr ve Hat düz kâğıttır (Hat şeridiyle ayrılır). Desen, grubu uzaktan bir bölge olarak
+        /// gösterir; sembol tipi yakından doğrular.
         /// </summary>
         public static InkSurface SliceSurface(EdgeType type)
         {
@@ -62,9 +58,9 @@ namespace MarsRomantik.Game.View
             {
                 case EdgeType.Neutral: return InkSurface.Paper;
                 case EdgeType.Circle: return InkSurface.Dots;
-                case EdgeType.Triangle: return InkSurface.Diagonal;
-                case EdgeType.Square: return InkSurface.HorizontalLines;
-                case EdgeType.Cross: return InkSurface.VerticalLines;
+                case EdgeType.Triangle: return InkSurface.MicroTriangles;
+                case EdgeType.Square: return InkSurface.MicroSquares;
+                case EdgeType.Cross: return InkSurface.MicroPluses;
                 case EdgeType.Bolt: return InkSurface.InkDots;
                 case EdgeType.Track: return InkSurface.Paper;
                 default:

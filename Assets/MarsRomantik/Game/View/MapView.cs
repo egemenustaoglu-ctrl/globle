@@ -88,7 +88,7 @@ namespace MarsRomantik.Game.View
         /// <summary>Hücredeki karoyu çizer; hücrede zaten bir karo nesnesi varsa yenisiyle değiştirir.</summary>
         public void SetTile(HexCoord cell, Tile tile)
         {
-            Mesh mesh = GetTileMesh(tile, HexMap.IsStartCell(cell));
+            Mesh mesh = GetTileMesh(tile);
             RemoveTile(cell);
 
             var tileObject = new GameObject("Karo " + cell);
@@ -109,7 +109,7 @@ namespace MarsRomantik.Game.View
         /// <summary>
         /// Karonun mesh'ini verir (eldeki karo önizlemesi için). Mesh görünüme aittir; çağıran yok etmez.
         /// </summary>
-        public Mesh GetTileMesh(Tile tile, bool isStartTile)
+        public Mesh GetTileMesh(Tile tile)
         {
             if (palette == null)
             {
@@ -119,7 +119,7 @@ namespace MarsRomantik.Game.View
             {
                 _library = new TileMeshLibrary(palette);
             }
-            return _library.Get(tile, isStartTile);
+            return _library.Get(tile);
         }
 
         /// <summary>Hücredeki karo nesnesini siler; yoksa false döner.</summary>

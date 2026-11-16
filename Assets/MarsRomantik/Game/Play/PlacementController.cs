@@ -471,7 +471,7 @@ namespace MarsRomantik.Game.Play
             }
 
             float size = _mapView.HexSize;
-            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, false);
+            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand);
             _handObject.transform.localPosition =
                 _mapView.CellToLocalPosition(_hoverCell) + new Vector3(0f, handLift * size, 0f);
             bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;

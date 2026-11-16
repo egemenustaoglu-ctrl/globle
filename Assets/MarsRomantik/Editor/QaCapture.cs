@@ -114,7 +114,7 @@ namespace MarsRomantik.EditorTools
             var handObject = new GameObject("QA eldeki karo", typeof(MeshFilter), typeof(MeshRenderer));
             handObject.transform.SetParent(mapObject.transform, false);
             handObject.transform.localPosition = view.CellToLocalPosition(new HexCoord(1, 0)) + new Vector3(0f, 0.18f, 0f);
-            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, false);
+            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand);
             handObject.GetComponent<MeshRenderer>().sharedMaterial = material;
             var glow = mapObject.AddComponent<Game.Play.EdgeGlowView>();
             glow.Show(new HexCoord(1, 0), glowMap.GetEdgeFits(new HexCoord(1, 0), hand), palette.Thickness + 0.18f + 0.006f);
