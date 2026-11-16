@@ -107,6 +107,7 @@ namespace MarsRomantik.EditorTools
             if (palette == null)
             {
                 palette = ScriptableObject.CreateInstance<TilePalette>();
+                palette.SetOrganicJitter(0.12f); // organik altıgen (Organik-Altigen-Arastirma.md)
                 AssetDatabase.CreateAsset(palette, PalettePath);
             }
             return palette;

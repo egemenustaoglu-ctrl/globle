@@ -76,9 +76,30 @@ namespace MarsRomantik.EditorTools
             cameraObject.transform.rotation = Quaternion.Euler(MainSceneSetup.CameraPitch, 0f, 0f);
             cameraObject.transform.position = -cameraObject.transform.forward * 30f;
 
+            // Organik altıgen: karşılaştırma için aynı harita düzenli altıgenle (titreme 0). Varlık kaydedilmez.
+            float jitter = palette.OrganicJitter;
+            if (jitter > 0f)
+            {
+                try
+                {
+                    palette.SetOrganicJitter(0f);
+                    view.Rebuild(map);
+                    highlight.Show(map);
+                    Capture(camera, MainSceneSetup.CameraOrthographicSize, "0-duzenli");
+                }
+                finally
+                {
+                    palette.SetOrganicJitter(jitter); // paylaşılan varlık 0'da kalıp diske yazılmasın
+                }
+                view.Rebuild(map);
+                highlight.Show(map);
+            }
+
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "2-varsayilan");
             Capture(camera, Game.Play.CameraController.DefaultMaxSize, "3-en-uzak");
+            // 16:9 dışı pencere oranı (hafıza notu: 16:9 çekimler oran hatalarını gizler).
+            Capture(camera, MainSceneSetup.CameraOrthographicSize, "12-oran-4-3", width: PixelDisplay.DefaultHeight * 4 / 3);
 
             // Her tipin tek tipli karosu yakından: sembol ve desen okunuyor mu.
             view.Clear();
@@ -114,7 +135,7 @@ namespace MarsRomantik.EditorTools
             var handObject = new GameObject("QA eldeki karo", typeof(MeshFilter), typeof(MeshRenderer));
             handObject.transform.SetParent(mapObject.transform, false);
             handObject.transform.localPosition = view.CellToLocalPosition(new HexCoord(1, 0)) + new Vector3(0f, 0.18f, 0f);
-            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand);
+            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, new HexCoord(1, 0)); // hücreye biçimlenmiş
             handObject.GetComponent<MeshRenderer>().sharedMaterial = material;
             var glow = mapObject.AddComponent<Game.Play.EdgeGlowView>();
             glow.Show(new HexCoord(1, 0), glowMap.GetEdgeFits(new HexCoord(1, 0), hand), palette.Thickness + 0.18f + 0.006f);
@@ -214,10 +235,11 @@ namespace MarsRomantik.EditorTools
             Capture(camera, PixelDisplay.DefaultHeight * 0.5f, name, snap: false);
         }
 
-        private static void Capture(Camera camera, float orthographicSize, string name, bool snap = true)
+        private static void Capture(Camera camera, float orthographicSize, string name, bool snap = true, int width = 0)
         {
             camera.orthographicSize = orthographicSize;
-            var target = new RenderTexture(PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24, RenderTextureFormat.ARGB32)
+            var target = new RenderTexture(width > 0 ? width : PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24,
+                RenderTextureFormat.ARGB32)
             {
                 filterMode = FilterMode.Point,
                 antiAliasing = 1,

@@ -467,9 +467,15 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static Mesh BuildFrontierMarkerMesh(TilePalette palette)
         {
+            return BuildFrontierMarkerMesh(palette, CellShape.Regular);
+        }
+
+        /// <summary>Konulabilir hücre halkası, hücrenin (organik) şeklinde: oyuncu karonun alacağı biçimi önceden görür.</summary>
+        public static Mesh BuildFrontierMarkerMesh(TilePalette palette, CellShape shape)
+        {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            AddHexRing(buffer, palette.CornerRadius, InkSurface.Checker);
+            AddHexRing(buffer, shape, palette.CornerRadius, InkSurface.Checker);
             return buffer.ToMesh("Konulabilir hücre");
         }
 
@@ -479,10 +485,16 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static Mesh BuildBlockedMarkerMesh(TilePalette palette)
         {
+            return BuildBlockedMarkerMesh(palette, CellShape.Regular);
+        }
+
+        /// <summary>Kapalı hücre işareti (⊘), hücrenin (organik) şeklinde.</summary>
+        public static Mesh BuildBlockedMarkerMesh(TilePalette palette, CellShape shape)
+        {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
             float radius = palette.CornerRadius;
-            AddHexRing(buffer, radius, InkSurface.InkDots);
+            AddHexRing(buffer, shape, radius, InkSurface.InkDots);
             AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
                 InkSurface.Checker);
             return buffer.ToMesh("Kapalı hücre");
@@ -494,6 +506,12 @@ namespace MarsRomantik.Game.View
         /// Karonun kenarında kalır; sembollere girmez.
         /// </summary>
         public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height)
+        {
+            return BuildEdgeGlowMesh(palette, fits, height, CellShape.Regular);
+        }
+
+        /// <summary>Uyum ışıldaması, hücrenin (organik) ortak kenar çizgisinde.</summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape)
         {
             RequirePalette(palette);
             if (fits == null || fits.Length != TileGeometry.SliceCount)
@@ -508,15 +526,20 @@ namespace MarsRomantik.Game.View
             float edgeLine = 1f; // iki karonun ortak kenar çizgisi (boşluğun ortası)
             Vector3 frameLift = Up(height);
             Vector3 coreLift = Up(height + 0.003f);
+            CellShape frameInner = shape.WithRadius(edgeLine - GlowFrameHalfWidth);
+            CellShape frameOuter = shape.WithRadius(edgeLine + GlowFrameHalfWidth);
+            CellShape coreInner = shape.WithRadius(edgeLine - GlowCoreHalfWidth);
+            CellShape coreOuter = shape.WithRadius(edgeLine + GlowCoreHalfWidth);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
                 if (fits[i] != Core.Map.EdgeFit.Match)
                 {
                     continue;
                 }
-                AddEdgeBand(buffer, i, edgeLine - GlowFrameHalfWidth, edgeLine + GlowFrameHalfWidth, frameLift, InkSurface.Ink);
-                AddEdgeBand(buffer, i, edgeLine - GlowCoreHalfWidth, edgeLine + GlowCoreHalfWidth, coreLift, InkSurface.Paper);
-            }            return buffer.ToMesh("Uyum ışıldaması");
+                AddEdgeBand(buffer, i, frameInner, frameOuter, frameLift, InkSurface.Ink);
+                AddEdgeBand(buffer, i, coreInner, coreOuter, coreLift, InkSurface.Paper);
+            }
+            return buffer.ToMesh("Uyum ışıldaması");
         }
 
         /// <summary>Enerji işaretinin zikzak sayısı ve konumu (köşe yarıçapına oran).</summary>
@@ -533,6 +556,12 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask)
         {
+            return BuildEnergyMesh(palette, edgeMask, CellShape.Regular);
+        }
+
+        /// <summary>Enerji zikzağı, hücrenin (organik) kenarları boyunca.</summary>
+        public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask, CellShape shape)
+        {
             RequirePalette(palette);
             if (edgeMask < 0 || edgeMask >= 1 << TileGeometry.SliceCount)
             {
@@ -543,16 +572,18 @@ namespace MarsRomantik.Game.View
             float top = palette.Thickness + Mathf.Max(palette.SymbolHeight, palette.TrackHeight);
             Vector3 frameLift = Up(top + 0.006f);
             Vector3 coreLift = Up(top + 0.009f);
+            CellShape inner = shape.WithRadius(radius * EnergyInner);
+            CellShape outer = shape.WithRadius(radius * EnergyOuter);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
                 if ((edgeMask & (1 << i)) == 0)
                 {
                     continue;
                 }
-                Vector3 previous = ZigPoint(i, 0, radius);
+                Vector3 previous = ZigPoint(inner, outer, i, 0);
                 for (int k = 1; k <= EnergyZigCount + 1; k++)
                 {
-                    Vector3 next = ZigPoint(i, k, radius);
+                    Vector3 next = ZigPoint(inner, outer, i, k);
                     AddThickSegment(buffer, previous, next, EnergyFrameHalfWidth * radius, frameLift, InkSurface.Ink);
                     AddThickSegment(buffer, previous, next, EnergyCoreHalfWidth * radius, coreLift, InkSurface.Paper);
                     previous = next;
@@ -562,11 +593,11 @@ namespace MarsRomantik.Game.View
         }
 
         // Kenar i boyunca zikzağın k. noktası: köşeler arasında eşit aralıklı, yarıçapı içte ve dışta sırayla.
-        private static Vector3 ZigPoint(int edge, int k, float radius)
+        private static Vector3 ZigPoint(CellShape inner, CellShape outer, int edge, int k)
         {
             float t = 0.12f + 0.76f * k / (EnergyZigCount + 1);
-            float r = radius * (k % 2 == 0 ? EnergyInner : EnergyOuter);
-            return Vector3.Lerp(TileGeometry.CornerBefore(edge, r), TileGeometry.CornerAfter(edge, r), t);
+            CellShape ring = k % 2 == 0 ? inner : outer;
+            return Vector3.Lerp(ring.CornerBefore(edge), ring.CornerAfter(edge), t);
         }
 
         // İki nokta arasında yatay, kalın düz parça (yukarı bakan dörtgen).
@@ -580,31 +611,29 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Kenar i boyunca, merkezden <paramref name="inner"/> ile <paramref name="outer"/> köşe yarıçapları arasında
-        /// kalan düz şerit (altıgen halkanın bir kenarı).
+        /// Kenar i boyunca, iç ve dış şekil (aynı hücrenin farklı yarıçaplı ötelemeleri) arasında kalan düz şerit
+        /// (halkanın bir kenarı).
         /// </summary>
-        private static void AddEdgeBand(MeshBuffer buffer, int edge, float inner, float outer, Vector3 lift, InkSurface surface)
+        private static void AddEdgeBand(MeshBuffer buffer, int edge, CellShape inner, CellShape outer, Vector3 lift,
+            InkSurface surface)
         {
             buffer.AddQuadOutward(
-                TileGeometry.CornerBefore(edge, outer) + lift,
-                TileGeometry.CornerAfter(edge, outer) + lift,
-                TileGeometry.CornerAfter(edge, inner) + lift,
-                TileGeometry.CornerBefore(edge, inner) + lift,
+                outer.CornerBefore(edge) + lift,
+                outer.CornerAfter(edge) + lift,
+                inner.CornerAfter(edge) + lift,
+                inner.CornerBefore(edge) + lift,
                 surface, lift + Vector3.down);
         }
 
-        /// <summary>Zemin düzeyinde düz altıgen halka.</summary>
-        private static void AddHexRing(MeshBuffer buffer, float radius, InkSurface surface)
+        /// <summary>Zemin düzeyinde, hücrenin şeklinde düz halka.</summary>
+        private static void AddHexRing(MeshBuffer buffer, CellShape shape, float radius, InkSurface surface)
         {
             Vector3 lift = Up(MarkerLift);
+            CellShape outer = shape.WithRadius(radius * MarkerOuter);
+            CellShape inner = shape.WithRadius(radius * MarkerInner);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                buffer.AddQuadOutward(
-                    TileGeometry.CornerBefore(i, radius * MarkerOuter) + lift,
-                    TileGeometry.CornerAfter(i, radius * MarkerOuter) + lift,
-                    TileGeometry.CornerAfter(i, radius * MarkerInner) + lift,
-                    TileGeometry.CornerBefore(i, radius * MarkerInner) + lift,
-                    surface, lift + Vector3.down);
+                AddEdgeBand(buffer, i, inner, outer, lift, surface);
             }
         }
 

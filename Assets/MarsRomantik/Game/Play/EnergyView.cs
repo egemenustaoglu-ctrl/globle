@@ -21,7 +21,9 @@ namespace MarsRomantik.Game.Play
         private readonly Dictionary<HexCoord, GameObject> _objects = new Dictionary<HexCoord, GameObject>();
         private readonly Dictionary<HexCoord, int> _masks = new Dictionary<HexCoord, int>();
         private readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
+        private readonly Dictionary<HexCoord, Mesh> _cellMeshes = new Dictionary<HexCoord, Mesh>(); // organik: hücreye özel
         private readonly HashSet<HexCoord> _stale = new HashSet<HexCoord>();
+        private int _shapeVersion = -1;
 
         /// <summary>İşaretli (enerjili gruba ait) kenar sayısı.</summary>
         public int MarkedEdges { get; private set; }
@@ -33,6 +35,11 @@ namespace MarsRomantik.Game.Play
         public void Refresh(HexMap map)
         {
             var mapView = GetComponent<MapView>();
+            if (mapView.ShapeVersion != _shapeVersion)
+            {
+                ReleaseResources(); // hücre şekilleri değişti
+                _shapeVersion = mapView.ShapeVersion;
+            }
             int marked = 0;
             _stale.Clear();
             _stale.UnionWith(_masks.Keys);
@@ -64,13 +71,29 @@ namespace MarsRomantik.Game.Play
                 ViewObjects.Destroy(_objects[cell]);
                 _objects.Remove(cell);
                 _masks.Remove(cell);
+                if (_cellMeshes.TryGetValue(cell, out Mesh owned))
+                {
+                    ViewObjects.Destroy(owned);
+                    _cellMeshes.Remove(cell);
+                }
             }
             MarkedEdges = marked;
         }
 
         private void Show(MapView mapView, HexCoord cell, int mask)
         {
-            if (!_meshes.TryGetValue(mask, out Mesh mesh))
+            Mesh mesh;
+            if (mapView.IsOrganic)
+            {
+                // Zikzak hücrenin kendi kenarlarını izler: mesh hücreye özeldir, maske değişince yenilenir.
+                if (_cellMeshes.TryGetValue(cell, out Mesh old))
+                {
+                    ViewObjects.Destroy(old);
+                }
+                mesh = TileMeshBuilder.BuildEnergyMesh(mapView.Palette, mask, mapView.ShapeOf(cell));
+                _cellMeshes[cell] = mesh;
+            }
+            else if (!_meshes.TryGetValue(mask, out mesh))
             {
                 mesh = TileMeshBuilder.BuildEnergyMesh(mapView.Palette, mask);
                 _meshes.Add(mask, mesh);
@@ -104,9 +127,14 @@ namespace MarsRomantik.Game.Play
             {
                 ViewObjects.Destroy(mesh);
             }
+            foreach (Mesh mesh in _cellMeshes.Values)
+            {
+                ViewObjects.Destroy(mesh);
+            }
             _objects.Clear();
             _masks.Clear();
             _meshes.Clear();
+            _cellMeshes.Clear();
             MarkedEdges = 0;
         }
 

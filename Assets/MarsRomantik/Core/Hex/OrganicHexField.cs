@@ -63,6 +63,18 @@ namespace MarsRomantik.Core.Hex
         /// <summary>Şekil tohumu (oyun tohumundan ayrı türetilir; deste karışımını etkilemez).</summary>
         public uint Seed { get; }
 
+        /// <summary>
+        /// Oyun tohumundan şekil tohumu: tuzlu karıştırma. Aynı oyun aynı haritayı verir, ama şekil deste karışımından
+        /// bağımsızdır (komşu oyun tohumları ilişkisiz şekiller verir).
+        /// </summary>
+        public static uint DeriveSeed(int gameSeed)
+        {
+            unchecked
+            {
+                return Mix(Mix((uint)gameSeed ^ 0x51ED270Bu) ^ 0x0A5F3C17u);
+            }
+        }
+
         /// <summary>Hücrenin i. köşesinin kanonik anahtarı.</summary>
         public static CornerKey KeyOf(HexCoord cell, int cornerIndex)
         {

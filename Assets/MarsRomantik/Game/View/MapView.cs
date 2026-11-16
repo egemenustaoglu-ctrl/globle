@@ -12,6 +12,12 @@ namespace MarsRomantik.Game.View
     /// Haritayı sahnede çizer: dolu her hücre için bir karo nesnesi. Yalnızca gösterir; yerleştirme
     /// ya da başka bir kural kararı vermez. Karolar bu nesnenin çocuklarıdır ve yerel konumları
     /// HexLayout'tan gelir (harita XZ düzleminde).
+    /// <para>
+    /// Organik altıgen (paletin titremesi &gt; 0): her hücrenin görünümdeki şekli <see cref="Field"/>'ten gelir; karo
+    /// mesh'i hücreye özeldir ve karo nesnesine aittir. Eldeki karonun hücreye biçimlenmiş mesh'leri küçük bir
+    /// önbellekte tutulur (fare hücreler arasında gidip gelirken yeniden üretilmesin); konan karo, önbellekteki
+    /// mesh'i devralır. Titreme 0 iken bugünkü paylaşılan mesh'ler kullanılır.
+    /// </para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class MapView : MonoBehaviour
@@ -21,8 +27,16 @@ namespace MarsRomantik.Game.View
         [Tooltip("Altıgenin merkezden köşeye uzaklığı.")]
         [SerializeField, Min(0.01f)] private float hexSize = 1f;
 
+        /// <summary>Eldeki karonun biçimlenmiş mesh önbelleğinin büyüklüğü.</summary>
+        public const int HandCacheCapacity = 6;
+
         private readonly Dictionary<HexCoord, GameObject> _tileObjects = new Dictionary<HexCoord, GameObject>();
+        private readonly Dictionary<HexCoord, Mesh> _ownedMeshes = new Dictionary<HexCoord, Mesh>();
+        private readonly Dictionary<HexCoord, CellShape> _shapes = new Dictionary<HexCoord, CellShape>();
+        private readonly List<(HexCoord cell, int key, Mesh mesh)> _handCache = new List<(HexCoord, int, Mesh)>();
         private TileMeshLibrary _library;
+        private uint _shapeSeed;
+        private float _activeJitter; // paletten Configure/ReleaseResources'ta alınır: tek doğruluk kaynağı
 
         /// <summary>Sahnedeki karo nesnesi sayısı.</summary>
         public int TileViewCount => _tileObjects.Count;
@@ -35,6 +49,55 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Hücre ↔ konum dönüşümü; görünüm ve girdi aynı düzeni kullanır.</summary>
         public HexLayout Layout => new HexLayout(hexSize);
+
+        /// <summary>
+        /// Hücreler organik mi. Titreme paletten <see cref="Configure"/> ve <see cref="ReleaseResources"/> (dolayısıyla
+        /// <see cref="Rebuild"/>, yeni oyun) anında alınır; paletteki değişiklik bir sonraki yeniden çizimde geçerli olur.
+        /// Böylece seçim, görünen şekiller ve örtüler hep aynı titremeyi kullanır (konsey incelemesi).
+        /// </summary>
+        public bool IsOrganic => _activeJitter > 0f;
+
+        /// <summary>Organik altıgen alanı: görünen hücre şekilleri ve fare seçimi bundan gelir.</summary>
+        public OrganicHexField Field =>
+            new OrganicHexField(Layout, _shapeSeed, Math.Min(_activeJitter, OrganicHexField.MaxJitter)); // 0,2f double'da 0,2'yi az aşar
+
+        /// <summary>Önbellekteki hücre şekli sayısı (testler için).</summary>
+        public int ShapeCacheCount => _shapes.Count;
+
+        /// <summary>Şekil tohumu; değişince hücre şekilleri değişir (karo nesneleri yeniden çizilmelidir).</summary>
+        public uint ShapeSeed => _shapeSeed;
+
+        /// <summary>Şekil ayarı her değiştiğinde artar; örtüler hücreye özel mesh'lerini buna göre yeniler.</summary>
+        public int ShapeVersion { get; private set; }
+
+        /// <summary>Şekil tohumunu ayarlar (oyun tohumundan türetilir); mevcut karo nesnelerini temizler.</summary>
+        public void SetShapeSeed(uint seed)
+        {
+            if (seed == _shapeSeed)
+            {
+                return;
+            }
+            Clear();
+            DisposeHandCache();
+            _shapes.Clear();
+            _shapeSeed = seed;
+            ShapeVersion++;
+        }
+
+        /// <summary>Hücrenin görünümdeki şekli (boyut 1, boşluksuz); titreme 0 iken düzenli altıgen.</summary>
+        public CellShape ShapeOf(HexCoord cell)
+        {
+            if (!IsOrganic)
+            {
+                return CellShape.Regular;
+            }
+            if (!_shapes.TryGetValue(cell, out CellShape shape))
+            {
+                shape = CellShape.FromField(Field, cell);
+                _shapes.Add(cell, shape);
+            }
+            return shape;
+        }
 
         /// <summary>Paleti, malzemeyi ve altıgen boyutunu ayarlar; mevcut karo nesnelerini temizler.</summary>
         public void Configure(TilePalette newPalette, Material newMaterial, float newHexSize)
@@ -50,9 +113,13 @@ namespace MarsRomantik.Game.View
 
             Clear();
             DisposeLibrary();
+            DisposeHandCache();
+            _shapes.Clear();
             palette = newPalette;
             tileMaterial = newMaterial;
             hexSize = newHexSize;
+            _activeJitter = newPalette.OrganicJitter;
+            ShapeVersion++;
         }
 
         /// <summary>Hücre merkezinin bu nesneye göre yerel konumu.</summary>
@@ -88,8 +155,12 @@ namespace MarsRomantik.Game.View
         /// <summary>Hücredeki karoyu çizer; hücrede zaten bir karo nesnesi varsa yenisiyle değiştirir.</summary>
         public void SetTile(HexCoord cell, Tile tile)
         {
-            Mesh mesh = GetTileMesh(tile);
+            Mesh mesh = IsOrganic ? TakeOwnedMesh(cell, tile) : GetTileMesh(tile);
             RemoveTile(cell);
+            if (IsOrganic)
+            {
+                _ownedMeshes[cell] = mesh;
+            }
 
             var tileObject = new GameObject("Karo " + cell);
             Transform tileTransform = tileObject.transform;
@@ -122,6 +193,76 @@ namespace MarsRomantik.Game.View
             return _library.Get(tile);
         }
 
+        /// <summary>
+        /// Karonun hücreye biçimlenmiş mesh'i (eldeki karo için). Düzenli altıgende paylaşılan mesh; organikte küçük
+        /// önbellekten. Mesh görünüme aittir; çağıran yok etmez ve saklamaz: önbellekten düştüğünde ya da yeniden
+        /// çizimde yok edilir; yalnızca bir sonraki çağrıya kadar geçerli sayılmalıdır.
+        /// </summary>
+        public Mesh GetTileMesh(Tile tile, HexCoord cell)
+        {
+            if (!IsOrganic)
+            {
+                return GetTileMesh(tile);
+            }
+            int key = tile.PackedKey;
+            int index = IndexOfHand(cell, key);
+            if (index >= 0)
+            {
+                var hit = _handCache[index];
+                _handCache.RemoveAt(index);
+                _handCache.Add(hit); // en son kullanılan sonda
+                return hit.mesh;
+            }
+            if (_handCache.Count >= HandCacheCapacity)
+            {
+                ViewObjects.Destroy(_handCache[0].mesh);
+                _handCache.RemoveAt(0);
+            }
+            Mesh mesh = TileMeshBuilder.BuildMesh(tile, RequirePalette(), ShapeOf(cell));
+            _handCache.Add((cell, key, mesh));
+            return mesh;
+        }
+
+        /// <summary>Eldeki karo önbelleğindeki mesh sayısı (testler için).</summary>
+        public int HandCacheCount => _handCache.Count;
+
+        /// <summary>Hücreye özel (organik) karo mesh'i sayısı.</summary>
+        public int OwnedMeshCount => _ownedMeshes.Count;
+
+        // Konan karonun mesh'i: el önbelleğinde aynı hücre ve dizilişte varsa devralınır, yoksa üretilir.
+        private Mesh TakeOwnedMesh(HexCoord cell, Tile tile)
+        {
+            int index = IndexOfHand(cell, tile.PackedKey);
+            if (index >= 0)
+            {
+                Mesh taken = _handCache[index].mesh;
+                _handCache.RemoveAt(index);
+                return taken;
+            }
+            return TileMeshBuilder.BuildMesh(tile, RequirePalette(), ShapeOf(cell));
+        }
+
+        private int IndexOfHand(HexCoord cell, int key)
+        {
+            for (int i = 0; i < _handCache.Count; i++)
+            {
+                if (_handCache[i].cell == cell && _handCache[i].key == key && _handCache[i].mesh != null)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private TilePalette RequirePalette()
+        {
+            if (palette == null)
+            {
+                throw new InvalidOperationException("MapView'a palet atanmamış.");
+            }
+            return palette;
+        }
+
         /// <summary>Hücredeki karo nesnesini siler; yoksa false döner.</summary>
         public bool RemoveTile(HexCoord cell)
         {
@@ -131,6 +272,11 @@ namespace MarsRomantik.Game.View
             }
             _tileObjects.Remove(cell);
             ViewObjects.Destroy(existing);
+            if (_ownedMeshes.TryGetValue(cell, out Mesh owned))
+            {
+                _ownedMeshes.Remove(cell);
+                ViewObjects.Destroy(owned);
+            }
             return true;
         }
 
@@ -148,6 +294,11 @@ namespace MarsRomantik.Game.View
                 ViewObjects.Destroy(tileObject);
             }
             _tileObjects.Clear();
+            foreach (Mesh mesh in _ownedMeshes.Values)
+            {
+                ViewObjects.Destroy(mesh);
+            }
+            _ownedMeshes.Clear();
         }
 
         /// <summary>Karo nesnelerini ve üretilen mesh'leri bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
@@ -155,6 +306,19 @@ namespace MarsRomantik.Game.View
         {
             Clear();
             DisposeLibrary();
+            DisposeHandCache();
+            _shapes.Clear(); // palet titremesi değişmiş olabilir
+            _activeJitter = palette != null ? palette.OrganicJitter : 0f;
+            ShapeVersion++;
+        }
+
+        private void DisposeHandCache()
+        {
+            foreach (var entry in _handCache)
+            {
+                ViewObjects.Destroy(entry.mesh);
+            }
+            _handCache.Clear();
         }
 
         private void OnDestroy()

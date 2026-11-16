@@ -253,3 +253,10 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Oyunun tohumu skorla birlikte saklanır.
 - Oyunu kaydedip devam etme ilk sürümde yoktur; yalnızca en yüksek skor saklanır.
 - **Bağımlılık:** M2-4
+
+## Organik altıgen sonrası notlar (2026-11-16)
+
+- `CellMeshCache`: hücreye özel mesh önbelleği MapView, EnergyView ve FrontierHighlightView'da tekrar ediyor; bir sonraki örtüden önce ortak sınıfa (Zanaatkâr).
+- Enerji zikzağı: sabit diş aralığı, kenar başına tam sayı diş; zikzak sembolleri ezmesin (Görsel Tasarımcı).
+- Sıradaki karolar panelinde desen yoğunluğu küçük önizlemede çamurlaşıyor (Görsel Tasarımcı).
+- Enerji (Şimşek) karosunun koyu silueti siyah zeminde eriyor: 1 px beyaz kontur denenebilir (Görsel Tasarımcı).

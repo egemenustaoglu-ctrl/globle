@@ -47,6 +47,56 @@ namespace MarsRomantik.Core.Map
             return found;
         }
 
+        /// <summary>
+        /// Organik altıgende seçim: nokta (titretilmiş) bir sınır hücresinin içindeyse o hücre — görünen hücre seçilen
+        /// hücredir. Değilse (dolu hücrenin ya da haritanın dışındaki boşluğun üstü), merkezi
+        /// <paramref name="maxDistance"/> içinde kalan sınır hücrelerinden **görünen çokgeni** noktaya en yakın olana
+        /// yapışılır; böylece imleç bir hücrenin çokgenine girerken el başka hücreden sıçramaz (konsey incelemesi).
+        /// Eşitlikte küçük q, sonra küçük r kazanır. Titreme 0 iken <see cref="TryNearest"/> ile aynıdır.
+        /// </summary>
+        public static bool TryPick(HexMap map, OrganicHexField field, WorldPoint point, double maxDistance, out HexCoord cell)
+        {
+            if (map == null)
+            {
+                throw new System.ArgumentNullException(nameof(map));
+            }
+            if (field.Jitter == 0.0)
+            {
+                return TryNearest(map, field.Layout, point, maxDistance, out cell);
+            }
+            if (field.TryLocate(point, out cell) && map.IsFrontier(cell))
+            {
+                return true;
+            }
+            cell = default;
+            if (!point.IsFinite)
+            {
+                return false;
+            }
+
+            bool found = false;
+            double best = double.MaxValue;
+            double reach = maxDistance * maxDistance;
+            foreach (HexCoord candidate in map.FrontierCells)
+            {
+                WorldPoint center = field.Layout.CellToWorld(candidate);
+                double dx = center.X - point.X;
+                double dz = center.Z - point.Z;
+                if (dx * dx + dz * dz > reach)
+                {
+                    continue;
+                }
+                double outside = field.OutsideDistance(candidate, point);
+                if (!found || outside < best || (outside == best && IsBefore(candidate, cell)))
+                {
+                    found = true;
+                    best = outside;
+                    cell = candidate;
+                }
+            }
+            return found;
+        }
+
         private static bool IsBefore(HexCoord a, HexCoord b)
         {
             return a.Q != b.Q ? a.Q < b.Q : a.R < b.R;

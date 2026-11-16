@@ -207,10 +207,11 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Karolar arası boşluk açılmış şekil. Düzenli şekil merkeze (1 − boşluk) ile ölçeklenir (bugünkü görünüm);
-        /// organik şekilde her kenar, düzenli şekildeki karşılığıyla aynı uzaklıkta (boşluk · √3/2) normali boyunca
-        /// içe ötelenir, köşeler ötelenmiş kenarların kesişimidir. Boşluksuz (boyut 1) şekle bir kez uygulanır; art arda
-        /// çağrı düzenli ve organik şekilde farklı sonuç verir. Sonuç dışbükey kalmazsa InvalidOperationException.
+        /// Karolar arası boşluk açılmış şekil: <c>WithRadius(1 − boşluk)</c>. Düzenli şekil merkeze (1 − boşluk) ile
+        /// ölçeklenir (bugünkü görünüm); organik şekilde her kenar, düzenli şekildeki karşılığıyla aynı uzaklıkta
+        /// (boşluk · √3/2) normali boyunca içe ötelenir, köşeler ötelenmiş kenarların kesişimidir. Boşluksuz (boyut 1)
+        /// şekle bir kez uygulanır; art arda çağrı düzenli ve organik şekilde farklı sonuç verir. Sonuç dışbükey
+        /// kalmazsa InvalidOperationException.
         /// </summary>
         public CellShape Inset(float gap)
         {
@@ -218,16 +219,30 @@ namespace MarsRomantik.Game.View
             {
                 throw new ArgumentOutOfRangeException(nameof(gap), gap, "Boşluk 0 ile 0,5 arasında olmalı.");
             }
+            return WithRadius(1f - gap);
+        }
+
+        /// <summary>
+        /// Düzenli altıgende "köşe yarıçapı r" ölçeklemesinin karşılığı: düzenli şekil r ile ölçeklenir; organik şekilde
+        /// her kenar (1 − r) · √3/2 kadar normali boyunca ötelenir (r &lt; 1 içe, r &gt; 1 dışa). Halka, ışıldama ve enerji
+        /// zikzağı bununla organik hücreye uyar. r, 0,5 ile 1,5 arasında olmalı.
+        /// </summary>
+        public CellShape WithRadius(float radius)
+        {
+            if (float.IsNaN(radius) || radius <= 0.5f || radius >= 1.5f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(radius), radius, "Yarıçap 0,5 ile 1,5 arasında olmalı.");
+            }
             if (IsRegular)
             {
-                return new CellShape(RadiusOrDefault * (1f - gap));
+                return new CellShape(RadiusOrDefault * radius);
             }
-            if (gap == 0f)
+            if (radius == 1f)
             {
                 return this;
             }
 
-            float distance = gap * Sqrt3 / 2f;
+            float distance = (1f - radius) * Sqrt3 / 2f; // pozitif: içe
             var normals = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
@@ -256,12 +271,11 @@ namespace MarsRomantik.Game.View
                 if (Cross(b - a, corners[(i + 2) % N] - b) >= 0f || Cross(b - a, -a) >= 0f
                     || Vector3.Dot(b - a, _corners[(i + 1) % N] - _corners[i]) <= 0f)
                 {
-                    throw new InvalidOperationException("Boşluk şekle göre çok büyük: içe ötelenen şekil bozuldu.");
+                    throw new InvalidOperationException("Öteleme şekle göre çok büyük: ötelenen şekil bozuldu.");
                 }
             }
             return new CellShape(corners, ports);
         }
-
         private float RadiusOrDefault => _radius > 0f ? _radius : 1f;
 
         private static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;

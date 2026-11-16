@@ -21,6 +21,8 @@ namespace MarsRomantik.Game.Play
         private Mesh _mesh;
         private int _key = -1;
         private float _height = float.NaN;
+        private HexCoord _cell;
+        private int _shapeVersion = -1;
 
         /// <summary>Işıldama şu an görünüyor mu.</summary>
         public bool IsShowing => _object != null && _object.activeSelf;
@@ -55,12 +57,16 @@ namespace MarsRomantik.Game.Play
             }
 
             var mapView = GetComponent<MapView>();
-            if (_mesh == null || key != _key || height != _height)
+            // Organik hücrede ışık hücrenin kendi kenarındadır: mesh hücreye de bağlıdır.
+            bool shapeChanged = mapView.ShapeVersion != _shapeVersion || (mapView.IsOrganic && cell != _cell);
+            if (_mesh == null || key != _key || height != _height || shapeChanged)
             {
                 ViewObjects.Destroy(_mesh);
-                _mesh = TileMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, fits, height);
+                _mesh = TileMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, fits, height, mapView.ShapeOf(cell));
                 _key = key;
                 _height = height;
+                _cell = cell;
+                _shapeVersion = mapView.ShapeVersion;
             }
 
             if (_object == null)
@@ -100,6 +106,7 @@ namespace MarsRomantik.Game.Play
             _mesh = null;
             _key = -1;
             _height = float.NaN;
+            _shapeVersion = -1;
             GlowingEdges = 0;
         }
 

@@ -168,8 +168,11 @@ namespace MarsRomantik.Game.Play
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
             _hasHover = false;
+            _shownHover = true; // RefreshHand eli ve ışıldamayı mutlaka gizlesin (önceki oyunun eli açık kalmasın)
             InputEnabled = true;
 
+            // Organik hücre şekilleri oyun tohumundan türer: aynı oyun aynı haritayı verir, deste karışımından bağımsız.
+            _mapView.SetShapeSeed(OrganicHexField.DeriveSeed(seed));
             _mapView.Rebuild(_session.Map);
             _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
             _energy.Refresh(_session.Map);
@@ -275,7 +278,8 @@ namespace MarsRomantik.Game.Play
         {
             RequireSession();
             // Deste bitince elde karo yoktur; el gösterilmez ve tıklama karo koymaz.
-            _hasHover = _session.HasHand && FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
+            // Organik altıgende görünen hücre seçilir; boşluğun üstünde en yakın sınır hücresine yapışılır.
+            _hasHover = _session.HasHand && FrontierPicker.TryPick(_session.Map, _mapView.Field, mapPoint,
                 snapDistance * _mapView.HexSize, out _hoverCell);
             RefreshHand();
         }
@@ -323,6 +327,10 @@ namespace MarsRomantik.Game.Play
             }
 
             _mapView.SetTile(cell, placed); // haritadaki karo çizilir, eldeki kopya değil
+            if (_handFilter != null && _mapView.IsOrganic)
+            {
+                _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
+            }
             _energy.Refresh(_session.Map);
             if (Application.isPlaying && _session.TilesGained > _lastGained)
             {
@@ -471,7 +479,7 @@ namespace MarsRomantik.Game.Play
             }
 
             float size = _mapView.HexSize;
-            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand);
+            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, _hoverCell); // hücreye biçimlenir
             _handObject.transform.localPosition =
                 _mapView.CellToLocalPosition(_hoverCell) + new Vector3(0f, handLift * size, 0f);
             bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;

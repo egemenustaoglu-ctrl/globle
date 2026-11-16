@@ -18,6 +18,10 @@ namespace MarsRomantik.Game.View
         [Tooltip("Karolar arasında kalan boşluk (köşe yarıçapından düşülür).")]
         [SerializeField, Range(0f, 0.1f)] private float gap = 0.05f;
 
+        [Header("Organik altıgen")]
+        [Tooltip("Izgara köşelerinin en büyük kayması (altıgen boyutuna oran). 0 = düzenli altıgen. Önerilen 0,08–0,16.")]
+        [SerializeField, Range(0f, 0.2f)] private float organicJitter;
+
         [Header("Semboller")]
         [Tooltip("Sembollerin ölçeği. 1,1'e kadar semboller dilimin içinde kalır.")]
         [SerializeField, Range(0.85f, 1.1f)] private float symbolScale = 1f;
@@ -41,6 +45,19 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Karolar arası boşluk (altıgen boyutu 1 iken köşe yarıçapından düşülen pay).</summary>
         public float Gap => gap;
+
+        /// <summary>Organik altıgen titremesi (0 = düzenli; Organik-Altigen-Arastirma.md).</summary>
+        public float OrganicJitter => organicJitter;
+
+        /// <summary>Titremeyi ayarlar (sahne kurulumu, QA ve testler için).</summary>
+        public void SetOrganicJitter(float jitter)
+        {
+            if (float.IsNaN(jitter) || jitter < 0f || jitter > (float)Core.Hex.OrganicHexField.MaxJitter)
+            {
+                throw new ArgumentOutOfRangeException(nameof(jitter), jitter, "Titreme 0 ile 0,2 arasında olmalı.");
+            }
+            organicJitter = jitter;
+        }
 
         public float SymbolScale => symbolScale;
         public float SymbolHeight => symbolHeight;

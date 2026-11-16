@@ -106,7 +106,7 @@ Bunlar iki "parça" halinde paketlenebilir: **18b-1 = O1+O2** (altyapı, görün
 ## 6b. Uygulama durumu
 
 - **Organik-1 (O1 + O2) bitti** (2026-11-16): [Teslim/Organik-1.md](Teslim/Organik-1.md). Adlar plandan farklı: `HexCorners` yerine `OrganicHexField` + `CornerKey`, testler tek dosyada (`OrganicHexTests`), `EdgeMidpoint` yerine `Port`, `MinInradius` yerine `MinApothem`. Ege şimdi başlanmasını istedi (Parça 18'den önce).
-- Sıradaki: Organik-2 (O3 + O4 + O5).
+- **Organik-2 (O3 + O4 + O5) bitti** (2026-11-16): [Teslim/Organik-2.md](Teslim/Organik-2.md). Titreme `TilePalette`'te (GameConfig değil: görünüm ayarı). Yapılmayan: enerji zikzağında sabit diş aralığı.
 
 ## 7. Ege'nin kararı gereken noktalar
 1. ~~B (köşe-titretme) onayı.~~ Onaylandı.
