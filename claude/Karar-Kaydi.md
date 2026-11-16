@@ -106,6 +106,7 @@
 | 2026-11-16 | Bayraklar açık görev **sayılır** (olasılığı düşürür) | Ege'nin kararı (Şüpheci: 8 bayrakta %15 → %4) | Bayraklar sayılmasın |
 | 2026-11-16 | Hattı hedefe ulaşmadan kapanan Hat görevi düşer | Geliştirici yorumu (Büyütme kararının hatta karşılığı); konsey itiraz etmedi | Açık kalsın |
 | 2026-11-16 | Görev zarı tam sayı (milyonda bir) aritmetiğiyle atılır; görev üreteci desteden ayrı, aynı tohumdan | Konsey (Mimar): tekrar oynatmada platform farkı olmasın, deste dizisi kaymasın | Ondalıklı olasılık |
+| 2026-11-16 | Organik altıgen görünümü **B: köşe-titretme** ile kurulur (kurallar düzenli ızgarada kalır, her ızgara köşesi deterministik sınırlı kaydırılır, hücre hep 6 kenarlı; organiklik 0 iken bugünkü görünüm birebir) | Ege'nin kararı; konsey oybirliği (claude/Organik-Altigen-Arastirma.md) | A: tohum-Voronoi (görünen komşuluk kural komşuluğundan ayrışabiliyor) |
 
 ## Varsayımlar
 
