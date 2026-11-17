@@ -234,7 +234,8 @@ namespace MarsRomantik.Core.Play
             if (entry >= 0 && _waiting.TryGetValue(entry, out Quest returning))
             {
                 _waiting.Remove(entry);
-                _hand = returning.WithTarget(TargetFor(returning.Kind, returning.Type, map, placedCount));
+                _hand = returning.WithTarget(TargetFor(returning.Kind, returning.Type, map, placedCount,
+                    BlockSize(drawn, returning.Edge)));
                 _hasHand = true;
                 return;
             }
@@ -257,11 +258,14 @@ namespace MarsRomantik.Core.Play
             {
                 return; // yalnızca Nötr taşıyan karoya görev gelmez
             }
-            if (_random.NextInt(ChanceScale) >= ChancePpm)
+            // Zar karonun deste girdisinden türer (Ege'nin kararı, 2026-11-17): geri alıp başka yere koymak aynı karonun
+            // zarını yeniden attırmaz. Olasılık eşiği yine açık görev sayısına bağlıdır.
+            SeededRandom dice = entry >= 0 ? DiceFor(entry) : _random;
+            if (dice.NextInt(ChanceScale) >= ChancePpm)
             {
                 return;
             }
-            int chosen = _random.NextInt(candidates);
+            int chosen = dice.NextInt(candidates);
             QuestKind kind;
             EdgeType type;
             int edge;
@@ -278,10 +282,52 @@ namespace MarsRomantik.Core.Play
                 // Enerji görevi yalnızca Şimşek taşımayan karonun ihtiyaç bloğuna gelir (Ege'nin kararı, 2026-11-16: GDD'deki
                 // "blok enerjili değilse" böyle okunur; karo kendi kendini enerjileyip bedava ödül almasın).
                 bool energyAllowed = EdgeTypes.IsNeed(type) && drawn.CountOf(EdgeType.Bolt) == 0;
-                kind = energyAllowed && _random.NextInt(100) < Rules.EnergyPercent ? QuestKind.Energy : QuestKind.Grow;
+                kind = energyAllowed && dice.NextInt(100) < Rules.EnergyPercent ? QuestKind.Energy : QuestKind.Grow;
             }
-            _hand = new Quest(_nextId++, kind, type, TargetFor(kind, type, map, placedCount), edge, -1, default, -1);
+            _hand = new Quest(_nextId++, kind, type, TargetFor(kind, type, map, placedCount, BlockSize(drawn, edge)), edge, -1,
+                default, -1);
             _hasHand = true;
+        }
+
+        // Deste girdisine özgü zar: tohum ve girdiden türetilir, hamle geçmişine bağlı değildir.
+        private SeededRandom DiceFor(int entry)
+        {
+            unchecked
+            {
+                return new SeededRandom(Avalanche(Rules.Seed ^ Avalanche(entry ^ 0x2545F491)));
+            }
+        }
+
+        // Tam sayı karıştırma: yakın tohumlar (ardışık girdiler, kimlikler) ilişkisiz zarlar versin.
+        private static int Avalanche(int value)
+        {
+            unchecked
+            {
+                uint h = (uint)value;
+                h ^= h >> 16;
+                h *= 0x7FEB352Du;
+                h ^= h >> 15;
+                h *= 0x846CA68Bu;
+                h ^= h >> 16;
+                return (int)h;
+            }
+        }
+
+        // Görevin bağlı olduğu bloğun kenar sayısı (hatta 0: hat hedefi kendi kuralıyla).
+        private int BlockSize(Tile tile, int edge)
+        {
+            if (edge < 0 || tile[(HexDirection)edge] == EdgeType.Track)
+            {
+                return 0;
+            }
+            ElementGroups.ComputeBlocks(tile, _blocks);
+            int block = _blocks[edge];
+            int size = 0;
+            foreach (int b in _blocks)
+            {
+                size += b == block && block >= 0 ? 1 : 0;
+            }
+            return size;
         }
 
         /// <summary>
@@ -306,7 +352,7 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Eldeki karo kondu: görevi karodaki bloğa ya da hat düğümüne bağlanır (dönüş hesaba katılır).</summary>
-        internal void OnPlaced(HexMap map, HexCoord cell, int rotation)
+        internal void OnPlaced(HexMap map, HexCoord cell, int rotation, int placedCount)
         {
             if (!_hasHand)
             {
@@ -321,6 +367,14 @@ namespace MarsRomantik.Core.Play
             Quest placed = _hand.IsTrack && _hand.Kind == QuestKind.Track
                 ? _hand.WithTarget(map.Tracks.LineOfNode(anchor).Length + _hand.Target)
                 : _hand;
+            if (placed.Kind == QuestKind.Energy && map.Groups.GroupOfBlock(anchor).IsEnergized)
+            {
+                // Zaten enerjili gruba kondu (Ege'nin kararı, 2026-11-17): bedava +5 yerine Büyütme görevi olur (enerjisiz bir
+                // grubu enerjili grupla birleştirmek de sayılır: görevin bloğu enerjili gruba katılmıştır); grubun şimdiki
+                // büyüklüğü + taban kadar büyütülmeli.
+                placed = new Quest(placed.Id, QuestKind.Grow, placed.Type,
+                    map.Groups.GroupOfBlock(anchor).Size + Rules.GrowBaseAt(placedCount), placed.Edge, -1, default, -1);
+            }
             _open.Add(placed.PlacedAt(anchor, cell, mapEdge));
             _hasHand = false;
         }
@@ -355,8 +409,10 @@ namespace MarsRomantik.Core.Play
                 if (done)
                 {
                     completed.Add(quest);
+                    // Bayrak zarı görevin kimliğinden türer: aynı görev için ortak üretecin akışından bağımsızdır. Sınır: geri alıp
+                    // başka yol seçmek sonraki görevlerin kimliğini kaydırabilir (konsey, kabul edildi).
                     if ((quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track)
-                        && _random.NextInt(100) < Rules.FlagPercent)
+                        && new SeededRandom(Avalanche(Rules.Seed ^ Avalanche(quest.Id ^ 0x165667B1))).NextInt(100) < Rules.FlagPercent)
                     {
                         _open.Add(quest.FlagOf(_nextId++)); // sonra bu döngüde değerlendirilir
                     }
@@ -432,12 +488,14 @@ namespace MarsRomantik.Core.Play
             return quest.IsTrack ? map.Tracks.LineOfNode(quest.Anchor).IsClosed : map.Groups.GroupOfBlock(quest.Anchor).IsClosed;
         }
 
-        private int TargetFor(QuestKind kind, EdgeType type, HexMap map, int placedCount)
+        private int TargetFor(QuestKind kind, EdgeType type, HexMap map, int placedCount, int blockSize)
         {
             switch (kind)
             {
                 case QuestKind.Grow:
-                    return LargestOpenGroup(map, type) + Rules.GrowBaseAt(placedCount);
+                    // Ege'nin kararı (2026-11-17): görevli blok da sayılır; görev her zaman en az taban kadar büyütme ister
+                    // (yoksa açık grup yokken 4'lü blok hedefi tek başına tutturup bedava +5 veriyordu).
+                    return LargestOpenGroup(map, type) + blockSize + Rules.GrowBaseAt(placedCount);
                 case QuestKind.Track:
                     // Ege'nin kararı (2026-11-17): hedef görevin kendi hattına göre. Elde göreli (hattı N karo uzat);
                     // karo konunca hattın o anki uzunluğuna eklenerek mutlak olur (OnPlaced).

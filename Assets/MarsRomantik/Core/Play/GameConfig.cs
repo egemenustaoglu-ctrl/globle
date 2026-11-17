@@ -105,7 +105,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10).</summary>
         /// <summary>Kural/denge sürümü: her denge ayarında artırılır; en yüksek skorlar sürüm başına ayrı tutulur.</summary>
-        public const int RulesVersion = 2;
+        public const int RulesVersion = 3; // 3: hat hedefi kendi hattına, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar
 
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;

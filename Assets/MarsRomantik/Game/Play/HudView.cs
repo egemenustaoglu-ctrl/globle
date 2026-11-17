@@ -116,6 +116,7 @@ namespace MarsRomantik.Game.Play
         private RectInt _needsRect;
         private bool _hasNeedsRect;
         private int _clickFrame = -1;
+        private bool _confirmNewGame;
 
         // Görev etiketleri (Backlog M3-4): ayrı bir mesh; kamera kayınca ya da görevler değişince yeniden üretilir.
         private GameObject _tagObject;
@@ -211,6 +212,7 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom += OnSent;
             }
             IsPaused = false;
+            _confirmNewGame = false;
             _toastUntil = 0f;
             // Yeni oyunda görev kimlikleri baştan başlar: eski etiket ve vurgu kalmasın.
             _tags.Clear();
@@ -240,9 +242,13 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             IsPaused = !IsPaused;
+            _confirmNewGame = false;
             SetInput();
             Refresh();
         }
+
+        /// <summary>Oyun ortasında "Yeni oyun" bir kez basıldı, onay bekliyor (Ege'nin kararı, 2026-11-17).</summary>
+        public bool IsConfirmingNewGame => _confirmNewGame;
 
         /// <summary>Duraklatma menüsünden oyunu bitirir (E). O andaki skor kaydedilir (GDD 3).</summary>
         public void EndGameFromMenu()
@@ -252,6 +258,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             IsPaused = false;
+            _confirmNewGame = false;
             _session.EndGame();
             SetInput();
             Refresh();
@@ -289,7 +296,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Düğmeye basar: gösteriliyor ve açıksa işini yapar, true döner. Kısayol tuşları (Esc, Z, E, R) aynı işleri
+        /// Düğmeye basar: gösteriliyor ve açıksa işini yapar, true döner. Kısayol tuşları (Esc, Z, E; R yalnızca oyun sonunda) aynı işleri
         /// görmeye devam eder; ekranda yazılmazlar.
         /// </summary>
         public bool Press(HudButton id)
@@ -316,6 +323,14 @@ namespace MarsRomantik.Game.Play
                     {
                         return false;
                     }
+                    // Oyun sürerken ilk basış yalnızca onay ister; yarım oyun rekora girmez (Ege'nin kararı, 2026-11-17).
+                    if (_session != null && !_session.IsOver && !_confirmNewGame)
+                    {
+                        _confirmNewGame = true;
+                        Refresh();
+                        return true;
+                    }
+                    _confirmNewGame = false;
                     controller.Begin();
                     return true;
                 default:
@@ -704,7 +719,7 @@ namespace MarsRomantik.Game.Play
             }
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
-            List<HudButtonSlot> buttons = Buttons(_session, IsPaused);
+            List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame);
             string buttonsKey = ButtonsKey(buttons, _hovered);
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey)
             {
@@ -789,6 +804,12 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused)
         {
+            return Buttons(session, paused, false);
+        }
+
+        /// <summary>Düğmeler; <paramref name="confirmNewGame"/> iken menüdeki "Yeni oyun" onay ister.</summary>
+        public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused, bool confirmNewGame)
+        {
             var buttons = new List<HudButtonSlot>();
             if (session == null)
             {
@@ -796,13 +817,13 @@ namespace MarsRomantik.Game.Play
             }
             if (session.IsOver)
             {
-                buttons.Add(new HudButtonSlot(HudButton.NewGame, "Yeni oyun", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
             }
             else if (paused)
             {
                 buttons.Add(new HudButtonSlot(HudButton.Resume, "Devam et", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.EndGame, "Oyunu bitir", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.NewGame, "Yeni oyun", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
             }
             else
             {
@@ -815,6 +836,9 @@ namespace MarsRomantik.Game.Play
             }
             return buttons;
         }
+
+        /// <summary>Menüde "Yeni oyun"un onay etiketi.</summary>
+        public const string NewGameConfirmLabel = "Emin misin? Tekrar bas";
 
         /// <summary>
         /// Alta gönder düğmesinin etiketi: haklar varken kalan hak ("Alta gönder 5"), bitince bedel

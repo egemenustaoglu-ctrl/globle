@@ -112,6 +112,11 @@
 | 2026-11-17 | Hat görevi tabanı 3 → 2, görev olasılığı %15 → %20 | Ege'nin kararı (V20-1, V20-2; Denge-Ayari.md) | GDD değerleri |
 | 2026-11-17 | Skor kuralı şimdilik değişmez (üretim = kenar toplamı; beceri elektrik ve kusursuz/görev karolarıyla) | Ege'nin kararı; Play denemesinden sonra yeniden bakılacak | Büyük gruba ek üretim |
 | 2026-11-17 | Hat görevi hedefi görevin kendi hattına göre: elde +taban, konunca hat uzunluğu + taban | Ege'nin kararı (Şüpheci: en uzun hatta göre hedef %10 tamamlanıyordu) | En uzun açık hat + taban |
+| 2026-11-17 | Büyütme hedefi görevli bloğu da sayar: en büyük açık grup + blok + taban | Ege'nin kararı (Gözden geçirme A2: açık grup yokken 4'lü blok bedava +5 veriyordu) | Aynı hamlede tamamlanma sayılmasın |
+| 2026-11-17 | Konduğu anda grubu zaten enerjili olan Enerji görevi Büyütme'ye döner (hedef: grubun o anki büyüklüğü + taban); enerjisiz bir grubu enerjili grupla birleştirmek de sayılır | Ege'nin kararı (A3) | Görev düşsün |
+| 2026-11-17 | Görev zarı karonun deste girdisinden, bayrak zarı görev kimliğinden türer; geri alıp başka yere koymak sıradaki karonun zarını yeniden attırmaz (eşik açık görev sayısına bağlı kalır) | Ege'nin kararı (A4) | Ortak üreteç |
+| 2026-11-17 | Oyun ortasında Yeni oyun onay ister ("Emin misin? Tekrar bas"), yarım oyun rekora girmez; R yalnızca oyun sonunda | Ege'nin kararı (A6) | Onay ve kayıt; onaysız |
+| 2026-11-17 | Kural sürümü 3 (rekorlar sürüm başına) | Geliştirici; kural değişince sürüm artar | — |
 ## Varsayımlar
 
 Onay bekleyen varsayım: **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla ve kural sürümüyle; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; yalnızca tohumlu gerçek oyun kaydedilir.

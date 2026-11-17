@@ -114,6 +114,64 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void EnergyQuest_JoiningAnAlreadyEnergizedGroup_BecomesAGrowQuest()
+        {
+            // Ege'nin kararı (2026-11-17): zaten enerjili gruba konan Enerji görevi bedava +5 vermez, Büyütme olur.
+            // (1,0) Üçgen + Kuzeydoğusunda Şimşek; (2,-1) Şimşek onunla eşleşir: Üçgen grubu enerjili, Doğu ucu açık.
+            var session = new PlacementSession(Source("TNNNNB", "NNBNNN", "NNTTNN", "NNNNNN"), quests: Rules(growBase: 3, energy: 100));
+            Place(session, 1, 0);
+            Place(session, 2, -1);
+            Quest quest = HandQuest(session);
+            Assert.AreEqual(QuestKind.Energy, quest.Kind, "Şimşeksiz karonun ihtiyaç bloğu: Enerji görevi.");
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 2, 0); // Batı Üçgeni enerjili gruba katılır; Güneybatı ucu açık kalır
+            Assert.IsFalse(report.CompletedQuests.Any(q => q.Id == quest.Id), "Bedava +5 yok.");
+            Quest open = session.Quests.OpenQuests.Single(q => q.Id == quest.Id);
+            Assert.AreEqual(QuestKind.Grow, open.Kind);
+            Assert.AreEqual(3 + 3, open.Target, "Grubun şimdiki büyüklüğü 3 + taban 3.");
+        }
+
+        [Test]
+        public void GrowQuest_CountsItsOwnBlock_NoFreeRewardWithoutAnOpenGroup()
+        {
+            // Ege'nin kararı (2026-11-17): o tipte açık grup yokken 4'lü blok hedefi tek başına tutturamaz.
+            var session = new PlacementSession(Source("TTTTNN", "NNNNNN"), quests: Rules(growBase: 2));
+            Quest quest = HandQuest(session);
+            Assert.AreEqual(QuestKind.Grow, quest.Kind);
+            Assert.AreEqual(0 + 4 + 2, quest.Target, "Açık grup 0 + kendi bloğu 4 + taban 2.");
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 1, 0);
+            Assert.AreEqual(0, report.CompletedQuests.Count, "Konduğu hamlede bedava tamamlanmaz.");
+        }
+
+        [Test]
+        public void QuestDice_DoNotChange_WhenUndoingAndPlacingElsewhere()
+        {
+            // Ege'nin kararı (2026-11-17): zar karonun deste girdisinden türer; geri alıp başka yere koymak sıradaki
+            // karonun görevini yeniden attırmaz (olasılık sabit olsun diye azalma kapalı).
+            int differs = 0, quests = 0;
+            for (int seed = 0; seed < 200; seed++)
+            {
+                var session = new PlacementSession(Source("CNNNNN", "TCNNNN", "XTNNNN", "NNNNNN"),
+                    quests: new QuestRules(seed, chancePercent: 50, decayPercent: 100, energyPercent: 50));
+                Place(session, 1, 0);
+                string first = HandDice(session);
+                Assert.IsTrue(session.TryUndo());
+                Place(session, -1, 0);
+                string second = HandDice(session);
+                if (first != second) differs++;
+                if (first != "-") quests++;
+            }
+            Assert.AreEqual(0, differs);
+            Assert.Greater(quests, 50, "Test boş geçmesin");
+        }
+
+        private static string HandDice(PlacementSession session) =>
+            session.Quests.TryGetHandQuest(out Quest q) ? q.Kind + ":" + q.Type + ":" + q.Edge : "-";
+
+        [Test]
         public void EnergyQuest_ComesOnlyOnNeedBlocks_OfTilesWithoutABolt()
         {
             var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: Rules(energy: 100));
@@ -168,7 +226,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Flag_IsBornWhenAGrowQuestCompletes_AndPaysWhenTheGroupCloses()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 0, flag: 100));
             Quest a = HandQuest(session);
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
@@ -189,7 +247,7 @@ namespace MarsRomantik.Tests.EditMode
         public void SeveralFlags_OnOneGroup_AreEachPaid()
         {
             // İki Büyütme görevi aynı gruba bağlanır ve tamamlanır; iki bayrak doğar, grup kapanınca ikisi de ödenir.
-            var session = new PlacementSession(Source("TTNNNN", "NNNNTN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
+            var session = new PlacementSession(Source("TTNNNN", "NNNNTN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 0, flag: 100));
             Place(session, 1, 0);  // Doğu ve Güneydoğu Üçgen; görev tamam, bayrak 1
             Place(session, 1, 1);  // Kuzeybatı Üçgen (1,0)'ın Güneydoğusuyla uyumlu; görev tamam, bayrak 2
             Assert.AreEqual(2, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close));
@@ -206,7 +264,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Undo_RestoresFlagsAndTheirRandomRolls()
         {
             var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: new QuestRules(4, chancePercent: 100,
-                decayPercent: 100, growBase: 1, energyPercent: 0, flagPercent: 100));
+                decayPercent: 100, growBase: 0, energyPercent: 0, flagPercent: 100));
             Place(session, 1, 0);
             Assert.AreEqual(1, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close), "Bayrak doğdu.");
             string after = Describe(session);
@@ -236,7 +294,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Flag_BornOnAnAlreadyClosedGroup_IsPaidAtOnce()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 2, flag: 100));
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
             Place(session, 1, 0);
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
@@ -271,7 +329,7 @@ namespace MarsRomantik.Tests.EditMode
             for (int seed = 0; seed < runs; seed++)
             {
                 var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: new QuestRules(seed, chancePercent: 100,
-                    growBase: 1, energyPercent: 0));
+                    growBase: 0, energyPercent: 0));
                 Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam
                 flags += session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close);
             }

@@ -246,10 +246,10 @@ namespace MarsRomantik.Game.Play
                 return;
             }
 
-            // R yeni oyun başlatır (aynı tohum); yalnızca oyun bittiğinde ya da menü açıkken, ki oyun ortasında
-            // yanlışlıkla basılınca oturum kaybolmasın (konsey, Parça 9).
+            // R yeni oyun başlatır; yalnızca oyun bittiğinde. Oyun ortasında yeni oyun menüdeki düğmeyle ve onayla
+            // (Ege'nin kararı, 2026-11-17: yarım oyun onaysız silinmesin).
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame && (_session.IsOver || !InputEnabled))
+            if (keyboard != null && keyboard.rKey.wasPressedThisFrame && _session.IsOver)
             {
                 Begin();
                 return;

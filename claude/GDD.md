@@ -185,7 +185,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 
 - Görev, desteden çekilen bir karoya rastgele iliştirilir ve o karodaki bir element bloğuna ya da hatna bağlanır.
 - Karo başına görev olasılığı %20'dir (M4-2 denge ayarı; ilk değer %15). Açık her görev bu olasılığı düşürür (açık görev başına ×0,85); sabit bir üst sınır yoktur.
-- Görev gelen karoda bloklardan ya da hattan biri rastgele seçilir. Hat seçilirse Hat görevi gelir. Element bloğu seçilirse Büyütme görevi gelir; blok bir ihtiyaç elementine aitse ve karo Şimşek kenarı taşımıyorsa %20 olasılıkla onun yerine Enerji görevi gelir (Ege'nin kararı, 2026-11-16: karo kendi kendini enerjileyip bedava ödül almasın). Yalnızca Nötr taşıyan karoya görev gelmez.
+- Görev gelen karoda bloklardan ya da hattan biri rastgele seçilir. Hat seçilirse Hat görevi gelir. Element bloğu seçilirse Büyütme görevi gelir; blok bir ihtiyaç elementine aitse ve karo Şimşek kenarı taşımıyorsa %20 olasılıkla onun yerine Enerji görevi gelir (Ege'nin kararı, 2026-11-16: karo kendi kendini enerjileyip bedava ödül almasın). Yalnızca Nötr taşıyan karoya görev gelmez. Görev zarı karonun deste sırasından türer; geri alıp karoyu başka yere koymak sıradaki karonun zarını yeniden attırmaz (Ege'nin kararı, 2026-11-17). Enerji görevinin bloğu konduğu anda zaten enerjili bir gruba katılırsa görev Büyütme görevine döner: hedef grubun o anki büyüklüğü + taban (Ege'nin kararı, 2026-11-17).
 - Görevin hedefi karo ele geldiği anda hesaplanır ve elde değişmez. Görevli karo alta gönderilip geri gelirse hedef o anki haritaya göre yeniden hesaplanır; görevsiz karo geri gelince yeniden görev zarı atılmaz (Ege'nin kararı, 2026-11-16).
 - Görevi tamamlamak zorunlu değildir; görev karosu sıradan karo gibi oynanabilir.
 
@@ -201,7 +201,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 **Kurallar**
 
 - Haritada zaten bulunan kenarlar ve hat karoları, gruba ya da hatta bağlandıkları anda sayılır.
-- **Büyütme hedefi:** N = o tipteki en büyük açık grubun büyüklüğü + taban. Taban 4'ten başlar ve yerleştirilen her 25 karoda 1 artar.
+- **Büyütme hedefi:** N = o tipteki en büyük açık grubun büyüklüğü + görevli bloğun kenar sayısı + taban (Ege'nin kararı, 2026-11-17: görev her zaman en az taban kadar büyütme ister). Taban 4'ten başlar ve yerleştirilen her 25 karoda 1 artar.
 - **Hat hedefi:** görevin kendi hattı taban kadar uzatılır: elde "Hat +taban", karo konunca N = o anki hattın uzunluğu + taban (Ege'nin kararı, 2026-11-17; önceden en uzun açık hatta göreydi). Taban 2'den başlar (M4-2 denge ayarı; ilk değer 3) ve yerleştirilen her 40 karoda 1 artar.
 - Hedefi aşmak görevi bozmaz. "Tam N" görevi ilk sürümde yoktur (konsey kararı).
 - Grubu hedefe ulaşmadan kapanan Büyütme görevi ceza olmadan düşer ve yeni görev olasılığını düşürmeye devam etmez (Ege'nin kararı, 2026-11-16). Aynısı hattı hedefe ulaşmadan kapanan Hat görevine ve grubu kapanmış, gruptaki karolarda boşa bakan Şimşek kenarı kalmamış (artık enerjilenemeyen) Enerji görevine uygulanır.
@@ -218,7 +218,8 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - Alta gönder butonu: eldeki karoyu destenin altına gönderir (5 ücretsiz hak, sonra kullanım başına 1 karo).
 - Sol altta **Menü** ve **Geri al** düğmeleri. Geri al son eylemi geri alır (tek adım); geri alınacak bir şey yoksa düğme kapalıdır (noktalı çerçeve). Oyun bitince geri alma yoktur.
 - Menüde **Devam et**, **Oyunu bitir**, **Yeni oyun** düğmeleri; oyun sonunda **Yeni oyun**.
-- Kısayollar ekranda yazılmaz ama çalışır: Esc menü, Z geri al, E oyunu bitir (menüde), R yeni oyun (menüde ya da oyun sonunda).
+- Kısayollar ekranda yazılmaz ama çalışır: Esc menü, Z geri al, E oyunu bitir (menüde), R yeni oyun (yalnızca oyun sonunda).
+- Oyun sürerken menüdeki **Yeni oyun** onay ister ("Emin misin? Tekrar bas"); yarım bırakılan oyun en yüksek skora girmez. **Oyunu bitir** skoru kaydeder (Ege'nin kararı, 2026-11-17).
 - Kamera kaydırma ve yakınlaştırma tuşlarını Developer önerir.
 
 ## 12. Açık sorular

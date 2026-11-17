@@ -83,3 +83,8 @@ Ege'nin isteği: "tüm projeyi en baştan tüm detaylarıyla kontrol et". Yönte
 3. **Oyuncu deneyimi turu:** B1 ipuçları, B3 oyun sonu ekranı, B2 enerji görünürlüğü, B4–B5 görev/metin netliği.
 4. **Görsel tur:** C1, C3, C5, C2, C7.
 5. **Kod sağlığı turu:** D1 GameFlow + D2 HudView bölme, D3–D5, E2–E3.
+
+## Durum
+
+- **2026-11-17, kural kararları uygulandı:** A2 (Büyütme kendi bloğunu sayar), A3 (Enerji → Büyütme), A4 (girdiye bağlı zar), A6 (Yeni oyun onayı, R yalnızca oyun sonunda), A5 (kural sürümü 3). Simülasyonla etkisi: bedava görevler kapandı, uyumcu botta karo başına görev 0,060 → 0,045, skor 52,8 → 44,4; beceri farkı ×2,0 korunuyor. Testler 342/342.
+- Sırada: hızlı düzeltmeler (A1 yeni tohum, A9, E1, D11), sonra oyuncu deneyimi turu.

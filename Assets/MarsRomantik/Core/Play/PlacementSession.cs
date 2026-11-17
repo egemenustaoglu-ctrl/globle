@@ -338,7 +338,7 @@ namespace MarsRomantik.Core.Play
             int questGained = 0;
             if (Quests != null)
             {
-                Quests.OnPlaced(Map, cell, _rotation);
+                Quests.OnPlaced(Map, cell, _rotation, PlacedCount - 1); // çekişteki hedefle aynı sayım (bu karo henüz sayılmadan)
                 Quests.Settle(Map, completed, dropped);
                 questGained = completed.Count * Quests.Rules.Reward;
                 if (questGained > 0)

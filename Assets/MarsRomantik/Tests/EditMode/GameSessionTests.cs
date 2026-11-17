@@ -1030,6 +1030,32 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsFalse(controller.Session.IsOver);
                 Assert.IsTrue(hud.TryGetButton(HudButton.Menu, out _));
                 Assert.AreEqual(GameConfig.DefaultFreeSends, controller.Session.FreeSendsLeft, "Yeni oyunda haklar sıfırlanır.");
+
+                // Oyun ortasında Yeni oyun onay ister (Ege'nin kararı, 2026-11-17): ilk basış yalnızca etiketi değiştirir.
+                var records = new MemoryHighScoreStore();
+                controller.HighScores = records;
+                Assert.IsTrue(hud.Press(HudButton.Menu));
+                PlacementSession running = controller.Session;
+                Assert.IsTrue(hud.Press(HudButton.NewGame));
+                Assert.AreSame(running, controller.Session, "İlk basış oyunu silmez.");
+                Assert.IsTrue(hud.IsConfirmingNewGame);
+                Assert.IsTrue(hud.TryGetButton(HudButton.NewGame, out HudButtonSlot confirm));
+                Assert.AreEqual(HudView.NewGameConfirmLabel, confirm.Label);
+                Assert.IsTrue(hud.Press(HudButton.Resume));
+                Assert.IsFalse(hud.IsConfirmingNewGame, "Menü kapanınca onay unutulur.");
+                Assert.IsTrue(hud.Press(HudButton.Menu));
+                Assert.IsTrue(hud.Press(HudButton.NewGame));
+                Assert.IsTrue(hud.Press(HudButton.NewGame));
+                Assert.AreNotSame(running, controller.Session, "İkinci basışta yeni oyun.");
+                Assert.IsFalse(records.Load().HasScore, "Yarım oyun rekora girmez.");
+
+                // Onay bekliyorken oyun bitirilirse etiket takılı kalmaz.
+                Assert.IsTrue(hud.Press(HudButton.Menu));
+                Assert.IsTrue(hud.Press(HudButton.NewGame));
+                Assert.IsTrue(hud.Press(HudButton.EndGame));
+                Assert.IsFalse(hud.IsConfirmingNewGame);
+                Assert.IsTrue(records.Load().HasScore, "Oyunu bitirmek skoru kaydeder.");
+                controller.HighScores = null;
                 hud.Unbind();
                 Assert.IsNull(controller.PointerBlocked, "Ayrılınca engel kalkar.");
             }

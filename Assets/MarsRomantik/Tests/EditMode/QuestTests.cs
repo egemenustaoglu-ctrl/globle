@@ -22,7 +22,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // Her karoya görev gelir (olasılık %100, açık görevler düşürmez); taban verilen değer, her 25 karoda +1.
-        private static QuestRules Always(int growBase = 4, int decay = 100)
+        private static QuestRules Always(int growBase = 3, int decay = 100) // 3 + tek dilimlik blok (1) = eski taban 4
         {
             // Tür seçimini sabitlemek için: Enerji görevi ve bayrak yok (kendi testleri ayrı).
             return new QuestRules(7, chancePercent: 100, decayPercent: decay, growBase: growBase, energyPercent: 0, flagPercent: 0);
@@ -87,20 +87,20 @@ namespace MarsRomantik.Tests.EditMode
             Quest first = HandQuest(session);
             Assert.AreEqual(EdgeType.Triangle, first.Type);
             Assert.AreEqual(QuestKind.Grow, first.Kind);
-            Assert.AreEqual(0 + 4, first.Target, "Haritada Üçgen grubu yokken hedef taban kadar.");
+            Assert.AreEqual(0 + 3 + 3, first.Target, "Haritada Üçgen grubu yokken hedef: kendi bloğu 3 + taban 3 (Ege'nin kararı, 2026-11-17).");
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
 
             Quest second = HandQuest(session);
             Assert.AreEqual(3 + 4, second.Target, "En büyük açık Üçgen grubu 3 + taban 4.");
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(0, 1)));
-            Assert.AreEqual(4, session.Quests.OpenQuests.First(q => q.Id == first.Id).Target, "Hedef sonradan değişmez.");
+            Assert.AreEqual(6, session.Quests.OpenQuests.First(q => q.Id == first.Id).Target, "Hedef sonradan değişmez.");
             Assert.AreEqual(7, session.Quests.OpenQuests.First(q => q.Id == second.Id).Target);
         }
 
         [Test]
         public void ReachingTheTarget_CompletesTheQuest_AndAdds5Tiles_ExceedingIsFine()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 2));
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 1));
             Quest a = HandQuest(session);
             Assert.AreEqual(2, a.Target);
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
@@ -127,7 +127,7 @@ namespace MarsRomantik.Tests.EditMode
         public void ExistingEdges_CountTheMomentTheyJoinTheQuestGroup()
         {
             // Haritada duran 3'lük Üçgen grubu, görevli karonun bloğuna bağlandığı anda sayılır.
-            var session = new PlacementSession(Source("NNNNNN", "TTTNNN", "NNNNNT", "NNNNNN"), quests: Always(growBase: 1));
+            var session = new PlacementSession(Source("NNNNNN", "TTTNNN", "NNNNNT", "NNNNNN"), quests: Always(growBase: 0));
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(0, -1))); // Nötr, görevsiz
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));  // 3'lük Üçgen; kendi görevi 0+1 → tamam
             Quest joiner = HandQuest(session);
@@ -142,7 +142,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Undo_RestoresQuestsAndTheReward_AndRedoingGivesTheSameResult()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 2));
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 1));
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
             string before = Describe(session);
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(2, 0)));
@@ -241,7 +241,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Target_IgnoresClosedGroups_AndUsesTheBaseAtDrawTime()
         {
             // (1,0) ve (2,0): 2'lik kapalı Üçgen grubu. (0,1): 1'lik açık Üçgen grubu. Taban her karoda +1.
-            var rules = new QuestRules(5, chancePercent: 100, decayPercent: 100, growBase: 10, growBaseStep: 1);
+            var rules = new QuestRules(5, chancePercent: 100, decayPercent: 100, growBase: 9, growBaseStep: 1); // + blok 1
             var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NTNNNN", "TNNNNN", "NNNNNN"), quests: rules);
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(2, 0)));
