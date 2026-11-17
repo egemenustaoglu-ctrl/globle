@@ -195,8 +195,8 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 |---|---|---|
 | **Büyütme** ("N+") | Göreve bağlı element grubu en az N kenara ulaşır | +4 karo |
 | **Hat** ("N+") | Göreve bağlı hat en az N karoya ulaşır | +4 karo |
-| **Enerji** | Göreve bağlı grup enerjili olur | +4 karo |
-| **Kapatma** (bayrak) | Göreve bağlı grubun açık kenarı ya da hattın açık ucu kalmaz | +4 karo |
+| **Enerji** | Göreve bağlı grubun kenarı bulunan karolardan birinde Şimşek kenarı olur (aktif olması gerekmez; kural paketi 1, 2026-11-17: önceden grubun enerjilenmesi gerekiyordu, başarı %19 idi) | +4 karo |
+| **Kapatma** (bayrak) | Göreve bağlı grubun açık kenarı ya da hattın açık ucu kalmaz | +2 karo (kural paketi 1: kolay görev, küçük ek ödül) |
 
 **Kurallar**
 

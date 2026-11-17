@@ -80,7 +80,7 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static string QuestRow(PlacementSession session, Quest quest)
         {
-            int progress = QuestBook.Progress(session.Map, quest);
+            int progress = session.Quests.ProgressNow(session.Map, quest);
             switch (quest.Kind)
             {
                 case QuestKind.Grow:

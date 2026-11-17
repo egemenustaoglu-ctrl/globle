@@ -94,3 +94,5 @@ Bulgular:
 - **Azalan ödül gereksiz:** Paket G kartopunu zaten çözmüştü; azalan ödül beceri farkını ×1,8'e düşürüyor.
 
 **Önerim kural-paketi-1:** Enerji görevi "grubun bir karosunda Şimşek kenarı olsun" olur (aktif Şimşek gerekmez), bayrak görevinin ödülü 2 karo olur. Skor neredeyse aynı (+0,7), Enerji görevi oynanabilir hale gelir, oyun biraz daha tutarlı olur. Bu bir kural değişikliğidir (kural sürümü 5, GDD bölüm 10); arayüzde Enerji görevinin ilerleme göstergesi de yeni koşula uyarlanmalı.
+
+**Karar (2026-11-17):** Ege kural paketi 1'i onayladı; oyunun varsayılanı oldu (GameConfig.DefaultQuestVariant, GameConfig.asset: flagReward 2, softEnergy açık), kural sürümü 5. Senaryo tabanı artık bu; önceki kurallar [kural-4] ve [eski-taban] senaryolarında.

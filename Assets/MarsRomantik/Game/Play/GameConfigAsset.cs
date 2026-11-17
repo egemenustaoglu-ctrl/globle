@@ -40,6 +40,10 @@ namespace MarsRomantik.Game.Play
         [SerializeField, Range(0, 100)] private int energyQuestPercent = GameConfig.DefaultEnergyQuestPercent;
         [Tooltip("Büyütme ya da Hat görevi tamamlanınca bayrak (Kapatma görevi) doğma olasılığı, yüzde.")]
         [SerializeField, Range(0, 100)] private int flagPercent = GameConfig.DefaultFlagPercent;
+        [Tooltip("Bayrak (Kapatma) görevinin ödülü, karo. -1: genel görev ödülü.")]
+        [SerializeField, Min(-1)] private int flagReward = GameConfig.DefaultFlagReward;
+        [Tooltip("Açıkken Enerji görevi için grubun bir karosunda herhangi bir Şimşek kenarı yeter; kapalıyken aktif (başka bir Şimşekle birleşmiş) Şimşek gerekir.")]
+        [SerializeField] private bool softEnergy = true;
 
         [Header("Karo üretimi (GDD bölüm 9)")]
         [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
@@ -103,7 +107,8 @@ namespace MarsRomantik.Game.Play
                 trackQuestBaseStep,
                 energyQuestPercent,
                 flagPercent,
-                deckBalancePercent);
+                deckBalancePercent,
+                new QuestVariant(flagReward: flagReward, softEnergy: softEnergy));
         }
     }
 }

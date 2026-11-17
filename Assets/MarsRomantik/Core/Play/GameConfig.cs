@@ -99,7 +99,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public int DeckBalancePercent { get; }
 
-        /// <summary>Görev kuralı denemeleri (denge laboratuvarı); oyunda kapalı (<see cref="Play.QuestVariant.None"/>).</summary>
+        /// <summary>Görev kuralı ayarları (Enerji koşulu, türe göre ödül, azalan ödül). Varsayılan oyunda: <see cref="DefaultQuestVariant"/>.</summary>
         public QuestVariant QuestVariant { get; }
 
         /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
@@ -127,8 +127,9 @@ namespace MarsRomantik.Core.Play
         /// Kural/denge sürümü: her kural ya da denge değişikliğinde artırılır; en yüksek skorlar sürüm başına ayrı tutulur.
         /// 3: hat hedefi kendi hattına göre, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar.
         /// 4: denge Paket G (deste 45, deste dengesi %50, görev ödülü 4, bayrak %25; claude/Denge/Denge-Analizi.md).
+        /// 5: kural paketi 1 (Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2).
         /// </summary>
-        public const int RulesVersion = 4;
+        public const int RulesVersion = 5;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
@@ -184,7 +185,17 @@ namespace MarsRomantik.Core.Play
             typeWeights: new[] { 0, 21, 21, 21, 21, 10, 6 },
             arcSplitPercent: 10,
             trackEdgesMin: 1,
-            trackEdgesMax: 3);
+            trackEdgesMax: 3,
+            questVariant: DefaultQuestVariant);
+
+        /// <summary>
+        /// Oyunun görev kuralı ayarları: kural paketi 1 (Ege onayladı, 2026-11-17; denge laboratuvarı): yumuşak Enerji
+        /// koşulu (başarı %19 → %62) ve bayrak ödülü 2 (kolay görev küçük ek ödül).
+        /// </summary>
+        public static QuestVariant DefaultQuestVariant => new QuestVariant(flagReward: DefaultFlagReward, softEnergy: true);
+
+        /// <summary>Bayrak (Kapatma) görevinin ödülü, karo (kural paketi 1).</summary>
+        public const int DefaultFlagReward = 2;
 
         public int StartingDeckSize { get; }
         public int ArcSplitPercent { get; }

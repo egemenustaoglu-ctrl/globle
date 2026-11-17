@@ -43,7 +43,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Haritadaki görevin etiketi: "Büyüt Üçgen 5/7", "Hat 2/5", "Enerji Kare", "Bayrak Daire 3 kaldı".</summary>
         public static string Text(PlacementSession session, Quest quest)
         {
-            int progress = QuestBook.Progress(session.Map, quest);
+            int progress = session.Quests.ProgressNow(session.Map, quest);
             switch (quest.Kind)
             {
                 // Tip de yazılır: aynı karoda birden çok blok olabilir (gözden geçirme B4).

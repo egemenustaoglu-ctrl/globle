@@ -32,3 +32,7 @@ Hat görevi hedefi görevin kendi hattına göre (elde +2, konunca hat uzunluğu
 ## Paket G (Ege onayladı, 2026-11-17)
 
 Denge laboratuvarının ([Denge/Denge-Analizi.md](Denge/Denge-Analizi.md)) önerisi uygulandı: deste 40 → 45, deste dengesi %50 (yeni), görev ödülü 5 → 4, bayrak olasılığı %50 → %25. Kural sürümü 4. Ayrıntı ve yeni taban raporu: [Denge/Denge-Raporu.md](Denge/Denge-Raporu.md). Açık kalan: Enerji görevi zor, bayrak görevi kolay (kural kararı bekliyor).
+
+## Kural paketi 1 (Ege onayladı, 2026-11-17)
+
+Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2. Kural sürümü 5. Gerekçe ve sayılar: [Denge/Denge-Analizi.md](Denge/Denge-Analizi.md).

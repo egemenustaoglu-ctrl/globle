@@ -88,7 +88,7 @@ namespace MarsRomantik.Game.Play
                         continue;
                     }
                     Vector2Int anchor = AnchorOf(viewCamera, mapView, quest.Cell);
-                    _tagStateNow.Add((quest.Id, (int)quest.Kind * 16 + (int)quest.Type, QuestBook.Progress(_session.Map, quest),
+                    _tagStateNow.Add((quest.Id, (int)quest.Kind * 16 + (int)quest.Type, _session.Quests.ProgressNow(_session.Map, quest),
                         quest.Target, anchor.x, anchor.y));
                     _tagSources.Add((quest.Id, quest.Cell, anchor, null));
                 }

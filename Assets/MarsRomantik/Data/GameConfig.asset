@@ -35,3 +35,5 @@ MonoBehaviour:
   trackEdgesMin: 1
   trackEdgesMax: 3
   deckBalancePercent: 50
+  flagReward: 2
+  softEnergy: 1

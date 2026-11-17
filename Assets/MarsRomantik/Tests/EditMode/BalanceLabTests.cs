@@ -110,7 +110,8 @@ botlar = Uyumcu
             Assert.AreEqual(30, c.QuestVariant.RewardDecayStep);
             Assert.AreEqual(1, c.QuestVariant.RewardMin);
             Assert.IsTrue(c.QuestVariant.SoftEnergy);
-            Assert.IsTrue(GameConfig.Default.QuestVariant.IsNone, "Oyunda kural denemeleri kapalı");
+            Assert.IsTrue(GameConfig.Default.QuestVariant.SoftEnergy, "Kural paketi 1: yumuşak Enerji");
+            Assert.AreEqual(GameConfig.DefaultFlagReward, GameConfig.Default.QuestVariant.FlagReward, "Kural paketi 1: bayrak ödülü");
             Assert.Throws<ArgumentException>(() => BalanceConfigKeys.Apply(GameConfig.Default,
                 new Dictionary<string, string> { { "enerjiKosul", "2" } }, "x"));
             GameConfig same = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string>(), "boş");
@@ -144,7 +145,9 @@ botlar = Uyumcu
         {
             var parts = new List<int> { c.StartingDeckSize, c.ArcSplitPercent, c.TrackEdgesMin, c.TrackEdgesMax, c.FreeSends,
                 c.EnergyPercent, c.QuestChancePercent, c.QuestDecayPercent, c.GrowBase, c.GrowBaseStep, c.QuestReward,
-                c.TrackQuestBase, c.TrackQuestBaseStep, c.EnergyQuestPercent, c.FlagPercent, c.DeckBalancePercent };
+                c.TrackQuestBase, c.TrackQuestBaseStep, c.EnergyQuestPercent, c.FlagPercent, c.DeckBalancePercent,
+                c.QuestVariant.EnergyReward, c.QuestVariant.FlagReward, c.QuestVariant.RewardDecayStep, c.QuestVariant.RewardMin,
+                c.QuestVariant.SoftEnergy ? 1 : 0 };
             for (int i = 0; i < GameConfig.TypeCountBuckets; i++) parts.Add(c.TypeCountWeight(i));
             for (int i = 0; i < EdgeTypes.Count; i++) parts.Add(c.TypeWeight((EdgeType)i));
             return string.Join(",", parts);
@@ -181,7 +184,12 @@ botlar = Uyumcu
                         Assert.LessOrEqual(g.QuestStale[k], g.QuestOpenAtEnd[k]);
                         Assert.LessOrEqual(g.QuestInstant[k], g.QuestCompleted[k]);
                     }
-                    Assert.AreEqual(g.TilesFromQuests, g.QuestCompleted.Sum() * GameConfig.DefaultQuestReward, "Her görev ödül verir");
+                    int rewards = 0;
+                    for (int k = 0; k < GameResult.QuestKinds; k++)
+                    {
+                        rewards += g.QuestCompleted[k] * GameConfig.Default.QuestVariant.RewardFor((QuestKind)k, GameConfig.DefaultQuestReward, 0);
+                    }
+                    Assert.AreEqual(rewards, g.TilesFromQuests, "Her görev türünün ödülünü verir");
                     Assert.AreEqual(g.Placed, g.Moves - g.Unplaceable, "Her hamle ya konur ya gönderilir");
                     Assert.AreEqual(GameConfig.Default.StartingDeckSize * 6, g.StartingNeedEdges.Sum() + g.StartingBoltEdges + g.StartingTrackEdges + g.StartingNeutralEdges);
                 }
@@ -221,8 +229,8 @@ botlar = Uyumcu
         [Test]
         public void SoftEnergy_CompletesMoreEnergyQuests_AndRewardsFollowTheVariant()
         {
-            GameConfig hard = GameConfig.Default;
-            GameConfig soft = BalanceConfigKeys.Apply(hard, new Dictionary<string, string> { { "enerjiKosul", "1" }, { "enerjiOdul", "7" } }, "x");
+            GameConfig hard = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string> { { "enerjiKosul", "0" } }, "x");
+            GameConfig soft = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string> { { "enerjiKosul", "1" }, { "enerjiOdul", "7" } }, "x");
             int hardDone = 0, softDone = 0;
             for (int seed = 1; seed <= 30; seed++)
             {
@@ -232,7 +240,8 @@ botlar = Uyumcu
                 int expected = 0;
                 for (int k = 0; k < GameResult.QuestKinds; k++)
                 {
-                    expected += g.QuestCompleted[k] * (k == (int)QuestKind.Energy ? 7 : GameConfig.DefaultQuestReward);
+                    expected += g.QuestCompleted[k] * (k == (int)QuestKind.Energy ? 7
+                        : k == (int)QuestKind.Close ? GameConfig.DefaultFlagReward : GameConfig.DefaultQuestReward);
                 }
                 Assert.AreEqual(expected, g.TilesFromQuests, "Enerji görevi kendi ödülünü verir");
             }

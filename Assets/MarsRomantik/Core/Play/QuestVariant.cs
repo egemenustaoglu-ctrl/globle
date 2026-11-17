@@ -3,12 +3,12 @@ using System;
 namespace MarsRomantik.Core.Play
 {
     /// <summary>
-    /// Görev kuralı denemeleri (denge laboratuvarı). Oyunun kuralları değişmeden önce simülasyonda ölçülür; hepsi
-    /// varsayılan olarak kapalıdır (<see cref="None"/> bugünkü kurallar). Değişmezdir.
+    /// Görev kuralı ayarları (denge laboratuvarında ölçülür). <see cref="None"/> kural sürümü 4'ün kurallarıdır (aktif
+    /// Şimşek, herkese aynı ödül); oyun <see cref="GameConfig.DefaultQuestVariant"/> kullanır (kural paketi 1). Değişmezdir.
     /// </summary>
     public sealed class QuestVariant
     {
-        /// <summary>Bugünkü kurallar.</summary>
+        /// <summary>Kural sürümü 4'ün görev kuralları (bütün ayarlar kapalı).</summary>
         public static readonly QuestVariant None = new QuestVariant();
 
         /// <param name="energyReward">Enerji görevinin ödülü; −1 ise genel görev ödülü.</param>
@@ -17,7 +17,7 @@ namespace MarsRomantik.Core.Play
         /// <param name="rewardMin">Azalan ödülün alt sınırı (taban ödül daha küçükse o).</param>
         /// <param name="softEnergy">
         /// Yumuşak Enerji koşulu: grubun kenarı bulunan karolardan birinde herhangi bir Şimşek kenarı olması yeter
-        /// (bugün: aktif, yani başka bir Şimşek kenarıyla birleşmiş Şimşek kenarı gerekir).
+        /// (kapalıyken: aktif, yani başka bir Şimşek kenarıyla birleşmiş Şimşek kenarı gerekir).
         /// </param>
         public QuestVariant(int energyReward = -1, int flagReward = -1, int rewardDecayStep = 0, int rewardMin = 2,
             bool softEnergy = false)
@@ -39,7 +39,7 @@ namespace MarsRomantik.Core.Play
         public int RewardMin { get; }
         public bool SoftEnergy { get; }
 
-        /// <summary>Bugünkü kurallar mı.</summary>
+        /// <summary>Bütün ayarlar kapalı mı (kural sürümü 4).</summary>
         public bool IsNone => EnergyReward < 0 && FlagReward < 0 && RewardDecayStep == 0 && !SoftEnergy;
 
         /// <summary>Tamamlanan görevin ödülü: türüne göre taban ödül, azalma açıksa konan karo sayısıyla azalır.</summary>
