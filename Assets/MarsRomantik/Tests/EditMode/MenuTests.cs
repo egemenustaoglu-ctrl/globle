@@ -1,0 +1,282 @@
+using System.Collections.Generic;
+using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Play;
+using MarsRomantik.Core.Tiles;
+using MarsRomantik.Game.Play;
+using MarsRomantik.Game.View;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace MarsRomantik.Tests.EditMode
+{
+    /// <summary>Ana menü, ayarlar ve rekorlar: rekor tablosu, ayar modeli, ekranlar arası akış ve ayarların etkisi.</summary>
+    public class MenuTests
+    {
+        private readonly List<Object> _created = new List<Object>();
+        private PlacementController _controller;
+        private HudView _hud;
+        private MapView _mapView;
+        private MemoryHighScoreStore _scores;
+
+        [SetUp]
+        public void SetUp()
+        {
+            GameSettings.Current = new GameSettings(new MemorySettingsStore());
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            _created.Add(palette);
+            var host = new GameObject("Menü testi");
+            _created.Add(host);
+            _mapView = host.AddComponent<MapView>();
+            _mapView.Configure(palette, null, 1f);
+            _controller = host.AddComponent<PlacementController>();
+            _scores = new MemoryHighScoreStore();
+            _controller.HighScores = _scores;
+            _controller.Begin(new ListSource(Blanks(3)));
+            _hud = host.AddComponent<HudView>();
+            _hud.Configure(_controller, null, null);
+            _hud.Bind();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _hud.Unbind();
+            _hud.ReleaseResources();
+            _controller.ReleaseResources();
+            _mapView.ReleaseResources();
+            foreach (Object item in _created)
+            {
+                Object.DestroyImmediate(item);
+            }
+            _created.Clear();
+            GameSettings.Current = new GameSettings(new MemorySettingsStore());
+        }
+
+        private static Tile[] Blanks(int count)
+        {
+            var tiles = new Tile[count];
+            for (int i = 0; i < count; i++) tiles[i] = Tile.Uniform(EdgeType.Neutral);
+            return tiles;
+        }
+
+        // ---------- Rekor tablosu ----------
+
+        [Test]
+        public void HighScoreTable_KeepsTheBestTen_InOrder()
+        {
+            var table = new List<HighScoreEntry>();
+            Assert.AreEqual(1, HighScoreTable.Insert(table, new HighScoreEntry(10, 1, 5, "a")));
+            Assert.AreEqual(1, HighScoreTable.Insert(table, new HighScoreEntry(20, 2, 5, "b")));
+            Assert.AreEqual(3, HighScoreTable.Insert(table, new HighScoreEntry(10, 3, 5, "c")), "Eşitlikte önce kaydedilen önde");
+            for (int i = 0; i < 10; i++)
+            {
+                HighScoreTable.Insert(table, new HighScoreEntry(30 + i, 10 + i, 5, ""));
+            }
+            Assert.AreEqual(HighScoreTable.Capacity, table.Count);
+            Assert.AreEqual(39, table[0].Score);
+            Assert.AreEqual(0, HighScoreTable.Insert(table, new HighScoreEntry(1, 0, 0, "")), "Tabloya girmeyen 0");
+            for (int i = 1; i < table.Count; i++)
+            {
+                Assert.GreaterOrEqual(table[i - 1].Score, table[i].Score);
+            }
+        }
+
+        [Test]
+        public void HighScoreTable_RoundTrips_AndSkipsBrokenRows()
+        {
+            var table = new List<HighScoreEntry> { new HighScoreEntry(50, -7, 60, "2026-11-17"), new HighScoreEntry(40, 3, 0, "") };
+            List<HighScoreEntry> back = HighScoreTable.Parse(HighScoreTable.Serialize(table));
+            Assert.AreEqual(2, back.Count);
+            Assert.AreEqual(-7, back[0].Seed);
+            Assert.AreEqual("2026-11-17", back[0].Date);
+            Assert.AreEqual(0, back[1].Placed);
+            List<HighScoreEntry> broken = HighScoreTable.Parse("12|1|3|x;bozuk;-5|1|1|y;7|a|1|z;30|2|4|w");
+            Assert.AreEqual(2, broken.Count, "Bozuk ve negatif satırlar atlanır");
+            Assert.AreEqual(30, broken[0].Score, "Okurken sıralanır");
+            Assert.AreEqual(0, HighScoreTable.Parse(null).Count);
+        }
+
+        [Test]
+        public void GameEnd_RecordsTheRank_AndTheScreenShowsTheTable()
+        {
+            _scores.SaveTable(new[] { new HighScoreEntry(999, 1, 10, "2026-11-01") });
+            _scores.Save(new HighScore(999, 1)); // tablo ve en yüksek skor oyunda hep birlikte tutulur
+            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            Assert.IsTrue(_controller.PlaceAtHover());
+            _controller.Session.EndGame();
+            Assert.AreEqual(2, _controller.LastRank, "999'un arkasına girer");
+            Assert.AreEqual(2, _scores.LoadTable().Count);
+            StringAssert.Contains("Rekor tablosunda 2.", _hud.ShownText);
+            Assert.IsTrue(_hud.TryGetButton(HudButton.HighScores, out _), "Oyun sonunda Rekorlar");
+            Assert.IsTrue(_hud.Press(HudButton.HighScores));
+            Assert.AreEqual(MenuScreen.HighScores, _hud.Screen);
+            StringAssert.Contains("1.  999", _hud.ShownText);
+            StringAssert.Contains("2.  ", _hud.ShownText);
+            Assert.IsTrue(_hud.Press(HudButton.ClearScores));
+            Assert.AreEqual(2, _scores.LoadTable().Count, "İlk basış yalnızca onay ister");
+            Assert.IsTrue(_hud.Press(HudButton.ClearScores));
+            Assert.AreEqual(0, _scores.LoadTable().Count);
+            StringAssert.Contains("Henüz rekor yok", _hud.ShownText);
+            Assert.IsTrue(_hud.Press(HudButton.Back));
+            Assert.AreEqual(MenuScreen.None, _hud.Screen, "Oyun sonu ekranına döner");
+        }
+
+        // Oyundaki PlayerPrefs deposu gibi: tablo boşken eski tek rekoru tabloya taşır.
+        private sealed class MigratingStore : IHighScoreStore, IHighScoreTableStore
+        {
+            private HighScore _best;
+            private List<HighScoreEntry> _table = new List<HighScoreEntry>();
+            public MigratingStore(HighScore best) { _best = best; }
+            public HighScore Load() => _best;
+            public void Save(HighScore record) => _best = record;
+            public List<HighScoreEntry> LoadTable()
+            {
+                var table = new List<HighScoreEntry>(_table);
+                if (table.Count == 0 && _best.HasScore) table.Add(new HighScoreEntry(_best.Score, _best.Seed, 0, ""));
+                return table;
+            }
+            public void SaveTable(IReadOnlyList<HighScoreEntry> table) => _table = new List<HighScoreEntry>(table);
+            public void Clear() { _best = default; _table.Clear(); }
+        }
+
+        [Test]
+        public void FirstGame_IsWrittenToTheTableOnce_AndAnOldBestIsMigrated()
+        {
+            // Konsey (menü turu): en yüksek skor tablodan önce yazılınca taşıma onu ikinci kez ekliyordu.
+            var fresh = new MigratingStore(default);
+            _controller.HighScores = fresh;
+            _controller.Session.EndGame();
+            Assert.AreEqual(1, fresh.LoadTable().Count, "İlk oyun tabloda bir kez");
+            Assert.AreEqual(1, _controller.LastRank);
+
+            var legacy = new MigratingStore(new HighScore(100, 9));
+            _controller.HighScores = legacy;
+            _controller.Begin(new ListSource(Blanks(3)));
+            _controller.Session.EndGame();
+            List<HighScoreEntry> table = legacy.LoadTable();
+            Assert.AreEqual(2, table.Count, "Eski rekor taşınır, yeni skor eklenir");
+            Assert.AreEqual(100, table[0].Score);
+            Assert.AreEqual(2, _controller.LastRank);
+        }
+
+        [Test]
+        public void ConfirmLabels_DoNotLinger()
+        {
+            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            Assert.IsTrue(_controller.PlaceAtHover());
+            _hud.TogglePause();
+            Assert.IsTrue(_hud.Press(HudButton.MainMenu)); // onay ister
+            _hud.TogglePause();
+            _hud.TogglePause();
+            Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out HudButtonSlot main));
+            Assert.AreEqual("Ana menü", main.Label, "Menü kapanıp açılınca onay düşer");
+            Assert.IsTrue(_hud.Press(HudButton.MainMenu));
+            Assert.IsTrue(_hud.Press(HudButton.NewGame));
+            Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out main));
+            Assert.AreEqual("Ana menü", main.Label, "Bir onay ötekini iptal eder");
+        }
+
+        // ---------- Ayarlar ----------
+
+        [Test]
+        public void Settings_HaveDefaults_PersistAndNotify()
+        {
+            var store = new MemorySettingsStore();
+            var settings = new GameSettings(store);
+            Assert.IsTrue(settings.Fullscreen);
+            Assert.IsFalse(settings.WheelRotates);
+            Assert.IsTrue(settings.Animations && settings.Hints && settings.FitLine);
+            GameSetting? changed = null;
+            settings.Changed += s => changed = s;
+            settings.Toggle(GameSetting.Animations);
+            Assert.AreEqual(GameSetting.Animations, changed);
+            Assert.IsFalse(new GameSettings(store).Animations, "Saklanır ve yeniden okunur");
+            StringAssert.Contains("Kapalı", settings.Label(GameSetting.Animations));
+            for (int i = 0; i < GameSettings.Count; i++)
+            {
+                foreach (char c in settings.Label((GameSetting)i))
+                {
+                    Assert.IsTrue(c == ' ' || PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
+                }
+            }
+        }
+
+        [Test]
+        public void WheelSetting_SwapsZoomAndRotate()
+        {
+            Assert.IsTrue(RotationInput.WheelZooms(false, false));
+            Assert.IsFalse(RotationInput.WheelZooms(true, false));
+            Assert.IsFalse(RotationInput.WheelZooms(false, true), "Tekerlek döndürür");
+            Assert.IsTrue(RotationInput.WheelZooms(true, true), "Shift ile yakınlaşır");
+        }
+
+        [Test]
+        public void HintSettings_HideTutorialAndFitLine_ButNeverThePerfectPreview()
+        {
+            var session = new PlacementSession(new FixedTileSource(Tile.Uniform(EdgeType.Circle)));
+            var plain = new PlacementPreview(1, 2, 0);
+            var perfect = new PlacementPreview(6, 6, 1);
+            Assert.AreEqual(string.Empty, HudText.Hint(session, null, false, true), "İpuçları kapalı");
+            Assert.AreEqual("Uyum 1/2", HudText.Hint(session, plain, false, true));
+            Assert.AreEqual(string.Empty, HudText.Hint(session, plain, false, false), "Uyum satırı kapalı");
+            Assert.AreEqual("Kusursuz! +1 karo", HudText.Hint(session, perfect, false, false), "Kusursuz her zaman");
+        }
+
+        // ---------- Akış ----------
+
+        [Test]
+        public void MainMenu_BlocksInput_PlayClosesIt_AndKeepsTheFreshGame()
+        {
+            PlacementSession before = _controller.Session;
+            _hud.ShowMainMenu();
+            Assert.AreEqual(MenuScreen.Main, _hud.Screen);
+            Assert.IsFalse(_controller.InputEnabled, "Menü açıkken karo konmaz");
+            Assert.IsTrue(_hud.TryGetButton(HudButton.Play, out _));
+            Assert.IsTrue(_hud.TryGetButton(HudButton.Quit, out _));
+            StringAssert.Contains("MARSROMANTIK", _hud.ShownText);
+            Assert.IsTrue(_hud.Press(HudButton.Play));
+            Assert.AreEqual(MenuScreen.None, _hud.Screen);
+            Assert.IsTrue(_controller.InputEnabled);
+            Assert.AreSame(before, _controller.Session, "Boş açılış oyunu aynen oynanır");
+        }
+
+        [Test]
+        public void Settings_FromMainMenu_AndFromPause_ReturnWhereTheyCameFrom()
+        {
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_hud.Press(HudButton.Settings));
+            Assert.AreEqual(MenuScreen.Settings, _hud.Screen);
+            Assert.IsTrue(_hud.Press(HudButton.ToggleHints));
+            Assert.IsFalse(GameSettings.Current.Hints, "Düğme ayarı değiştirir");
+            Assert.IsTrue(_hud.TryGetButton(HudButton.ToggleHints, out HudButtonSlot hints));
+            StringAssert.Contains("Kapalı", hints.Label, "Etiket hemen yenilenir");
+            Assert.IsTrue(_hud.Press(HudButton.Back));
+            Assert.AreEqual(MenuScreen.Main, _hud.Screen);
+
+            Assert.IsTrue(_hud.Press(HudButton.Play));
+            _hud.TogglePause();
+            Assert.IsTrue(_hud.TryGetButton(HudButton.Settings, out _), "Duraklatma menüsünde Ayarlar");
+            Assert.IsTrue(_hud.Press(HudButton.Settings));
+            Assert.IsFalse(_controller.InputEnabled);
+            _hud.Back();
+            Assert.AreEqual(MenuScreen.None, _hud.Screen);
+            Assert.IsTrue(_hud.IsPaused, "Duraklatma menüsüne döner");
+        }
+
+        [Test]
+        public void MainMenu_FromAGameInProgress_AsksFirst_AndStartsAFreshGame()
+        {
+            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            Assert.IsTrue(_controller.PlaceAtHover());
+            _hud.TogglePause();
+            Assert.IsTrue(_hud.Press(HudButton.MainMenu));
+            Assert.AreEqual(MenuScreen.None, _hud.Screen, "İlk basış onay ister");
+            Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out HudButtonSlot main));
+            Assert.AreEqual(HudView.NewGameConfirmLabel, main.Label);
+            Assert.IsTrue(_hud.Press(HudButton.MainMenu));
+            Assert.AreEqual(MenuScreen.Main, _hud.Screen);
+            Assert.AreEqual(0, _controller.Session.PlacedCount, "Arkada yeni, boş oyun");
+            Assert.IsFalse(_scores.Load().HasScore, "Yarım oyun rekora girmez");
+        }
+    }
+}

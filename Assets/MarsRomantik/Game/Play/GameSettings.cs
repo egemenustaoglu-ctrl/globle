@@ -1,0 +1,150 @@
+using System;
+using UnityEngine;
+
+namespace MarsRomantik.Game.Play
+{
+    /// <summary>Ayarların saklandığı yer (oyunda PlayerPrefs, testlerde bellek).</summary>
+    public interface ISettingsStore
+    {
+        bool TryGet(string key, out int value);
+        void Set(string key, int value);
+    }
+
+    /// <summary>Bellekte saklama (testler).</summary>
+    public sealed class MemorySettingsStore : ISettingsStore
+    {
+        private readonly System.Collections.Generic.Dictionary<string, int> _values = new System.Collections.Generic.Dictionary<string, int>();
+        public bool TryGet(string key, out int value) => _values.TryGetValue(key, out value);
+        public void Set(string key, int value) => _values[key] = value;
+    }
+
+    /// <summary>PlayerPrefs'te saklama (oyun).</summary>
+    public sealed class PlayerPrefsSettingsStore : ISettingsStore
+    {
+        public bool TryGet(string key, out int value)
+        {
+            value = PlayerPrefs.GetInt(key, 0);
+            return PlayerPrefs.HasKey(key);
+        }
+
+        public void Set(string key, int value)
+        {
+            PlayerPrefs.SetInt(key, value);
+            PlayerPrefs.Save();
+        }
+    }
+
+    /// <summary>Ayar.</summary>
+    public enum GameSetting
+    {
+        /// <summary>Tam ekran.</summary>
+        Fullscreen = 0,
+
+        /// <summary>Tekerlek karoyu döndürür (Shift ile yakınlaştırır); kapalıyken tersi.</summary>
+        WheelRotates = 1,
+
+        /// <summary>Geçişler (el dönüşü, karo inişi, kamera, bildirim kayması). Kapalıyken her şey anında.</summary>
+        Animations = 2,
+
+        /// <summary>İlk hamlelerin öğretici ipuçları.</summary>
+        Hints = 3,
+
+        /// <summary>Elin altında "Uyum m/n" satırı (kusursuz önizlemesi her zaman gösterilir).</summary>
+        FitLine = 4,
+    }
+
+    /// <summary>
+    /// Oyuncu ayarları (ana menü ve duraklatma menüsündeki Ayarlar ekranı). Her ayar açık/kapalıdır; değişiklik hemen
+    /// saklanır ve <see cref="Changed"/> ile bildirilir. Oyun <see cref="Current"/>'i kullanır (PlayerPrefs); testler
+    /// kendi örneğini kurar.
+    /// </summary>
+    public sealed class GameSettings
+    {
+        public const int Count = 5;
+        private const string Prefix = "MarsRomantik.Settings.";
+
+        private static GameSettings _current;
+        private readonly ISettingsStore _store;
+        private readonly bool[] _values = new bool[Count];
+
+        public GameSettings(ISettingsStore store)
+        {
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+            for (int i = 0; i < Count; i++)
+            {
+                var setting = (GameSetting)i;
+                _values[i] = _store.TryGet(Prefix + setting, out int value) ? value != 0 : Default(setting);
+            }
+        }
+
+        /// <summary>Oyunun ayarları (ilk kullanımda PlayerPrefs'ten okunur).</summary>
+        public static GameSettings Current
+        {
+            // Oyun çalışmıyorken (editör testleri) varsayılan ayarlar, bellekte: oyuncunun kayıtlı ayarları testi etkilemesin.
+            get => _current ?? (_current = new GameSettings(Application.isPlaying
+                ? (ISettingsStore)new PlayerPrefsSettingsStore()
+                : new MemorySettingsStore()));
+            set => _current = value; // testler bellek deposuyla değiştirir
+        }
+
+        /// <summary>Bir ayar değişti.</summary>
+        public event Action<GameSetting> Changed;
+
+        public static bool Default(GameSetting setting)
+        {
+            switch (setting)
+            {
+                case GameSetting.Fullscreen: return true;
+                case GameSetting.WheelRotates: return false;
+                default: return true; // animasyon, ipuçları, uyum satırı açık
+            }
+        }
+
+        public bool Get(GameSetting setting) => _values[Index(setting)];
+
+        public void Set(GameSetting setting, bool value)
+        {
+            int index = Index(setting);
+            if (_values[index] == value)
+            {
+                return;
+            }
+            _values[index] = value;
+            _store.Set(Prefix + setting, value ? 1 : 0);
+            Changed?.Invoke(setting);
+        }
+
+        public void Toggle(GameSetting setting) => Set(setting, !Get(setting));
+
+        public bool Animations => Get(GameSetting.Animations);
+        public bool WheelRotates => Get(GameSetting.WheelRotates);
+        public bool Hints => Get(GameSetting.Hints);
+        public bool FitLine => Get(GameSetting.FitLine);
+        public bool Fullscreen => Get(GameSetting.Fullscreen);
+
+        /// <summary>Ayarlar ekranındaki etiket: "Tam ekran: Açık".</summary>
+        public string Label(GameSetting setting)
+        {
+            bool on = Get(setting);
+            switch (setting)
+            {
+                case GameSetting.Fullscreen: return "Tam ekran: " + (on ? "Açık" : "Kapalı");
+                case GameSetting.WheelRotates: return "Tekerlek: " + (on ? "Döndür" : "Yakınlaş");
+                case GameSetting.Animations: return "Animasyonlar: " + (on ? "Açık" : "Kapalı");
+                case GameSetting.Hints: return "İpuçları: " + (on ? "Açık" : "Kapalı");
+                case GameSetting.FitLine: return "Uyum satırı: " + (on ? "Açık" : "Kapalı");
+                default: throw new ArgumentOutOfRangeException(nameof(setting));
+            }
+        }
+
+        private static int Index(GameSetting setting)
+        {
+            int index = (int)setting;
+            if (index < 0 || index >= Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(setting));
+            }
+            return index;
+        }
+    }
+}

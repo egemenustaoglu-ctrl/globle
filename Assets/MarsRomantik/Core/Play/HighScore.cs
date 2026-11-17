@@ -25,12 +25,29 @@ namespace MarsRomantik.Core.Play
         void Save(HighScore record);
     }
 
+    /// <summary>Rekor tablosunu da saklayan yer (ana menü Rekorlar ekranı).</summary>
+    public interface IHighScoreTableStore
+    {
+        System.Collections.Generic.List<HighScoreEntry> LoadTable();
+        void SaveTable(System.Collections.Generic.IReadOnlyList<HighScoreEntry> table);
+        void Clear();
+    }
+
     /// <summary>Bellekte saklama (testler ve simülasyon için).</summary>
-    public sealed class MemoryHighScoreStore : IHighScoreStore
+    public sealed class MemoryHighScoreStore : IHighScoreStore, IHighScoreTableStore
     {
         private HighScore _record;
+        private System.Collections.Generic.List<HighScoreEntry> _table = new System.Collections.Generic.List<HighScoreEntry>();
         public HighScore Load() => _record;
         public void Save(HighScore record) => _record = record;
+        public System.Collections.Generic.List<HighScoreEntry> LoadTable() => new System.Collections.Generic.List<HighScoreEntry>(_table);
+        public void SaveTable(System.Collections.Generic.IReadOnlyList<HighScoreEntry> table) => _table = new System.Collections.Generic.List<HighScoreEntry>(table);
+
+        public void Clear()
+        {
+            _record = default;
+            _table.Clear();
+        }
     }
 
     /// <summary>Oyun sonu sonucu: önceki rekor ve bu oyunun yeni rekor olup olmadığı.</summary>

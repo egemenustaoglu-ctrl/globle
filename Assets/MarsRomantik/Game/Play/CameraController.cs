@@ -238,7 +238,7 @@ namespace MarsRomantik.Game.Play
             // Shift basılıyken tekerlek eldeki karoyu döndürür (RotationInput), yakınlaştırmaz.
             bool shift = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
             float scroll = mouse.scroll.ReadValue().y;
-            if (Mathf.Abs(scroll) > 0.001f && RotationInput.WheelZooms(shift))
+            if (Mathf.Abs(scroll) > 0.001f && RotationInput.WheelZooms(shift, GameSettings.Current.WheelRotates))
             {
                 _flying = false;
                 float from = _zooming ? _targetSize : TargetCamera.orthographicSize;
@@ -248,7 +248,9 @@ namespace MarsRomantik.Game.Play
             if (_zooming)
             {
                 float size = TargetCamera.orthographicSize;
-                float next = ViewEasing.Approach(size, _targetSize, ZoomSharpness, seconds, 0.002f);
+                float next = GameSettings.Current.Animations
+                    ? ViewEasing.Approach(size, _targetSize, ZoomSharpness, seconds, 0.002f)
+                    : _targetSize; // Ayarlar → Animasyonlar kapalı: anında
                 ZoomAround(mouse.position.ReadValue(), next);
                 _zooming = next != _targetSize;
             }
@@ -329,7 +331,7 @@ namespace MarsRomantik.Game.Play
                 size = CameraMath.FrameSize(min, max, TargetCamera.aspect, transform.eulerAngles.x, _homeSize, MinSize, MaxSize);
             }
             _zooming = false;
-            if (!Application.isPlaying)
+            if (!Application.isPlaying || !GameSettings.Current.Animations)
             {
                 _flying = false;
                 transform.position = position;

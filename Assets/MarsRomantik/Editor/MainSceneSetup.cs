@@ -79,7 +79,9 @@ namespace MarsRomantik.EditorTools
             PlacementController placement = CreateMap(palette, material, camera, display, config);
             camera.cullingMask &= ~(1 << HudView.UiLayer); // arayüzü yalnızca arayüz kamerası çizer
             var hudObject = new GameObject("Arayüz") { layer = HudView.UiLayer };
-            hudObject.AddComponent<HudView>().Configure(placement, display, material);
+            var hud = hudObject.AddComponent<HudView>();
+            hud.Configure(placement, display, material);
+            hud.SetStartInMainMenu(true); // oyun ana menüyle açılır
 
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
             {

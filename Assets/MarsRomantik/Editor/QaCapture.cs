@@ -234,6 +234,27 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "10-menu");
             hud.TogglePause();
 
+            // Ana menü, ayarlar ve rekorlar (örnek tabloyla; oyuncunun gerçek rekorlarına dokunulmaz).
+            var sampleScores = new Core.Play.MemoryHighScoreStore();
+            sampleScores.SaveTable(new[]
+            {
+                new Core.Play.HighScoreEntry(118, 1, 131, "2026-11-17"),
+                new Core.Play.HighScoreEntry(97, 2, 112, "2026-11-16"),
+                new Core.Play.HighScoreEntry(64, 3, 80, "2026-11-15"),
+            });
+            sampleScores.Save(new Core.Play.HighScore(118, 1));
+            playController.HighScores = sampleScores;
+            hud.ShowMainMenu();
+            CaptureFlat(uiCamera, "14-ana-menu");
+            hud.Press(Game.Play.HudButton.Settings);
+            CaptureFlat(uiCamera, "15-ayarlar");
+            hud.Back();
+            hud.Press(Game.Play.HudButton.HighScores);
+            CaptureFlat(uiCamera, "16-rekorlar");
+            hud.Back();
+            hud.Press(Game.Play.HudButton.Play);
+            playController.HighScores = null;
+
             // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
             var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);
             playController.Begin(questDeck, Core.Play.GameConfig.DefaultFreeSends, Core.Play.GameConfig.DefaultEnergyPercent,

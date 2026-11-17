@@ -274,6 +274,12 @@ namespace MarsRomantik.Game.Play
         /// <summary>Son biten oyunun rekor sonucu; oyun bitmeden ya da kayıt yokken HasResult false.</summary>
         public HighScoreResult LastHighScore { get; private set; }
 
+        /// <summary>Son biten oyunun rekor tablosundaki sırası (1–10); tabloya girmediyse ya da kayıt yoksa 0.</summary>
+        public int LastRank { get; private set; }
+
+        /// <summary>Rekorların okunacağı yer: atanmışsa o, oyun çalışırken PlayerPrefs; editör testlerinde null.</summary>
+        public IHighScoreStore HighScoreStoreForDisplay => HighScores ?? (Application.isPlaying ? new PlayerPrefsHighScoreStore() : null);
+
         /// <summary>Son biten oyunun rekor sonucu var mı.</summary>
         public bool HasHighScoreResult { get; private set; }
 
@@ -285,8 +291,23 @@ namespace MarsRomantik.Game.Play
             IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore ? new PlayerPrefsHighScoreStore() : null);
             if (store != null)
             {
+                // Tablo, en yüksek skor yazılmadan önce okunur: eski tek rekoru tabloya taşıyan depo, bu oyunun skorunu
+                // "eski rekor" sanıp iki kez yazmasın (konsey, menü turu).
+                var tableStore = store as IHighScoreTableStore;
+                var table = tableStore?.LoadTable();
                 LastHighScore = HighScoreResult.Submit(store, score, seed);
                 HasHighScoreResult = true;
+                LastRank = 0;
+                if (tableStore != null)
+                {
+                    // Rekor tablosu (ana menü Rekorlar ekranı): ilk 10'a girdiyse sırası.
+                    LastRank = HighScoreTable.Insert(table, new HighScoreEntry(score, seed, _session.PlacedCount,
+                        DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)));
+                    if (LastRank > 0)
+                    {
+                        tableStore.SaveTable(table);
+                    }
+                }
             }
             _hasHover = false;
             RefreshHighlight();
@@ -343,8 +364,9 @@ namespace MarsRomantik.Game.Play
             // Döndürme iki yönde (UX turu): Q saat yönünün tersine, E saat yönüne; Shift + tekerlek de döndürür
             // (tekerlek yukarı: saat yönü). Sağ tık saat yönüne döndürmeye devam eder.
             Vector2 wheel = mouse != null ? mouse.scroll.ReadValue() : Vector2.zero;
+            bool shift = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
             int wheelSteps = RotationInput.AccumulateWheel(ref _wheelRotation,
-                keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed), wheel.y, wheel.x);
+                !RotationInput.WheelZooms(shift, GameSettings.Current.WheelRotates), wheel.y, wheel.x);
             int turn = RotationInput.Decide(keyboard != null && keyboard.qKey.wasPressedThisFrame,
                 keyboard != null && keyboard.eKey.wasPressedThisFrame, wheelSteps);
             if (turn != 0)
@@ -438,7 +460,7 @@ namespace MarsRomantik.Game.Play
                     _session.RotateHandCounterClockwise();
                 }
             }
-            if (Application.isPlaying)
+            if (Application.isPlaying && GameSettings.Current.Animations)
             {
                 // Yeni mesh dönmüş hâliyle çizilir; nesne eski açıdan başlayıp 0'a döner. Üst üste basışlar birikir.
                 // Unity'de +Y açısı yukarıdan bakınca saat yönüdür: saat yönü dönüşte nesne −60°'den başlar.
@@ -480,7 +502,7 @@ namespace MarsRomantik.Game.Play
         private void StartDrop(HexCoord cell)
         {
             FinishDrop();
-            if (!Application.isPlaying || !_mapView.TryGetTileObject(cell, out GameObject tileObject))
+            if (!Application.isPlaying || !GameSettings.Current.Animations || !_mapView.TryGetTileObject(cell, out GameObject tileObject))
             {
                 return;
             }

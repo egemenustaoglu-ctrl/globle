@@ -134,6 +134,15 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static string Hint(PlacementSession session, PlacementPreview? preview)
         {
+            return Hint(session, preview, true, true);
+        }
+
+        /// <summary>
+        /// Alt şerit, ayarlarla: <paramref name="hints"/> kapalıysa öğretici ipuçları, <paramref name="fitLine"/> kapalıysa
+        /// "Uyum m/n" satırı gösterilmez. Kusursuz önizlemesi her zaman gösterilir.
+        /// </summary>
+        public static string Hint(PlacementSession session, PlacementPreview? preview, bool hints, bool fitLine)
+        {
             if (session == null || session.IsOver)
             {
                 return string.Empty;
@@ -142,8 +151,12 @@ namespace MarsRomantik.Game.Play
             {
                 return PreviewLine(preview.Value);
             }
-            string hint = Hint(session);
-            return hint.Length > 0 || !preview.HasValue ? hint : PreviewLine(preview.Value);
+            string hint = hints ? Hint(session) : string.Empty;
+            if (hint.Length > 0 || !preview.HasValue || !fitLine)
+            {
+                return hint;
+            }
+            return PreviewLine(preview.Value);
         }
 
         /// <summary>Oyun sonu: darboğaz ihtiyaç(lar) ve değeri, "Darboğaz: Daire 5".</summary>

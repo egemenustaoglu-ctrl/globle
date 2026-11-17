@@ -20,6 +20,27 @@ namespace MarsRomantik.Game.Play
         EndGame = 4,
         NewGame = 5,
         SendToBottom = 6,
+        Play = 7,
+        HighScores = 8,
+        Settings = 9,
+        Quit = 10,
+        Back = 11,
+        MainMenu = 12,
+        ToggleFullscreen = 13,
+        ToggleWheel = 14,
+        ToggleAnimations = 15,
+        ToggleHints = 16,
+        ToggleFitLine = 17,
+        ClearScores = 18,
+    }
+
+    /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
+    public enum MenuScreen
+    {
+        None = 0,
+        Main = 1,
+        Settings = 2,
+        HighScores = 3,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -120,6 +141,126 @@ namespace MarsRomantik.Game.Play
         private int _clickFrame = -1;
         private bool _confirmNewGame;
         private bool _confirmEndGame;
+        private bool _confirmMainMenu;
+        private bool _confirmClear;
+        private MenuScreen _screen;
+        private MenuScreen _returnScreen; // Geri: ana menüye ya da (None) duraklatma menüsüne / oyun sonuna
+        [Tooltip("Oyun açılınca ana menü gösterilsin (sahne kurulumu açar; testler kapalı başlar).")]
+        [SerializeField] private bool startInMainMenu;
+
+        /// <summary>Gösterilen tam ekran menü (ana menü, ayarlar, rekorlar); yoksa None.</summary>
+        public MenuScreen Screen => _screen;
+
+        /// <summary>Açılışta ana menü gösterilsin mi (sahne kurulumu için).</summary>
+        public void SetStartInMainMenu(bool value) => startInMainMenu = value;
+
+        /// <summary>Ana menüyü gösterir (oyun girdisi kapanır).</summary>
+        public void ShowMainMenu()
+        {
+            IsPaused = false;
+            _screen = MenuScreen.Main;
+            _returnScreen = MenuScreen.Main;
+            ClearConfirms();
+            SetInput();
+            Refresh();
+        }
+
+        // Ayarlar ya da Rekorlar ekranını açar; Geri, açıldığı yere (ana menü ya da duraklatma menüsü / oyun sonu) döner.
+        private void OpenScreen(MenuScreen screen)
+        {
+            _returnScreen = _screen == MenuScreen.Main ? MenuScreen.Main : MenuScreen.None;
+            _screen = screen;
+            ClearConfirms();
+            SetInput();
+            Refresh();
+        }
+
+        /// <summary>Ayarlar ya da Rekorlar ekranından geri (Esc de yapar).</summary>
+        public void Back()
+        {
+            if (_screen == MenuScreen.Settings || _screen == MenuScreen.HighScores)
+            {
+                _screen = _returnScreen;
+                ClearConfirms();
+                SetInput();
+                Refresh();
+            }
+        }
+
+        private void ClearConfirms()
+        {
+            _confirmNewGame = false;
+            _confirmEndGame = false;
+            _confirmMainMenu = false;
+            _confirmClear = false;
+        }
+
+        private void Start()
+        {
+            if (Application.isPlaying)
+            {
+                UnityEngine.Screen.fullScreen = GameSettings.Current.Fullscreen;
+                if (startInMainMenu)
+                {
+                    ShowMainMenu();
+                }
+            }
+        }
+
+        private IHighScoreTableStore TableStore => controller != null ? controller.HighScoreStoreForDisplay as IHighScoreTableStore : null;
+
+        /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
+        public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
+            bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true)
+        {
+            lines.Clear();
+            buttons.Clear();
+            switch (screen)
+            {
+                case MenuScreen.Main:
+                    lines.Add("MARSROMANTIK"); // marka adı: Türkçe büyük harf "İ" üretmesin
+                    lines.Add(table != null && table.Count > 0 ? "En yüksek skor " + table[0].Score : "Mars'ta bir koloni kur");
+                    buttons.Add(new HudButtonSlot(HudButton.Play, "Oyna", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.HighScores, "Rekorlar", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Settings, "Ayarlar", true, default));
+                    if (canQuit)
+                    {
+                        buttons.Add(new HudButtonSlot(HudButton.Quit, "Çıkış", true, default)); // tarayıcıda (WebGL) çıkış yok
+                    }
+                    break;
+                case MenuScreen.Settings:
+                    lines.Add("Ayarlar");
+                    lines.Add("Değişiklikler hemen geçerli olur");
+                    lines.Add("Shift + tekerlek, tekerleğin öbür işini yapar");
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Geri", true, default));
+                    break;
+                case MenuScreen.HighScores:
+                    lines.Add("Rekorlar");
+                    lines.Add("Kural sürümü " + GameConfig.RulesVersion + " (denge değişince yeni tablo)");
+                    if (table == null || table.Count == 0)
+                    {
+                        lines.Add("Henüz rekor yok");
+                    }
+                    else
+                    {
+                        for (int i = 0; i < table.Count; i++)
+                        {
+                            HighScoreEntry entry = table[i];
+                            string placed = entry.Placed > 0 ? "   " + entry.Placed + " karo" : "";
+                            string date = entry.Date.Length > 0 ? "   " + entry.Date : "";
+                            lines.Add((i + 1) + ".  " + entry.Score + placed + date);
+                        }
+                        buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Hepsi silinsin mi? Tekrar bas" : "Rekorları sil", true, default));
+                    }
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Geri", true, default));
+                    break;
+            }
+        }
         private float _toastStart;
         private int _shownToastSlide;
 
@@ -175,7 +316,7 @@ namespace MarsRomantik.Game.Play
             CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
             if (cameraController != null)
             {
-                cameraController.InputBlocked = () => IsPaused; // menü açıkken kamera oynamasın (gözden geçirme D1)
+                cameraController.InputBlocked = () => IsPaused || _screen != MenuScreen.None; // menü açıkken kamera oynamasın (gözden geçirme D1)
             }
             if (controller.Session != null)
             {
@@ -222,8 +363,7 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom += OnSent;
             }
             IsPaused = false;
-            _confirmNewGame = false;
-            _confirmEndGame = false;
+            ClearConfirms();
             _toastUntil = 0f;
             // Yeni oyunda görev kimlikleri baştan başlar: eski etiket ve vurgu kalmasın.
             _tagLayer?.Reset();
@@ -246,8 +386,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             IsPaused = !IsPaused;
-            _confirmNewGame = false;
-            _confirmEndGame = false;
+            ClearConfirms();
             SetInput();
             Refresh();
         }
@@ -269,8 +408,8 @@ namespace MarsRomantik.Game.Play
             }
             if (!_confirmEndGame)
             {
+                ClearConfirms();
                 _confirmEndGame = true;
-                _confirmNewGame = false;
                 Refresh();
                 return;
             }
@@ -285,8 +424,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             IsPaused = false;
-            _confirmNewGame = false;
-            _confirmEndGame = false;
+            ClearConfirms();
             _session.EndGame();
             SetInput();
             Refresh();
@@ -346,6 +484,84 @@ namespace MarsRomantik.Game.Play
                 case HudButton.EndGame:
                     RequestEndGame();
                     return true;
+                case HudButton.Play:
+                    if (controller == null)
+                    {
+                        return false;
+                    }
+                    // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
+                    if (_session == null || _session.IsOver || _session.PlacedCount > 0)
+                    {
+                        controller.Begin();
+                    }
+                    _screen = MenuScreen.None;
+                    ClearConfirms();
+                    SetInput();
+                    Refresh();
+                    return true;
+                case HudButton.HighScores:
+                    OpenScreen(MenuScreen.HighScores);
+                    return true;
+                case HudButton.Settings:
+                    OpenScreen(MenuScreen.Settings);
+                    return true;
+                case HudButton.Back:
+                    Back();
+                    return true;
+                case HudButton.Quit:
+#if UNITY_EDITOR
+                    UnityEditor.EditorApplication.isPlaying = false; // editörde Play'i durdurur (konsey: tıklama boşa gitmesin)
+#else
+                    Application.Quit();
+#endif
+                    return true;
+                case HudButton.MainMenu:
+                    // Sürmekte olan oyun kaydedilmez: önce onay (Yeni oyun gibi).
+                    if (_session != null && !_session.IsOver && _session.PlacedCount > 0 && !_confirmMainMenu)
+                    {
+                        ClearConfirms();
+                        _confirmMainMenu = true;
+                        Refresh();
+                        return true;
+                    }
+                    controller?.Begin(); // ana menünün arkasında yeni, boş bir oyun beklesin
+                    ShowMainMenu();
+                    return true;
+                case HudButton.ToggleFullscreen:
+                    GameSettings.Current.Toggle(GameSetting.Fullscreen);
+                    if (Application.isPlaying)
+                    {
+                        UnityEngine.Screen.fullScreen = GameSettings.Current.Fullscreen;
+                    }
+                    Refresh();
+                    return true;
+                case HudButton.ToggleWheel:
+                    GameSettings.Current.Toggle(GameSetting.WheelRotates);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleAnimations:
+                    GameSettings.Current.Toggle(GameSetting.Animations);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleHints:
+                    GameSettings.Current.Toggle(GameSetting.Hints);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleFitLine:
+                    GameSettings.Current.Toggle(GameSetting.FitLine);
+                    Refresh();
+                    return true;
+                case HudButton.ClearScores:
+                    if (!_confirmClear)
+                    {
+                        _confirmClear = true;
+                        Refresh();
+                        return true;
+                    }
+                    TableStore?.Clear();
+                    _confirmClear = false;
+                    Refresh();
+                    return true;
                 case HudButton.NewGame:
                     if (controller == null)
                     {
@@ -354,8 +570,8 @@ namespace MarsRomantik.Game.Play
                     // Oyun sürerken ilk basış yalnızca onay ister; yarım oyun rekora girmez (Ege'nin kararı, 2026-11-17).
                     if (_session != null && !_session.IsOver && !_confirmNewGame)
                     {
+                        ClearConfirms();
                         _confirmNewGame = true;
-                        _confirmEndGame = false;
                         Refresh();
                         return true;
                     }
@@ -429,7 +645,15 @@ namespace MarsRomantik.Game.Play
         {
             // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && _session != null)
+            if (keyboard != null && _screen != MenuScreen.None)
+            {
+                // Tam ekran menüde: Esc geri (ana menüde bir şey yapmaz); oyun kısayolları çalışmaz.
+                if (keyboard.escapeKey.wasPressedThisFrame)
+                {
+                    Back();
+                }
+            }
+            else if (keyboard != null && _session != null)
             {
                 // E menüde oyunu bitirmez (UX turu, konsey): oyun sırasında E döndürür; çift basan oyuncu menüyü açınca
                 // yanlışlıkla bitirmesin. Oyunu bitirmek yalnızca düğmeyle ve onayla.
@@ -512,7 +736,7 @@ namespace MarsRomantik.Game.Play
             {
                 _tagLayer = new QuestTagLayer(transform, material, UiLayer);
             }
-            bool playing = _session != null && !_session.IsOver && !IsPaused
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
                 _hasNeedsRect ? _needsRect : (RectInt?)null);
@@ -578,7 +802,7 @@ namespace MarsRomantik.Game.Play
         {
             if (controller != null)
             {
-                controller.InputEnabled = !IsPaused;
+                controller.InputEnabled = !IsPaused && _screen == MenuScreen.None;
             }
         }
 
@@ -588,13 +812,14 @@ namespace MarsRomantik.Game.Play
             bool toast = _toastUntil > 0f;
             bool hasHighScore = controller != null && controller.HasHighScoreResult;
             List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0, hasHighScore,
-                hasHighScore ? controller.LastHighScore : default);
-            bool playing = _session != null && !_session.IsOver && !IsPaused;
+                hasHighScore ? controller.LastHighScore : default, hasHighScore ? controller.LastRank : 0);
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
                 : new List<(string, bool)>();
             bool hovering = playing && _hoverActive && _hasPlacement;
-            string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null) : string.Empty;
+            GameSettings settings = GameSettings.Current;
+            string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
             bool celebrate = hovering && _placement.TilesGained > 0; // kusursuz önizlemesi ters renkte
             var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
             foreach ((string row, bool bottleneck) in panel)
@@ -603,9 +828,21 @@ namespace MarsRomantik.Game.Play
             }
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
-            List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame);
+            List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame, _confirmMainMenu);
+            if (_screen != MenuScreen.None)
+            {
+                List<HighScoreEntry> table = TableStore?.LoadTable();
+                if (Application.isPlaying && settings.Fullscreen != UnityEngine.Screen.fullScreen)
+                {
+                    settings.Set(GameSetting.Fullscreen, UnityEngine.Screen.fullScreen); // Alt+Enter gibi dışarıdan değişti (konsey)
+                }
+                ScreenContent(_screen, settings, table, _confirmClear, lines, buttons,
+                    Application.platform != RuntimePlatform.WebGLPlayer);
+                textBuilder.Clear().Append(string.Join("\n", lines));
+                text = textBuilder.ToString();
+            }
             string buttonsKey = ButtonsKey(buttons, _hovered);
-            int toastSlide = toast ? ToastSlide(Time.unscaledTime - _toastStart, _toastUntil - Time.unscaledTime) : 0;
+            int toastSlide = toast && settings.Animations ? ToastSlide(Time.unscaledTime - _toastStart, _toastUntil - Time.unscaledTime) : 0;
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
                 && toastSlide == _shownToastSlide)
             {
@@ -684,7 +921,7 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                AddMenu(buffer, lines, buttons, _hovered, _slots, _session != null && _session.IsOver ? 2 : 1);
+                AddMenu(buffer, lines, buttons, _hovered, _slots, _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1);
             }
 
             if (buffer.TriangleCount == 0)
@@ -730,6 +967,16 @@ namespace MarsRomantik.Game.Play
         /// <summary>Düğmeler; onay bekleyen menü düğmesi "Emin misin? Tekrar bas" yazar.</summary>
         public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused, bool confirmNewGame, bool confirmEndGame)
         {
+            return Buttons(session, paused, confirmNewGame, confirmEndGame, false);
+        }
+
+        /// <summary>
+        /// Düğmeler (ana menü dahil). Menüde: Devam et, Ayarlar, Oyunu bitir, Yeni oyun, Ana menü. Oyun sonunda: Yeni oyun,
+        /// Rekorlar, Ana menü.
+        /// </summary>
+        public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused, bool confirmNewGame, bool confirmEndGame,
+            bool confirmMainMenu)
+        {
             var buttons = new List<HudButtonSlot>();
             if (session == null)
             {
@@ -738,12 +985,16 @@ namespace MarsRomantik.Game.Play
             if (session.IsOver)
             {
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.HighScores, "Rekorlar", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.MainMenu, "Ana menü", true, default));
             }
             else if (paused)
             {
                 buttons.Add(new HudButtonSlot(HudButton.Resume, "Devam et", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Settings, "Ayarlar", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.EndGame, confirmEndGame ? NewGameConfirmLabel : "Oyunu bitir", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? NewGameConfirmLabel : "Ana menü", true, default));
             }
             else
             {
@@ -971,6 +1222,13 @@ namespace MarsRomantik.Game.Play
         public static List<string> Lines(PlacementSession session, bool paused, int toastGained, int toastQuests,
             bool hasHighScore, HighScoreResult highScore)
         {
+            return Lines(session, paused, toastGained, toastQuests, hasHighScore, highScore, 0);
+        }
+
+        /// <summary>Satırlar; <paramref name="rank"/> &gt; 0 ise oyun sonunda rekor tablosundaki sıra da yazılır.</summary>
+        public static List<string> Lines(PlacementSession session, bool paused, int toastGained, int toastQuests,
+            bool hasHighScore, HighScoreResult highScore, int rank)
+        {
             var lines = new List<string>();
             if (session == null)
             {
@@ -988,6 +1246,10 @@ namespace MarsRomantik.Game.Play
                 {
                     lines.Add(!highScore.Previous.HasScore ? "İlk skor kaydedildi"
                         : highScore.IsNewBest ? "Yeni rekor!" : "En yüksek skor " + highScore.Best.Score);
+                    if (rank > 1 && !highScore.IsNewBest)
+                    {
+                        lines.Add("Rekor tablosunda " + rank + ".");
+                    }
                 }
                 return lines;
             }

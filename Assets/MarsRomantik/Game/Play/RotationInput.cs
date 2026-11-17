@@ -49,6 +49,12 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Tekerlek bu karede kamerayı yakınlaştırmalı mı (Shift basılıyken döndürür, yakınlaştırmaz).</summary>
-        public static bool WheelZooms(bool shiftHeld) => !shiftHeld;
+        public static bool WheelZooms(bool shiftHeld) => WheelZooms(shiftHeld, false);
+
+        /// <summary>
+        /// Ayar dahil (Ayarlar → Tekerlek): "Tekerlek döndürür" açıkken tekerlek döndürür, Shift ile yakınlaştırır; kapalıyken
+        /// tersi. Döndürme etkinse <see cref="AccumulateWheel"/>'e true verilir.
+        /// </summary>
+        public static bool WheelZooms(bool shiftHeld, bool wheelRotates) => shiftHeld == wheelRotates;
     }
 }
