@@ -505,16 +505,16 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TileMesh_RegularPath_MatchesMeshBeforeOrganicChange()
         {
-            // Organik değişiklikten önceki koddan (commit e3ca772) alınmış parmak izleri: düzenli yol bugünkü görünümü
+            // Organik değişiklikten önceki koddan (commit e3ca772) alınmış parmak izleri; hatlı karolarınki görsel turda (ray) bilerek yenilendi: düzenli yol bugünkü görünümü
             // birebir korumalı. Köşe sayısı ve üçgen hash'i tam, köşe toplamı float toleransıyla.
             var golden = new (string tile, int count, double sum, long triangles)[]
             {
-                ("CTSXBH", 1182, 4443.5213833465541, -7299182303654452576),
+                ("CTSXBH", 1212, 4665.4139244511771, -2852383795767056657), // ray (gözden geçirme C2)
                 ("CCCCCC", 822, 1962.8316282462017, 5306935647749850860),
-                ("HNHNHN", 198, 424.59381274205259, -6810067447546403916),
+                ("HNHNHN", 288, 642.54886649390744, 2361029642327964833),
                 ("CCTTSB", 1002, 1956.7506159502907, -3956822039867036474),
-                ("HHCCCN", 936, 926.0178948561711, 558939703048135909),
-                ("BBBBBH", 234, 115.83036054412962, 1094874450089954118),
+                ("HHCCCN", 996, 1013.7540981944487, 4161623964121512323),
+                ("BBBBBH", 264, 336.476104111866, 7659772267094235029),
                 ("XXXXNN", 150, -327.37941322886513, -6315863315191203428),
                 ("TTTNNN", 90, 10.754071157042489, 8753649492371475710),
             };

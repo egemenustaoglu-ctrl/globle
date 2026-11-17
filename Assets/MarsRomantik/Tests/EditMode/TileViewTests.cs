@@ -513,7 +513,15 @@ namespace MarsRomantik.Tests.EditMode
             for (int index = 0; index < buffer.Vertices.Count; index++)
             {
                 Vector3 vertex = buffer.Vertices[index];
-                Assert.AreEqual(InkSurface.Ink, buffer.SurfaceAt(index), "Hat mürekkeple çizilmeli.");
+                // Ray (gözden geçirme C2): kenarlar mürekkep, ortadaki dar şerit kâğıt; başka desen yok.
+                Assert.IsTrue(buffer.SurfaceAt(index) == InkSurface.Ink || buffer.SurfaceAt(index) == InkSurface.Paper,
+                    "Hat mürekkep raylar ve kâğıt aradan oluşmalı.");
+                if (buffer.SurfaceAt(index) == InkSurface.Paper)
+                {
+                    float side = Mathf.Min(Mathf.Abs(Vector3.Dot(new Vector3(vertex.x, 0f, vertex.z), TileGeometry.EdgeTangent(0))),
+                        Mathf.Abs(Vector3.Dot(new Vector3(vertex.x, 0f, vertex.z), TileGeometry.EdgeTangent(2))));
+                    Assert.Less(side, _palette.TrackHalfWidth * radius * 0.5f, "Kâğıt şerit rayların arasında kalmalı.");
+                }
                 Assert.IsTrue(IsInsideHex(vertex, radius), "Hat karonun dışına taşıyor: " + vertex);
                 Assert.GreaterOrEqual(vertex.y, _palette.Thickness - Tolerance);
                 var flat = new Vector3(vertex.x, 0f, vertex.z);

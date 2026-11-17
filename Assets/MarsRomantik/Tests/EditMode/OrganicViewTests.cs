@@ -78,8 +78,8 @@ namespace MarsRomantik.Tests.EditMode
             AssertFingerprint(TileMeshBuilder.BuildBlockedMarkerMesh(palette), 42, 14.773112275923548, -6807532729999449370);
             AssertFingerprint(TileMeshBuilder.BuildEdgeGlowMesh(palette, all, 0.3f), 72, 182.50456725561006, -7312329294100811979);
             AssertFingerprint(TileMeshBuilder.BuildEdgeGlowMesh(palette, some, 0.3f), 36, 89.286217797896583, -9023818083705851997);
-            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 63), 432, 1129.8329964503646, 2186731899413584617);
-            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 5), 144, -142.32689361646771, -2188970560774103463);
+            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 63), 432, 970.69854350760579, 2186731899413584617); // görsel tur C5: sembollerin altında
+            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 5), 144, -205.76418361999094, -2188970560774103463);
         }
 
         [Test]
@@ -404,6 +404,24 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.Greater(checkedEdges, 5);
+        }
+
+        [Test]
+        public void BlockedMarker_IsSolidPaper_NoDither()
+        {
+            // Gözden geçirme C3: ⊘ düz beyaz halka ve çizgi; dama/noktalı desen yok.
+            Mesh mesh = TileMeshBuilder.BuildBlockedMarkerMesh(_palette);
+            try
+            {
+                foreach (Color32 color in mesh.colors32)
+                {
+                    Assert.AreEqual(MeshBuffer.Encode(InkSurface.Paper), color);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
         }
 
         // ---------- Yardımcılar ----------

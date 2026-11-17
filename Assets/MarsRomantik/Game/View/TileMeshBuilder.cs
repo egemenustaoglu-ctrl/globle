@@ -42,6 +42,8 @@ namespace MarsRomantik.Game.View
         private const float BlockSymbolSize = 1.5f;
         private const float FullBlockSymbolSize = 2.2f;
         private const float TrackClearance = 0.04f;
+        private const float RailGap = 0.38f;   // ray arası kâğıt şeridin hat genişliğine oranı
+        private const float RailLift = 0.002f; // kâğıt şerit mürekkebin az üstünde
 
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
         public static Mesh BuildMesh(Tile tile, TilePalette palette)
@@ -423,10 +425,16 @@ namespace MarsRomantik.Game.View
                     Vector3 center = direction * (apothem * 0.5f) + Up(thickness + palette.TrackHeight * 0.5f);
                     PrimitiveShapes.Box(buffer, center, TileGeometry.EdgeTangent(i), Vector3.up, direction,
                         new Vector3(halfWidth, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Ink);
+                    // Ray: ortada kâğıt şerit; hat iki mürekkep çizgi olarak okunur, karolar arası siyah dikişle
+                    // karışmaz (gözden geçirme C2). Göbek ortadaki şeridin ucunu örter.
+                    PrimitiveShapes.Box(buffer, center + Up(RailLift), TileGeometry.EdgeTangent(i), Vector3.up, direction,
+                        new Vector3(halfWidth * RailGap, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Paper);
                 }
                 else
                 {
-                    AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight);
+                    AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight, InkSurface.Ink);
+                    AddOrganicTrackStrip(buffer, body, i, halfWidth * RailGap, thickness + RailLift, palette.TrackHeight,
+                        InkSurface.Paper);
                 }
             }
 
@@ -440,7 +448,7 @@ namespace MarsRomantik.Game.View
         /// biter.
         /// </summary>
         private static void AddOrganicTrackStrip(MeshBuffer buffer, CellShape body, int edge, float halfWidth,
-            float thickness, float height)
+            float thickness, float height, InkSurface surface)
         {
             Vector3 direction = body.PortDirection(edge);
             Vector3 side = new Vector3(-direction.z, 0f, direction.x) * halfWidth;
@@ -456,7 +464,7 @@ namespace MarsRomantik.Game.View
                 new Vector2(endRight.x, endRight.z),
                 new Vector2(-side.x, -side.z),
             };
-            PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, InkSurface.Ink, InkSurface.Ink);
+            PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, surface, surface);
         }
 
         private static float Cross2(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
@@ -494,9 +502,11 @@ namespace MarsRomantik.Game.View
             RequirePalette(palette);
             var buffer = new MeshBuffer();
             float radius = palette.CornerRadius;
-            AddHexRing(buffer, shape, radius, InkSurface.InkDots);
+            // Gerçek ⊘: düz beyaz halka ve çapraz çizgi, dither yok (gözden geçirme C3: dama desenli hali "yasak"
+            // demiyordu, sönük bir hat parçası gibi okunuyordu).
+            AddHexRing(buffer, shape, radius, InkSurface.Paper);
             AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
-                InkSurface.Checker);
+                InkSurface.Paper);
             return buffer.ToMesh("Kapalı hücre");
         }
 
@@ -554,8 +564,8 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Enerji işaretinin zikzak sayısı ve konumu (köşe yarıçapına oran).</summary>
         public const int EnergyZigCount = 5;
-        private const float EnergyInner = 0.8f;
-        private const float EnergyOuter = 0.92f;
+        private const float EnergyInner = 0.84f; // gözden geçirme C5: zikzak kenara yakın, sembollerden uzak
+        private const float EnergyOuter = 0.92f; // dar organik köşede gövdeyi aşmasın
         private const float EnergyFrameHalfWidth = 0.05f; // desenli dilimde de seçilsin (konsey, desen incelemesi)
         private const float EnergyCoreHalfWidth = 0.015f;
 
@@ -579,9 +589,11 @@ namespace MarsRomantik.Game.View
             }
             var buffer = new MeshBuffer();
             float radius = palette.CornerRadius;
-            float top = palette.Thickness + Mathf.Max(palette.SymbolHeight, palette.TrackHeight);
-            Vector3 frameLift = Up(top + 0.006f);
-            Vector3 coreLift = Up(top + 0.009f);
+            // Karo yüzeyinin hemen üstünde, sembollerin altında: sembol ve halesi zikzağın üstünde kalır, zikzak
+            // sembolü ezmez (gözden geçirme C5, Görsel Tasarımcı).
+            float top = palette.Thickness;
+            Vector3 frameLift = Up(top + 0.001f);
+            Vector3 coreLift = Up(top + 0.002f);
             CellShape inner = shape.WithRadius(radius * EnergyInner);
             CellShape outer = shape.WithRadius(radius * EnergyOuter);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
