@@ -66,6 +66,30 @@ namespace MarsRomantik.Core.Sim
         public long[] QuestTurns = new long[QuestKinds];   // tamamlananların çıkıştan tamamlanmaya hamle toplamı
         public int[] QuestStale = new int[QuestKinds];     // oyun sonunda en az StaleTurns hamledir açık olan
         public int EnergyConverted;    // enerjili gruba konduğu için Büyütme'ye dönen Enerji görevi (Büyütme olarak sayılır)
+
+        // Evre (tempo) ölçüleri: evre, hamleden önce konmuş karo sayısına göre (Phases).
+        /// <summary>Evrelerin alt sınırları (konmuş karo): Açılış 0–9, Erken 10–24, Orta 25–49, Geç 50–79, Uzun 80+.</summary>
+        public static readonly int[] PhaseStarts = { 0, 10, 25, 50, 80 };
+        public const int Phases = 5;
+        public const int Outcomes = 4; // 0 tamamlandı, 1 düştü, 2 uzun süre açık kaldı, 3 oyun sonunda açık (2 dahil)
+        public int[] PhaseMoves = new int[Phases];
+        public long[] PhaseCandidates = new long[Phases];   // konabilecek (hücre, dönüş) seçenekleri toplamı
+        public long[] PhaseFrontier = new long[Phases];
+        public long[] PhaseBlocked = new long[Phases];
+        public long[] PhaseScoreGain = new long[Phases];    // hamlelerin skor artışı toplamı
+        public long[] PhaseTilesGained = new long[Phases];  // kusursuz + görevden kazanılan karo
+        public int[] QuestByPhase = new int[Phases * QuestKinds * Outcomes]; // doğduğu evreye göre görev sonucu
+
+        public static int PhaseOf(int placedBefore)
+        {
+            for (int p = Phases - 1; p > 0; p--)
+            {
+                if (placedBefore >= PhaseStarts[p]) return p;
+            }
+            return 0;
+        }
+
+        public static int QuestIndex(int phase, int kind, int outcome) => (phase * QuestKinds + kind) * Outcomes + outcome;
         public int TilesFromPerfect;   // kusursuzdan desteye eklenen karo
         public int TilesFromQuests;    // görevlerden desteye eklenen karo
         public int Sends;              // alta gönderme (ücretsiz + ücretli)
@@ -136,6 +160,7 @@ namespace MarsRomantik.Core.Sim
                     {
                         result.QuestInstant[kind]++;
                     }
+                    result.QuestByPhase[GameResult.QuestIndex(GameResult.PhaseOf(start), kind, 0)]++;
                     Count(appeared, quest, result.Placed, result);
                 }
                 foreach (Quest quest in report.DroppedQuests)
@@ -145,6 +170,8 @@ namespace MarsRomantik.Core.Sim
                         result.TrackQuestsDropped++;
                     }
                     result.QuestDropped[(int)quest.Kind]++;
+                    int born = appeared.TryGetValue(quest.Id, out int when) ? when : result.Placed;
+                    result.QuestByPhase[GameResult.QuestIndex(GameResult.PhaseOf(born), (int)quest.Kind, 1)]++;
                     Count(appeared, quest, result.Placed, result);
                 }
             };
@@ -169,11 +196,16 @@ namespace MarsRomantik.Core.Sim
                     }
                     session.RotateHandClockwise();
                 }
+                int phase = GameResult.PhaseOf(session.PlacedCount);
+                result.PhaseMoves[phase]++;
+                result.PhaseCandidates[phase] += candidates.Count;
+                result.PhaseFrontier[phase] += frontier.Length;
                 foreach (bool fit in fits)
                 {
                     if (!fit)
                     {
                         result.BlockedCellChecks++;
+                        result.PhaseBlocked[phase]++;
                     }
                 }
 
@@ -217,10 +249,14 @@ namespace MarsRomantik.Core.Sim
                 {
                     appeared.Add(handQuest.Id, session.PlacedCount);
                 }
+                int scoreBefore = session.Score;
+                int gainedBefore = session.TilesGained + session.QuestTilesGained;
                 if (session.TryPlaceHand(choice.cell) != PlacementResult.Ok)
                 {
                     throw new InvalidOperationException("Bot geçerli sanılan bir hamleyi yapamadı: " + choice.cell);
                 }
+                result.PhaseScoreGain[phase] += session.Score - scoreBefore;
+                result.PhaseTilesGained[phase] += session.TilesGained + session.QuestTilesGained - gainedBefore;
                 if (hasHandQuest && handQuest.Kind == QuestKind.Energy)
                 {
                     foreach (Quest open in session.Quests.OpenQuests)
@@ -468,9 +504,12 @@ namespace MarsRomantik.Core.Sim
                     {
                         appeared.Add(quest.Id, result.Placed);
                     }
+                    int born = GameResult.PhaseOf(appeared[quest.Id]);
+                    result.QuestByPhase[GameResult.QuestIndex(born, (int)quest.Kind, 3)]++;
                     if (result.Placed - appeared[quest.Id] >= StaleTurns)
                     {
                         result.QuestStale[(int)quest.Kind]++;
+                        result.QuestByPhase[GameResult.QuestIndex(born, (int)quest.Kind, 2)]++;
                     }
                 }
             }

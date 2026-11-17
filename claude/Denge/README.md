@@ -70,6 +70,9 @@ Her senaryo için ana bot üzerinden; GEÇTİ / UYARI / KALDI. Eşikler `Assets/
 | D9 | Görev sıklığı (10 karoda doğan görev) | 0,5–2,0 |
 | D10 | Skor tutarlılığı (σ / ortalama) | ≤ 0,35 |
 | D11 | Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | ≤ %15 |
+| D12 | Zorluk eğrisi: geç oyunda (51–80. karo) doğan Büyütme ve Hat görevi başarısı | ikisi de ≥ %35 |
+
+Her senaryoda ayrıca bir **evre tablosu** var (Açılış 1–10, Erken 11–25, Orta 26–50, Geç 51–80, Uzun 81+): ulaşan oyun oranı, hamle başına seçenek, kapalı sınır, 10 hamlede skor ve kazanılan karo, görevin doğduğu evreye göre görev başarısı; ve tohum zorluğu (skoru ortancanın %60'ından düşük oyun).
 
 ## Yeni senaryo eklemek
 

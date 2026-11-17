@@ -166,7 +166,7 @@ botlar = Uyumcu
             Assert.AreEqual(BalanceCheckCount, a.Checks.Count);
         }
 
-        private const int BalanceCheckCount = 14; // D1–D3, D4.1–D4.4, D5–D11
+        private const int BalanceCheckCount = 15; // D1–D3, D4.1–D4.4, D5–D12
 
         [Test]
         public void QuestAccounting_IsConsistent()

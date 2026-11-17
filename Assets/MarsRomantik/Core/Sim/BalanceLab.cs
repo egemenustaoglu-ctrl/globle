@@ -38,6 +38,24 @@ namespace MarsRomantik.Core.Sim
         public int EnergyConverted;
         public double NonFlagQuestsPer10Tiles; // bayrak hariç doğan görev / 10 konan karo
 
+        // Evre (tempo) özeti.
+        public double[] PhaseReach = new double[GameResult.Phases];      // o evreye ulaşan oyun oranı
+        public double[] PhaseOptions = new double[GameResult.Phases];    // hamle başına konabilecek (hücre, dönüş) seçeneği
+        public double[] PhaseFrontier = new double[GameResult.Phases];   // hamle başına sınır hücresi
+        public double[] PhaseBlocked = new double[GameResult.Phases];    // hiçbir dönüşte konamayan sınır hücresi oranı
+        public double[] PhaseScorePer10 = new double[GameResult.Phases]; // 10 hamlede skor artışı
+        public double[] PhaseTilesPer10 = new double[GameResult.Phases]; // 10 hamlede kazanılan karo
+        public int[] QuestByPhase = new int[GameResult.Phases * GameResult.QuestKinds * GameResult.Outcomes];
+        public double HardSeedRate;   // skoru o botun ortancasının %60'ından düşük oyun
+
+        /// <summary>Evrede doğan görevlerin başarısı: tamam / (tamam + düşen + uzun süre açık).</summary>
+        public double PhaseSuccess(int phase, int kind, out int resolved)
+        {
+            int done = QuestByPhase[GameResult.QuestIndex(phase, kind, 0)];
+            resolved = done + QuestByPhase[GameResult.QuestIndex(phase, kind, 1)] + QuestByPhase[GameResult.QuestIndex(phase, kind, 2)];
+            return resolved > 0 ? (double)done / resolved : 0;
+        }
+
         /// <summary>
         /// Başarı oranı (denetimlerde kullanılır, konsey): tamamlanan / (tamamlanan + düşen + uzun süredir açık kalan). Oyun
         /// sonunda yeni doğmuş, süresi yetmemiş görevler sayılmaz.
@@ -118,6 +136,26 @@ namespace MarsRomantik.Core.Sim
                 long turns = games.Sum(g => g.QuestTurns[k]);
                 summary.QuestMeanTurns[k] = summary.QuestCompleted[k] > 0 ? (double)turns / summary.QuestCompleted[k] : 0;
             }
+            for (int p = 0; p < GameResult.Phases; p++)
+            {
+                int phase = p;
+                long phaseMoves = games.Sum(g => (long)g.PhaseMoves[phase]);
+                long frontierCells = games.Sum(g => g.PhaseFrontier[phase]);
+                summary.PhaseReach[p] = games.Count(g => g.PhaseMoves[phase] > 0) / (double)games.Count;
+                summary.PhaseOptions[p] = phaseMoves > 0 ? games.Sum(g => (double)g.PhaseCandidates[phase]) / phaseMoves : 0;
+                summary.PhaseFrontier[p] = phaseMoves > 0 ? (double)frontierCells / phaseMoves : 0;
+                summary.PhaseBlocked[p] = frontierCells > 0 ? games.Sum(g => (double)g.PhaseBlocked[phase]) / frontierCells : 0;
+                summary.PhaseScorePer10[p] = phaseMoves > 0 ? games.Sum(g => (double)g.PhaseScoreGain[phase]) * 10 / phaseMoves : 0;
+                summary.PhaseTilesPer10[p] = phaseMoves > 0 ? games.Sum(g => (double)g.PhaseTilesGained[phase]) * 10 / phaseMoves : 0;
+            }
+            foreach (GameResult game in games)
+            {
+                for (int i = 0; i < summary.QuestByPhase.Length; i++)
+                {
+                    summary.QuestByPhase[i] += game.QuestByPhase[i];
+                }
+            }
+            summary.HardSeedRate = games.Count(g => g.Score < 0.6 * median) / (double)games.Count;
             long nonFlag = games.Sum(g => (long)(g.QuestSpawned.Sum() - g.QuestSpawned[(int)QuestKind.Close]));
             summary.NonFlagQuestsPer10Tiles = placed > 0 ? nonFlag * 10.0 / placed : 0;
             return summary;
@@ -170,6 +208,7 @@ namespace MarsRomantik.Core.Sim
         public double SeedLuckR2 = double.NaN;        // Rastgele ve ana botun aynı tohumdaki skorlarının r²'si
         public double DeckLuckR2 = double.NaN;        // başlangıç destesindeki en az ihtiyaç kenarı ile ana bot skorunun r²'si
         public double StartingNeedSpread;             // başlangıç destesi: (en çok − en az ihtiyaç kenarı) / ortalama
+        public double SkilledSeedR2 = double.NaN;     // aynı tohumda Uyumcu ↔ ana bot skor r² (tohumun zorluğu ne kadar ortak)
         public List<BalanceCheck> Checks = new List<BalanceCheck>();
         public double Seconds;
 
@@ -197,6 +236,8 @@ namespace MarsRomantik.Core.Sim
         public const double QuestRatePassLow = 0.5, QuestRatePassHigh = 2.0, QuestRateWarnLow = 0.25, QuestRateWarnHigh = 3.0;
         public const double CvPass = 0.35, CvWarn = 0.50;
         public const double BlockedPass = 0.15, BlockedWarn = 0.25;
+        public const double LateQuestPass = 0.35, LateQuestWarn = 0.25;
+        public const int LatePhase = 3; // Geç 51–80
     }
 
     /// <summary>
@@ -247,6 +288,10 @@ namespace MarsRomantik.Core.Sim
                     ? result.Summaries[main].MeanScore / result.Summaries[BotKind.Random].MeanScore
                     : double.NaN;
                 result.SeedLuckR2 = RSquared(random.Select(g => (double)g.Score).ToList(), mainGames.Select(g => (double)g.Score).ToList());
+            }
+            if (result.Games.TryGetValue(BotKind.Matcher, out List<GameResult> matcher) && main != BotKind.Matcher)
+            {
+                result.SkilledSeedR2 = RSquared(matcher.Select(g => (double)g.Score).ToList(), mainGames.Select(g => (double)g.Score).ToList());
             }
             result.Checks = Evaluate(result);
         }
@@ -343,6 +388,18 @@ namespace MarsRomantik.Core.Sim
 
             checks.Add(new BalanceCheck("D11", "Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi)", P(s.BlockedCellRatio),
                 $"≤ {P(BalanceTargets.BlockedPass)}", AtMost(s.BlockedCellRatio, BalanceTargets.BlockedPass, BalanceTargets.BlockedWarn)));
+
+            // Seviye akışı: geç oyunda (51–80. karo) doğan Büyütme ve Hat görevleri hâlâ yapılabilir olmalı (zorluk artar ama duvar olmaz).
+            double grow = s.PhaseSuccess(BalanceTargets.LatePhase, (int)QuestKind.Grow, out int growResolved);
+            double track = s.PhaseSuccess(BalanceTargets.LatePhase, (int)QuestKind.Track, out int trackResolved);
+            var late = new List<double>();
+            if (growResolved >= BalanceTargets.QuestMinSamples) late.Add(grow);
+            if (trackResolved >= BalanceTargets.QuestMinSamples) late.Add(track);
+            checks.Add(late.Count == 0
+                ? new BalanceCheck("D12", "Zorluk eğrisi (geç oyunda doğan Büyütme/Hat görevi başarısı)", "—", "örnek yetersiz", CheckStatus.Skipped)
+                : new BalanceCheck("D12", "Zorluk eğrisi (geç oyunda doğan Büyütme/Hat görevi başarısı)",
+                    $"Büyütme {P(grow)} ({growResolved}), Hat {P(track)} ({trackResolved})",
+                    $"ikisi de ≥ {P(BalanceTargets.LateQuestPass)}", AtLeast(late.Min(), BalanceTargets.LateQuestPass, BalanceTargets.LateQuestWarn)));
             return checks;
         }
 
@@ -433,6 +490,7 @@ namespace MarsRomantik.Core.Sim
                           "döner ve Büyütme sayılır; sayısı Enerji denetiminde ayrıca yazılır.");
             md.AppendLine("- **Anında:** görevin haritaya çıktığı hamlede tamamlanması (bedava ödül).");
             md.AppendLine("- **Erken çöküş:** skoru o botun ortancasının %40'ından düşük oyun. **Kaçak uzama:** %99 dilim oyun uzunluğunun desteye oranı.");
+            md.AppendLine("- **Evreler:** Açılış 1–10, Erken 11–25, Orta 26–50, Geç 51–80, Uzun 81+ (konmuş karo). Görev başarısı görevin doğduğu evreye göre; **zorluk eğrisi (D12)** geç oyunda doğan Büyütme ve Hat görevlerinin başarısıdır.");
             md.AppendLine("- **Sınır:** botlar alta göndermeyi yalnızca karo hiçbir yere konamıyorsa kullanır (pratikte hiç); alta gönderme hakkının etkisi bu yüzden ölçülemez. Planlayıcı bütün seçenekleri koyup geri alarak tek hamle ileri bakar.");
             return md.ToString();
         }
@@ -481,11 +539,38 @@ namespace MarsRomantik.Core.Sim
             md.AppendLine($"Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = {P(r.StartingNeedSpread)}; " +
                           $"deste r² = {F2(r.DeckLuckR2)}; şans r² = {F2(r.SeedLuckR2)}; beceri ×{F2(r.SkillRatio)}.");
             md.AppendLine();
+            AppendPhases(md, r);
             md.AppendLine("| Denetim | Ölçülen | Hedef | Sonuç |");
             md.AppendLine("|---|---|---|---|");
             foreach (BalanceCheck check in r.Checks)
             {
                 md.AppendLine($"| {check.Id} {check.Name} | {check.Measured} | {check.Target} | {Icon(check.Status)} |");
+            }
+            md.AppendLine();
+        }
+
+        private static readonly string[] PhaseNames = { "Açılış 1–10", "Erken 11–25", "Orta 26–50", "Geç 51–80", "Uzun 81+" };
+
+        // Evre (tempo) tablosu, ana bot: oyunun ilerleyişinde seçenek, kısıt, skor ve ödül akışı; görevlerin doğduğu evreye
+        // göre başarısı (zorluk eğrisi).
+        private static void AppendPhases(StringBuilder md, ScenarioResult r)
+        {
+            LabBotSummary s = r.Summaries[r.MainBot];
+            md.AppendLine($"Evreler ({BalanceScenarioFile.BotName(r.MainBot)}; görev başarısı görevin doğduğu evreye göre, B/H/E/Bay; " +
+                          $"tohum zorluğu: skoru ortancanın %60'ından düşük oyun {P(s.HardSeedRate)}, Uyumcu ↔ ana bot aynı tohum r² {F2(r.SkilledSeedR2)}):");
+            md.AppendLine();
+            md.AppendLine("| Evre | Ulaşan oyun | Seçenek / hamle | Sınır hücresi | Kapalı sınır | Skor / 10 hamle | Kazanılan karo / 10 hamle | Görev başarısı B/H/E/Bay |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|");
+            for (int p = 0; p < GameResult.Phases; p++)
+            {
+                int phase = p;
+                string quests = string.Join("/", Enumerable.Range(0, GameResult.QuestKinds).Select(k =>
+                {
+                    double rate = s.PhaseSuccess(phase, k, out int resolved);
+                    return resolved >= 20 ? (rate * 100).ToString("0", C) : "—";
+                }));
+                md.AppendLine($"| {PhaseNames[p]} | {P(s.PhaseReach[p])} | {F1(s.PhaseOptions[p])} | {F1(s.PhaseFrontier[p])} | " +
+                              $"{P(s.PhaseBlocked[p])} | {F1(s.PhaseScorePer10[p])} | {F1(s.PhaseTilesPer10[p])} | {quests} |");
             }
             md.AppendLine();
         }

@@ -96,3 +96,35 @@ Bulgular:
 **Önerim kural-paketi-1:** Enerji görevi "grubun bir karosunda Şimşek kenarı olsun" olur (aktif Şimşek gerekmez), bayrak görevinin ödülü 2 karo olur. Skor neredeyse aynı (+0,7), Enerji görevi oynanabilir hale gelir, oyun biraz daha tutarlı olur. Bu bir kural değişikliğidir (kural sürümü 5, GDD bölüm 10); arayüzde Enerji görevinin ilerleme göstergesi de yeni koşula uyarlanmalı.
 
 **Karar (2026-11-17):** Ege kural paketi 1'i onayladı; oyunun varsayılanı oldu (GameConfig.DefaultQuestVariant, GameConfig.asset: flagReward 2, softEnergy açık), kural sürümü 5. Senaryo tabanı artık bu; önceki kurallar [kural-4] ve [eski-taban] senaryolarında.
+
+## Seviye akışı (2026-11-17)
+
+Harita sonsuz ve sabit seviye yok; her oyun tohumlu bir desteyle başlıyor. Bu yüzden "seviye tasarımı" burada **oyunun akışı**: açılıştaki seçenekler, zorluğun evrelere göre artışı, ödül temposu ve tohumların adaleti. Simülasyona evre ölçüleri eklendi (her senaryoda evre tablosu) ve **D12 zorluk eğrisi** denetimi.
+
+Taban (kural sürümü 5), Planlayıcı:
+
+| Evre | Ulaşan oyun | Seçenek / hamle | Skor / 10 hamle | Kazanılan karo / 10 hamle | Görev başarısı B/H/E/Bay |
+|---|---|---|---|---|---|
+| Açılış 1–10 | %100 | 63 | 4,9 | 2,0 | 71/82/64/99 |
+| Erken 11–25 | %100 | 106 | 8,1 | 4,6 | 66/77/64/96 |
+| Orta 26–50 | %100 | 150 | 8,6 | 4,4 | 55/52/63/88 |
+| Geç 51–80 | %98 | 193 | 9,1 | 4,3 | 46/**21**/57/87 |
+| Uzun 81+ | %34 | 235 | 9,8 | 3,6 | 42/—/65/93 |
+
+- **Açılış sağlıklı:** hamle başına 63 seçenek; hiçbir tohumda açılış kilitlenmiyor. Skor temposu ilk 10 hamlede yarım (az karo, en düşük ihtiyaç yavaş yükselir); doğal.
+- **Hat görevi geç oyunda duvara çarpıyor:** başarı %82 → %21. Nedeni hat tabanının her 40 karoda +1 artması; geç oyunda hedef "kendi hattını 3–4 karo uzat" olur ve açık hat ucu azdır.
+- **Büyütme kademeli zorlaşıyor** (%71 → %46): hedef en büyük açık gruba göre büyüdüğü için doğal; taban artışını yavaşlatmak eğriyi biraz yumuşatıyor.
+- **Enerji ve bayrak evreden bağımsız** (yumuşak Enerji koşulu sonrası).
+- **Tohum adaleti:** oyunların %3'ü belirgin zor tohum (skor ortancanın %60'ının altı); zorluğun bir kısmı iki iyi botta ortak (Uyumcu ↔ Planlayıcı r² 0,21). Kabul edilebilir.
+
+Eğri senaryoları (geç oyunda doğan görev başarısı B / H; genel skor):
+
+| Senaryo | Değişiklik | Geç B | Geç H | Açılış H | Skor | Δ |
+|---|---|---|---|---|---|---|
+| taban | — | %46 | %21 | %82 | 62,2 | — |
+| egri-hat-adim-80 | Hat tabanı her 80 karoda +1 | %46 | %52 | %83 | 62,7 | +0,4 |
+| egri-hat-taban-1-adim-40 | Hat tabanı 1 | %47 | %57 | **%99** (fazla kolay) | 63,8 | +1,6 |
+| egri-buyutme-adim-40 | Büyütme tabanı her 40 karoda +1 | %48 | %27 | %82 | 63,1 | +0,9 |
+| **egri-paket-2** | Hat her 80 + Büyütme her 40 karoda +1 | %49 | %52 | %83 | 63,5 | +1,3 |
+
+**Önerim egri-paket-2:** Hat görevi tabanı her 80 karoda, Büyütme tabanı her 40 karoda +1 artsın. Açılış ve erken oyun aynı kalır; geç oyunda Hat görevi duvar olmaktan çıkar (%21 → %52), Büyütme biraz yumuşar. Bu bir ayar değişikliğidir (kural değil); kabul edilirse kural sürümü 6 (rekorlar ayrı).
