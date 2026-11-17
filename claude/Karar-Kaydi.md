@@ -107,13 +107,11 @@
 | 2026-11-16 | Hattı hedefe ulaşmadan kapanan Hat görevi düşer | Geliştirici yorumu (Büyütme kararının hatta karşılığı); konsey itiraz etmedi | Açık kalsın |
 | 2026-11-16 | Görev zarı tam sayı (milyonda bir) aritmetiğiyle atılır; görev üreteci desteden ayrı, aynı tohumdan | Konsey (Mimar): tekrar oynatmada platform farkı olmasın, deste dizisi kaymasın | Ondalıklı olasılık |
 | 2026-11-16 | Organik altıgen görünümü **B: köşe-titretme** ile kurulur (kurallar düzenli ızgarada kalır, her ızgara köşesi deterministik sınırlı kaydırılır, hücre hep 6 kenarlı; organiklik 0 iken bugünkü görünüm birebir) | Ege'nin kararı; konsey oybirliği (claude/Organik-Altigen-Arastirma.md) | A: tohum-Voronoi (görünen komşuluk kural komşuluğundan ayrışabiliyor) |
-
+| 2026-11-17 | Görev etiketleri tıklamayı engellemez; karonun üst kenarında durur | Ege'nin kararı (V18-1; Şüpheci: uzak görünümde boş hücreleri örtüyordu) | Etiket düğme gibi engellesin |
+| 2026-11-17 | Görev açık kenar vurgusu gri çekirdekli şerit | Geliştirici (V18-2) | Beyaz (uyum ışıldamasıyla karışır) |
+| 2026-11-17 | Hat görevi tabanı 3 → 2, görev olasılığı %15 → %20 | Ege'nin kararı (V20-1, V20-2; Denge-Ayari.md) | GDD değerleri |
+| 2026-11-17 | Skor kuralı şimdilik değişmez (üretim = kenar toplamı; beceri elektrik ve kusursuz/görev karolarıyla) | Ege'nin kararı; Play denemesinden sonra yeniden bakılacak | Büyük gruba ek üretim |
+| 2026-11-17 | Hat görevi hedefi görevin kendi hattına göre: elde +taban, konunca hat uzunluğu + taban | Ege'nin kararı (Şüpheci: en uzun hatta göre hedef %10 tamamlanıyordu) | En uzun açık hat + taban |
 ## Varsayımlar
 
-Onay bekleyen varsayımlar (Parça 18–20 art arda yapıldı; Ege sonda onaylayacak):
-
-- **V18-1** Görev etiketleri tıklamayı engellemez (engelleseydi uzak görünümde boş hücreleri örtüp karo koymayı engelliyordu). Etiket karonun üst kenarında durur.
-- **V18-2** Görev açık kenar vurgusu gri (dama) çekirdekli şerit; uyum ışıldaması beyaz çekirdekli kalır.
-- **V20-1** Hat görevi tabanı 3 → 2 (Denge-Ayari.md).
-- **V20-2** Görev olasılığı %15 → %20 (Denge-Ayari.md).
-- **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla birlikte; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; editör testleri kayıt yazmaz.
+Onay bekleyen varsayım: **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla ve kural sürümüyle; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; yalnızca tohumlu gerçek oyun kaydedilir.

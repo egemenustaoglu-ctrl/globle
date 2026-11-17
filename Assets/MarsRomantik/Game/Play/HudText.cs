@@ -61,7 +61,8 @@ namespace MarsRomantik.Game.Play
                 case QuestKind.Grow:
                     return "Büyüt " + NeedName(quest.Type) + " " + quest.Target + "+";
                 case QuestKind.Track:
-                    return "Hat " + quest.Target + "+";
+                    // Elde göreli hedef (hattı N karo uzat); haritada mutlak hedef ilerlemesiyle QuestRow'da.
+                    return quest.IsOnMap ? "Hat " + quest.Target + "+" : "Hat +" + quest.Target;
                 case QuestKind.Energy:
                     return "Enerji " + NeedName(quest.Type);
                 default:

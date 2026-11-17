@@ -46,24 +46,29 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- M3-3 Hat görevi ----------
 
         [Test]
-        public void TrackQuest_TargetIsLongestOpenLinePlusBase_CompletesAtNTiles_AndAShortClosedLineDrops()
+        public void TrackQuest_TargetIsOwnLinePlusBase_CompletesAtNTiles()
         {
-            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
+            // Ege'nin kararı (2026-11-17): hedef görevin kendi hattına göre. Elde göreli (+taban), konunca mutlak.
+            var session = new PlacementSession(Source("HNNNNN", "HNNHNN", "HNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
             Quest a = HandQuest(session);
             Assert.AreEqual(QuestKind.Track, a.Kind);
-            Assert.AreEqual(0 + 2, a.Target, "Hat yokken hedef taban kadar.");
-            Place(session, 1, 0); // Doğu hat ucu (2,0)'a bakar
-            Assert.AreEqual(1, QuestBook.Progress(session.Map, session.Quests.OpenQuests.Single()), "Hat 1 karo.");
+            Assert.AreEqual(2, a.Target, "Elde göreli hedef: hattı 2 karo uzat.");
+            Place(session, 1, 0); // 1 karoluk hat, Doğu ucu açık
+            Quest openA = session.Quests.OpenQuests.Single(q => q.Id == a.Id);
+            Assert.AreEqual(1 + 2, openA.Target, "Konunca: kendi hattı 1 + taban 2.");
+            Assert.AreEqual(1, QuestBook.Progress(session.Map, openA));
+
             Quest b = HandQuest(session);
-            Assert.AreEqual(QuestKind.Track, b.Kind);
-            Assert.AreEqual(1 + 2, b.Target, "En uzun açık hat 1 + taban 2.");
+            Assert.AreEqual(2, b.Target, "Başka hatların uzunluğu elde hedefi etkilemez.");
+            Place(session, 2, 0); // hat 2 karo
+            Assert.AreEqual(2 + 2, session.Quests.OpenQuests.Single(q => q.Id == b.Id).Target, "Kendi hattı 2 + taban 2.");
 
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 2, 0); // Batı hat ucu uyumlu: 2 karoluk hat, açık ucu kalmadı
-            Assert.AreEqual(a.Id, report.CompletedQuests.Single().Id, "Hat 2 karoya ulaştı: tamam.");
-            Assert.AreEqual(5, report.QuestTilesGained);
-            Assert.AreEqual(b.Id, report.DroppedQuests.Single().Id, "Hat hedefe ulaşmadan kapandı: düşer.");
+            Place(session, 3, 0); // hat 3 karo: A tamam (3), B sürüyor (4)
+            Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == a.Id), "Hat 3 karoya ulaştı: A tamam.");
+            Assert.IsFalse(report.CompletedQuests.Any(q => q.Id == b.Id));
+            Assert.IsTrue(session.Quests.OpenQuests.Any(q => q.Id == b.Id), "B hedefe ulaşmadı, hat açık: sürer.");
         }
 
         [Test]
@@ -217,15 +222,15 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void TrackTarget_IgnoresClosedLines()
+        public void TrackQuest_ShortClosedLine_Drops()
         {
-            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "HNNNNN", "NNNHNN"), quests: Rules(trackBase: 2));
-            Place(session, 1, 0);
-            Place(session, 2, 0); // 2 karoluk kapalı hat
-            Place(session, 0, 1); // 1 karoluk açık hat (Doğu ucu boşa bakar)
-            Quest quest = HandQuest(session);
-            Assert.AreEqual(QuestKind.Track, quest.Kind);
-            Assert.AreEqual(1 + 2, quest.Target, "Kapalı 2'lik hat sayılmaz; en uzun açık hat 1 + taban 2.");
+            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
+            Quest a = HandQuest(session);
+            Place(session, 1, 0); // hedef 1 + 2 = 3
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Place(session, 2, 0); // hat 2 karoda kapanır
+            Assert.IsTrue(report.DroppedQuests.Any(q => q.Id == a.Id), "Hat hedefe ulaşmadan kapandı: düşer.");
         }
 
         [Test]
@@ -245,7 +250,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TrackFlags_ArePaidWhenTheLineHasNoOpenEnds()
         {
-            var session = new PlacementSession(Source("HNNNNN", "NNNHHN", "NHNNNN", "NNNNNN"), quests: Rules(trackBase: 2, flag: 100));
+            var session = new PlacementSession(Source("HNNNNN", "NNNHHN", "NHNNNN", "NNNNNN"), quests: Rules(trackBase: 1, flag: 100));
             Place(session, 1, 0);
             Place(session, 2, 0); // hat 2 karo, Kuzeybatı ucu açık: ilk Hat görevi tamam, bayrak doğar
             Quest flag = session.Quests.OpenQuests.Single(q => q.Kind == QuestKind.Close);
@@ -276,7 +281,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Panel_NamesEveryQuestKind()
         {
             Assert.AreEqual("Büyüt Üçgen 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
-            Assert.AreEqual("Hat 5+", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)));
+            Assert.AreEqual("Hat +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
             Assert.AreEqual("Enerji Kare", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
             Assert.AreEqual("Bayrak Artı", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
             foreach (string text in new[] { "Büyüt Şimşek 99/99", "Bayrak Hat 9 açık", "Elde Enerji Üçgen" })

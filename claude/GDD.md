@@ -202,7 +202,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 
 - Haritada zaten bulunan kenarlar ve hat karoları, gruba ya da hatta bağlandıkları anda sayılır.
 - **Büyütme hedefi:** N = o tipteki en büyük açık grubun büyüklüğü + taban. Taban 4'ten başlar ve yerleştirilen her 25 karoda 1 artar.
-- **Hat hedefi:** N = en uzun açık hattın uzunluğu + taban. Taban 2'den başlar (M4-2 denge ayarı; ilk değer 3) ve yerleştirilen her 40 karoda 1 artar.
+- **Hat hedefi:** görevin kendi hattı taban kadar uzatılır: elde "Hat +taban", karo konunca N = o anki hattın uzunluğu + taban (Ege'nin kararı, 2026-11-17; önceden en uzun açık hatta göreydi). Taban 2'den başlar (M4-2 denge ayarı; ilk değer 3) ve yerleştirilen her 40 karoda 1 artar.
 - Hedefi aşmak görevi bozmaz. "Tam N" görevi ilk sürümde yoktur (konsey kararı).
 - Grubu hedefe ulaşmadan kapanan Büyütme görevi ceza olmadan düşer ve yeni görev olasılığını düşürmeye devam etmez (Ege'nin kararı, 2026-11-16). Aynısı hattı hedefe ulaşmadan kapanan Hat görevine ve grubu kapanmış, gruptaki karolarda boşa bakan Şimşek kenarı kalmamış (artık enerjilenemeyen) Enerji görevine uygulanır.
 - Bayraklar da açık görev sayılır; yeni görev olasılığını düşürür (Ege'nin kararı, 2026-11-16).

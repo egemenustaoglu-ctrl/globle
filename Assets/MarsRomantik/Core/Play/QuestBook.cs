@@ -318,7 +318,10 @@ namespace MarsRomantik.Core.Play
             {
                 throw new InvalidOperationException("Görevin bağlantısı haritada bulunamadı; oturum tutarsız.");
             }
-            _open.Add(_hand.PlacedAt(anchor, cell, mapEdge));
+            Quest placed = _hand.IsTrack && _hand.Kind == QuestKind.Track
+                ? _hand.WithTarget(map.Tracks.LineOfNode(anchor).Length + _hand.Target)
+                : _hand;
+            _open.Add(placed.PlacedAt(anchor, cell, mapEdge));
             _hasHand = false;
         }
 
@@ -436,7 +439,9 @@ namespace MarsRomantik.Core.Play
                 case QuestKind.Grow:
                     return LargestOpenGroup(map, type) + Rules.GrowBaseAt(placedCount);
                 case QuestKind.Track:
-                    return LongestOpenLine(map) + Rules.TrackBaseAt(placedCount);
+                    // Ege'nin kararı (2026-11-17): hedef görevin kendi hattına göre. Elde göreli (hattı N karo uzat);
+                    // karo konunca hattın o anki uzunluğuna eklenerek mutlak olur (OnPlaced).
+                    return Rules.TrackBaseAt(placedCount);
                 default:
                     return 0;
             }
@@ -457,18 +462,6 @@ namespace MarsRomantik.Core.Play
             return largest;
         }
 
-        private static int LongestOpenLine(HexMap map)
-        {
-            int longest = 0;
-            foreach (TrackLine line in map.Tracks.GetLines())
-            {
-                if (!line.IsClosed && line.Length > longest)
-                {
-                    longest = line.Length;
-                }
-            }
-            return longest;
-        }
 
         /// <summary>Geri alma için bütün durumun kopyası.</summary>
         internal State Save()

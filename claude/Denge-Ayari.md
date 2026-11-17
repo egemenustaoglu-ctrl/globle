@@ -15,7 +15,7 @@ Kaynak: [Simulasyon-Raporu.md](Simulasyon-Raporu.md) (8000 oyun) ve aşağıdaki
 | Deste 50 | 61,5 | 30,4 | 78,5 | %12,2 | 0,047 |
 | Görev ödülü 4 | 40,7 | 23,2 | 57,5 | %10,6 | 0,049 |
 
-## Kararlar (Ege'nin onayını bekleyen varsayımlar, Karar-Kaydi V20-1, V20-2)
+## Kararlar (Ege onayladı, 2026-11-17)
 
 1. **Hat görevi tabanı 3 → 2.** Tabanda hat görevi uyumcu botta bile %10 tamamlanıyor, rastgelede %0; %76'sı oyun sonunda açık kalıyor. 2'de %24 (yeni raporda %30), 1'de rastgele bot bile %29 tutturuyor (fazla kolay). Görevi gerçekten kovalayan oyuncu daha yükseğini yapar.
 2. **Görev olasılığı %15 → %20.** Görevler iyi oyunu ödüllendiren ana kaldıraç (ödül karosu → daha uzun oyun → daha yüksek skor): %25'te uyumcu/rastgele farkı ×1,92'den ×2,41'e açılıyor ama oyun ortalama 62'den 76 karoya uzuyor. %20 aradaki değer (yeni raporda uyumcu 53,5, uzunluk 69,8; fark ×2,2).
@@ -24,3 +24,7 @@ Kaynak: [Simulasyon-Raporu.md](Simulasyon-Raporu.md) (8000 oyun) ve aşağıdaki
 ## Açık tasarım sorusu
 
 Elektrik dışında yerleştirme skoru doğrudan etkilemiyor: bir tipin üretimi o tipteki kenarların toplamı. Beceri ancak kusursuz/görev ödülü karolarıyla (daha uzun oyun) skora geçiyor. Grup büyüklüğünün doğrudan ödüllenmesi (örn. büyük gruba üstel üretim) bir kural değişikliği olur; Ege'ye soruldu.
+
+## Sonradan (Ege'nin kararı, 2026-11-17)
+
+Hat görevi hedefi görevin kendi hattına göre (elde +2, konunca hat uzunluğu + 2). Yeni raporda uyumcu bot hat görevini %19,8 tamamlıyor (en uzun hatta göre hedefte %30'du: yeni kural hattı gerçekten uzatmayı istiyor; botlar hat kovalamıyor). Skor kuralı şimdilik aynı; Play denemesinden sonra yeniden bakılacak.
