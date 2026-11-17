@@ -987,7 +987,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual("Alta gönder (5 hak)", send.Label);
                 Assert.IsTrue(send.Enabled);
                 Assert.IsTrue(hud.TryGetDeckRect(out RectInt deckRect));
-                Assert.GreaterOrEqual(send.Rect.yMin, deckRect.yMax, "Deste kutusunun üstünde.");
+                Assert.AreEqual(deckRect.yMax - 2, send.Rect.yMin, "Deste kutusuna yapışık: çerçeveler üst üste (gözden geçirme C7).");
                 Assert.AreEqual(deckRect.xMax, send.Rect.xMax, "Kutunun sağ kenarına hizalı.");
                 Tile handBefore = controller.Session.Hand;
                 Assert.IsTrue(hud.Press(HudButton.SendToBottom));

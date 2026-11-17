@@ -39,6 +39,7 @@ namespace MarsRomantik.Game.View
         private const float TrackClearance = 0.04f;
         private const float RailGap = 0.38f;   // ray arası kâğıt şeridin hat genişliğine oranı
         private const float RailLift = 0.002f; // kâğıt şerit mürekkebin az üstünde
+        private const float DarkEdgeRadius = 0.95f; // koyu dilimin kâğıt kenarı: gövdenin %95'i ile kendisi arası
 
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
         public static Mesh BuildMesh(Tile tile, TilePalette palette)
@@ -75,6 +76,7 @@ namespace MarsRomantik.Game.View
 
             CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
             AddBaseBody(buffer, tile, palette, body);
+            AddDarkSliceEdges(buffer, tile, palette, body);
             AddSymbolsBody(buffer, tile, palette, body);
             AddTrackBody(buffer, tile, palette, body);
         }
@@ -94,6 +96,29 @@ namespace MarsRomantik.Game.View
             RequireBuffer(buffer);
             RequirePalette(palette);
             AddBaseBody(buffer, tile, palette, shape.Inset(palette.Gap));
+        }
+
+        /// <summary>
+        /// Koyu dilimlerin (Şimşek) dış kenarında ince kâğıt şerit: koyu karo siyah zeminde erimesin, silueti seçilsin
+        /// (gözden geçirme C5, Görsel Tasarımcı).
+        /// </summary>
+        private static void AddDarkSliceEdges(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        {
+            CellShape inner = body.WithRadius(DarkEdgeRadius);
+            Vector3 lift = Up(palette.Thickness + 0.001f);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if (!IsDark(TilePalette.SliceSurface(tile.GetEdge(i))))
+                {
+                    continue;
+                }
+                buffer.AddQuadOutward(
+                    body.CornerBefore(i) + lift,
+                    body.CornerAfter(i) + lift,
+                    inner.CornerAfter(i) + lift,
+                    inner.CornerBefore(i) + lift,
+                    InkSurface.Paper, lift + Vector3.down);
+            }
         }
 
         // Gövde: boşluğu açılmış şekil.

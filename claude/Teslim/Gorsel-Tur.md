@@ -23,3 +23,13 @@ Hat taşıyan karolar ray gibi görünmeli; hattı engelleyen bir hücrede ⊘ b
 ## Testler
 
 EditMode 348/348 yeşil (hatlı karoların ve enerji mesh'lerinin parmak izleri bilerek yenilendi; ⊘ dither yok testi yeni).
+
+## Ek tur (2026-11-17): kalan görsel işler
+
+- **C5 Şimşek karosu:** koyu dilimlerin dış kenarında ince kâğıt şerit; koyu karo siyah zeminde erimiyor, silueti seçiliyor (4-tipler).
+- **C7 deste kutusu:** "Alta gönder" düğmesi kutuya yapışık (çerçeveler üst üste), kopuk durmuyor (9-arayuz).
+- **C8 menü:** başlığın üstünde 8 piksel ek boşluk; çerçeveye yaslanmıyor.
+- **C1 kutu stili:** değişiklik yapılmadı. Panel ve bildirim zaten aynı 2 piksel çerçeveyi kullanıyor; görev etiketleri tıklanabilir oldukları için bilerek düğme stilinde.
+- **Yapılmayan:** C6 çok bölgeli karolarda yarım desen kırıntıları (gölgelendiricide desen kırpma gerekir), deste önizlemesinde yalnız sembol gösterme. Bu ek tur konseye ayrıca inceletilmedi; QA görüntüleriyle doğrulandı.
+
+Testler 367/367 (Şimşekli karoların parmak izleri bilerek yenilendi; "Alta gönder" konumu testi güncellendi).

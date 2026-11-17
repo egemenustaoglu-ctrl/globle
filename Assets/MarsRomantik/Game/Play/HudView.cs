@@ -604,7 +604,8 @@ namespace MarsRomantik.Game.Play
                         continue;
                     }
                     int buttonWidth = PixelUi.ButtonWidth(button.Label, 1);
-                    var rect = new RectInt(_deckRect.xMax - buttonWidth, _deckRect.yMax + ButtonGap, buttonWidth,
+                    // Kutuya yapışık: düğmenin alt çerçevesi kutunun üst çerçevesine biner (gözden geçirme C7).
+                    var rect = new RectInt(_deckRect.xMax - buttonWidth, _deckRect.yMax - 2, buttonWidth,
                         PixelUi.ButtonHeight(1));
                     PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
                     _slots.Add(button.WithRect(rect));
@@ -724,6 +725,7 @@ namespace MarsRomantik.Game.Play
             HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1)
         {
             const int padding = 10;
+            const int titleTopPadding = 8; // başlık çerçeveye yaslanmasın (gözden geçirme C8)
             const int lineGap = 6;
             const int buttonsGap = 10;
             const int titleScale = 3;
@@ -745,10 +747,11 @@ namespace MarsRomantik.Game.Play
             {
                 height += buttonsGap + buttons.Count * buttonHeight + (buttons.Count - 1) * ButtonGap;
             }
+            height += titleTopPadding;
             var panel = new RectInt(-(width / 2) - padding, -(height / 2) - padding, width + 2 * padding, height + 2 * padding);
             PixelUi.AddPanel(buffer, panel, 2, InkSurface.Ink, InkSurface.Paper);
 
-            int top = panel.yMax - padding;
+            int top = panel.yMax - padding - titleTopPadding;
             for (int i = 0; i < lines.Count; i++)
             {
                 int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
