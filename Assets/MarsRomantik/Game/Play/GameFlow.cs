@@ -12,7 +12,8 @@ namespace MarsRomantik.Game.Play
 
     /// <summary>
     /// Oyun akışının kısayol kuralları tek yerde (gözden geçirme D1): Esc menüyü açar/kapatır (oyun bitince değil), E
-    /// menüdeyken oyunu bitirir, R yalnızca oyun bitince yeni oyun başlatır (Ege'nin kararı, 2026-11-17), Z oyun
+    /// menüdeyken oyunu bitirir (arayüz bağlıyken kullanılmaz: UX turunda E döndürme tuşu oldu, oyunu bitirmek yalnızca
+    /// menü düğmesiyle ve onayla), R yalnızca oyun bitince yeni oyun başlatır (Ege'nin kararı, 2026-11-17), Z oyun
     /// sürerken ve menü kapalıyken son hamleyi geri alır. Arayüz varken kısayolları HudView, yoksa PlacementController
     /// işler; ikisi de bu kuralları kullanır.
     /// </summary>

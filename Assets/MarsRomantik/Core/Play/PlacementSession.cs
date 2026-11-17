@@ -354,6 +354,15 @@ namespace MarsRomantik.Core.Play
             }
         }
 
+        /// <summary>Eldeki karoyu saat yönünün tersine 60° döndürür. Elde karo yoksa bir şey yapmaz.</summary>
+        public void RotateHandCounterClockwise()
+        {
+            if (HasHand)
+            {
+                _rotation = (_rotation + HexDirections.Count - 1) % HexDirections.Count;
+            }
+        }
+
         /// <summary>
         /// Eldeki karoyu (mevcut dönüşüyle) hücreye koymayı dener. Başarılıysa: yeni karo ve komşuları arasında kusursuz
         /// olanlar bir kez ödül verir (desteye +1), sonra desteden yeni karo ele gelir. Aynı hamlede kazanılan karo bu

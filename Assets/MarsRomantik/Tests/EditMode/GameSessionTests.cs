@@ -1020,6 +1020,12 @@ namespace MarsRomantik.Tests.EditMode
 
                 Assert.IsTrue(hud.Press(HudButton.Menu));
                 Assert.IsTrue(hud.Press(HudButton.EndGame));
+                // UX turu: geri alınamaz iş onay ister; ilk basış yalnızca sorar.
+                Assert.IsFalse(controller.Session.IsOver, "İlk basış oyunu bitirmez.");
+                Assert.IsTrue(hud.IsConfirmingEndGame);
+                Assert.IsTrue(hud.TryGetButton(HudButton.EndGame, out endGame));
+                Assert.AreEqual(HudView.NewGameConfirmLabel, endGame.Label);
+                Assert.IsTrue(hud.Press(HudButton.EndGame));
                 Assert.IsTrue(controller.Session.IsOver);
                 Assert.IsTrue(hud.TryGetButton(HudButton.NewGame, out _), "Oyun sonunda Yeni oyun.");
                 Assert.IsFalse(hud.TryGetButton(HudButton.Undo, out _), "Oyun sonu kesin.");
@@ -1053,7 +1059,8 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(hud.Press(HudButton.Menu));
                 Assert.IsTrue(hud.Press(HudButton.NewGame));
                 Assert.IsTrue(hud.Press(HudButton.EndGame));
-                Assert.IsFalse(hud.IsConfirmingNewGame);
+                Assert.IsFalse(hud.IsConfirmingNewGame, "Bir onay ötekini iptal eder.");
+                Assert.IsTrue(hud.Press(HudButton.EndGame));
                 Assert.IsTrue(records.Load().HasScore, "Oyunu bitirmek skoru kaydeder.");
                 controller.HighScores = null;
                 hud.Unbind();

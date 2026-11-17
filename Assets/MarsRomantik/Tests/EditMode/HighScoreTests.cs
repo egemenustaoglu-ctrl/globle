@@ -35,18 +35,20 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Hints_ShowForTheFirstThreeMoves_ThenStop()
+        public void Hints_ShowForTheFirstFiveMoves_ThenStop()
         {
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             StringAssert.Contains("döndür", HudText.Hint(session));
             foreach (MarsRomantik.Core.Hex.HexCoord cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0),
-                         new MarsRomantik.Core.Hex.HexCoord(-1, 0), new MarsRomantik.Core.Hex.HexCoord(0, 1) })
+                         new MarsRomantik.Core.Hex.HexCoord(-1, 0), new MarsRomantik.Core.Hex.HexCoord(0, 1),
+                         new MarsRomantik.Core.Hex.HexCoord(0, -1), new MarsRomantik.Core.Hex.HexCoord(-1, 1) })
             {
                 Assert.IsNotEmpty(HudText.Hint(session));
                 Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
             }
-            Assert.IsEmpty(HudText.Hint(session), "Üç hamleden sonra ipucu yok.");
-            foreach (string hint in new[] { "Sağ tık: döndür · Sol tık: koy", "Skor: en düşük ihtiyaç", "Esc: menü · Z: geri al" })
+            Assert.IsEmpty(HudText.Hint(session), "Beş hamleden sonra ipucu yok (UX turu: döndürme ve kamera ipuçları eklendi).");
+            foreach (string hint in new[] { "Sağ tık: döndür · Sol tık: koy", "Skor: en düşük ihtiyaç", "Esc: menü · Z: geri al", HudText.Hint(null),
+                         "Q / E ya da Shift+tekerlek: döndür", "Tekerlek: yakınlaş · Home: başa dön" })
             {
                 foreach (char c in hint)
                 {

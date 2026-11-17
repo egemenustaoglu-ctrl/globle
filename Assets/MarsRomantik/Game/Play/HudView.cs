@@ -117,6 +117,15 @@ namespace MarsRomantik.Game.Play
         private bool _hasNeedsRect;
         private int _clickFrame = -1;
         private bool _confirmNewGame;
+        private bool _confirmEndGame;
+        private float _toastStart;
+        private int _shownToastSlide;
+
+        /// <summary>Bildirimin kayarak girme ve çıkma süresi (saniye; UX turu).</summary>
+        public const float ToastSlideSeconds = 0.15f;
+
+        /// <summary>Bildirimin kayma mesafesi (arayüz pikseli): bu kadar yukarıdan, ekranın dışından girer.</summary>
+        public const int ToastSlidePixels = 40;
 
         private QuestTagLayer _tagLayer; // görev etiketleri ve vurgu (gözden geçirme D2)
 
@@ -212,6 +221,7 @@ namespace MarsRomantik.Game.Play
             }
             IsPaused = false;
             _confirmNewGame = false;
+            _confirmEndGame = false;
             _toastUntil = 0f;
             // Yeni oyunda görev kimlikleri baştan başlar: eski etiket ve vurgu kalmasın.
             _tagLayer?.Reset();
@@ -235,6 +245,7 @@ namespace MarsRomantik.Game.Play
             }
             IsPaused = !IsPaused;
             _confirmNewGame = false;
+            _confirmEndGame = false;
             SetInput();
             Refresh();
         }
@@ -242,7 +253,29 @@ namespace MarsRomantik.Game.Play
         /// <summary>Oyun ortasında "Yeni oyun" bir kez basıldı, onay bekliyor (Ege'nin kararı, 2026-11-17).</summary>
         public bool IsConfirmingNewGame => _confirmNewGame;
 
-        /// <summary>Duraklatma menüsünden oyunu bitirir (E). O andaki skor kaydedilir (GDD 3).</summary>
+        /// <summary>Menüde "Oyunu bitir" bir kez basıldı, onay bekliyor (UX turu: geri alınamaz iş onay ister).</summary>
+        public bool IsConfirmingEndGame => _confirmEndGame;
+
+        /// <summary>
+        /// "Oyunu bitir" düğmesi: ilk basış onay ister, ikincisi bitirir. Oyun bitirmek geri alınamaz (UX turu).
+        /// </summary>
+        public void RequestEndGame()
+        {
+            if (_session == null || !IsPaused)
+            {
+                return;
+            }
+            if (!_confirmEndGame)
+            {
+                _confirmEndGame = true;
+                _confirmNewGame = false;
+                Refresh();
+                return;
+            }
+            EndGameFromMenu();
+        }
+
+        /// <summary>Duraklatma menüsünden oyunu onaysız bitirir. O andaki skor kaydedilir (GDD 3).</summary>
         public void EndGameFromMenu()
         {
             if (_session == null || !IsPaused)
@@ -251,6 +284,7 @@ namespace MarsRomantik.Game.Play
             }
             IsPaused = false;
             _confirmNewGame = false;
+            _confirmEndGame = false;
             _session.EndGame();
             SetInput();
             Refresh();
@@ -288,7 +322,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Düğmeye basar: gösteriliyor ve açıksa işini yapar, true döner. Kısayol tuşları (Esc, Z, E; R yalnızca oyun sonunda) aynı işleri
+        /// Düğmeye basar: gösteriliyor ve açıksa işini yapar, true döner. Kısayol tuşları (Esc, Z; R yalnızca oyun sonunda) aynı işleri
         /// görmeye devam eder; ekranda yazılmazlar.
         /// </summary>
         public bool Press(HudButton id)
@@ -308,7 +342,7 @@ namespace MarsRomantik.Game.Play
                 case HudButton.SendToBottom:
                     return controller != null && controller.SendHandToBottom();
                 case HudButton.EndGame:
-                    EndGameFromMenu();
+                    RequestEndGame();
                     return true;
                 case HudButton.NewGame:
                     if (controller == null)
@@ -319,6 +353,7 @@ namespace MarsRomantik.Game.Play
                     if (_session != null && !_session.IsOver && !_confirmNewGame)
                     {
                         _confirmNewGame = true;
+                        _confirmEndGame = false;
                         Refresh();
                         return true;
                     }
@@ -394,14 +429,16 @@ namespace MarsRomantik.Game.Play
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && _session != null)
             {
-                switch (GameFlow.Decide(keyboard.escapeKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame,
+                // E menüde oyunu bitirmez (UX turu, konsey): oyun sırasında E döndürür; çift basan oyuncu menüyü açınca
+                // yanlışlıkla bitirmesin. Oyunu bitirmek yalnızca düğmeyle ve onayla.
+                switch (GameFlow.Decide(keyboard.escapeKey.wasPressedThisFrame, false,
                             keyboard.rKey.wasPressedThisFrame, keyboard.zKey.wasPressedThisFrame, IsPaused, _session.IsOver))
                 {
                     case FlowAction.TogglePause:
                         TogglePause();
                         break;
                     case FlowAction.EndGame:
-                        EndGameFromMenu();
+                        RequestEndGame();
                         break;
                     case FlowAction.NewGame:
                         controller?.Begin();
@@ -441,6 +478,10 @@ namespace MarsRomantik.Game.Play
             {
                 _toastUntil = 0f;
                 Refresh();
+            }
+            else if (_toastUntil > 0f)
+            {
+                Refresh(); // bildirim kayarken; kayma değişmedikçe mesh üretmez
             }
         }
 
@@ -506,7 +547,8 @@ namespace MarsRomantik.Game.Play
             {
                 _toastGained = report.TilesGained;
                 _toastQuests = report.QuestTilesGained;
-                _toastUntil = Time.unscaledTime + ToastSeconds;
+                _toastStart = Time.unscaledTime;
+                _toastUntil = _toastStart + ToastSeconds;
             }
             Refresh();
         }
@@ -557,12 +599,15 @@ namespace MarsRomantik.Game.Play
             }
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
-            List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame);
+            List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame);
             string buttonsKey = ButtonsKey(buttons, _hovered);
-            if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey)
+            int toastSlide = toast ? ToastSlide(Time.unscaledTime - _toastStart, _toastUntil - Time.unscaledTime) : 0;
+            if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
+                && toastSlide == _shownToastSlide)
             {
                 return;
             }
+            _shownToastSlide = toastSlide;
             _shownText = text;
             _shownUpcomingKey = upcomingKey;
             _shownButtonsKey = buttonsKey;
@@ -623,7 +668,8 @@ namespace MarsRomantik.Game.Play
                 }
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
-                    PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8, 2); // bildirim her zaman son satır
+                    // Bildirim her zaman son satır; yukarıdan kayarak girer, süresi bitince yukarı kayarak çıkar.
+                    PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8 + toastSlide, 2);
                 }
             }
             else if (lines.Count > 0)
@@ -657,6 +703,23 @@ namespace MarsRomantik.Game.Play
         /// <summary>Düğmeler; <paramref name="confirmNewGame"/> iken menüdeki "Yeni oyun" onay ister.</summary>
         public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused, bool confirmNewGame)
         {
+            return Buttons(session, paused, confirmNewGame, false);
+        }
+
+        /// <summary>
+        /// Bildirimin dikey kayması (arayüz pikseli, yukarı pozitif): ilk <see cref="ToastSlideSeconds"/>'te
+        /// <see cref="ToastSlidePixels"/>'ten 0'a iner, son <see cref="ToastSlideSeconds"/>'te yeniden çıkar.
+        /// </summary>
+        public static int ToastSlide(float elapsed, float remaining)
+        {
+            float entering = ViewEasing.Remaining(elapsed, ToastSlideSeconds);
+            float leaving = remaining >= ToastSlideSeconds ? 0f : 1f - ViewEasing.EaseOutCubic(Mathf.Max(0f, remaining) / ToastSlideSeconds);
+            return Mathf.RoundToInt(ToastSlidePixels * Mathf.Max(entering, leaving));
+        }
+
+        /// <summary>Düğmeler; onay bekleyen menü düğmesi "Emin misin? Tekrar bas" yazar.</summary>
+        public static List<HudButtonSlot> Buttons(PlacementSession session, bool paused, bool confirmNewGame, bool confirmEndGame)
+        {
             var buttons = new List<HudButtonSlot>();
             if (session == null)
             {
@@ -669,7 +732,7 @@ namespace MarsRomantik.Game.Play
             else if (paused)
             {
                 buttons.Add(new HudButtonSlot(HudButton.Resume, "Devam et", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.EndGame, "Oyunu bitir", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.EndGame, confirmEndGame ? NewGameConfirmLabel : "Oyunu bitir", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
             }
             else

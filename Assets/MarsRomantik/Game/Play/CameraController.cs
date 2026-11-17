@@ -33,11 +33,25 @@ namespace MarsRomantik.Game.Play
             float sin = Mathf.Max(0.1f, Mathf.Sin(pitchDegrees * Mathf.Deg2Rad));
             return new Vector2(pixels.x * unitsPerPixel, pixels.y * unitsPerPixel / sin);
         }
+
+        /// <summary>
+        /// İmlece doğru yakınlaştırma (UX turu): ortografik kamerada imlecin altındaki zemin noktasının merkezden farkı
+        /// boyutla doğrusal ölçeklenir. Boyut s0'dan s1'e değişirken o noktanın yerinde kalması için kameranın zeminde
+        /// kayması gereken miktar: fark · (1 − s1/s0).
+        /// </summary>
+        public static Vector2 ZoomAnchorShift(Vector2 cursorFromCenter, float fromSize, float toSize)
+        {
+            if (!(fromSize > 0f) || float.IsNaN(toSize))
+            {
+                return Vector2.zero;
+            }
+            return cursorFromCenter * (1f - toSize / fromSize);
+        }
     }
 
     /// <summary>
     /// Kamerayı kaydırır ve yakınlaştırır (Backlog M0-6). Kaydırma: W A S D ya da ok tuşları ve orta
-    /// fare tuşuyla sürükleme. Yakınlaştırma: fare tekerleği, sınırlı. Home tuşu başlangıç görünümüne
+    /// fare tuşuyla sürükleme. Yakınlaştırma: fare tekerleği, sınırlı, imlece doğru ve yumuşak (UX turu; Shift + tekerlek eldeki karoyu döndürür). Home tuşu başlangıç görünümüne
     /// döndürür. Oyun durumuna dokunmaz.
     /// </summary>
     [RequireComponent(typeof(Camera))]
@@ -71,6 +85,17 @@ namespace MarsRomantik.Game.Play
         private bool _hasHome;
         private Vector3 _homePosition;
         private float _homeSize;
+
+        // UX turu: tekerlek hedef boyutu değiştirir, kamera ona yumuşakça yaklaşır; imlecin altındaki nokta yerinde kalır.
+        // Home başlangıç görünümüne kısa bir geçişle döner. Kaydırma ve tekerlek geçişi keser.
+        private const float ZoomSharpness = 18f;
+        private const float HomeSeconds = 0.3f;
+        private bool _zooming;
+        private float _targetSize;
+        private bool _flying;
+        private float _flyStart;
+        private Vector3 _flyFromPosition;
+        private float _flyFromSize;
 
         public float MinSize => minSize;
         public float MaxSize => Mathf.Max(minSize, maxSize);
@@ -113,6 +138,8 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
+            _flying = false;
+            _zooming = false;
             transform.position = _homePosition;
             TargetCamera.orthographicSize = _homeSize;
         }
@@ -140,11 +167,12 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             Keyboard keyboard = Keyboard.current;
+            float seconds = Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
             if (keyboard != null)
             {
                 if (keyboard.homeKey.wasPressedThisFrame)
                 {
-                    ResetView();
+                    FlyHome();
                 }
 
                 Vector2 direction = Vector2.zero;
@@ -154,11 +182,12 @@ namespace MarsRomantik.Game.Play
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.y += 1f;
                 if (direction != Vector2.zero)
                 {
-                    float seconds = Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
+                    _flying = false;
                     float distance = keyPanSpeed * 2f * TargetCamera.orthographicSize * seconds;
                     Pan(direction.normalized * distance);
                 }
             }
+            UpdateFlight();
 
             Mouse mouse = Mouse.current;
             if (mouse == null)
@@ -168,6 +197,7 @@ namespace MarsRomantik.Game.Play
 
             if (mouse.middleButton.isPressed)
             {
+                _flying = false;
                 // Fare kayması ekran pikselidir; kamera piksel ekrana çiziyorsa görüntünün ekrandaki boyu kullanılır.
                 float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
                 Vector2 ground = CameraMath.ScreenDeltaToGround(mouse.delta.ReadValue(),
@@ -175,11 +205,108 @@ namespace MarsRomantik.Game.Play
                 Pan(-ground); // zemin imleçle birlikte sürüklenir
             }
 
+            // Shift basılıyken tekerlek eldeki karoyu döndürür (RotationInput), yakınlaştırmaz.
+            bool shift = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
             float scroll = mouse.scroll.ReadValue().y;
-            if (Mathf.Abs(scroll) > 0.001f)
+            if (Mathf.Abs(scroll) > 0.001f && RotationInput.WheelZooms(shift))
             {
-                ZoomBy(ScrollToNotches(scroll));
+                _flying = false;
+                float from = _zooming ? _targetSize : TargetCamera.orthographicSize;
+                _targetSize = CameraMath.Zoom(from, ScrollToNotches(scroll), zoomStep, MinSize, MaxSize);
+                _zooming = true;
             }
+            if (_zooming)
+            {
+                float size = TargetCamera.orthographicSize;
+                float next = ViewEasing.Approach(size, _targetSize, ZoomSharpness, seconds, 0.002f);
+                ZoomAround(mouse.position.ReadValue(), next);
+                _zooming = next != _targetSize;
+            }
+        }
+
+        /// <summary>
+        /// Boyutu verilen değere getirir; ekran noktasının (piksel) altındaki zemin noktası yerinde kalır. Nokta görüntünün
+        /// dışındaysa merkeze göre yakınlaştırır.
+        /// </summary>
+        public void ZoomAround(Vector2 screen, float newSize)
+        {
+            Camera target = TargetCamera;
+            float size = target.orthographicSize;
+            newSize = Mathf.Clamp(newSize, MinSize, MaxSize);
+            Vector2 offset = Vector2.zero;
+            if (TryGroundOffsetFromCenter(screen, out Vector2 fromCenter))
+            {
+                offset = CameraMath.ZoomAnchorShift(fromCenter, size, newSize);
+            }
+            target.orthographicSize = newSize;
+            Pan(offset);
+        }
+
+        // İmlecin altındaki zemin (y = 0) noktasının, görüntü merkezinin altındaki noktaya göre farkı (X, Z).
+        private bool TryGroundOffsetFromCenter(Vector2 screen, out Vector2 offset)
+        {
+            offset = Vector2.zero;
+            Camera target = TargetCamera;
+            Vector2 pixel = screen;
+            if (display != null && display.IsActive && !display.TryScreenToTarget(screen, out pixel))
+            {
+                return false;
+            }
+            if (!target.pixelRect.Contains(pixel)
+                || !TryGround(target.ScreenPointToRay(pixel), out Vector3 under)
+                || !TryGround(target.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)), out Vector3 center))
+            {
+                return false;
+            }
+            offset = new Vector2(under.x - center.x, under.z - center.z);
+            return true;
+        }
+
+        private static bool TryGround(Ray ray, out Vector3 point)
+        {
+            point = default;
+            if (Mathf.Abs(ray.direction.y) < 1e-4f)
+            {
+                return false;
+            }
+            float distance = -ray.origin.y / ray.direction.y;
+            if (distance <= 0f)
+            {
+                return false;
+            }
+            point = ray.origin + ray.direction * distance;
+            return true;
+        }
+
+        /// <summary>Başlangıç görünümüne kısa, yavaşlayarak biten bir geçişle döner (Home tuşu).</summary>
+        public void FlyHome()
+        {
+            if (!_hasHome)
+            {
+                return;
+            }
+            if (!Application.isPlaying)
+            {
+                ResetView();
+                return;
+            }
+            _zooming = false;
+            _flying = true;
+            _flyStart = Time.unscaledTime;
+            _flyFromPosition = transform.position;
+            _flyFromSize = TargetCamera.orthographicSize;
+        }
+
+        private void UpdateFlight()
+        {
+            if (!_flying)
+            {
+                return;
+            }
+            float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, HomeSeconds);
+            transform.position = Vector3.Lerp(_flyFromPosition, _homePosition, done);
+            TargetCamera.orthographicSize = Mathf.Lerp(_flyFromSize, _homeSize, done);
+            _flying = done < 1f;
         }
 
         /// <summary>Kamerayı zemin düzleminde (X, Z) kaydırır; yüksekliği ve açısı değişmez.</summary>
@@ -192,6 +319,7 @@ namespace MarsRomantik.Game.Play
         public void ZoomBy(float notches)
         {
             Camera target = TargetCamera;
+            _zooming = false;
             target.orthographicSize = CameraMath.Zoom(target.orthographicSize, notches, zoomStep, MinSize, MaxSize);
         }
     }

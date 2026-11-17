@@ -71,6 +71,20 @@ namespace MarsRomantik.Game.Play
         private bool _armed = true;
         private Vector2 _lastPlacementScreen;
 
+        // UX turu: görüntü geçişleri (oyun durumu anında değişir; yalnızca oyun çalışırken). El dönüşü kalan açıyı
+        // yumuşakça kapatır; konan karo elin yüksekliğinden yerine iner.
+        /// <summary>El dönüşünün süresi (saniye).</summary>
+        public const float SpinSeconds = 0.11f;
+        /// <summary>Konan karonun yerine inme süresi (saniye).</summary>
+        public const float DropSeconds = 0.14f;
+        private float _wheelRotation; // Shift + tekerlek birikimi (RotationInput.AccumulateWheel)
+        private float _spinFrom;      // derece; geçişin başındaki fark (0: dönüş yok)
+        private float _spinStart;
+        private GameObject _dropObject;
+        private Vector3 _dropRest;
+        private float _dropHeight;
+        private float _dropStart;
+
         /// <summary>Görevin açık kenar vurgusu (aynı nesnede; Begin'de yoksa eklenir; arayüz etiketlerden yönetir).</summary>
         public QuestHighlightView QuestHighlight => _questHighlight;
 
@@ -288,13 +302,25 @@ namespace MarsRomantik.Game.Play
             }
 
             Mouse mouse = Mouse.current;
-            if (mouse == null)
-            {
-                return;
-            }
             if (!InputEnabled || _session.IsOver)
             {
                 ClearHover();
+                return;
+            }
+
+            // Döndürme iki yönde (UX turu): Q saat yönünün tersine, E saat yönüne; Shift + tekerlek de döndürür
+            // (tekerlek yukarı: saat yönü). Sağ tık saat yönüne döndürmeye devam eder.
+            Vector2 wheel = mouse != null ? mouse.scroll.ReadValue() : Vector2.zero;
+            int wheelSteps = RotationInput.AccumulateWheel(ref _wheelRotation,
+                keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed), wheel.y, wheel.x);
+            int turn = RotationInput.Decide(keyboard != null && keyboard.qKey.wasPressedThisFrame,
+                keyboard != null && keyboard.eKey.wasPressedThisFrame, wheelSteps);
+            if (turn != 0)
+            {
+                RotateHand(turn);
+            }
+            if (mouse == null)
+            {
                 return;
             }
 
@@ -358,10 +384,88 @@ namespace MarsRomantik.Game.Play
         /// <summary>Eldeki karoyu saat yönünde 60° döndürür.</summary>
         public void RotateHand()
         {
+            RotateHand(1);
+        }
+
+        /// <summary>Eldeki karoyu döndürür: pozitif saat yönüne, negatif tersine, 60°'lik adım sayısı kadar.</summary>
+        public void RotateHand(int steps)
+        {
             RequireSession();
-            _session.RotateHandClockwise();
+            if (steps == 0 || !_session.HasHand)
+            {
+                return;
+            }
+            for (int i = 0; i < Math.Abs(steps); i++)
+            {
+                if (steps > 0)
+                {
+                    _session.RotateHandClockwise();
+                }
+                else
+                {
+                    _session.RotateHandCounterClockwise();
+                }
+            }
+            if (Application.isPlaying)
+            {
+                // Yeni mesh dönmüş hâliyle çizilir; nesne eski açıdan başlayıp 0'a döner. Üst üste basışlar birikir.
+                // Unity'de +Y açısı yukarıdan bakınca saat yönüdür: saat yönü dönüşte nesne −60°'den başlar.
+                _spinFrom = Mathf.Clamp(CurrentSpin() - 60f * steps, -180f, 180f);
+                _spinStart = Time.unscaledTime;
+            }
             RefreshHighlight(); // kapalı hücreler dönüşe göre değişir
             RefreshHand();
+        }
+
+        private float CurrentSpin()
+        {
+            return _spinFrom * ViewEasing.Remaining(Time.unscaledTime - _spinStart, SpinSeconds);
+        }
+
+        private void LateUpdate()
+        {
+            if (_handObject != null)
+            {
+                float spin = _spinFrom == 0f ? 0f : CurrentSpin();
+                if (spin == 0f)
+                {
+                    _spinFrom = 0f;
+                }
+                _handObject.transform.localRotation = Quaternion.Euler(0f, spin, 0f);
+            }
+            if (_dropObject != null)
+            {
+                float left = ViewEasing.Remaining(Time.unscaledTime - _dropStart, DropSeconds);
+                _dropObject.transform.localPosition = _dropRest + new Vector3(0f, _dropHeight * left, 0f);
+                if (left <= 0f)
+                {
+                    _dropObject = null;
+                }
+            }
+        }
+
+        // Konan karo elin yüksekliğinden yerine iner (yalnızca oyun çalışırken; testler anında yerinde görür).
+        private void StartDrop(HexCoord cell)
+        {
+            FinishDrop();
+            if (!Application.isPlaying || !_mapView.TryGetTileObject(cell, out GameObject tileObject))
+            {
+                return;
+            }
+            _dropObject = tileObject;
+            _dropRest = tileObject.transform.localPosition;
+            _dropHeight = handLift * _mapView.HexSize;
+            _dropStart = Time.unscaledTime;
+            tileObject.transform.localPosition = _dropRest + new Vector3(0f, _dropHeight, 0f);
+        }
+
+        private void FinishDrop()
+        {
+            if (_dropObject != null)
+            {
+                _dropObject.transform.localPosition = _dropRest;
+            }
+            _dropObject = null;
         }
 
         /// <summary>
@@ -437,6 +541,7 @@ namespace MarsRomantik.Game.Play
         private void OnMoveCompleted(MoveReport report)
         {
             _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
+            StartDrop(report.Cell);
             if (_handFilter != null && _mapView.LastSetTookHandMesh)
             {
                 _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
@@ -446,6 +551,8 @@ namespace MarsRomantik.Game.Play
 
         private void OnMoveUndone(UndoReport report)
         {
+            FinishDrop(); // geri alınan karo inerken kalkabilir
+            _spinFrom = 0f;
             if (report.HasCell)
             {
                 _mapView.RemoveTile(report.Cell);

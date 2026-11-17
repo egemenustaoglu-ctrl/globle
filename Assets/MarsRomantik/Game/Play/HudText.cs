@@ -109,6 +109,8 @@ namespace MarsRomantik.Game.Play
                 case 0: return "Sağ tık: döndür · Sol tık: koy";
                 case 1: return "Skor: en düşük ihtiyaç";
                 case 2: return "Esc: menü · Z: geri al";
+                case 3: return "Q / E ya da Shift+tekerlek: döndür";
+                case 4: return "Tekerlek: yakınlaş · Home: başa dön";
                 default: return string.Empty;
             }
         }
