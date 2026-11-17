@@ -121,3 +121,4 @@
 ## Varsayımlar
 
 Onay bekleyen varsayım: **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla ve kural sürümüyle; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; yalnızca tohumlu gerçek oyun kaydedilir.
+| 2026-11-17 | Denge Paket G: deste 45, deste dengesi %50, görev ödülü 4, bayrak %25; kural sürümü 4 (rekorlar ayrı) | Denge laboratuvarı (147 000 bot oyunu): kartopu (oyun uzunluğu ×4,2 desteye), deste tip dengesizliği (%67), erken çöküş %2; Paket G'de alt %10 skor 31→40, çöküş %0,1, beceri ×2,0 (claude/Denge/Denge-Analizi.md). Ege onayladı | Paket B (bayrak %50), Paket H (ödül 5), ayar değiştirmemek |

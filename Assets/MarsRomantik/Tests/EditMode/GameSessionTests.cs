@@ -232,8 +232,8 @@ namespace MarsRomantik.Tests.EditMode
             var b = new TileDeck(9, GameConfig.Default);
             a.AddTiles(2);
             b.AddTiles(2);
-            Assert.AreEqual(42, a.Remaining);
-            for (int i = 0; i < 42; i++)
+            Assert.AreEqual(GameConfig.Default.StartingDeckSize + 2, a.Remaining);
+            for (int i = 0; i < GameConfig.Default.StartingDeckSize + 2; i++)
             {
                 a.TryDraw(out Tile x);
                 b.TryDraw(out Tile y);

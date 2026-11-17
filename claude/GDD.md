@@ -41,7 +41,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 **Kurulum**
 
 - Harita, (0, 0) hücresinde altı kenarı da Nötr olan başlangıç karosuyla başlar.
-- Deste 40 karodur.
+- Deste 45 karodur (denge Paket G, 2026-11-17; önceden 40). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
 
 **Tur**
 
@@ -157,11 +157,11 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 | Olay | Karo |
 |---|---|
-| Başlangıç destesi | 40 |
+| Başlangıç destesi | 45 |
 | Karo yerleştirme | −1 |
 | Kusursuz yerleştirme | +1 |
 | Büyütme, Hat ya da Enerji görevi | +5 |
-| Kapatma görevi (bayrak) | +5 |
+| Kapatma görevi (bayrak) | +4 |
 | Alta gönderme, ilk 5 kullanım | 0 |
 | Alta gönderme, sonraki kullanımlar | −1 |
 
@@ -193,10 +193,10 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 
 | Tür | Koşul | Ödül |
 |---|---|---|
-| **Büyütme** ("N+") | Göreve bağlı element grubu en az N kenara ulaşır | +5 karo |
-| **Hat** ("N+") | Göreve bağlı hat en az N karoya ulaşır | +5 karo |
-| **Enerji** | Göreve bağlı grup enerjili olur | +5 karo |
-| **Kapatma** (bayrak) | Göreve bağlı grubun açık kenarı ya da hattın açık ucu kalmaz | +5 karo |
+| **Büyütme** ("N+") | Göreve bağlı element grubu en az N kenara ulaşır | +4 karo |
+| **Hat** ("N+") | Göreve bağlı hat en az N karoya ulaşır | +4 karo |
+| **Enerji** | Göreve bağlı grup enerjili olur | +4 karo |
+| **Kapatma** (bayrak) | Göreve bağlı grubun açık kenarı ya da hattın açık ucu kalmaz | +4 karo |
 
 **Kurallar**
 
@@ -206,7 +206,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - Hedefi aşmak görevi bozmaz. "Tam N" görevi ilk sürümde yoktur (konsey kararı).
 - Grubu hedefe ulaşmadan kapanan Büyütme görevi ceza olmadan düşer ve yeni görev olasılığını düşürmeye devam etmez (Ege'nin kararı, 2026-11-16). Aynısı hattı hedefe ulaşmadan kapanan Hat görevine ve grubu kapanmış, gruptaki karolarda boşa bakan Şimşek kenarı kalmamış (artık enerjilenemeyen) Enerji görevine uygulanır.
 - Bayraklar da açık görev sayılır; yeni görev olasılığını düşürür (Ege'nin kararı, 2026-11-16).
-- Büyütme ya da Hat görevi tamamlanınca %50 olasılıkla aynı grup ya da hat için bir Kapatma görevi (bayrak) doğar.
+- Büyütme ya da Hat görevi tamamlanınca %25 olasılıkla (Paket G; önceden %50) aynı grup ya da hat için bir Kapatma görevi (bayrak) doğar.
 - Aynı grupta birden çok bayrak birikebilir; grup kapandığında hepsi birden ödenir.
 - Bayrağın süresi yoktur; ne zaman kapatılacağına oyuncu karar verir.
 - Görev işaretinin üzerine gelindiğinde grubun açık kenarları ya da hattın açık uçları vurgulanır.

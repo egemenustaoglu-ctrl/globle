@@ -67,3 +67,7 @@ Bu öneriler kural değiştirdiği için koda alınmadı; kararlaştırılırsa 
 
 - **Alta gönderme hakkı:** botlar karo hiçbir yere konamıyorsa gönderir; bu pratikte hiç olmuyor. Hakkın etkisi Play denemesiyle değerlendirilmeli.
 - **İnsan davranışı:** Planlayıcı tek hamle ileri bakar; uzun plan yapan bir oyuncu Enerji görevini biraz daha sık tamamlayabilir.
+
+## Karar (2026-11-17)
+
+Ege Paket G'yi onayladı; oyunun varsayılanlarına ve GameConfig.asset'e işlendi (kural sürümü 4). Senaryo dosyasının tabanı artık Paket G; eski ayarlar [eski-taban] senaryosunda. Enerji ve bayrak görevi için kural önerileri karar bekliyor.

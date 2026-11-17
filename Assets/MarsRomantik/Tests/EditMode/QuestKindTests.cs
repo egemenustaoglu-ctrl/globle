@@ -37,7 +37,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(2, config.TrackQuestBase); // M4-2 denge ayarı (GDD 3 idi)
             Assert.AreEqual(40, config.TrackQuestBaseStep);
             Assert.AreEqual(20, config.EnergyQuestPercent);
-            Assert.AreEqual(50, config.FlagPercent);
+            Assert.AreEqual(25, config.FlagPercent); // denge Paket G (GDD: 50)
             var rules = QuestRules.From(config, 1);
             Assert.AreEqual(2, rules.TrackBaseAt(39));
             Assert.AreEqual(3, rules.TrackBaseAt(40), "Hat tabanı her 40 karoda 1 artar.");
@@ -110,7 +110,7 @@ namespace MarsRomantik.Tests.EditMode
             session.MoveCompleted += r => report = r;
             Place(session, 3, -1);
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == quest.Id), "Grup enerjilenince tamam.");
-            Assert.AreEqual(5 * report.CompletedQuests.Count, report.QuestTilesGained);
+            Assert.AreEqual(GameConfig.DefaultQuestReward * report.CompletedQuests.Count, report.QuestTilesGained);
         }
 
         [Test]
@@ -251,7 +251,7 @@ namespace MarsRomantik.Tests.EditMode
 
             Place(session, 2, 0); // grup kapanır
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == flag.Id), "Grup kapanınca bayrak ödenir.");
-            Assert.AreEqual(5 * report.CompletedQuests.Count, report.QuestTilesGained);
+            Assert.AreEqual(GameConfig.DefaultQuestReward * report.CompletedQuests.Count, report.QuestTilesGained);
             Assert.AreEqual(0, session.Quests.OpenQuests.Count);
         }
 
@@ -269,7 +269,7 @@ namespace MarsRomantik.Tests.EditMode
             // (2,0): Batı kenarı Nötr, (1,0)'ın Doğu Üçgen kenarını kapatır (uyumsuz da olsa kenar artık boşa bakmıyor).
             Place(session, 2, 0);
             Assert.AreEqual(2, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "İki bayrak ayrı ayrı ödenir.");
-            Assert.AreEqual(before + 10, session.QuestTilesGained);
+            Assert.AreEqual(before + 2 * GameConfig.DefaultQuestReward, session.QuestTilesGained);
         }
 
         [Test]
@@ -313,7 +313,7 @@ namespace MarsRomantik.Tests.EditMode
             Place(session, 2, 0); // grup 2'ye ulaşır ve aynı hamlede kapanır
             Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Grow));
             Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "Doğan bayrak hemen ödenir.");
-            Assert.AreEqual(10, report.QuestTilesGained);
+            Assert.AreEqual(2 * GameConfig.DefaultQuestReward, report.QuestTilesGained);
             Assert.AreEqual(0, session.Quests.OpenQuests.Count);
         }
 
@@ -334,7 +334,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Flag_Rate_IsAbout50Percent()
+        public void Flag_Rate_MatchesTheConfig()
         {
             int flags = 0;
             const int runs = 2000;
@@ -345,7 +345,7 @@ namespace MarsRomantik.Tests.EditMode
                 Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam
                 flags += session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close);
             }
-            Assert.AreEqual(0.5, flags / (double)runs, 0.05);
+            Assert.AreEqual(GameConfig.DefaultFlagPercent / 100.0, flags / (double)runs, 0.05);
         }
         [Test]
         public void Panel_NamesEveryQuestKind()

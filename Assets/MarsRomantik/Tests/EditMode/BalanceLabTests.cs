@@ -174,7 +174,7 @@ botlar = Uyumcu
                     }
                     Assert.AreEqual(g.TilesFromQuests, g.QuestCompleted.Sum() * GameConfig.DefaultQuestReward, "Her görev ödül verir");
                     Assert.AreEqual(g.Placed, g.Moves - g.Unplaceable, "Her hamle ya konur ya gönderilir");
-                    Assert.AreEqual(40 * 6, g.StartingNeedEdges.Sum() + g.StartingBoltEdges + g.StartingTrackEdges + g.StartingNeutralEdges);
+                    Assert.AreEqual(GameConfig.Default.StartingDeckSize * 6, g.StartingNeedEdges.Sum() + g.StartingBoltEdges + g.StartingTrackEdges + g.StartingNeutralEdges);
                 }
             }
         }
@@ -229,11 +229,13 @@ botlar = Uyumcu
         [Test]
         public void DeckBalanceZero_KeepsTodaysDeck()
         {
-            var today = new TileDeck(77, GameConfig.Default);
-            var zero = new TileDeck(77, Config(0));
-            for (int i = 0; i < 40; i++)
+            // Denge 0 iken deste, sayaçsız üretimle (Paket G öncesi deste) birebir aynı.
+            GameConfig off = Config(0);
+            var zero = new TileDeck(77, off);
+            var random = new SeededRandom(77);
+            for (int i = 0; i < off.StartingDeckSize; i++)
             {
-                Assert.AreEqual(today.Peek(i), zero.Peek(i));
+                Assert.AreEqual(TileGenerator.Generate(random, off), zero.Peek(i));
             }
         }
 
@@ -243,7 +245,7 @@ botlar = Uyumcu
             double off = 0, on = 0;
             for (int seed = 1; seed <= 200; seed++)
             {
-                off += Spread(new TileDeck(seed, GameConfig.Default));
+                off += Spread(new TileDeck(seed, Config(0)));
                 on += Spread(new TileDeck(seed, Config(100)));
             }
             Assert.Less(on, off * 0.6, "Deste dengesi dört ihtiyacın kenar farkını belirgin azaltmalı");

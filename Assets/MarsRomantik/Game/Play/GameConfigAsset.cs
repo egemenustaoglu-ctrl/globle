@@ -13,7 +13,7 @@ namespace MarsRomantik.Game.Play
     {
         [Header("Deste")]
         [Tooltip("Başlangıç destesindeki karo sayısı.")]
-        [SerializeField, Min(1)] private int startingDeckSize = 40;
+        [SerializeField, Min(1)] private int startingDeckSize = 45;
         [Tooltip("Oyun başına ücretsiz alta gönderme hakkı. Bitince her gönderim desteden 1 karo eksiltir.")]
         [SerializeField, Min(0)] private int freeSends = GameConfig.DefaultFreeSends;
 

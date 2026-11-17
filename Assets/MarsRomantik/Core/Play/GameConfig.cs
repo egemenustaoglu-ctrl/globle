@@ -88,8 +88,8 @@ namespace MarsRomantik.Core.Play
             DeckBalancePercent = deckBalancePercent;
         }
 
-        /// <summary>Deste dengesinin başlangıç değeri: 0 (kapalı; tipler yalnızca ağırlıkla seçilir).</summary>
-        public const int DefaultDeckBalancePercent = 0;
+        /// <summary>Deste dengesinin başlangıç değeri (Paket G: %50). 0 kapalıdır (tipler yalnızca ağırlıkla seçilir).</summary>
+        public const int DefaultDeckBalancePercent = 50; // Paket G: tek oyunda dört ihtiyacın kenar farkı %67 → %35
 
         /// <summary>
         /// Deste dengesi, yüzde (denge laboratuvarı): 0 kapalı. Açıkken karo tipleri seçilirken destede o ana kadar az
@@ -102,7 +102,7 @@ namespace MarsRomantik.Core.Play
         public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)
         public const int DefaultTrackQuestBaseStep = 40;
         public const int DefaultEnergyQuestPercent = 20;
-        public const int DefaultFlagPercent = 50;
+        public const int DefaultFlagPercent = 25; // denge laboratuvarı, Paket G (Ege onayladı, 2026-11-17): bayrak %92 başarıyla kolay, kartopunu büyütüyordu
 
         /// <summary>Hat, Enerji ve Kapatma görevi sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
         public static void ValidateQuestKinds(int trackBase, int trackBaseStep, int energyPercent, int flagPercent)
@@ -122,15 +122,16 @@ namespace MarsRomantik.Core.Play
         /// <summary>
         /// Kural/denge sürümü: her kural ya da denge değişikliğinde artırılır; en yüksek skorlar sürüm başına ayrı tutulur.
         /// 3: hat hedefi kendi hattına göre, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar.
+        /// 4: denge Paket G (deste 45, deste dengesi %50, görev ödülü 4, bayrak %25; claude/Denge/Denge-Analizi.md).
         /// </summary>
-        public const int RulesVersion = 3;
+        public const int RulesVersion = 4;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;
         public const int DefaultGrowBase = 4;
         public const int DefaultGrowBaseStep = 25;
-        public const int DefaultQuestReward = 5;
+        public const int DefaultQuestReward = 4; // Paket G: kartopu (oyun uzunluğu %99 dilim ×4,2 desteydi)
 
         /// <summary>Görev sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
         public static void ValidateQuests(int chancePercent, int decayPercent, int growBase, int growBaseStep, int reward)
@@ -174,7 +175,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>GDD bölüm 9'daki başlangıç değerleri.</summary>
         public static GameConfig Default { get; } = new GameConfig(
-            startingDeckSize: 40,
+            startingDeckSize: 45, // Paket G: ödül 4 ile kısalan oyunu geri uzatır
             typeCountWeights: new[] { 10, 50, 27, 10, 3 },
             typeWeights: new[] { 0, 21, 21, 21, 21, 10, 6 },
             arcSplitPercent: 10,

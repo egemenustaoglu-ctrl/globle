@@ -39,7 +39,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(85, config.QuestDecayPercent);
             Assert.AreEqual(4, config.GrowBase);
             Assert.AreEqual(25, config.GrowBaseStep);
-            Assert.AreEqual(5, config.QuestReward);
+            Assert.AreEqual(4, config.QuestReward); // denge Paket G (GDD: 5)
             var rules = QuestRules.From(config, 3);
             Assert.AreEqual(4, rules.GrowBaseAt(0));
             Assert.AreEqual(4, rules.GrowBaseAt(24));
@@ -109,9 +109,9 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(2, 0))); // Batı Üçgen, (1,0) ile uyumlu
             Assert.AreEqual(1, report.CompletedQuests.Count);
             Assert.AreEqual(a.Id, report.CompletedQuests[0].Id);
-            Assert.AreEqual(5, report.QuestTilesGained, "Ödül desteye +5.");
-            Assert.AreEqual(left - 1 + 5, session.TilesLeft);
-            Assert.AreEqual(5, session.QuestTilesGained);
+            Assert.AreEqual(GameConfig.DefaultQuestReward, report.QuestTilesGained, "Ödül desteye eklenir.");
+            Assert.AreEqual(left - 1 + GameConfig.DefaultQuestReward, session.TilesLeft);
+            Assert.AreEqual(GameConfig.DefaultQuestReward, session.QuestTilesGained);
             Assert.AreEqual(1, session.Quests.CompletedCount);
             // B'nin görevi (3+) aynı 2'lik gruba bağlı; grup kapandığı için düştü (hedefe ulaşan önce tamamlanır).
             Assert.AreEqual(b.Id, report.DroppedQuests.Single().Id);

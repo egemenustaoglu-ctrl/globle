@@ -39,7 +39,8 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_Default_MatchesTheGdd()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(40, config.StartingDeckSize);
+            Assert.AreEqual(45, config.StartingDeckSize); // denge Paket G (GDD: 40)
+            Assert.AreEqual(50, config.DeckBalancePercent); // Paket G
             CollectionAssert.AreEqual(new[] { 10, 50, 27, 10, 3 },
                 new[] { config.TypeCountWeight(0), config.TypeCountWeight(1), config.TypeCountWeight(2), config.TypeCountWeight(3), config.TypeCountWeight(4) });
             foreach (EdgeType need in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
@@ -326,8 +327,8 @@ namespace MarsRomantik.Tests.EditMode
         public void Deck_StartsWithConfiguredCount_AndEachDrawTakesOne()
         {
             var deck = new TileDeck(5, GameConfig.Default);
-            Assert.AreEqual(40, deck.Remaining);
-            for (int i = 39; i >= 0; i--)
+            Assert.AreEqual(GameConfig.Default.StartingDeckSize, deck.Remaining);
+            for (int i = GameConfig.Default.StartingDeckSize - 1; i >= 0; i--)
             {
                 Assert.IsTrue(deck.TryDraw(out _));
                 Assert.AreEqual(i, deck.Remaining);

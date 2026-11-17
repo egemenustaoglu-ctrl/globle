@@ -28,3 +28,7 @@ Elektrik dışında yerleştirme skoru doğrudan etkilemiyor: bir tipin üretimi
 ## Sonradan (Ege'nin kararı, 2026-11-17)
 
 Hat görevi hedefi görevin kendi hattına göre (elde +2, konunca hat uzunluğu + 2). Yeni raporda uyumcu bot hat görevini %19,8 tamamlıyor (en uzun hatta göre hedefte %30'du: yeni kural hattı gerçekten uzatmayı istiyor; botlar hat kovalamıyor). Skor kuralı şimdilik aynı; Play denemesinden sonra yeniden bakılacak.
+
+## Paket G (Ege onayladı, 2026-11-17)
+
+Denge laboratuvarının ([Denge/Denge-Analizi.md](Denge/Denge-Analizi.md)) önerisi uygulandı: deste 40 → 45, deste dengesi %50 (yeni), görev ödülü 5 → 4, bayrak olasılığı %50 → %25. Kural sürümü 4. Ayrıntı ve yeni taban raporu: [Denge/Denge-Raporu.md](Denge/Denge-Raporu.md). Açık kalan: Enerji görevi zor, bayrak görevi kolay (kural kararı bekliyor).
