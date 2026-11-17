@@ -117,8 +117,27 @@ namespace MarsRomantik.Core.Play
             _tiles = new List<Tile>(config.StartingDeckSize);
             for (int i = 0; i < config.StartingDeckSize; i++)
             {
-                _tiles.Add(TileGenerator.Generate(_random, config));
+                _tiles.Add(Generate());
             }
+        }
+
+        // Deste dengesi açıksa o ana kadar üretilen (alta gönderilen kopyalar hariç) karoların ihtiyaç kenarları sayılır;
+        // sayım her seferinde listeden yapıldığı için geri alma (liste kısalır) ayrıca durum gerektirmez.
+        private Tile Generate()
+        {
+            if (Config.DeckBalancePercent == 0)
+            {
+                return TileGenerator.Generate(_random, Config);
+            }
+            var needEdges = new int[4];
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                if (!_sentSet.Contains(i))
+                {
+                    TileGenerator.CountNeedEdges(_tiles[i], needEdges);
+                }
+            }
+            return TileGenerator.Generate(_random, Config, needEdges);
         }
 
         /// <summary>Destenin tohumu.</summary>
@@ -223,7 +242,7 @@ namespace MarsRomantik.Core.Play
             }
             for (int i = 0; i < count; i++)
             {
-                _tiles.Add(TileGenerator.Generate(_random, Config));
+                _tiles.Add(Generate());
             }
         }
 

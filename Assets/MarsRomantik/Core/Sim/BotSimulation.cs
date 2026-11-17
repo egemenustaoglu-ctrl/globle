@@ -7,7 +7,7 @@ using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Sim
 {
-    /// <summary>Simülasyon botunun karar biçimi (Backlog M4-1).</summary>
+    /// <summary>Simülasyon botunun karar biçimi (Backlog M4-1; denge laboratuvarı).</summary>
     public enum BotKind
     {
         /// <summary>Konabilecek (hücre, dönüş) çiftlerinden rastgele biri.</summary>
@@ -23,11 +23,21 @@ namespace MarsRomantik.Core.Sim
         /// Uyumcu: önce en çok uyumlu (Match) kenarı olan yerleştirme (kusursuz ve uyum arayan oyuncu), eşitlikte açgözlü.
         /// </summary>
         Matcher,
+
+        /// <summary>
+        /// Planlayıcı (denge laboratuvarı): uyumcunun en iyi <see cref="BotSimulation.PlannerLookahead"/> seçeneğini gerçekten
+        /// koyup geri alır; desteye en çok karo kazandıranı (kusursuz + görev ödülü), sonra açık görevlerde en çok ilerleyeni,
+        /// eşitlikte uyumcunun sırasını seçer. Görevleri kovalayan, kusursuzu önceden gören iyi oyuncunun yakını.
+        /// </summary>
+        Planner,
     }
 
     /// <summary>Bir bot oyununun sonucu.</summary>
     public sealed class GameResult
     {
+        /// <summary>Görev türü sayısı (QuestKind değerleriyle indekslenir).</summary>
+        public const int QuestKinds = 4;
+
         public int Seed;
         public int Score;
         public int Placed;
@@ -46,11 +56,31 @@ namespace MarsRomantik.Core.Sim
         public double[] BottleneckShare = new double[ScoreRules.Needs.Count]; // eşit en düşükler arasında paylaştırılır
         public int ScoreWithoutEnergy;  // aynı haritanın enerji çarpanı %100 (etkisiz) iken skoru
         public double MaxEnergyShare;   // en büyük enerjili grubun enerji fazlasının toplam üretime oranı (eski ölçü)
+
+        // Denge laboratuvarı ölçüleri.
+        public int[] QuestSpawned = new int[QuestKinds];   // haritaya çıkan görev (bayraklar dahil)
+        public int[] QuestCompleted = new int[QuestKinds];
+        public int[] QuestDropped = new int[QuestKinds];
+        public int[] QuestOpenAtEnd = new int[QuestKinds];
+        public int[] QuestInstant = new int[QuestKinds];   // haritaya çıktığı hamlede tamamlanan
+        public long[] QuestTurns = new long[QuestKinds];   // tamamlananların çıkıştan tamamlanmaya hamle toplamı
+        public int TilesFromPerfect;   // kusursuzdan desteye eklenen karo
+        public int TilesFromQuests;    // görevlerden desteye eklenen karo
+        public int Sends;              // alta gönderme (ücretsiz + ücretli)
+        public int PaidSends;          // bedelli alta gönderme
+        public int[] StartingNeedEdges = new int[ScoreRules.Needs.Count]; // başlangıç destesinde ihtiyaç tipi başına kenar
+        public int StartingBoltEdges;
+        public int StartingTrackEdges;
+        public int StartingNeutralEdges;
+        public int MinNeedValue;       // oyun sonunda en düşük ihtiyaç (= skor)
+        public int MaxNeedValue;       // oyun sonunda en yüksek ihtiyaç
     }
 
     /// <summary>
     /// Bot simülasyonu (Backlog M4-1): sahne açmadan, çekirdek üzerinde tam oyunlar oynar. Her oyun kendi tohumlu
-    /// destesi ve görev üreteciyle oynanır; botun rastgeleliği de tohumludur, aynı ayarlar aynı sonucu verir.
+    /// destesi ve görev üreteciyle oynanır; botun rastgeleliği de tohumludur, aynı ayarlar aynı sonucu verir. Oyunlar
+    /// birbirinden bağımsızdır, paralel oynanabilir (çekirdekte paylaşılan değişken durum yok; ScoreRules tamponları
+    /// iş parçacığına özel).
     /// <para>
     /// Hamle: bot, eldeki karonun altı dönüşü × bütün sınır hücreleri içinden konabilenleri değerlendirir. Hiçbiri yoksa
     /// karo "konamayan" sayılır ve alta gönderilir; gönderilemiyorsa oyun biter.
@@ -58,6 +88,9 @@ namespace MarsRomantik.Core.Sim
     /// </summary>
     public static class BotSimulation
     {
+        /// <summary>Planlayıcının koyup geri alarak denediği seçenek sayısı.</summary>
+        public const int PlannerLookahead = 12;
+
         /// <summary>Bir oyunu baştan sona oynar.</summary>
         public static GameResult Play(BotKind bot, int seed, GameConfig config)
         {
@@ -68,11 +101,21 @@ namespace MarsRomantik.Core.Sim
             PlacementSession session = PlacementSession.ForGame(config, seed);
             var random = new Random(seed ^ 0x5BD1E995);
             var result = new GameResult { Seed = seed };
+            CountStartingDeck(seed, config, result);
             var needs = new int[ScoreRules.Needs.Count];
             var candidates = new List<(HexCoord cell, int rotation)>();
+            var ranked = new List<(long key, HexCoord cell, int rotation)>();
+            var appeared = new Dictionary<int, int>(); // görev kimliği → haritaya çıktığı hamle
+            bool evaluating = false; // planlayıcı koyup geri alırken olaylar sayılmaz
 
             session.MoveCompleted += report =>
             {
+                if (evaluating)
+                {
+                    return;
+                }
+                result.TilesFromPerfect += report.TilesGained;
+                result.TilesFromQuests += report.QuestTilesGained;
                 foreach (Quest quest in report.CompletedQuests)
                 {
                     result.QuestsCompleted++;
@@ -80,6 +123,15 @@ namespace MarsRomantik.Core.Sim
                     {
                         result.TrackQuestsCompleted++;
                     }
+                    int kind = (int)quest.Kind;
+                    result.QuestCompleted[kind]++;
+                    int start = appeared.TryGetValue(quest.Id, out int at) ? at : result.Placed;
+                    result.QuestTurns[kind] += result.Placed - start;
+                    if (start == result.Placed)
+                    {
+                        result.QuestInstant[kind]++;
+                    }
+                    Count(appeared, quest, result.Placed, result);
                 }
                 foreach (Quest quest in report.DroppedQuests)
                 {
@@ -87,6 +139,8 @@ namespace MarsRomantik.Core.Sim
                     {
                         result.TrackQuestsDropped++;
                     }
+                    result.QuestDropped[(int)quest.Kind]++;
+                    Count(appeared, quest, result.Placed, result);
                 }
             };
 
@@ -121,40 +175,211 @@ namespace MarsRomantik.Core.Sim
                 if (candidates.Count == 0)
                 {
                     result.Unplaceable++;
-                    if (!session.TrySendHandToBottom())
+                    bool paid = session.SendCost > 0;
+                    if (session.TrySendHandToBottom())
+                    {
+                        result.Sends++;
+                        result.PaidSends += paid ? 1 : 0;
+                    }
+                    else
                     {
                         session.EndGame();
                     }
                     continue;
                 }
 
-                (HexCoord cell, int rotation) choice = bot == BotKind.Random
-                    ? candidates[random.Next(candidates.Count)]
-                    : Best(session, candidates, bot == BotKind.GreedyNoEnergy ? 100 : session.EnergyPercent, needs, random,
-                        bot == BotKind.Matcher);
-                while (session.HandRotation != choice.rotation)
+                (HexCoord cell, int rotation) choice;
+                switch (bot)
                 {
-                    session.RotateHandClockwise();
+                    case BotKind.Random:
+                        choice = candidates[random.Next(candidates.Count)];
+                        break;
+                    case BotKind.Planner:
+                        Rank(session, candidates, session.EnergyPercent, needs, random, true, ranked);
+                        choice = Plan(session, ranked, ref evaluating);
+                        break;
+                    default:
+                        Rank(session, candidates, bot == BotKind.GreedyNoEnergy ? 100 : session.EnergyPercent, needs, random,
+                            bot == BotKind.Matcher, ranked);
+                        choice = (ranked[0].cell, ranked[0].rotation);
+                        break;
+                }
+                Turn(session, choice.rotation);
+                result.Placed = session.PlacedCount; // olay işleyicisi için: bu hamlenin sırası
+                if (session.Quests != null && session.Quests.TryGetHandQuest(out Quest handQuest)
+                    && !appeared.ContainsKey(handQuest.Id))
+                {
+                    appeared.Add(handQuest.Id, session.PlacedCount);
                 }
                 if (session.TryPlaceHand(choice.cell) != PlacementResult.Ok)
                 {
                     throw new InvalidOperationException("Bot geçerli sanılan bir hamleyi yapamadı: " + choice.cell);
                 }
+                // Bu hamlede doğan bayraklar (açık kalanlar) haritaya şimdi çıktı.
+                NoteNewOpen(session, appeared, session.PlacedCount - 1);
             }
 
-            Summarize(session, result);
+            Summarize(session, result, appeared);
             return result;
         }
 
-        private static (HexCoord, int) Best(PlacementSession session, List<(HexCoord cell, int rotation)> candidates,
-            int energyPercent, int[] needs, Random random, bool matchFirst)
+        // Her görev bir kez sayılır: haritaya çıkan (doğan) görev.
+        private static void Count(Dictionary<int, int> appeared, Quest quest, int move, GameResult result)
         {
+            if (!appeared.ContainsKey(quest.Id))
+            {
+                appeared.Add(quest.Id, move); // aynı hamlede doğup tamamlanan bayrak
+            }
+        }
+
+        private static void NoteNewOpen(PlacementSession session, Dictionary<int, int> appeared, int move)
+        {
+            if (session.Quests == null)
+            {
+                return;
+            }
+            foreach (Quest quest in session.Quests.OpenQuests)
+            {
+                if (!appeared.ContainsKey(quest.Id))
+                {
+                    appeared.Add(quest.Id, move);
+                }
+            }
+        }
+
+        private static void Turn(PlacementSession session, int rotation)
+        {
+            while (session.HandRotation != rotation)
+            {
+                session.RotateHandClockwise();
+            }
+        }
+
+        // Başlangıç destesinin kenar dağılımı (aynı tohum aynı desteyi verir): şansın ölçüsü.
+        private static void CountStartingDeck(int seed, GameConfig config, GameResult result)
+        {
+            var deck = new TileDeck(seed, config);
+            for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
+            {
+                for (int e = 0; e < HexDirections.Count; e++)
+                {
+                    EdgeType type = tile[(HexDirection)e];
+                    int need = IndexOfNeed(type);
+                    if (need >= 0) result.StartingNeedEdges[need]++;
+                    else if (type == EdgeType.Bolt) result.StartingBoltEdges++;
+                    else if (type == EdgeType.Track) result.StartingTrackEdges++;
+                    else result.StartingNeutralEdges++;
+                }
+            }
+        }
+
+        private static int IndexOfNeed(EdgeType type)
+        {
+            for (int i = 0; i < ScoreRules.Needs.Count; i++)
+            {
+                if (ScoreRules.Needs[i] == type)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        // Planlayıcı: sıralamanın başındaki seçenekleri koyup geri alır, en çok karo kazandıranı seçer. Deste boşken
+        // (koymak oyunu bitirebilir, bitmiş oyun geri alınamaz) denemez.
+        private static (HexCoord, int) Plan(PlacementSession session, List<(long key, HexCoord cell, int rotation)> ranked,
+            ref bool evaluating)
+        {
+            (HexCoord, int) best = (ranked[0].cell, ranked[0].rotation);
+            if (session.DeckRemaining == 0)
+            {
+                return best;
+            }
+            long bestValue = long.MinValue;
+            int tries = Math.Min(PlannerLookahead, ranked.Count);
+            var progressBefore = new Dictionary<int, int>();
+            if (session.Quests != null)
+            {
+                foreach (Quest quest in session.Quests.OpenQuests)
+                {
+                    progressBefore[quest.Id] = QuestBook.Progress(session.Map, quest);
+                }
+            }
+            for (int i = 0; i < tries; i++)
+            {
+                Turn(session, ranked[i].rotation);
+                int before = session.TilesGained + session.QuestTilesGained;
+                evaluating = true;
+                try
+                {
+                    if (session.TryPlaceHand(ranked[i].cell) != PlacementResult.Ok)
+                    {
+                        continue;
+                    }
+                    int gain = session.TilesGained + session.QuestTilesGained - before;
+                    long progress = QuestProgress(session, progressBefore);
+                    if (!session.TryUndo())
+                    {
+                        throw new InvalidOperationException("Planlayıcı denemesi geri alınamadı.");
+                    }
+                    // Önce kazanılan karo, sonra görev ilerlemesi, sonra uyumcunun sırası (önce gelen önde).
+                    long value = gain * 1_000_000L + progress * 100L + (tries - i);
+                    if (value > bestValue)
+                    {
+                        bestValue = value;
+                        best = (ranked[i].cell, ranked[i].rotation);
+                    }
+                }
+                finally
+                {
+                    evaluating = false;
+                }
+            }
+            return best;
+        }
+
+        // Açık görevlerde (hamleden önce açık olup hâlâ açık olanlar) ilerleme: Büyütme ve Hat hedefe yaklaşan kenar/karo,
+        // Enerji enerjilenme (5), Kapatma azalan açık kenar.
+        private static long QuestProgress(PlacementSession session, Dictionary<int, int> before)
+        {
+            long progress = 0;
+            if (session.Quests == null)
+            {
+                return 0;
+            }
+            foreach (Quest quest in session.Quests.OpenQuests)
+            {
+                if (!before.TryGetValue(quest.Id, out int was))
+                {
+                    continue;
+                }
+                int now = QuestBook.Progress(session.Map, quest);
+                switch (quest.Kind)
+                {
+                    case QuestKind.Grow:
+                    case QuestKind.Track:
+                        progress += Math.Max(0, Math.Min(now, quest.Target) - Math.Min(was, quest.Target));
+                        break;
+                    case QuestKind.Energy:
+                        progress += now > was ? 5 : 0;
+                        break;
+                    case QuestKind.Close:
+                        progress += Math.Max(0, was - now);
+                        break;
+                }
+            }
+            return progress;
+        }
+
+        // Seçenekleri anahtarına göre sıralar (büyük önce; eşitlikte tohumlu rastgele sıra).
+        private static void Rank(PlacementSession session, List<(HexCoord cell, int rotation)> candidates,
+            int energyPercent, int[] needs, Random random, bool matchFirst, List<(long key, HexCoord cell, int rotation)> into)
+        {
+            into.Clear();
             var fits = new EdgeFit[HexDirections.Count];
-            (HexCoord, int) best = candidates[0];
-            long bestKey = long.MinValue;
-            int ties = 0;
             Tile hand = session.Hand;
             int handRotation = session.HandRotation;
+            var order = new List<(long key, int tie, HexCoord cell, int rotation)>(candidates.Count);
             foreach ((HexCoord cell, int rotation) in candidates)
             {
                 Tile tile = hand.RotatedClockwise((rotation - handRotation + HexDirections.Count) % HexDirections.Count);
@@ -178,27 +403,31 @@ namespace MarsRomantik.Core.Sim
                     }
                     key += matches * 1_000_000_000_000L;
                 }
-                if (key > bestKey)
-                {
-                    bestKey = key;
-                    best = (cell, rotation);
-                    ties = 1;
-                }
-                else if (key == bestKey && random.Next(++ties) == 0)
-                {
-                    best = (cell, rotation); // eşitlikte tohumlu rastgele (rezervuar örneklemesi)
-                }
+                order.Add((key, random.Next(), cell, rotation));
             }
-            return best;
+            if (order.Count == 0)
+            {
+                order.Add((0, 0, candidates[0].cell, candidates[0].rotation));
+            }
+            order.Sort((a, b) => a.key != b.key ? b.key.CompareTo(a.key) : a.tie.CompareTo(b.tie));
+            foreach (var item in order)
+            {
+                into.Add((item.key, item.cell, item.rotation));
+            }
         }
 
-        private static void Summarize(PlacementSession session, GameResult result)
+        private static void Summarize(PlacementSession session, GameResult result, Dictionary<int, int> appeared)
         {
             result.Score = session.Score;
             result.Placed = session.PlacedCount;
             result.Perfect = session.PerfectCount;
             int[] values = session.NeedValues();
             int min = ScoreRules.Min(values);
+            result.MinNeedValue = min;
+            foreach (int value in values)
+            {
+                result.MaxNeedValue = Math.Max(result.MaxNeedValue, value);
+            }
             result.Bottleneck = Array.IndexOf(values, min);
             int tied = 0;
             foreach (int value in values)
@@ -218,7 +447,16 @@ namespace MarsRomantik.Core.Sim
                     {
                         result.TrackQuestsOpenAtEnd++; // oyun sonunda açık kaldı
                     }
+                    result.QuestOpenAtEnd[(int)quest.Kind]++;
+                    if (!appeared.ContainsKey(quest.Id))
+                    {
+                        appeared.Add(quest.Id, result.Placed);
+                    }
                 }
+            }
+            for (int k = 0; k < GameResult.QuestKinds; k++)
+            {
+                result.QuestSpawned[k] = result.QuestCompleted[k] + result.QuestDropped[k] + result.QuestOpenAtEnd[k];
             }
 
             long total = 0;

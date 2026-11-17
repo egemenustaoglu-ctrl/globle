@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Denge laboratuvarı (komut satırı): oyunun çekirdeğini (Assets/MarsRomantik/Core, Unity'ye bağlı değil) doğrudan derler
+    ve senaryo dosyasını Unity açmadan oynatır. Kullanım: claude/Denge/README.md
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>MarsRomantik.Tools.DengeLab</RootNamespace>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>CS1591</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/MarsRomantik/Core/**/*.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

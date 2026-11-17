@@ -38,6 +38,16 @@ namespace MarsRomantik.Core.Play
         /// <summary>Bir karo üretir.</summary>
         public static Tile Generate(SeededRandom random, GameConfig config)
         {
+            return Generate(random, config, null);
+        }
+
+        /// <summary>
+        /// Bir karo üretir. <paramref name="needEdges"/> verilir ve deste dengesi açıksa (<see cref="GameConfig.DeckBalancePercent"/>),
+        /// o ana kadar üretilmiş ihtiyaç kenarı sayıları (Daire, Üçgen, Kare, Artı) tip ağırlıklarını dengeler. Dengesi 0
+        /// iken sonuç <paramref name="needEdges"/>'ten bağımsızdır (bugünkü deste birebir).
+        /// </summary>
+        public static Tile Generate(SeededRandom random, GameConfig config, int[] needEdges)
+        {
             if (random == null)
             {
                 throw new ArgumentNullException(nameof(random));
@@ -60,7 +70,7 @@ namespace MarsRomantik.Core.Play
             }
 
             // 2. Tipler.
-            List<EdgeType> types = PickTypes(random, config, typeCount);
+            List<EdgeType> types = PickTypes(random, config, typeCount, needEdges);
             bool hasTrack = types.Remove(EdgeType.Track);
             List<EdgeType> elements = types;
 
@@ -106,7 +116,7 @@ namespace MarsRomantik.Core.Play
             throw new InvalidOperationException("Ağırlıklı seçim başarısız."); // toplam pozitifken olmaz
         }
 
-        private static List<EdgeType> PickTypes(SeededRandom random, GameConfig config, int count)
+        private static List<EdgeType> PickTypes(SeededRandom random, GameConfig config, int count, int[] needEdges)
         {
             var pool = new List<EdgeType>();
             var weights = new List<int>();
@@ -115,7 +125,7 @@ namespace MarsRomantik.Core.Play
                 if (config.TypeWeight(candidate) > 0)
                 {
                     pool.Add(candidate);
-                    weights.Add(config.TypeWeight(candidate));
+                    weights.Add(BalancedWeight(config, candidate, needEdges));
                 }
             }
 
@@ -129,6 +139,56 @@ namespace MarsRomantik.Core.Play
                 weights.RemoveAt(index);
             }
             return chosen;
+        }
+
+        /// <summary>
+        /// Deste dengesiyle tip ağırlığı (tam sayı aritmetiği; platformdan bağımsız). İhtiyaç tipi t için, o ana kadarki
+        /// toplam T ve tipin sayısı c ile: ağırlık × (100·D + B·(T − 4c)) / (100·D), D = T + 24, B = denge yüzdesi; çarpan
+        /// ×0,05 ile ×3 arasında kırpılır, pozitif ağırlık en az 1 kalır. İhtiyaç olmayan tip ve denge 0 iken ağırlık aynı.
+        /// </summary>
+        public static int BalancedWeight(GameConfig config, EdgeType type, int[] needEdges)
+        {
+            int weight = config.TypeWeight(type);
+            int need = NeedIndex(type);
+            if (config.DeckBalancePercent == 0 || needEdges == null || need < 0 || weight == 0)
+            {
+                return weight;
+            }
+            long total = 0;
+            foreach (int count in needEdges)
+            {
+                total += count;
+            }
+            long d = total + 24;
+            long numerator = 100L * d + (long)config.DeckBalancePercent * (total - 4L * needEdges[need]);
+            numerator = Math.Max(5L * d, Math.Min(300L * d, numerator));
+            return (int)Math.Max(1L, weight * numerator / (100L * d));
+        }
+
+        /// <summary>İhtiyaç tipinin sırası (Daire, Üçgen, Kare, Artı); değilse −1.</summary>
+        public static int NeedIndex(EdgeType type)
+        {
+            switch (type)
+            {
+                case EdgeType.Circle: return 0;
+                case EdgeType.Triangle: return 1;
+                case EdgeType.Square: return 2;
+                case EdgeType.Cross: return 3;
+                default: return -1;
+            }
+        }
+
+        /// <summary>Karodaki ihtiyaç kenarlarını sayaçlara ekler.</summary>
+        public static void CountNeedEdges(Tile tile, int[] needEdges)
+        {
+            for (int i = 0; i < Edges; i++)
+            {
+                int need = NeedIndex(tile[(HexDirection)i]);
+                if (need >= 0)
+                {
+                    needEdges[need]++;
+                }
+            }
         }
 
         private static List<Arc> PickArcs(SeededRandom random, GameConfig config, List<EdgeType> elements, int capacity)

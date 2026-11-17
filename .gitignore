@@ -53,3 +53,11 @@ desktop.ini
 
 # Görsel QA aracının çıktıları (MarsRomantik → QA ekran görüntüleri)
 /QA-Captures/
+
+# Denge laboratuvarı oyun başına CSV çıktıları (büyük; rapor claude/Denge altında)
+/DengeCiktilari/
+
+/Tools/**/bin/
+/Tools/**/obj/
+!/Tools/**/*.csproj
+
