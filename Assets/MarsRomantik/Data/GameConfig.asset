@@ -18,10 +18,10 @@ MonoBehaviour:
   questChancePercent: 20
   questDecayPercent: 85
   growBase: 4
-  growBaseStep: 25
+  growBaseStep: 40
   questReward: 4
   trackQuestBase: 2
-  trackQuestBaseStep: 40
+  trackQuestBaseStep: 80
   energyQuestPercent: 20
   flagPercent: 25
   typeCountWeights: 0a000000320000001b0000000a00000003000000

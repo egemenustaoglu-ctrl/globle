@@ -38,13 +38,13 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(20, config.QuestChancePercent); // M4-2 denge ayarı (GDD 15 idi)
             Assert.AreEqual(85, config.QuestDecayPercent);
             Assert.AreEqual(4, config.GrowBase);
-            Assert.AreEqual(25, config.GrowBaseStep);
+            Assert.AreEqual(40, config.GrowBaseStep); // eğri paketi (GDD: 25)
             Assert.AreEqual(4, config.QuestReward); // denge Paket G (GDD: 5)
             var rules = QuestRules.From(config, 3);
             Assert.AreEqual(4, rules.GrowBaseAt(0));
-            Assert.AreEqual(4, rules.GrowBaseAt(24));
-            Assert.AreEqual(5, rules.GrowBaseAt(25), "Taban her 25 karoda 1 artar.");
-            Assert.AreEqual(6, rules.GrowBaseAt(50));
+            Assert.AreEqual(4, rules.GrowBaseAt(39));
+            Assert.AreEqual(5, rules.GrowBaseAt(40), "Taban her 40 karoda 1 artar.");
+            Assert.AreEqual(6, rules.GrowBaseAt(80));
             Assert.Throws<ArgumentOutOfRangeException>(() => new QuestRules(1, chancePercent: 101));
             Assert.Throws<ArgumentOutOfRangeException>(() => new QuestRules(1, growBaseStep: 0));
         }

@@ -104,7 +104,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
         public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)
-        public const int DefaultTrackQuestBaseStep = 40;
+        public const int DefaultTrackQuestBaseStep = 80; // eğri paketi (Ege onayladı, 2026-11-17): geç oyunda Hat görevi %21 → %52
         public const int DefaultEnergyQuestPercent = 20;
         public const int DefaultFlagPercent = 25; // denge laboratuvarı, Paket G (Ege onayladı, 2026-11-17): bayrak %92 başarıyla kolay, kartopunu büyütüyordu
 
@@ -128,14 +128,15 @@ namespace MarsRomantik.Core.Play
         /// 3: hat hedefi kendi hattına göre, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar.
         /// 4: denge Paket G (deste 45, deste dengesi %50, görev ödülü 4, bayrak %25; claude/Denge/Denge-Analizi.md).
         /// 5: kural paketi 1 (Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2).
+        /// 6: eğri paketi (Hat görevi tabanı her 80, Büyütme tabanı her 40 karoda +1).
         /// </summary>
-        public const int RulesVersion = 5;
+        public const int RulesVersion = 6;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;
         public const int DefaultGrowBase = 4;
-        public const int DefaultGrowBaseStep = 25;
+        public const int DefaultGrowBaseStep = 40; // eğri paketi: Büyütme eğrisi yumuşar
         public const int DefaultQuestReward = 4; // Paket G: kartopu (oyun uzunluğu %99 dilim ×4,2 desteydi)
 
         /// <summary>Görev sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>

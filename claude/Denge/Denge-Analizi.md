@@ -128,3 +128,5 @@ Eğri senaryoları (geç oyunda doğan görev başarısı B / H; genel skor):
 | **egri-paket-2** | Hat her 80 + Büyütme her 40 karoda +1 | %49 | %52 | %83 | 63,5 | +1,3 |
 
 **Önerim egri-paket-2:** Hat görevi tabanı her 80 karoda, Büyütme tabanı her 40 karoda +1 artsın. Açılış ve erken oyun aynı kalır; geç oyunda Hat görevi duvar olmaktan çıkar (%21 → %52), Büyütme biraz yumuşar. Bu bir ayar değişikliğidir (kural değil); kabul edilirse kural sürümü 6 (rekorlar ayrı).
+
+**Karar (2026-11-17):** Ege eğri paketini onayladı; oyunun varsayılanı oldu (GameConfig, GameConfig.asset), kural sürümü 6. Önceki ayarlar [kural-5] senaryosunda.

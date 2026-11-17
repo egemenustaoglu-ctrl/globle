@@ -36,3 +36,7 @@ Denge laboratuvarının ([Denge/Denge-Analizi.md](Denge/Denge-Analizi.md)) öner
 ## Kural paketi 1 (Ege onayladı, 2026-11-17)
 
 Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2. Kural sürümü 5. Gerekçe ve sayılar: [Denge/Denge-Analizi.md](Denge/Denge-Analizi.md).
+
+## Eğri paketi (Ege onayladı, 2026-11-17)
+
+Hat görevi tabanı her 80 karoda, Büyütme tabanı her 40 karoda +1. Kural sürümü 6. Gerekçe: [Denge/Denge-Analizi.md](Denge/Denge-Analizi.md), Seviye akışı bölümü.
