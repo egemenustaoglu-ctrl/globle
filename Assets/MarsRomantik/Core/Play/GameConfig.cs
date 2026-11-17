@@ -83,7 +83,7 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
-        public const int DefaultTrackQuestBase = 3;
+        public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)
         public const int DefaultTrackQuestBaseStep = 40;
         public const int DefaultEnergyQuestPercent = 20;
         public const int DefaultFlagPercent = 50;
@@ -104,7 +104,10 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10).</summary>
-        public const int DefaultQuestChancePercent = 15;
+        /// <summary>Kural/denge sürümü: her denge ayarında artırılır; en yüksek skorlar sürüm başına ayrı tutulur.</summary>
+        public const int RulesVersion = 2;
+
+        public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;
         public const int DefaultGrowBase = 4;
         public const int DefaultGrowBaseStep = 25;

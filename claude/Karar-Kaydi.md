@@ -114,3 +114,6 @@ Onay bekleyen varsayımlar (Parça 18–20 art arda yapıldı; Ege sonda onaylay
 
 - **V18-1** Görev etiketleri tıklamayı engellemez (engelleseydi uzak görünümde boş hücreleri örtüp karo koymayı engelliyordu). Etiket karonun üst kenarında durur.
 - **V18-2** Görev açık kenar vurgusu gri (dama) çekirdekli şerit; uyum ışıldaması beyaz çekirdekli kalır.
+- **V20-1** Hat görevi tabanı 3 → 2 (Denge-Ayari.md).
+- **V20-2** Görev olasılığı %15 → %20 (Denge-Ayari.md).
+- **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla birlikte; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; editör testleri kayıt yazmaz.

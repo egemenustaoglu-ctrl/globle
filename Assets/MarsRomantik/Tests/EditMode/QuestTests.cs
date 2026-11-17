@@ -40,7 +40,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_QuestNumbers_ComeFromTheGdd_AndAreValidated()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(15, config.QuestChancePercent);
+            Assert.AreEqual(20, config.QuestChancePercent); // M4-2 denge ayarı (GDD 15 idi)
             Assert.AreEqual(85, config.QuestDecayPercent);
             Assert.AreEqual(4, config.GrowBase);
             Assert.AreEqual(25, config.GrowBaseStep);
@@ -55,10 +55,10 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Chance_Is15Percent_AndEveryOpenQuestMultipliesItBy085()
+        public void Chance_Is20Percent_AndEveryOpenQuestMultipliesItBy085()
         {
             var session = new PlacementSession(Source("TNNNNN", "NTNNNN", "NNTNNN", "NNNNNN"), quests: QuestRules.From(GameConfig.Default, 1));
-            Assert.AreEqual(0.15, session.Quests.ChanceNow, 1e-9, "Açık görev yokken %15.");
+            Assert.AreEqual(0.20, session.Quests.ChanceNow, 1e-9, "Açık görev yokken %20.");
 
             var always = new PlacementSession(Source("TNNNNN", "NNNNNT", "NNTNNN", "NNNNNN"), quests: Always(decay: 85));
             Assert.AreEqual(1.0, always.Quests.ChanceNow, 1e-9);
@@ -272,7 +272,7 @@ namespace MarsRomantik.Tests.EditMode
                     }
                 }
             }
-            Assert.AreEqual(0.15, quests / (double)runs, 0.025, "Görev oranı yaklaşık %15.");
+            Assert.AreEqual(0.20, quests / (double)runs, 0.025, "Görev oranı yaklaşık %20.");
             Assert.AreEqual(0.5, triangles / (double)quests, 0.1, "İki blok eşit olasılıkla seçilir.");
             Assert.Greater(circles, 0);
         }

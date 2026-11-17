@@ -690,7 +690,9 @@ namespace MarsRomantik.Game.Play
         private void Refresh()
         {
             bool toast = _toastUntil > 0f;
-            List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0);
+            bool hasHighScore = controller != null && controller.HasHighScoreResult;
+            List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0, hasHighScore,
+                hasHighScore ? controller.LastHighScore : default);
             bool playing = _session != null && !_session.IsOver && !IsPaused;
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
@@ -1013,6 +1015,16 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static List<string> Lines(PlacementSession session, bool paused, int toastGained, int toastQuests = 0)
         {
+            return Lines(session, paused, toastGained, toastQuests, false, default);
+        }
+
+        /// <summary>
+        /// Satırlar; oyun bittiyse ve rekor sonucu verildiyse en yüksek skor satırı eklenir (Backlog M4-3): "Yeni rekor!"
+        /// ya da "En yüksek skor 42".
+        /// </summary>
+        public static List<string> Lines(PlacementSession session, bool paused, int toastGained, int toastQuests,
+            bool hasHighScore, HighScoreResult highScore)
+        {
             var lines = new List<string>();
             if (session == null)
             {
@@ -1025,6 +1037,11 @@ namespace MarsRomantik.Game.Play
                 lines.Add(NeedLine(session));
                 lines.Add("Konan karo " + session.PlacedCount + "   Kusursuz " + session.PerfectCount
                     + (session.Quests != null ? "   Görev " + session.Quests.CompletedCount : ""));
+                if (hasHighScore)
+                {
+                    lines.Add(!highScore.Previous.HasScore ? "İlk skor kaydedildi"
+                        : highScore.IsNewBest ? "Yeni rekor!" : "En yüksek skor " + highScore.Best.Score);
+                }
                 return lines;
             }
             if (paused)

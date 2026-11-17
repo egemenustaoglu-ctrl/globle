@@ -243,12 +243,12 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Elektriği yok sayan botun skorunun elektrik kullanan botun skoruna oranı ve tek bir elektrikli karonun toplam üretimdeki en yüksek payı raporlanır.
 - **Bağımlılık:** M3
 
-### M4-2 Denge ayarı — Bekliyor
+### M4-2 Denge ayarı — Bitti (2026-11-17; varsayım, Ege onayı bekleniyor)
 - PM, simülasyon verisiyle `GameConfig` değerlerini günceller ve gerekçesini karar kaydına yazar.
 - Ayarlanabilir değerler: deste yüksekliği, görev olasılığı, görev zorluğu (taban ve artışı), bayrak olasılığı, enerji görevi olasılığı, enerji çarpanı, alta gönderme hakkı, tip sayısı dağılımı, tip ağırlıkları.
 - **Bağımlılık:** M4-1
 
-### M4-3 Highscore kaydı — Bekliyor
+### M4-3 Highscore kaydı — Bitti (2026-11-17)
 - En yüksek skor yerel olarak kaydedilir ve oyun sonunda gösterilir.
 - Oyunun tohumu skorla birlikte saklanır.
 - Oyunu kaydedip devam etme ilk sürümde yoktur; yalnızca en yüksek skor saklanır.

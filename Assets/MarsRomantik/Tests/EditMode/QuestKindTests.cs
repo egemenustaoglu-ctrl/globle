@@ -34,13 +34,13 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_QuestKindNumbers_ComeFromTheGdd()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(3, config.TrackQuestBase);
+            Assert.AreEqual(2, config.TrackQuestBase); // M4-2 denge ayarı (GDD 3 idi)
             Assert.AreEqual(40, config.TrackQuestBaseStep);
             Assert.AreEqual(20, config.EnergyQuestPercent);
             Assert.AreEqual(50, config.FlagPercent);
             var rules = QuestRules.From(config, 1);
-            Assert.AreEqual(3, rules.TrackBaseAt(39));
-            Assert.AreEqual(4, rules.TrackBaseAt(40), "Hat tabanı her 40 karoda 1 artar.");
+            Assert.AreEqual(2, rules.TrackBaseAt(39));
+            Assert.AreEqual(3, rules.TrackBaseAt(40), "Hat tabanı her 40 karoda 1 artar.");
         }
 
         // ---------- M3-3 Hat görevi ----------

@@ -69,7 +69,7 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | Organik-2 | **Bitti** (2026-11-16): organik altıgen açıldı (titreme 0,12): hücreye özel karo mesh'i, el hücreye biçimlenir, görünen hücre seçilir, halka/⊘/ışıldama/enerji hücre şeklinde. Konsey 4 üye, kritik yok, bulgular işlendi; testler 321/321 yeşil. Ege denedi ve onayladı (2026-11-16) |
 | 18 | **Bitti** (2026-11-17): görev etiketleri karoların üstünde (hedef ve ilerleme, hücre başına yığın), etikete gelince açık kenarlar gri şeritle vurgulanır. Konsey 2 üye, kritik yok, bulgular işlendi; testler 333/333 yeşil. Ege'nin denemesi bekleniyor |
 | 19 | **Bitti** (2026-11-17): dört botla (rastgele, açgözlü, elektriksiz açgözlü, uyumcu) 8000 oyunluk simülasyon raporu (claude/Simulasyon-Raporu.md). Konsey (Şüpheci) bulguları işlendi; bir tasarım bulgusu Ege'ye soruluyor; testler 339/339 yeşil |
-| 20 | Bekliyor |
+| 20 | **Bitti** (2026-11-17): denge ayarı (hat görevi tabanı 2, görev olasılığı %20; varsayım) ve yerel en yüksek skor (tohumla, kural sürümüne bağlı). Konsey (Şüpheci) bulguları işlendi; testler 339/339 yeşil. Ege'nin onayı ve denemesi bekleniyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
 

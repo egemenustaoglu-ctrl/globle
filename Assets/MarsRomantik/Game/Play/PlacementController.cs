@@ -58,6 +58,7 @@ namespace MarsRomantik.Game.Play
         private EdgeGlowView _glow;
         private EnergyView _energy;
         private QuestHighlightView _questHighlight;
+        private bool _recordHighScore;
         private MapView _mapView;
 
         private PlacementSession _session;
@@ -140,6 +141,7 @@ namespace MarsRomantik.Game.Play
                 }
             }
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed));
+            _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
             LogDeck();
         }
 
@@ -177,6 +179,8 @@ namespace MarsRomantik.Game.Play
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
+            HasHighScoreResult = false;
+            _recordHighScore = false; // özel kaynakla (test, QA, hata ayıklama) kurulan oyun rekora girmez
             _hasHover = false;
             _shownHover = true; // RefreshHand eli ve ışıldamayı mutlaka gizlesin (önceki oyunun eli açık kalmasın)
             InputEnabled = true;
@@ -191,8 +195,29 @@ namespace MarsRomantik.Game.Play
             SessionStarted?.Invoke(_session);
         }
 
+        /// <summary>
+        /// En yüksek skorun saklandığı yer (Backlog M4-3). Atanmazsa yalnızca oyun çalışırken PlayerPrefs kullanılır;
+        /// editör testleri kayıt yazmaz.
+        /// </summary>
+        public IHighScoreStore HighScores { get; set; }
+
+        /// <summary>Son biten oyunun rekor sonucu; oyun bitmeden ya da kayıt yokken HasResult false.</summary>
+        public HighScoreResult LastHighScore { get; private set; }
+
+        /// <summary>Son biten oyunun rekor sonucu var mı.</summary>
+        public bool HasHighScoreResult { get; private set; }
+
+        /// <summary>Destenin tohumu (rekorla birlikte saklanır).</summary>
+        public int Seed => seed;
+
         private void OnGameEnded(int score)
         {
+            IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore ? new PlayerPrefsHighScoreStore() : null);
+            if (store != null)
+            {
+                LastHighScore = HighScoreResult.Submit(store, score, seed);
+                HasHighScoreResult = true;
+            }
             _hasHover = false;
             RefreshHighlight();
             RefreshHand();

@@ -1,0 +1,53 @@
+using MarsRomantik.Core.Play;
+using MarsRomantik.Game.Play;
+using NUnit.Framework;
+
+namespace MarsRomantik.Tests.EditMode
+{
+    /// <summary>M4-3 en yüksek skor kaydı.</summary>
+    public class HighScoreTests
+    {
+        [Test]
+        public void Submit_FirstGame_IsNewBest_WithSeed()
+        {
+            var store = new MemoryHighScoreStore();
+            HighScoreResult result = HighScoreResult.Submit(store, 30, 1234);
+            Assert.IsTrue(result.IsNewBest);
+            Assert.IsFalse(result.Previous.HasScore);
+            Assert.AreEqual(30, store.Load().Score);
+            Assert.AreEqual(1234, store.Load().Seed);
+        }
+
+        [Test]
+        public void Submit_LowerOrEqualScore_KeepsRecord()
+        {
+            var store = new MemoryHighScoreStore();
+            HighScoreResult.Submit(store, 30, 1);
+            HighScoreResult equal = HighScoreResult.Submit(store, 30, 2);
+            HighScoreResult lower = HighScoreResult.Submit(store, 12, 3);
+            Assert.IsFalse(equal.IsNewBest, "Eşitlik rekor kırmaz");
+            Assert.IsFalse(lower.IsNewBest);
+            Assert.AreEqual(1, store.Load().Seed, "İlk ulaşan kalır");
+            HighScoreResult higher = HighScoreResult.Submit(store, 31, 4);
+            Assert.IsTrue(higher.IsNewBest);
+            Assert.AreEqual(30, higher.Previous.Score);
+            Assert.AreEqual(4, store.Load().Seed);
+        }
+
+        [Test]
+        public void GameOverLines_ShowHighScore()
+        {
+            var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
+            session.EndGame();
+            var store = new MemoryHighScoreStore();
+            HighScoreResult first = HighScoreResult.Submit(store, session.Score, 1);
+            StringAssert.Contains("İlk skor kaydedildi", string.Join("\n", HudView.Lines(session, false, 0, 0, true, first)));
+            HighScoreResult second = HighScoreResult.Submit(store, session.Score, 2);
+            StringAssert.Contains("En yüksek skor " + session.Score,
+                string.Join("\n", HudView.Lines(session, false, 0, 0, true, second)));
+            HighScoreResult third = HighScoreResult.Submit(store, session.Score + 1, 3);
+            StringAssert.Contains("Yeni rekor!", string.Join("\n", HudView.Lines(session, false, 0, 0, true, third)));
+            StringAssert.DoesNotContain("rekor", string.Join("\n", HudView.Lines(session, false, 0)));
+        }
+    }
+}
