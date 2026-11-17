@@ -56,6 +56,8 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Hat seçilen karodaki hat kenarı sayısı aralığı.")]
         [SerializeField, Range(1, GameConfig.MaxTrackEdges)] private int trackEdgesMin = 1;
         [SerializeField, Range(1, GameConfig.MaxTrackEdges)] private int trackEdgesMax = 3;
+        [Tooltip("Deste dengesi, yüzde (denge laboratuvarı): 0 kapalı. Açıkken destede az üretilmiş ihtiyaç tipi öne alınır; tek oyunda dört ihtiyacın kenar sayıları birbirine yaklaşır.")]
+        [SerializeField, Range(0, 100)] private int deckBalancePercent = GameConfig.DefaultDeckBalancePercent;
 
         private void OnValidate()
         {
@@ -100,7 +102,8 @@ namespace MarsRomantik.Game.Play
                 trackQuestBase,
                 trackQuestBaseStep,
                 energyQuestPercent,
-                flagPercent);
+                flagPercent,
+                deckBalancePercent);
         }
     }
 }

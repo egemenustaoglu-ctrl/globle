@@ -64,6 +64,8 @@ namespace MarsRomantik.Core.Sim
         public int[] QuestOpenAtEnd = new int[QuestKinds];
         public int[] QuestInstant = new int[QuestKinds];   // haritaya çıktığı hamlede tamamlanan
         public long[] QuestTurns = new long[QuestKinds];   // tamamlananların çıkıştan tamamlanmaya hamle toplamı
+        public int[] QuestStale = new int[QuestKinds];     // oyun sonunda en az StaleTurns hamledir açık olan
+        public int EnergyConverted;    // enerjili gruba konduğu için Büyütme'ye dönen Enerji görevi (Büyütme olarak sayılır)
         public int TilesFromPerfect;   // kusursuzdan desteye eklenen karo
         public int TilesFromQuests;    // görevlerden desteye eklenen karo
         public int Sends;              // alta gönderme (ücretsiz + ücretli)
@@ -89,7 +91,10 @@ namespace MarsRomantik.Core.Sim
     public static class BotSimulation
     {
         /// <summary>Planlayıcının koyup geri alarak denediği seçenek sayısı.</summary>
-        public const int PlannerLookahead = 12;
+        public const int PlannerLookahead = int.MaxValue; // hepsi (konsey: uyum sıralaması görevli hamleleri elemesin)
+
+        /// <summary>Oyun sonunda bu kadar hamledir açık olan görev başarısız sayılır (yeni doğanlar süre yetmediği için sayılmaz).</summary>
+        public const int StaleTurns = 20;
 
         /// <summary>Bir oyunu baştan sona oynar.</summary>
         public static GameResult Play(BotKind bot, int seed, GameConfig config)
@@ -189,6 +194,7 @@ namespace MarsRomantik.Core.Sim
                 }
 
                 (HexCoord cell, int rotation) choice;
+                Quest handQuest = default;
                 switch (bot)
                 {
                     case BotKind.Random:
@@ -206,14 +212,24 @@ namespace MarsRomantik.Core.Sim
                 }
                 Turn(session, choice.rotation);
                 result.Placed = session.PlacedCount; // olay işleyicisi için: bu hamlenin sırası
-                if (session.Quests != null && session.Quests.TryGetHandQuest(out Quest handQuest)
-                    && !appeared.ContainsKey(handQuest.Id))
+                bool hasHandQuest = session.Quests != null && session.Quests.TryGetHandQuest(out handQuest);
+                if (hasHandQuest && !appeared.ContainsKey(handQuest.Id))
                 {
                     appeared.Add(handQuest.Id, session.PlacedCount);
                 }
                 if (session.TryPlaceHand(choice.cell) != PlacementResult.Ok)
                 {
                     throw new InvalidOperationException("Bot geçerli sanılan bir hamleyi yapamadı: " + choice.cell);
+                }
+                if (hasHandQuest && handQuest.Kind == QuestKind.Energy)
+                {
+                    foreach (Quest open in session.Quests.OpenQuests)
+                    {
+                        if (open.Id == handQuest.Id && open.Kind == QuestKind.Grow)
+                        {
+                            result.EnergyConverted++;
+                        }
+                    }
                 }
                 // Bu hamlede doğan bayraklar (açık kalanlar) haritaya şimdi çıktı.
                 NoteNewOpen(session, appeared, session.PlacedCount - 1);
@@ -451,6 +467,10 @@ namespace MarsRomantik.Core.Sim
                     if (!appeared.ContainsKey(quest.Id))
                     {
                         appeared.Add(quest.Id, result.Placed);
+                    }
+                    if (result.Placed - appeared[quest.Id] >= StaleTurns)
+                    {
+                        result.QuestStale[(int)quest.Kind]++;
                     }
                 }
             }

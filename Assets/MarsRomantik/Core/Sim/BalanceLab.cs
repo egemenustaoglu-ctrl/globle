@@ -34,6 +34,21 @@ namespace MarsRomantik.Core.Sim
         public int[] QuestOpen = new int[GameResult.QuestKinds];
         public int[] QuestInstant = new int[GameResult.QuestKinds];
         public double[] QuestMeanTurns = new double[GameResult.QuestKinds];
+        public int[] QuestStale = new int[GameResult.QuestKinds];
+        public int EnergyConverted;
+        public double NonFlagQuestsPer10Tiles; // bayrak hariç doğan görev / 10 konan karo
+
+        /// <summary>
+        /// Başarı oranı (denetimlerde kullanılır, konsey): tamamlanan / (tamamlanan + düşen + uzun süredir açık kalan). Oyun
+        /// sonunda yeni doğmuş, süresi yetmemiş görevler sayılmaz.
+        /// </summary>
+        public double SuccessRate(int kind)
+        {
+            int resolved = QuestCompleted[kind] + QuestDropped[kind] + QuestStale[kind];
+            return resolved > 0 ? (double)QuestCompleted[kind] / resolved : 0;
+        }
+
+        public int Resolved(int kind) => QuestCompleted[kind] + QuestDropped[kind] + QuestStale[kind];
 
         public double CompletionRate(int kind) => QuestSpawned[kind] > 0 ? (double)QuestCompleted[kind] / QuestSpawned[kind] : 0;
         public double DropRate(int kind) => QuestSpawned[kind] > 0 ? (double)QuestDropped[kind] / QuestSpawned[kind] : 0;
@@ -94,13 +109,17 @@ namespace MarsRomantik.Core.Sim
                     summary.QuestDropped[k] += game.QuestDropped[k];
                     summary.QuestOpen[k] += game.QuestOpenAtEnd[k];
                     summary.QuestInstant[k] += game.QuestInstant[k];
+                    summary.QuestStale[k] += game.QuestStale[k];
                 }
+                summary.EnergyConverted += game.EnergyConverted;
             }
             for (int k = 0; k < GameResult.QuestKinds; k++)
             {
                 long turns = games.Sum(g => g.QuestTurns[k]);
                 summary.QuestMeanTurns[k] = summary.QuestCompleted[k] > 0 ? (double)turns / summary.QuestCompleted[k] : 0;
             }
+            long nonFlag = games.Sum(g => (long)(g.QuestSpawned.Sum() - g.QuestSpawned[(int)QuestKind.Close]));
+            summary.NonFlagQuestsPer10Tiles = placed > 0 ? nonFlag * 10.0 / placed : 0;
             return summary;
         }
 
@@ -280,15 +299,18 @@ namespace MarsRomantik.Core.Sim
             for (int k = 0; k < GameResult.QuestKinds; k++)
             {
                 string id = "D4." + (k + 1);
-                if (s.QuestSpawned[k] < BalanceTargets.QuestMinSamples)
+                if (s.Resolved(k) < BalanceTargets.QuestMinSamples)
                 {
-                    checks.Add(new BalanceCheck(id, QuestNames[k] + " görevi tamamlanma", s.QuestSpawned[k] + " görev",
+                    checks.Add(new BalanceCheck(id, QuestNames[k] + " görevi başarısı", s.Resolved(k) + " sonuçlanan görev",
                         $"en az {BalanceTargets.QuestMinSamples} örnek", CheckStatus.Skipped));
                     continue;
                 }
-                double rate = s.CompletionRate(k);
-                checks.Add(new BalanceCheck(id, QuestNames[k] + " görevi tamamlanma (" + bot + ")",
-                    $"{P(rate)} (düşen {P(s.DropRate(k))}, açık kalan {P(s.OpenRate(k))}; {s.QuestSpawned[k]} görev)",
+                double rate = s.SuccessRate(k);
+                string converted = k == (int)QuestKind.Energy && s.EnergyConverted > 0
+                    ? $"; ayrıca {s.EnergyConverted} Enerji görevi enerjili gruba konup Büyütme'ye döndü" : "";
+                checks.Add(new BalanceCheck(id, QuestNames[k] + " görevi başarısı (" + bot + ")",
+                    $"{P(rate)} (ham: tamam {P(s.CompletionRate(k))}, düşen {P(s.DropRate(k))}, sonda açık {P(s.OpenRate(k))}; " +
+                    $"{s.QuestSpawned[k]} görev{converted})",
                     $"{P(BalanceTargets.QuestPassLow)}–{P(BalanceTargets.QuestPassHigh)}",
                     Range(rate, rate, BalanceTargets.QuestPassLow, BalanceTargets.QuestPassHigh,
                         BalanceTargets.QuestWarnLow, BalanceTargets.QuestWarnHigh)));
@@ -311,9 +333,9 @@ namespace MarsRomantik.Core.Sim
             checks.Add(new BalanceCheck("D8", "Kaçak uzama (oyun uzunluğu %99 dilim / deste)", $"×{F2(runaway)} ({s.P99Length} karo)",
                 $"≤ ×{F2(BalanceTargets.RunawayPass)}", AtMost(runaway, BalanceTargets.RunawayPass, BalanceTargets.RunawayWarn)));
 
-            checks.Add(new BalanceCheck("D9", "Görev sıklığı (10 karoda doğan görev)", F2(s.QuestsPer10Tiles),
+            checks.Add(new BalanceCheck("D9", "Görev sıklığı (10 karoda doğan görev, bayrak hariç)", F2(s.NonFlagQuestsPer10Tiles),
                 $"{F2(BalanceTargets.QuestRatePassLow)}–{F2(BalanceTargets.QuestRatePassHigh)}",
-                Range(s.QuestsPer10Tiles, s.QuestsPer10Tiles, BalanceTargets.QuestRatePassLow, BalanceTargets.QuestRatePassHigh,
+                Range(s.NonFlagQuestsPer10Tiles, s.NonFlagQuestsPer10Tiles, BalanceTargets.QuestRatePassLow, BalanceTargets.QuestRatePassHigh,
                     BalanceTargets.QuestRateWarnLow, BalanceTargets.QuestRateWarnHigh)));
 
             checks.Add(new BalanceCheck("D10", "Skor tutarlılığı (değişim katsayısı σ/ort.)", F2(s.CvScore),
@@ -375,7 +397,7 @@ namespace MarsRomantik.Core.Sim
             ScenarioResult reference = results.FirstOrDefault(r => r.Scenario.Name == baseline) ?? results[0];
             md.AppendLine("## Özet");
             md.AppendLine();
-            md.AppendLine("| Senaryo | Değişiklik | Skor (ana) | Δ taban | Rastgele | Beceri × | Şans r² | Uzunluk | Görev tamamlanma B/H/E/Bay | Darboğaz en az–en çok | Geçti/Uyarı/Kaldı |");
+            md.AppendLine("| Senaryo | Değişiklik | Skor (ana) | Δ taban | Rastgele | Beceri × | Şans r² | Uzunluk | Görev başarısı B/H/E/Bay | Darboğaz en az–en çok | Geçti/Uyarı/Kaldı |");
             md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
             foreach (ScenarioResult r in results)
             {
@@ -386,7 +408,7 @@ namespace MarsRomantik.Core.Sim
                     : "—";
                 string random = r.Summaries.TryGetValue(BotKind.Random, out LabBotSummary rs) ? F1(rs.MeanScore) : "—";
                 string quests = string.Join("/", Enumerable.Range(0, GameResult.QuestKinds)
-                    .Select(k => s.QuestSpawned[k] > 0 ? (s.CompletionRate(k) * 100).ToString("0", C) : "—"));
+                    .Select(k => s.Resolved(k) > 0 ? (s.SuccessRate(k) * 100).ToString("0", C) : "—"));
                 md.AppendLine($"| {r.Scenario.Name} | {Changes(r.Scenario)} | {F1(s.MeanScore)} | {delta} | {random} | " +
                               $"{F2(r.SkillRatio)} | {F2(r.SeedLuckR2)} | {F1(s.MeanLength)} | {quests} | " +
                               $"{P(s.Bottlenecks.Min())}–{P(s.Bottlenecks.Max())} | {r.Count(CheckStatus.Pass)}/{r.Count(CheckStatus.Warn)}/{r.Count(CheckStatus.Fail)} |");
@@ -405,11 +427,13 @@ namespace MarsRomantik.Core.Sim
             md.AppendLine("- **Şans r²:** aynı tohumla (aynı desteyle) oynayan Rastgele ve ana botun skorları arasındaki korelasyonun karesi. " +
                           "1'e yakınsa sonucu deste belirliyor, oyuncu değil.");
             md.AppendLine("- **Deste r²:** başlangıç destesinde en az bulunan ihtiyacın kenar sayısı ile ana bot skoru arasındaki r².");
-            md.AppendLine("- **Görev tamamlanma:** haritaya çıkan görevlerden tamamlananlar (B Büyütme, H Hat, E Enerji, Bay bayrak); " +
-                          "geri kalanı düşen (grubu hedefe ulaşmadan kapandı) ya da oyun sonunda açık kalan.");
+            md.AppendLine("- **Görev başarısı:** tamamlanan / (tamamlanan + düşen + oyun sonunda en az " + BotSimulation.StaleTurns +
+                          " hamledir açık olan); B Büyütme, H Hat, E Enerji, Bay bayrak. Oyun sonunda yeni doğmuş, süresi yetmemiş görev " +
+                          "sayılmaz (konsey). Ham oranlar senaryo ayrıntısında. Enerjili gruba konan Enerji görevi kural gereği Büyütme'ye " +
+                          "döner ve Büyütme sayılır; sayısı Enerji denetiminde ayrıca yazılır.");
             md.AppendLine("- **Anında:** görevin haritaya çıktığı hamlede tamamlanması (bedava ödül).");
             md.AppendLine("- **Erken çöküş:** skoru o botun ortancasının %40'ından düşük oyun. **Kaçak uzama:** %99 dilim oyun uzunluğunun desteye oranı.");
-            md.AppendLine("- **Sınır:** botlar alta göndermeyi yalnızca karo hiçbir yere konamıyorsa kullanır; insan oyuncu kötü karoyu da gönderir.");
+            md.AppendLine("- **Sınır:** botlar alta göndermeyi yalnızca karo hiçbir yere konamıyorsa kullanır (pratikte hiç); alta gönderme hakkının etkisi bu yüzden ölçülemez. Planlayıcı bütün seçenekleri koyup geri alarak tek hamle ileri bakar.");
             return md.ToString();
         }
 
@@ -438,9 +462,9 @@ namespace MarsRomantik.Core.Sim
             for (int k = 0; k < GameResult.QuestKinds; k++)
             {
                 int kind = k;
-                Row(md, QuestNames[k] + ": tamam / düşen / açık (adet) · anında · ort. hamle", bots, b => b.QuestSpawned[kind] == 0
+                Row(md, QuestNames[k] + ": başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle", bots, b => b.QuestSpawned[kind] == 0
                     ? "—"
-                    : $"{P(b.CompletionRate(kind))} / {P(b.DropRate(kind))} / {P(b.OpenRate(kind))} ({b.QuestSpawned[kind]}) · " +
+                    : $"{P(b.SuccessRate(kind))} · {P(b.CompletionRate(kind))} / {P(b.DropRate(kind))} / {P(b.OpenRate(kind))} ({b.QuestSpawned[kind]}) · " +
                       $"{P(b.InstantRate(kind))} · {F1(b.QuestMeanTurns[kind])}");
             }
             for (int i = 0; i < NeedNames.Length; i++)

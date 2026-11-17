@@ -143,16 +143,23 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>
         /// Deste dengesiyle tip ağırlığı (tam sayı aritmetiği; platformdan bağımsız). İhtiyaç tipi t için, o ana kadarki
-        /// toplam T ve tipin sayısı c ile: ağırlık × (100·D + B·(T − 4c)) / (100·D), D = T + 24, B = denge yüzdesi; çarpan
-        /// ×0,05 ile ×3 arasında kırpılır, pozitif ağırlık en az 1 kalır. İhtiyaç olmayan tip ve denge 0 iken ağırlık aynı.
+        /// toplam T ve tipin sayısı c ile: ağırlık × (100·D + 4·B·(T − 4c)) / (100·D), D = T + 24, B = denge yüzdesi; yani
+        /// %100 dengede ortalamadan (ort. + 6) İhtiyaç olmayan tip ve denge 0 iken ağırlık aynı.
         /// </summary>
+        private const long Sensitivity = 4;
+
         public static int BalancedWeight(GameConfig config, EdgeType type, int[] needEdges)
         {
             int weight = config.TypeWeight(type);
-            int need = NeedIndex(type);
-            if (config.DeckBalancePercent == 0 || needEdges == null || need < 0 || weight == 0)
+            if (config.DeckBalancePercent == 0 || needEdges == null)
             {
-                return weight;
+                return weight; // bugünkü deste birebir
+            }
+            // Denge açıkken bütün ağırlıklar ×100 ölçekte: aşağı yuvarlama yalnızca ihtiyaç tiplerini küçültmesin (konsey).
+            int need = NeedIndex(type);
+            if (need < 0 || weight == 0)
+            {
+                return weight * 100;
             }
             long total = 0;
             foreach (int count in needEdges)
@@ -160,9 +167,9 @@ namespace MarsRomantik.Core.Play
                 total += count;
             }
             long d = total + 24;
-            long numerator = 100L * d + (long)config.DeckBalancePercent * (total - 4L * needEdges[need]);
-            numerator = Math.Max(5L * d, Math.Min(300L * d, numerator));
-            return (int)Math.Max(1L, weight * numerator / (100L * d));
+            long numerator = 100L * d + Sensitivity * config.DeckBalancePercent * (total - 4L * needEdges[need]);
+            numerator = Math.Max(5L * d, Math.Min(400L * d, numerator));
+            return (int)Math.Max(1L, weight * 100L * numerator / (100L * d));
         }
 
         /// <summary>İhtiyaç tipinin sırası (Daire, Üçgen, Kare, Artı); değilse −1.</summary>

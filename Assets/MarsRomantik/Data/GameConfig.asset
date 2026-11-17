@@ -34,3 +34,4 @@ MonoBehaviour:
   arcSplitPercent: 10
   trackEdgesMin: 1
   trackEdgesMax: 3
+  deckBalancePercent: 0
