@@ -34,6 +34,8 @@ namespace MarsRomantik.Game.Play
         [SerializeField] private GameConfigAsset config;
         [Tooltip("Destenin tohumu; aynı tohum aynı karoları aynı sırayla verir.")]
         [SerializeField] private int seed = DefaultSeed;
+        [Tooltip("Oyun çalışırken her yeni oyun yeni bir tohumla başlar (aynı desteyi ezberlemek olmasın). Kapalıysa hep yukarıdaki tohum.")]
+        [SerializeField] private bool newSeedEachGame = true;
         [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (altıgen boyutu 1 iken).")]
         [SerializeField, Range(0f, 1f)] private float handLift = 0.18f;
         [Tooltip("İmleç bir boş hücrenin merkezine en çok bu kadar uzaktayken el o hücreye oturur (altıgen boyutu 1 iken).")]
@@ -102,15 +104,19 @@ namespace MarsRomantik.Game.Play
         /// <summary>Eldeki karonun sahnedeki nesnesi; el gösterilmiyorsa null ya da kapalı.</summary>
         public GameObject HandObject => _handObject;
 
-        /// <summary>Kamerayı, vurgu görünümünü ve tohumu ayarlar (sahne kurulumu ve testler için).</summary>
         /// <summary>Haritaya bakan oyun kamerası (yoksa null).</summary>
         public Camera ViewCamera => viewCamera;
 
+        /// <summary>
+        /// Kamerayı, vurgu görünümünü ve tohumu ayarlar (sahne kurulumu ve testler için). Tohum verilince her oyun bu
+        /// tohumla başlar (yeni tohum kapatılır).
+        /// </summary>
         public void Configure(Camera newCamera, FrontierHighlightView newHighlight, int newSeed)
         {
             viewCamera = newCamera;
             highlight = newHighlight;
             seed = newSeed;
+            newSeedEachGame = false;
         }
 
         /// <summary>Kameranın çizdiği piksel ekranı ayarlar; null ise imleç doğrudan kamera pikselidir.</summary>
@@ -123,6 +129,13 @@ namespace MarsRomantik.Game.Play
         public void SetConfig(GameConfigAsset newConfig)
         {
             config = newConfig;
+        }
+
+        /// <summary>Yeni oyun tohumu: zamandan ve rastgele kimlikten; 0 değil (aynı tohum en yüksek skorla saklanır).</summary>
+        public static int NewSeed()
+        {
+            int value = Guid.NewGuid().GetHashCode() ^ Environment.TickCount;
+            return value == 0 ? DefaultSeed : value;
         }
 
         /// <summary>Tohumlu desteyle yeni bir oturum başlatır.</summary>
@@ -139,6 +152,11 @@ namespace MarsRomantik.Game.Play
                 {
                     Debug.LogError("Oyun ayarları geçersiz; GDD'deki varsayılanlar kullanılıyor. " + exception.Message, config);
                 }
+            }
+            // Oyuncunun başlattığı her oyun yeni tohum (gözden geçirme A1); editör testleri ve QA sabit tohumla oynar.
+            if (newSeedEachGame && Application.isPlaying)
+            {
+                seed = NewSeed();
             }
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed));
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer

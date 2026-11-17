@@ -117,6 +117,7 @@
 | 2026-11-17 | Görev zarı karonun deste girdisinden, bayrak zarı görev kimliğinden türer; geri alıp başka yere koymak sıradaki karonun zarını yeniden attırmaz (eşik açık görev sayısına bağlı kalır) | Ege'nin kararı (A4) | Ortak üreteç |
 | 2026-11-17 | Oyun ortasında Yeni oyun onay ister ("Emin misin? Tekrar bas"), yarım oyun rekora girmez; R yalnızca oyun sonunda | Ege'nin kararı (A6) | Onay ve kayıt; onaysız |
 | 2026-11-17 | Kural sürümü 3 (rekorlar sürüm başına) | Geliştirici; kural değişince sürüm artar | — |
+| 2026-11-17 | Oyun çalışırken her yeni oyun yeni tohumla başlar (rekor tohumla saklanır); testler, QA ve sahne kurulumunda verilen tohum sabit | Ege'nin onayı (gözden geçirme A1, hızlı düzeltmeler) | Hep aynı tohum |
 ## Varsayımlar
 
 Onay bekleyen varsayım: **V20-3** En yüksek skor yerel (PlayerPrefs) saklanır, tohumla ve kural sürümüyle; eşit skor rekor kırmaz; oyunu menüden bitirmek de skoru kaydeder; yalnızca tohumlu gerçek oyun kaydedilir.

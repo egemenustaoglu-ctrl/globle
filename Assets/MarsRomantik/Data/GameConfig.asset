@@ -13,6 +13,17 @@ MonoBehaviour:
   m_Name: GameConfig
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.GameConfigAsset
   startingDeckSize: 40
+  freeSends: 5
+  energyPercent: 200
+  questChancePercent: 20
+  questDecayPercent: 85
+  growBase: 4
+  growBaseStep: 25
+  questReward: 5
+  trackQuestBase: 2
+  trackQuestBaseStep: 40
+  energyQuestPercent: 20
+  flagPercent: 50
   typeCountWeights: 0a000000320000001b0000000a00000003000000
   circleWeight: 21
   triangleWeight: 21

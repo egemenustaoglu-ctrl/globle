@@ -35,6 +35,20 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void NewSeed_IsNonZero_AndVaries()
+        {
+            // Gözden geçirme A1: oyuncunun başlattığı her oyun yeni tohumla (aynı desteyi ezberlemek olmasın).
+            var seeds = new System.Collections.Generic.HashSet<int>();
+            for (int i = 0; i < 20; i++)
+            {
+                int seed = PlacementController.NewSeed();
+                Assert.AreNotEqual(0, seed);
+                seeds.Add(seed);
+            }
+            Assert.Greater(seeds.Count, 15);
+        }
+
+        [Test]
         public void GameOverLines_ShowHighScore()
         {
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));

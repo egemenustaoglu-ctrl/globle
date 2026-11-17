@@ -87,4 +87,4 @@ Ege'nin isteği: "tüm projeyi en baştan tüm detaylarıyla kontrol et". Yönte
 ## Durum
 
 - **2026-11-17, kural kararları uygulandı:** A2 (Büyütme kendi bloğunu sayar), A3 (Enerji → Büyütme), A4 (girdiye bağlı zar), A6 (Yeni oyun onayı, R yalnızca oyun sonunda), A5 (kural sürümü 3). Simülasyonla etkisi: bedava görevler kapandı, uyumcu botta karo başına görev 0,060 → 0,045, skor 52,8 → 44,4; beceri farkı ×2,0 korunuyor. Testler 342/342.
-- Sırada: hızlı düzeltmeler (A1 yeni tohum, A9, E1, D11), sonra oyuncu deneyimi turu.
+- **2026-11-17, hızlı düzeltmeler uygulandı:** A1 (oyun çalışırken her yeni oyun yeni tohum; editör testleri/QA ve `Configure` ile verilen tohum sabit), A9 (`GameConfig.asset` bütün görev/enerji/alta gönderme alanlarını açıkça taşıyor), E1 (QA menüsü Play modunda çalışmaz, kaydedilmemiş sahneyi sorar, hata olursa bildirir), E4 (simülasyon menüsünde ölü parametre kaldırıldı, ayar hatası ve eksik klasör güvenli, batch hata çıkış kodu), D11 (sahipsiz/çift belge yorumları ve eski "GDD: 15/3" notları düzeltildi). Testler 343/343.`n- Sırada: oyuncu deneyimi turu (B1 ipuçları, B3 oyun sonu, B2 enerji görünürlüğü, B4–B5 görev/metin netliği).

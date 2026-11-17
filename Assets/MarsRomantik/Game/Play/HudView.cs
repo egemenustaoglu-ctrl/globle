@@ -10,18 +10,6 @@ using UnityEngine.Rendering.Universal;
 
 namespace MarsRomantik.Game.Play
 {
-    /// <summary>
-    /// 1-bit arayüz (Backlog M1-3, M1-4, M1-5, M2-5, M3-1): sağ altta kalan karo sayacı ve sıradaki iki karo, sol üstte
-    /// skor, dört ihtiyaç (darboğaz ters renkte; eldeki karo bir hücrenin üstündeyse değişim önizlemesi) ve görevler,
-    /// kusursuz ve görev ödüllerinde kısa bir bildirim, düğmeler, duraklatma menüsü ve oyun sonu ekranı. Panel metinleri
-    /// <see cref="HudText"/>'te.
-    /// <para>
-    /// Arayüz, oyun kamerasının yığınına eklenen ayrı bir ortografik "üst" kamerayla (URP camera stack), oyun kamerasının
-    /// çizdiği düşük çözünürlüklü hedefin üstüne çizilir;
-    /// 1 birim = 1 piksel, böylece yazı ve kutular keskin ve iki renklidir. Yalnızca gösterir ve oyuncunun menü
-    /// komutunu oturuma iletir; kural kararı vermez.
-    /// </para>
-    /// </summary>
     /// <summary>Arayüzdeki düğmeler.</summary>
     public enum HudButton
     {
@@ -57,6 +45,18 @@ namespace MarsRomantik.Game.Play
             return new HudButtonSlot(Id, Label, Enabled, rect);
         }
     }
+    /// <summary>
+    /// 1-bit arayüz (Backlog M1-3, M1-4, M1-5, M2-5, M3-1): sağ altta kalan karo sayacı ve sıradaki iki karo, sol üstte
+    /// skor, dört ihtiyaç (darboğaz ters renkte; eldeki karo bir hücrenin üstündeyse değişim önizlemesi) ve görevler,
+    /// kusursuz ve görev ödüllerinde kısa bir bildirim, düğmeler, duraklatma menüsü ve oyun sonu ekranı. Panel metinleri
+    /// <see cref="HudText"/>'te.
+    /// <para>
+    /// Arayüz, oyun kamerasının yığınına eklenen ayrı bir ortografik "üst" kamerayla (URP camera stack), oyun kamerasının
+    /// çizdiği düşük çözünürlüklü hedefin üstüne çizilir;
+    /// 1 birim = 1 piksel, böylece yazı ve kutular keskin ve iki renklidir. Yalnızca gösterir ve oyuncunun menü
+    /// komutunu oturuma iletir; kural kararı vermez.
+    /// </para>
+    /// </summary>
 
     [DisallowMultipleComponent]
     public sealed class HudView : MonoBehaviour

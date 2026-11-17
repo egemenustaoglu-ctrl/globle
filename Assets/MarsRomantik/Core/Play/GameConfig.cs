@@ -103,10 +103,13 @@ namespace MarsRomantik.Core.Play
             }
         }
 
-        /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10).</summary>
-        /// <summary>Kural/denge sürümü: her denge ayarında artırılır; en yüksek skorlar sürüm başına ayrı tutulur.</summary>
-        public const int RulesVersion = 3; // 3: hat hedefi kendi hattına, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar
+        /// <summary>
+        /// Kural/denge sürümü: her kural ya da denge değişikliğinde artırılır; en yüksek skorlar sürüm başına ayrı tutulur.
+        /// 3: hat hedefi kendi hattına göre, Büyütme hedefi kendi bloğunu sayar, Enerji→Büyütme, girdiye bağlı zar.
+        /// </summary>
+        public const int RulesVersion = 3;
 
+        /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;
         public const int DefaultGrowBase = 4;
@@ -176,7 +179,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public int EnergyPercent { get; }
 
-        /// <summary>Karo başına görev olasılığı, yüzde (GDD: 15).</summary>
+        /// <summary>Karo başına görev olasılığı, yüzde (GDD: 20; ilk değer 15).</summary>
         public int QuestChancePercent { get; }
 
         /// <summary>Açık her görevin olasılığa çarpanı, yüzde (GDD: 85 = ×0,85).</summary>
@@ -191,7 +194,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Tamamlanan görevin ödülü, karo (GDD: 5).</summary>
         public int QuestReward { get; }
 
-        /// <summary>Hat görevi hedefinin başlangıç tabanı (GDD: 3).</summary>
+        /// <summary>Hat görevi hedefinin başlangıç tabanı (GDD: 2; ilk değer 3).</summary>
         public int TrackQuestBase { get; }
 
         /// <summary>Hat görevi tabanı her bu kadar yerleştirilen karoda 1 artar (GDD: 40).</summary>

@@ -33,7 +33,20 @@ namespace MarsRomantik.EditorTools
         [MenuItem("MarsRomantik/QA ekran görüntüleri")]
         public static void RunFromMenu()
         {
-            Run();
+            // Run yeni boş sahne açar: açık sahnedeki kaydedilmemiş değişiklikler sorulmadan gitmesin (gözden geçirme E1).
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("QA ekran görüntüleri", "Play modundan çıkın.", "Tamam");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return;
+            }
+            if (!Run())
+            {
+                EditorUtility.DisplayDialog("QA ekran görüntüleri", "Görüntüler alınamadı; konsola bakın.", "Tamam");
+            }
         }
 
         /// <summary>Görüntüleri alır; palet ya da malzeme yoksa false döner.</summary>

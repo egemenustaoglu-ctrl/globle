@@ -10,12 +10,12 @@ namespace MarsRomantik.Core.Play
     public sealed class QuestRules
     {
         /// <param name="seed">Görevlerin kendi üretecinin tohumu (destenin dizisini kaydırmaz).</param>
-        /// <param name="chancePercent">Karo başına görev olasılığı, yüzde (GDD: 15).</param>
+        /// <param name="chancePercent">Karo başına görev olasılığı, yüzde (GDD: 20).</param>
         /// <param name="decayPercent">Açık her görevin olasılığa çarpanı, yüzde (GDD: 85 = ×0,85).</param>
         /// <param name="growBase">Büyütme hedefinin başlangıç tabanı (GDD: 4).</param>
         /// <param name="growBaseStep">Büyütme tabanı her bu kadar yerleştirilen karoda 1 artar (GDD: 25).</param>
         /// <param name="reward">Tamamlanan görevin ödülü, karo (GDD: 5).</param>
-        /// <param name="trackBase">Hat görevi hedefinin başlangıç tabanı (GDD: 3).</param>
+        /// <param name="trackBase">Hat görevi hedefinin başlangıç tabanı (GDD: 2).</param>
         /// <param name="trackBaseStep">Hat tabanı her bu kadar yerleştirilen karoda 1 artar (GDD: 40).</param>
         /// <param name="energyPercent">İhtiyaç bloğuna gelen görevin Enerji görevi olma olasılığı, yüzde (GDD: 20).</param>
         /// <param name="flagPercent">Büyütme/Hat tamamlanınca bayrak doğma olasılığı, yüzde (GDD: 50).</param>

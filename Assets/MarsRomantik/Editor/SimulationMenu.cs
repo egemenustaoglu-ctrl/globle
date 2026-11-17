@@ -12,40 +12,53 @@ namespace MarsRomantik.EditorTools
     /// <summary>
     /// Bot simülasyonu raporu (Backlog M4-1): rastgele, açgözlü ve elektriği yok sayan açgözlü botlarla oyunlar oynatır,
     /// sonucu claude/Simulasyon-Raporu.md'ye yazar. Oyun ayarları proje varlığından (GameConfig.asset) okunur.
-    /// Komut satırı: -executeMethod MarsRomantik.EditorTools.SimulationMenu.RunBatch [-simGames N] [-simGreedyGames N]
+    /// Komut satırı: -executeMethod MarsRomantik.EditorTools.SimulationMenu.RunBatch [-simGames N] (bot başına oyun)
     /// </summary>
     public static class SimulationMenu
     {
         public const string ReportPath = "claude/Simulasyon-Raporu.md";
-        private const string ConfigPath = "Assets/MarsRomantik/Data/GameConfig.asset";
-        public const int DefaultRandomGames = 5000;
-        public const int DefaultGreedyGames = 2000;
+        private const string ConfigPath = MainSceneSetup.ConfigPath;
+        /// <summary>Bot başına oyun sayısı (bütün botlar aynı tohumlarla: eşli karşılaştırma).</summary>
+        public const int DefaultGames = 2000;
         public const int FirstSeed = 1000;
 
         [MenuItem("MarsRomantik/Simülasyon raporu")]
         public static void RunFromMenu()
         {
-            Run(DefaultRandomGames, DefaultGreedyGames);
+            Run(DefaultGames);
             EditorUtility.RevealInFinder(ReportPath);
         }
 
         public static void RunBatch()
         {
-            int random = Argument("-simGames", DefaultRandomGames);
-            int greedy = Argument("-simGreedyGames", DefaultGreedyGames);
-            Run(random, greedy);
+            try
+            {
+                Run(Argument("-simGames", DefaultGames));
+            }
+            catch (Exception exception)
+            {
+                UnityEngine.Debug.LogException(exception);
+                EditorApplication.Exit(1);
+            }
         }
 
-        public static string Run(int randomGames, int greedyGames)
+        public static string Run(int greedyGames)
         {
             GameConfig config = GameConfig.Default;
             var asset = AssetDatabase.LoadAssetAtPath<GameConfigAsset>(ConfigPath);
             if (asset != null)
             {
-                config = asset.ToConfig();
+                try
+                {
+                    config = asset.ToConfig();
+                }
+                catch (ArgumentException exception)
+                {
+                    UnityEngine.Debug.LogError("Oyun ayarları geçersiz; varsayılanlarla simüle ediliyor. " + exception.Message);
+                }
             }
             var watch = Stopwatch.StartNew();
-            // Eşli karşılaştırma: bütün botlar aynı tohumlarla, aynı sayıda oyun (randomGames kullanılmaz; geriye uyum).
+            // Eşli karşılaştırma: bütün botlar aynı tohumlarla, aynı sayıda oyun.
             var summaries = new List<BotSummary>
             {
                 BotSummary.Of(BotKind.Random, SimulationReport.Run(BotKind.Random, greedyGames, FirstSeed, config)),
@@ -56,6 +69,7 @@ namespace MarsRomantik.EditorTools
 
             string report = SimulationReport.Markdown(summaries, config, DateTime.Now.ToString("yyyy-MM-dd"),
                 watch.Elapsed.TotalSeconds);
+            Directory.CreateDirectory(Path.GetDirectoryName(ReportPath));
             File.WriteAllText(ReportPath, report, new System.Text.UTF8Encoding(false));
             UnityEngine.Debug.Log("Simülasyon raporu yazıldı: " + Path.GetFullPath(ReportPath));
             return report;
