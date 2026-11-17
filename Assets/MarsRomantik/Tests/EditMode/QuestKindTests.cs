@@ -133,6 +133,18 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void NeedsPanel_ShowsTheEnergyShare()
+        {
+            // Gözden geçirme B2: elektriğin payı ihtiyaç satırında görünür.
+            var session = new PlacementSession(Source("TNNNNB", "NNBNNN", "NNNNNN"), quests: Rules());
+            Place(session, 1, 0);
+            Place(session, 2, -1); // Şimşek eşleşir: Üçgen grubu enerjili
+            string triangle = HudText.NeedsPanel(session, null).Single(r => r.text.StartsWith("Üçgen")).text;
+            StringAssert.Contains("enerji)", triangle);
+            StringAssert.StartsWith("Üçgen 2 (+1 enerji)", triangle, "1 kenar × %200 = 2, elektriksiz 1.");
+        }
+
+        [Test]
         public void GrowQuest_CountsItsOwnBlock_NoFreeRewardWithoutAnOpenGroup()
         {
             // Ege'nin kararı (2026-11-17): o tipte açık grup yokken 4'lü blok hedefi tek başına tutturamaz.
@@ -339,10 +351,10 @@ namespace MarsRomantik.Tests.EditMode
         public void Panel_NamesEveryQuestKind()
         {
             Assert.AreEqual("Büyüt Üçgen 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
-            Assert.AreEqual("Hat +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
+            Assert.AreEqual("Hat uzat +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
             Assert.AreEqual("Enerji Kare", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
             Assert.AreEqual("Bayrak Artı", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
-            foreach (string text in new[] { "Büyüt Şimşek 99/99", "Bayrak Hat 9 açık", "Elde Enerji Üçgen" })
+            foreach (string text in new[] { "Büyüt Şimşek 99/99", "Bayrak Hat 9 kaldı", "Elde Enerji Üçgen" })
             {
                 foreach (char c in text)
                 {

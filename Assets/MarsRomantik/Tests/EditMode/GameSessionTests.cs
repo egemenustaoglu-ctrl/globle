@@ -895,7 +895,7 @@ namespace MarsRomantik.Tests.EditMode
                     Assert.IsTrue(c == ' ' || PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "' (" + line + ")");
                 }
             }
-            CollectionAssert.Contains(HudView.Lines(new PlacementSession(new ListSource(Blank)), false, 2), "Kusursuz +2",
+            CollectionAssert.Contains(HudView.Lines(new PlacementSession(new ListSource(Blank)), false, 2), "Kusursuz +2 karo",
                 "Bildirim gerçek kazancı göstermeli.");
             Assert.AreEqual("BİTTİ", PixelFont.Upper("bitti"), "i → İ");
             Assert.AreEqual("KALAN KARO DURAKLATILDI", PixelFont.Upper("Kalan karo duraklatıldı"), "ı → I");
@@ -984,7 +984,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 // Alta gönder: destenin yanında, kalan hakkı gösterir; geri alınınca hak iade edilir.
                 Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out HudButtonSlot send));
-                Assert.AreEqual("Alta gönder 5", send.Label);
+                Assert.AreEqual("Alta gönder (5 hak)", send.Label);
                 Assert.IsTrue(send.Enabled);
                 Assert.IsTrue(hud.TryGetDeckRect(out RectInt deckRect));
                 Assert.GreaterOrEqual(send.Rect.yMin, deckRect.yMax, "Deste kutusunun üstünde.");
@@ -992,12 +992,12 @@ namespace MarsRomantik.Tests.EditMode
                 Tile handBefore = controller.Session.Hand;
                 Assert.IsTrue(hud.Press(HudButton.SendToBottom));
                 Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out send));
-                Assert.AreEqual("Alta gönder 4", send.Label, "Etiket kalan hakla yenilenir.");
+                Assert.AreEqual("Alta gönder (4 hak)", send.Label, "Etiket kalan hakla yenilenir.");
                 Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && undo.Enabled, "Alta gönderme geri alınabilir.");
                 Assert.IsTrue(hud.Press(HudButton.Undo));
                 Assert.AreEqual(5, controller.Session.FreeSendsLeft, "Geri alınca hak iade edilir.");
                 Assert.AreEqual(handBefore, controller.Session.Hand);
-                Assert.AreEqual("Alta gönder -1 karo", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
+                Assert.AreEqual("Alta gönder (-1 karo)", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
                     "Haklar bitince düğme bedeli gösterir.");
                 Assert.IsFalse(HudView.Buttons(new PlacementSession(new ListSource(Blanks(1))), false)
                     .Find(b => b.Id == HudButton.SendToBottom).Enabled, "Gönderilemiyorsa düğme kapalı.");

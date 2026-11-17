@@ -11,7 +11,7 @@ namespace MarsRomantik.Game.Play
     public static class HudText
     {
         /// <summary>Panelde gösterilen en çok açık görev satırı; fazlası "+n görev daha".</summary>
-        public const int MaxQuestRows = 4;
+        public const int MaxQuestRows = 3; // panel haritayı örtmesin (gözden geçirme B4)
 
         /// <summary>
         /// İhtiyaç paneli: skor, dört ihtiyaç (en düşük olanlar darboğaz olarak işaretli) ve görevler (eldeki görev,
@@ -22,12 +22,17 @@ namespace MarsRomantik.Game.Play
         {
             var rows = new List<(string, bool)>();
             int[] needs = session.NeedValues();
+            int[] withoutEnergy = ScoreRules.NeedValues(session.Map, 100); // %100 = elektrik etkisiz
             int score = ScoreRules.Min(needs);
+            // Hepsi eşitken (oyun başı) darboğaz yoktur; panelin tamamı ters renk olmasın (gözden geçirme B1).
+            bool allEqual = needs[0] == needs[1] && needs[1] == needs[2] && needs[2] == needs[3];
             rows.Add(("Skor " + score + Delta(score, preview == null ? score : ScoreRules.Min(preview)), false));
             for (int i = 0; i < needs.Length; i++)
             {
-                rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + Delta(needs[i], preview == null ? needs[i] : preview[i]),
-                    needs[i] == score));
+                // Elektriğin payı görünür olsun (gözden geçirme B2): "Üçgen 12 (+4 enerji)".
+                string energy = needs[i] > withoutEnergy[i] ? " (+" + (needs[i] - withoutEnergy[i]) + " enerji)" : "";
+                rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
+                    !allEqual && needs[i] == score));
             }
             QuestBook quests = session.Quests;
             if (quests != null)
@@ -62,7 +67,7 @@ namespace MarsRomantik.Game.Play
                     return "Büyüt " + NeedName(quest.Type) + " " + quest.Target + "+";
                 case QuestKind.Track:
                     // Elde göreli hedef (hattı N karo uzat); haritada mutlak hedef ilerlemesiyle QuestRow'da.
-                    return quest.IsOnMap ? "Hat " + quest.Target + "+" : "Hat +" + quest.Target;
+                    return quest.IsOnMap ? "Hat " + quest.Target + "+" : "Hat uzat +" + quest.Target;
                 case QuestKind.Energy:
                     return "Enerji " + NeedName(quest.Type);
                 default:
@@ -85,12 +90,65 @@ namespace MarsRomantik.Game.Play
                 case QuestKind.Energy:
                     return "Enerji " + NeedName(quest.Type);
                 default:
-                    return "Bayrak " + NeedName(quest.Type) + " " + progress + " açık";
+                    return "Bayrak " + NeedName(quest.Type) + " " + progress + " kaldı";
             }
         }
 
+        /// <summary>
+        /// İlk hamlelerde alt ortada gösterilen tek satırlık ipucu (gözden geçirme B1); öğretici değildir, bir şey
+        /// istemez. Üç hamleden sonra boştur.
+        /// </summary>
+        public static string Hint(PlacementSession session)
+        {
+            if (session == null || session.IsOver)
+            {
+                return string.Empty;
+            }
+            switch (session.PlacedCount)
+            {
+                case 0: return "Sağ tık: döndür · Sol tık: koy";
+                case 1: return "Skor: en düşük ihtiyaç";
+                case 2: return "Esc: menü · Z: geri al";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>Oyun sonu: darboğaz ihtiyaç(lar) ve değeri, "Darboğaz: Daire 5".</summary>
+        public static string BottleneckLine(PlacementSession session)
+        {
+            int[] needs = session.NeedValues();
+            int score = ScoreRules.Min(needs);
+            var names = new List<string>();
+            for (int i = 0; i < needs.Length; i++)
+            {
+                if (needs[i] == score)
+                {
+                    names.Add(NeedName(ScoreRules.Needs[i]));
+                }
+            }
+            return "Darboğaz: " + JoinWithAnd(names); // sayı skorda (konsey: tekrar olmasın)
+        }
+
+        /// <summary>Oyun sonu: becerinin kazandırdığı karolar (gözden geçirme B3, B6).</summary>
+        public static string EarnedLine(PlacementSession session)
+        {
+            int earned = session.TilesGained + session.QuestTilesGained;
+            return session.Quests == null
+                ? "Kazanılan karo +" + earned + " (kusursuz)"
+                : "Kazanılan karo +" + earned + " (kusursuz " + session.TilesGained + " · görev " + session.QuestTilesGained + ")";
+        }
+
+        private static string JoinWithAnd(List<string> names)
+        {
+            if (names.Count <= 1)
+            {
+                return names.Count == 1 ? names[0] : string.Empty;
+            }
+            return string.Join(", ", names.GetRange(0, names.Count - 1)) + " ve " + names[names.Count - 1];
+        }
+
         /// <summary>Panelin en dar genişliği (piksel): "+n" gelip gidince panel ve tıklanmayan alan zıplamasın.</summary>
-        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Bayrak Şimşek 99 açık");
+        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Bayrak Şimşek 99 kaldı");
 
         /// <summary>Kenar türünün Türkçe adı.</summary>
         public static string NeedName(EdgeType type)

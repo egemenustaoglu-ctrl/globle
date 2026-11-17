@@ -35,7 +35,42 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void NewSeed_IsNonZero_AndVaries()
+        public void Hints_ShowForTheFirstThreeMoves_ThenStop()
+        {
+            var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
+            StringAssert.Contains("döndür", HudText.Hint(session));
+            foreach (MarsRomantik.Core.Hex.HexCoord cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0),
+                         new MarsRomantik.Core.Hex.HexCoord(-1, 0), new MarsRomantik.Core.Hex.HexCoord(0, 1) })
+            {
+                Assert.IsNotEmpty(HudText.Hint(session));
+                Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
+            }
+            Assert.IsEmpty(HudText.Hint(session), "Üç hamleden sonra ipucu yok.");
+            foreach (string hint in new[] { "Sağ tık: döndür · Sol tık: koy", "Skor: en düşük ihtiyaç", "Esc: menü · Z: geri al" })
+            {
+                foreach (char c in hint)
+                {
+                    Assert.IsTrue(c == ' ' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
+                }
+            }
+        }
+
+        [Test]
+        public void GameOverLines_ShowBottleneckAndEarnedTiles()
+        {
+            var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
+            session.TryPlaceHand(new MarsRomantik.Core.Hex.HexCoord(1, 0));
+            session.EndGame();
+            string text = string.Join("\n", HudView.Lines(session, false, 0));
+            StringAssert.Contains("Darboğaz: Üçgen, Kare ve Artı", text);
+            StringAssert.Contains("Kazanılan karo +0 (kusursuz)", text, "Görevsiz oyunda görev yazmaz.");
+            foreach (char c in text)
+            {
+                Assert.IsTrue(c == ' ' || c == '\n' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
+            }
+        }
+
+        [Test]        public void NewSeed_IsNonZero_AndVaries()
         {
             // Gözden geçirme A1: oyuncunun başlattığı her oyun yeni tohumla (aynı desteyi ezberlemek olmasın).
             var seeds = new System.Collections.Generic.HashSet<int>();

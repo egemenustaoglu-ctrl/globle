@@ -365,8 +365,8 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(Source("TTCNNN", "NNNNNN", "NNNNNN"), quests: Always());
             List<(string text, bool bottleneck)> rows = HudText.NeedsPanel(session, null);
             Assert.AreEqual("Skor 0", rows[0].text);
-            Assert.AreEqual(("Daire 0", true), rows[1], "Darboğaz işaretli.");
-            Assert.IsTrue(rows[2].bottleneck && rows[3].bottleneck && rows[4].bottleneck, "Hepsi 0: hepsi darboğaz.");
+            Assert.AreEqual(("Daire 0", false), rows[1], "Hepsi eşitken darboğaz gösterilmez (gözden geçirme B1).");
+            Assert.IsFalse(rows[2].bottleneck || rows[3].bottleneck || rows[4].bottleneck, "Hepsi 0: darboğaz yok.");
             Assert.IsTrue(rows.Any(r => r.text.StartsWith("Elde Büyüt ")), "Eldeki görev görünür.");
 
             var preview = new int[4];

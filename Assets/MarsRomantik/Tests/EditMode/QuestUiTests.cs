@@ -136,7 +136,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 (1, new HexCoord(0, 0), new Vector2Int(10, 20), "Büyüt 3/7"),
                 (2, new HexCoord(0, 0), new Vector2Int(10, 20), "Bayrak 4"),
-                (3, new HexCoord(1, 0), new Vector2Int(60, 20), "Hat 2/5"),
+                (3, new HexCoord(1, 0), new Vector2Int(150, 20), "Hat 2/5"), // çakışmayacak kadar uzak
             };
             var tags = new List<QuestTag>();
             QuestTags.Layout(sources, tags);
@@ -150,6 +150,23 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(QuestTags.TryHit(tags, new Vector2Int(10, tags[1].Rect.y + 1), out int hit));
             Assert.AreEqual(2, hit);
             Assert.IsFalse(QuestTags.TryHit(tags, new Vector2Int(-500, -500), out _));
+        }
+
+        [Test]
+        public void Layout_NeighbourTagsDoNotOverlap_AndTagsUnderThePanelAreHidden()
+        {
+            var sources = new List<(int, HexCoord, Vector2Int, string)>
+            {
+                (1, new HexCoord(0, 0), new Vector2Int(0, 0), "Büyüt Üçgen 3/7"),
+                (2, new HexCoord(1, 0), new Vector2Int(20, 0), "Büyüt Artı 1/5"), // komşu: üst üste binerdi
+                (3, new HexCoord(5, 0), new Vector2Int(-300, 150), "Enerji Kare"),   // panelin altında
+            };
+            var panel = new List<RectInt> { new RectInt(-320, 100, 120, 80) };
+            var tags = new List<QuestTag>();
+            QuestTags.Layout(sources, tags, panel);
+            Assert.AreEqual(2, tags.Count, "Panelin altındaki etiket gösterilmez.");
+            Assert.IsFalse(tags[0].Rect.Overlaps(tags[1].Rect), "Komşu etiketler çakışmaz.");
+            Assert.Greater(tags[1].Rect.y, tags[0].Rect.y, "Çakışan yukarı kayar.");
         }
 
         [Test]
@@ -167,12 +184,12 @@ namespace MarsRomantik.Tests.EditMode
                 int progress = QuestBook.Progress(session.Map, quest);
                 switch (quest.Kind)
                 {
-                    case QuestKind.Grow: Assert.AreEqual("Büyüt " + progress + "/" + quest.Target, text); break;
+                    case QuestKind.Grow: Assert.AreEqual("Büyüt " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target, text); break;
                     case QuestKind.Track: Assert.AreEqual("Hat " + progress + "/" + quest.Target, text); break;
-                    case QuestKind.Energy: Assert.AreEqual("Enerji", text); break;
-                    default: Assert.AreEqual("Bayrak " + progress, text); break;
+                    case QuestKind.Energy: Assert.AreEqual("Enerji " + HudText.NeedName(quest.Type), text); break;
+                    default: Assert.AreEqual("Bayrak " + HudText.NeedName(quest.Type) + " " + progress + " kaldı", text); break;
                 }
-                Assert.LessOrEqual(PixelFont.Measure(text), PixelFont.Measure("Büyüt 99/99"), "Etiket kısa kalmalı");
+                Assert.LessOrEqual(PixelFont.Measure(text), PixelFont.Measure("Büyüt Şimşek 99/99"), "Etiket kısa kalmalı");
                 seen++;
             }
             Assert.Greater(seen, 0);

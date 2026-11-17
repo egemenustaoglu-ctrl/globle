@@ -40,20 +40,21 @@ namespace MarsRomantik.Game.Play
         /// <summary>Yığındaki etiketler arası boşluk (piksel).</summary>
         public const int Gap = 1;
 
-        /// <summary>Haritadaki görevin kısa etiketi: "Büyüt 5/7", "Hat 2/5", "Enerji", "Bayrak 3".</summary>
+        /// <summary>Haritadaki görevin etiketi: "Büyüt Üçgen 5/7", "Hat 2/5", "Enerji Kare", "Bayrak Daire 3 kaldı".</summary>
         public static string Text(PlacementSession session, Quest quest)
         {
             int progress = QuestBook.Progress(session.Map, quest);
             switch (quest.Kind)
             {
+                // Tip de yazılır: aynı karoda birden çok blok olabilir (gözden geçirme B4).
                 case QuestKind.Grow:
-                    return "Büyüt " + progress + "/" + quest.Target;
+                    return "Büyüt " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target;
                 case QuestKind.Track:
                     return "Hat " + progress + "/" + quest.Target;
                 case QuestKind.Energy:
-                    return "Enerji";
+                    return "Enerji " + HudText.NeedName(quest.Type);
                 default:
-                    return "Bayrak " + progress;
+                    return "Bayrak " + HudText.NeedName(quest.Type) + " " + progress + " kaldı";
             }
         }
 
@@ -67,6 +68,17 @@ namespace MarsRomantik.Game.Play
         public static void Layout(IReadOnlyList<(int questId, HexCoord cell, Vector2Int anchor, string text)> sources,
             List<QuestTag> into)
         {
+            Layout(sources, into, null);
+        }
+
+        /// <summary>
+        /// Etiketleri yerleştirir; önceki bir etiketle çakışan etiket yukarı kaydırılır (komşu hücrelerin etiketleri üst
+        /// üste binmesin), <paramref name="avoid"/> alanlarından biriyle (sol üstteki panel gibi) çakışan etiket gösterilmez
+        /// (gözden geçirme, oyuncu deneyimi turu).
+        /// </summary>
+        public static void Layout(IReadOnlyList<(int questId, HexCoord cell, Vector2Int anchor, string text)> sources,
+            List<QuestTag> into, IReadOnlyList<RectInt> avoid)
+        {
             into.Clear();
             var stacked = new Dictionary<HexCoord, int>();
             int height = PixelUi.ButtonHeight(1);
@@ -76,9 +88,44 @@ namespace MarsRomantik.Game.Play
                 stacked[cell] = level + 1;
                 int width = PixelUi.ButtonWidth(text, 1);
                 var rect = new RectInt(anchor.x - width / 2, anchor.y + Lift + level * (height + Gap), width, height);
+                for (int guard = 0; guard < 8 && OverlapsAny(rect, into); guard++)
+                {
+                    rect.y += height + Gap;
+                }
+                if (avoid != null && OverlapsAny(rect, avoid))
+                {
+                    continue;
+                }
                 into.Add(new QuestTag(questId, rect, text));
             }
         }
+
+        private static bool OverlapsAny(RectInt rect, List<QuestTag> tags)
+        {
+            foreach (QuestTag tag in tags)
+            {
+                if (Grow(tag.Rect).Overlaps(rect))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool OverlapsAny(RectInt rect, IReadOnlyList<RectInt> areas)
+        {
+            for (int i = 0; i < areas.Count; i++)
+            {
+                if (Grow(areas[i]).Overlaps(rect))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Etiketin 1 piksellik dış çizgisi de sayılsın.
+        private static RectInt Grow(RectInt rect) => new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2);
 
         /// <summary>Noktadaki en üstteki etiketin görevi; yoksa false.</summary>
         public static bool TryHit(IReadOnlyList<QuestTag> tags, Vector2Int pixel, out int questId)

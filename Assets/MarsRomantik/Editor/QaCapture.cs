@@ -192,7 +192,7 @@ namespace MarsRomantik.EditorTools
             }
             endedSession.EndGame();
             Game.Play.HudView.AddMenu(panelBuffer, Game.Play.HudView.Lines(endedSession, false, 0),
-                Game.Play.HudView.Buttons(endedSession, false), Game.Play.HudButton.None, null);
+                Game.Play.HudView.Buttons(endedSession, false), Game.Play.HudButton.None, null, 2); // oyundaki gibi skor büyük
             var panelMesh = panelBuffer.ToMesh("QA paneli");
             var panelObject = new GameObject("QA paneli", typeof(MeshFilter), typeof(MeshRenderer)) { layer = Game.Play.HudView.UiLayer };
             panelObject.transform.position = new Vector3(0f, -500f, 0f);

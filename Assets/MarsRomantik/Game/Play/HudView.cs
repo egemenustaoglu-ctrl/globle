@@ -127,6 +127,7 @@ namespace MarsRomantik.Game.Play
             new List<(int, HexCoord, Vector2Int, string)>();
         private int _hoveredQuest = -1;
         private int _tagHovered = -1;
+        private readonly List<RectInt> _tagAvoid = new List<RectInt>();
         private int _highlightVersion;
         private QuestHighlightView _questHighlight;
         private readonly List<(int, int, int, int, int, int)> _tagState = new List<(int, int, int, int, int, int)>();
@@ -517,7 +518,12 @@ namespace MarsRomantik.Game.Play
                     : QuestTags.Text(_session, FindQuest(questId));
                 _tagSources[i] = (questId, cell, anchor, text);
             }
-            QuestTags.Layout(_tagSources, _tags);
+            _tagAvoid.Clear();
+            if (_hasNeedsRect)
+            {
+                _tagAvoid.Add(_needsRect);
+            }
+            QuestTags.Layout(_tagSources, _tags, _tagAvoid);
 
             ViewObjects.Destroy(_tagMesh);
             _tagMesh = null;
@@ -712,7 +718,8 @@ namespace MarsRomantik.Game.Play
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
                 : new List<(string, bool)>();
-            var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines));
+            string hint = playing ? HudText.Hint(_session) : string.Empty;
+            var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
             foreach ((string row, bool bottleneck) in panel)
             {
                 textBuilder.Append('\n').Append(bottleneck ? "!" : "").Append(row); // "!": darboğaz (yalnızca anahtar ve test için)
@@ -774,6 +781,14 @@ namespace MarsRomantik.Game.Play
                     _gapRect = new RectInt(rect.x, _deckRect.yMax, rect.width, ButtonGap);
                     _hasGapRect = true;
                 }
+                if (hint.Length > 0)
+                {
+                    // Alt ortada, siyah şerit üstünde: düğmelerle deste kutusunun arasında.
+                    int hintWidth = PixelFont.Measure(hint);
+                    PixelUi.AddRect(buffer, new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8,
+                        PixelFont.LineHeight + 6), InkSurface.Ink);
+                    PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1, InkSurface.Paper);
+                }
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
                     PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8, 2); // bildirim her zaman son satır
@@ -781,7 +796,7 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                AddMenu(buffer, lines, buttons, _hovered, _slots);
+                AddMenu(buffer, lines, buttons, _hovered, _slots, _session != null && _session.IsOver ? 2 : 1);
             }
 
             if (buffer.TriangleCount == 0)
@@ -847,8 +862,8 @@ namespace MarsRomantik.Game.Play
         public static string SendLabel(PlacementSession session)
         {
             return session.SendCost > 0
-                ? "Alta gönder -" + session.SendCost + " karo"
-                : "Alta gönder " + session.FreeSendsLeft;
+                ? "Alta gönder (-" + session.SendCost + " karo)"
+                : "Alta gönder (" + session.FreeSendsLeft + " hak)";
         }
 
         private static ButtonState StateOf(HudButtonSlot button, HudButton hovered)
@@ -875,7 +890,7 @@ namespace MarsRomantik.Game.Play
         /// Düğmelerin yerleri <paramref name="slots"/> listesine eklenir. Kutunun yerini döndürür.
         /// </summary>
         public static RectInt AddMenu(MeshBuffer buffer, IReadOnlyList<string> lines, IReadOnlyList<HudButtonSlot> buttons,
-            HudButton hovered, List<HudButtonSlot> slots)
+            HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1)
         {
             const int padding = 10;
             const int lineGap = 6;
@@ -891,7 +906,7 @@ namespace MarsRomantik.Game.Play
             int height = 0;
             for (int i = 0; i < lines.Count; i++)
             {
-                int scale = i == 0 ? titleScale : 1;
+                int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
                 width = Mathf.Max(width, PixelFont.Measure(lines[i]) * scale);
                 height += PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
             }
@@ -905,7 +920,7 @@ namespace MarsRomantik.Game.Play
             int top = panel.yMax - padding;
             for (int i = 0; i < lines.Count; i++)
             {
-                int scale = i == 0 ? titleScale : 1;
+                int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
                 top -= PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
                 PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Paper);
             }
@@ -1057,10 +1072,11 @@ namespace MarsRomantik.Game.Play
             if (session.IsOver)
             {
                 lines.Add("Oyun bitti");
-                lines.Add("Skor " + session.Score);
+                lines.Add("Skor " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
                 lines.Add(NeedLine(session));
-                lines.Add("Konan karo " + session.PlacedCount + "   Kusursuz " + session.PerfectCount
-                    + (session.Quests != null ? "   Görev " + session.Quests.CompletedCount : ""));
+                lines.Add(HudText.BottleneckLine(session));
+                lines.Add("Konan karo " + session.PlacedCount + (session.Quests != null ? "   Görev " + session.Quests.CompletedCount : ""));
+                lines.Add(HudText.EarnedLine(session));
                 if (hasHighScore)
                 {
                     lines.Add(!highScore.Previous.HasScore ? "İlk skor kaydedildi"
@@ -1083,8 +1099,8 @@ namespace MarsRomantik.Game.Play
             if (toastGained > 0 || toastQuests > 0)
             {
                 // Bildirim her zaman son satır.
-                string perfect = toastGained > 0 ? "Kusursuz +" + toastGained : "";
-                string quest = toastQuests > 0 ? "Görev +" + toastQuests : "";
+                string perfect = toastGained > 0 ? "Kusursuz +" + toastGained + " karo" : "";
+                string quest = toastQuests > 0 ? "Görev +" + toastQuests + " karo" : "";
                 lines.Add(perfect.Length > 0 && quest.Length > 0 ? perfect + "  " + quest : perfect + quest);
             }
             return lines;
