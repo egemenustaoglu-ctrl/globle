@@ -210,6 +210,102 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void PlacementPreview_MatchesWhatPlacingActuallyGives()
+        {
+            // Önizleme, gerçek yerleştirmenin kazandırdığı karoyla birebir aynı olmalı: rastgele oyunlarda her hamleden
+            // önce bütün sınır hücreleri ve dönüşler için önizlenir, sonra hamle yapılıp karşılaştırılır.
+            var random = new System.Random(11);
+            int perfectSeen = 0;
+            for (int game = 0; game < 30; game++)
+            {
+                var config = MarsRomantik.Core.Play.GameConfig.Default;
+                var session = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.TileDeck(game + 1, config),
+                    config.FreeSends, config.EnergyPercent, null);
+                for (int move = 0; move < 40 && session.HasHand; move++)
+                {
+                    var frontier = session.Map.GetFrontierSorted();
+                    var options = new System.Collections.Generic.List<(MarsRomantik.Core.Hex.HexCoord cell, int rotation, int gained)>();
+                    for (int r = 0; r < 6; r++)
+                    {
+                        foreach (var cell in frontier)
+                        {
+                            if (session.TryPreviewPlacement(cell, out MarsRomantik.Core.Play.PlacementPreview preview))
+                            {
+                                Assert.LessOrEqual(preview.Matches, preview.Neighbors);
+                                options.Add((cell, session.HandRotation, preview.TilesGained));
+                            }
+                        }
+                        session.RotateHandClockwise();
+                    }
+                    if (options.Count == 0)
+                    {
+                        break;
+                    }
+                    // Kusursuz seçenek varsa onu dene (testin boş kalmaması için), yoksa rastgele.
+                    var pick = options.Find(o => o.gained > 0);
+                    if (pick.gained == 0)
+                    {
+                        pick = options[random.Next(options.Count)];
+                    }
+                    while (session.HandRotation != pick.rotation)
+                    {
+                        session.RotateHandClockwise();
+                    }
+                    int before = session.TilesGained;
+                    Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(pick.cell));
+                    Assert.AreEqual(pick.gained, session.TilesGained - before, $"oyun {game} hamle {move} {pick.cell}");
+                    if (pick.gained > 0) perfectSeen++;
+                }
+            }
+            Assert.Greater(perfectSeen, 0, "Test kusursuz hamleyi de denemeli");
+
+            // Belirli durum: aynı karolarla başlangıcın çevresini doldurmak, son karoda başlangıcı kusursuz yapar.
+            var ring = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
+                MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Neutral)));
+            var origin = MarsRomantik.Core.Hex.HexCoord.Origin;
+            for (int d = 0; d < 5; d++)
+            {
+                Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, ring.TryPlaceHand(origin.Neighbor((MarsRomantik.Core.Hex.HexDirection)d)));
+            }
+            var last = origin.Neighbor((MarsRomantik.Core.Hex.HexDirection)5);
+            Assert.IsTrue(ring.TryPreviewPlacement(last, out MarsRomantik.Core.Play.PlacementPreview final));
+            Assert.AreEqual(3, final.Neighbors);
+            Assert.AreEqual(3, final.Matches);
+            int start = ring.TilesGained;
+            ring.TryPlaceHand(last);
+            Assert.Greater(final.TilesGained, 0, "Başlangıç kusursuz olur");
+            Assert.AreEqual(final.TilesGained, ring.TilesGained - start);
+            Assert.IsFalse(ring.TryPreviewPlacement(last, out _), "Dolu hücre önizlenmez");
+        }
+
+        [Test]
+        public void PreviewHint_PerfectFirst_ThenTutorial_ThenFit()
+        {
+            var session = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
+                MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
+            var plain = new MarsRomantik.Core.Play.PlacementPreview(1, 1, 0);
+            var perfect = new MarsRomantik.Core.Play.PlacementPreview(6, 6, 2);
+            Assert.AreEqual("Kusursuz! +2 karo", HudText.Hint(session, perfect), "Ödül ipucundan önce");
+            Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, plain), "İlk hamlelerde ipucu");
+            Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, null));
+            foreach (var cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0), new MarsRomantik.Core.Hex.HexCoord(-1, 0),
+                         new MarsRomantik.Core.Hex.HexCoord(0, 1), new MarsRomantik.Core.Hex.HexCoord(0, -1),
+                         new MarsRomantik.Core.Hex.HexCoord(-1, 1) })
+            {
+                session.TryPlaceHand(cell);
+            }
+            Assert.AreEqual("Uyum 1/1", HudText.Hint(session, plain), "İpucu bitince uyum");
+            Assert.AreEqual(string.Empty, HudText.Hint(session, new MarsRomantik.Core.Play.PlacementPreview(0, 0, 0)));
+            foreach (string line in new[] { "Kusursuz! +12 karo", "Uyum 6/6" })
+            {
+                foreach (char c in line)
+                {
+                    Assert.IsTrue(c == ' ' || PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
+                }
+            }
+        }
+
+        [Test]
         public void ToastSlide_EntersAndLeavesFromAbove()
         {
             Assert.AreEqual(HudView.ToastSlidePixels, HudView.ToastSlide(0f, 1.6f), "Ekranın dışından başlar");

@@ -115,6 +115,37 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        /// <summary>
+        /// Eldeki karonun önizleme satırı (UX turu): kusursuzluk karo kazandıracaksa "Kusursuz! +n karo", değilse dolu
+        /// komşulara uyum "Uyum 3/4"; komşusuz hücrede boş.
+        /// </summary>
+        public static string PreviewLine(PlacementPreview preview)
+        {
+            if (preview.TilesGained > 0)
+            {
+                return "Kusursuz! +" + preview.TilesGained + " karo";
+            }
+            return preview.Neighbors > 0 ? "Uyum " + preview.Matches + "/" + preview.Neighbors : string.Empty;
+        }
+
+        /// <summary>
+        /// Alt şeritteki satır: kusursuz önizlemesi her şeyden önce gelir; sonra ilk hamlelerin ipucu; ipucu bitince
+        /// eldeki karonun uyumu. <paramref name="preview"/> null ise el bir hücrenin üstünde değil.
+        /// </summary>
+        public static string Hint(PlacementSession session, PlacementPreview? preview)
+        {
+            if (session == null || session.IsOver)
+            {
+                return string.Empty;
+            }
+            if (preview.HasValue && preview.Value.TilesGained > 0)
+            {
+                return PreviewLine(preview.Value);
+            }
+            string hint = Hint(session);
+            return hint.Length > 0 || !preview.HasValue ? hint : PreviewLine(preview.Value);
+        }
+
         /// <summary>Oyun sonu: darboğaz ihtiyaç(lar) ve değeri, "Darboğaz: Daire 5".</summary>
         public static string BottleneckLine(PlacementSession session)
         {

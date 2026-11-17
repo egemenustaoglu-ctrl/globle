@@ -294,6 +294,53 @@ namespace MarsRomantik.Core.Play
         public int[] NeedValues() => ScoreRules.NeedValues(Map, EnergyPercent);
 
         /// <summary>
+        /// Kusursuz önizlemesi (UX turu; Dorfromantik'in "koymadan önce gör" döngüsü): eldeki karo (şimdiki dönüşüyle)
+        /// hücreye konsaydı kaç kenarı komşusuyla uyardı ve kaç hücre kusursuz olup desteye karo kazandırırdı (yeni karo
+        /// ve ödülü henüz verilmemiş komşuları). Harita değişmez. Elde karo yoksa ya da oraya konamıyorsa false.
+        /// </summary>
+        public bool TryPreviewPlacement(HexCoord cell, out PlacementPreview preview)
+        {
+            preview = default;
+            if (!HasHand || IsOver || Map.CheckPlacement(cell, Hand) != PlacementResult.Ok)
+            {
+                return false;
+            }
+            Tile hand = Hand;
+            var fits = new EdgeFit[HexDirections.Count];
+            Map.GetEdgeFits(cell, hand, fits);
+            int matches = 0, neighbors = 0;
+            foreach (EdgeFit fit in fits)
+            {
+                if (fit != EdgeFit.Open) neighbors++;
+                if (fit == EdgeFit.Match) matches++;
+            }
+            int perfect = matches == HexDirections.Count ? 1 : 0;
+            var neighborFits = new EdgeFit[HexDirections.Count];
+            for (int d = 0; d < HexDirections.Count; d++)
+            {
+                HexCoord neighbor = cell.Neighbor((HexDirection)d);
+                if (fits[d] != EdgeFit.Match || _rewarded.Contains(neighbor) || !Map.TryGetTile(neighbor, out Tile tile))
+                {
+                    continue;
+                }
+                // Komşunun bu hücreye bakan kenarı şimdi açık; karo konunca uyumu fits[d]'dir (uyum simetrik).
+                Map.GetEdgeFits(neighbor, tile, neighborFits);
+                bool all = true;
+                int toward = (int)HexDirections.Opposite((HexDirection)d);
+                for (int k = 0; k < HexDirections.Count && all; k++)
+                {
+                    all = k == toward || neighborFits[k] == EdgeFit.Match;
+                }
+                if (all)
+                {
+                    perfect++;
+                }
+            }
+            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward);
+            return true;
+        }
+
+        /// <summary>
         /// Önizleme (Backlog M2-5): eldeki karo (şimdiki dönüşüyle) hücreye konsaydı dört ihtiyaç ne olurdu. Oturum ve
         /// harita değişmez. Elde karo yoksa ya da oraya konamıyorsa false.
         /// </summary>

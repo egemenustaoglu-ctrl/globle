@@ -100,6 +100,8 @@ namespace MarsRomantik.Game.Play
         private int _hoverPlaced;
         private int _hoverLeft;
         private bool _hasPreview;
+        private bool _hasPlacement;          // kusursuz önizlemesi (UX turu)
+        private PlacementPreview _placement;
         private readonly int[] _previewNeeds = new int[ScoreRules.Needs.Count];
         private bool _warnedNoDisplay;
         private string _shownText;
@@ -591,7 +593,9 @@ namespace MarsRomantik.Game.Play
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
                 : new List<(string, bool)>();
-            string hint = playing ? HudText.Hint(_session) : string.Empty;
+            bool hovering = playing && _hoverActive && _hasPlacement;
+            string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null) : string.Empty;
+            bool celebrate = hovering && _placement.TilesGained > 0; // kusursuz önizlemesi ters renkte
             var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
             foreach ((string row, bool bottleneck) in panel)
             {
@@ -662,9 +666,15 @@ namespace MarsRomantik.Game.Play
                 {
                     // Alt ortada, siyah şerit üstünde: düğmelerle deste kutusunun arasında.
                     int hintWidth = PixelFont.Measure(hint);
-                    PixelUi.AddRect(buffer, new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8,
-                        PixelFont.LineHeight + 6), InkSurface.Ink);
-                    PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1, InkSurface.Paper);
+                    // Kusursuz önizlemesinde şerit beyaz, yazı siyah: koymadan önce ödül göze çarpsın (UX turu).
+                    var strip = new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8, PixelFont.LineHeight + 6);
+                    if (celebrate)
+                    {
+                        PixelUi.AddRect(buffer, new RectInt(strip.x - 1, strip.y - 1, strip.width + 2, strip.height + 2), InkSurface.Ink);
+                    }
+                    PixelUi.AddRect(buffer, strip, celebrate ? InkSurface.Paper : InkSurface.Ink);
+                    PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
+                        celebrate ? InkSurface.Ink : InkSurface.Paper);
                 }
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
@@ -1013,6 +1023,7 @@ namespace MarsRomantik.Game.Play
                 bool changed = _hoverActive;
                 _hoverActive = false;
                 _hasPreview = false;
+                _hasPlacement = false;
                 return changed;
             }
             HexCoord cell = controller.HoverCell;
@@ -1027,6 +1038,7 @@ namespace MarsRomantik.Game.Play
             _hoverPlaced = _session.PlacedCount;
             _hoverLeft = _session.TilesLeft;
             _hasPreview = _session.TryPreviewNeeds(cell, _previewNeeds);
+            _hasPlacement = _session.TryPreviewPlacement(cell, out _placement);
             return true;
         }
 
