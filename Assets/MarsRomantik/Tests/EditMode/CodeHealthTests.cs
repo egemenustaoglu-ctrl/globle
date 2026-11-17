@@ -80,6 +80,50 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(GameConfig.Default.StartingDeckSize, session.TilesLeft);
         }
 
+        // D4 hata güvenliği için: çekişte istenince hata atan kaynak.
+        private sealed class FailingSource : ITileSource
+        {
+            private readonly ITileSource _inner;
+            public bool FailNextDraw;
+            public FailingSource(ITileSource inner) { _inner = inner; }
+            public int Remaining => _inner.Remaining;
+            public bool TryDraw(out Tile tile)
+            {
+                if (FailNextDraw)
+                {
+                    FailNextDraw = false;
+                    throw new System.InvalidOperationException("Deneme hatası");
+                }
+                return _inner.TryDraw(out tile);
+            }
+            public void AddTiles(int count) => _inner.AddTiles(count);
+            public bool TryPeek(int offset, out Tile tile) => _inner.TryPeek(offset, out tile);
+            public TileSourceState SaveState() => _inner.SaveState();
+            public void RestoreState(TileSourceState state) => _inner.RestoreState(state);
+            public bool CanSendToBottom(bool paid) => _inner.CanSendToBottom(paid);
+            public bool TrySendDrawnToBottom(bool paid, out Tile removed, out int newEntry) =>
+                _inner.TrySendDrawnToBottom(paid, out removed, out newEntry);
+            public int DrawnIndex => _inner.DrawnIndex;
+        }
+
+        [Test]
+        public void PlaceFailingHalfway_LeavesTheSessionAsBefore()
+        {
+            // D4: hamle ortasında hata çıkarsa karo haritada kalmaz, sayaçlar ve el eski haline döner.
+            var source = new FailingSource(new ListSource(TileText.Parse("CNNNNN"), TileText.Parse("CNNNNN"), TileText.Parse("NNNNNN")));
+            var session = new PlacementSession(source, quests: new QuestRules(3, chancePercent: 100));
+            Tile hand = session.Hand;
+            int placed = session.PlacedCount, left = session.TilesLeft;
+            source.FailNextDraw = true;
+            Assert.Throws<System.InvalidOperationException>(() => session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)));
+            Assert.IsFalse(session.Map.TryGetTile(new Core.Hex.HexCoord(1, 0), out _), "Karo haritadan kalktı.");
+            Assert.AreEqual(placed, session.PlacedCount);
+            Assert.AreEqual(left, session.TilesLeft);
+            Assert.AreEqual(hand, session.Hand, "El aynı karo.");
+            Assert.IsFalse(session.CanUndo, "Yarım hamle geri alma kaydı bırakmaz.");
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)), "Sonra normal oynanır.");
+        }
+
         [Test]
         public void SessionVersion_IncreasesOnEveryStateChange_NotOnRotate()
         {

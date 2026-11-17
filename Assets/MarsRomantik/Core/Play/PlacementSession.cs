@@ -125,21 +125,58 @@ namespace MarsRomantik.Core.Play
         private UndoRecord _undo;
 
         /// <summary>
-        /// Son eylemi geri almak için gereken her şey. Ortak kısım (deste, el, dönüş) her eylemde aynıdır; türe özgü
-        /// kısım (yerleştirmede hücre ve ödüller, alta göndermede kalan hak) ayrıdır.
+        /// Oturumun haritası dışındaki bütün değişebilir durumu (gözden geçirme D4: geri alma tek yerde). Harita kendi
+        /// günlüğüyle geri alınır (<see cref="HexMap.TryRemove"/>); kusursuz ödüllü hücreler eyleme özgü listede tutulur.
         /// </summary>
+        private readonly struct Checkpoint
+        {
+            public Checkpoint(PlacementSession s)
+            {
+                Drawn = s._drawn;
+                Rotation = s._rotation;
+                HasHand = s.HasHand;
+                Source = s._source.SaveState();
+                Quests = s.Quests?.Save();
+                PlacedCount = s.PlacedCount;
+                TilesGained = s.TilesGained;
+                QuestTilesGained = s.QuestTilesGained;
+                FreeSendsLeft = s.FreeSendsLeft;
+            }
+
+            public Tile Drawn { get; }
+            public int Rotation { get; }
+            public bool HasHand { get; }
+            public TileSourceState Source { get; }
+            public QuestBook.State Quests { get; }
+            public int PlacedCount { get; }
+            public int TilesGained { get; }
+            public int QuestTilesGained { get; }
+            public int FreeSendsLeft { get; }
+
+            public void RestoreInto(PlacementSession s)
+            {
+                s._drawn = Drawn;
+                s._rotation = Rotation;
+                s.HasHand = HasHand;
+                s._source.RestoreState(Source);
+                if (s.Quests != null)
+                {
+                    s.Quests.Restore(Quests);
+                }
+                s.PlacedCount = PlacedCount;
+                s.TilesGained = TilesGained;
+                s.QuestTilesGained = QuestTilesGained;
+                s.FreeSendsLeft = FreeSendsLeft;
+            }
+        }
+
+        /// <summary>Son eylemi geri almak için: eylemden önceki durum, eylemin türü ve haritadaki izi.</summary>
         private sealed class UndoRecord
         {
             public UndoKind Kind;
-            public Tile Drawn;
-            public int Rotation;
-            public TileSourceState Source;
+            public Checkpoint Before;
             public HexCoord Cell;
             public HexCoord[] RewardedCells;
-            public int TilesGained;
-            public int FreeSendsLeft;
-            public QuestBook.State Quests;
-            public int QuestTiles;
         }
 
         /// <param name="source">Karo kaynağı (deste).</param>
@@ -329,58 +366,67 @@ namespace MarsRomantik.Core.Play
                 return PlacementResult.NoHand;
             }
             Tile placed = Hand;
-            TileSourceState sourceBefore = _source.SaveState();
-            QuestBook.State questsBefore = Quests?.Save();
+            var before = new Checkpoint(this);
             PlacementResult result = Map.TryPlace(cell, placed);
             if (result != PlacementResult.Ok)
             {
                 return result;
             }
 
-            PlacedCount++;
             var perfect = new List<HexCoord>();
-            CheckPerfect(cell, perfect);
-            for (int i = 0; i < HexDirections.Count; i++)
-            {
-                CheckPerfect(cell.Neighbor((HexDirection)i), perfect);
-            }
-            int gained = perfect.Count * PerfectReward;
-            if (gained > 0)
-            {
-                _source.AddTiles(gained);
-                TilesGained += gained;
-            }
-
-            // Görevler: eldeki karonun görevi bloğuna bağlanır, hedefe ulaşan görevler tamamlanır (ödül desteye; kusursuz
-            // ödülü gibi bu da yeni karo çekilmeden önce eklenir, oyun sonunu önleyebilir).
             var completed = new List<Quest>();
             var dropped = new List<Quest>();
+            int gained;
             int questGained = 0;
-            if (Quests != null)
+            try
             {
-                Quests.OnPlaced(Map, cell, _rotation, PlacedCount - 1); // çekişteki hedefle aynı sayım (bu karo henüz sayılmadan)
-                Quests.Settle(Map, completed, dropped);
-                questGained = completed.Count * Quests.Rules.Reward;
-                if (questGained > 0)
+                PlacedCount++;
+                CheckPerfect(cell, perfect);
+                for (int i = 0; i < HexDirections.Count; i++)
                 {
-                    _source.AddTiles(questGained);
-                    QuestTilesGained += questGained;
+                    CheckPerfect(cell.Neighbor((HexDirection)i), perfect);
                 }
-            }
+                gained = perfect.Count * PerfectReward;
+                if (gained > 0)
+                {
+                    _source.AddTiles(gained);
+                    TilesGained += gained;
+                }
 
+                // Görevler: eldeki karonun görevi bloğuna bağlanır, hedefe ulaşan görevler tamamlanır (ödül desteye; kusursuz
+                // ödülü gibi bu da yeni karo çekilmeden önce eklenir, oyun sonunu önleyebilir).
+                if (Quests != null)
+                {
+                    Quests.OnPlaced(Map, cell, _rotation, PlacedCount - 1); // çekişteki hedefle aynı sayım (bu karo henüz sayılmadan)
+                    Quests.Settle(Map, completed, dropped);
+                    questGained = completed.Count * Quests.Rules.Reward;
+                    if (questGained > 0)
+                    {
+                        _source.AddTiles(questGained);
+                        QuestTilesGained += questGained;
+                    }
+                }
+
+                Draw();
+            }
+            catch
+            {
+                // Hata güvenliği (gözden geçirme D4): yarım kalan hamle tamamen geri alınır, oturum tutarlı kalır.
+                Map.TryRemove(cell);
+                foreach (HexCoord rewarded in perfect)
+                {
+                    _rewarded.Remove(rewarded);
+                }
+                before.RestoreInto(this);
+                throw;
+            }
             _undo = new UndoRecord
             {
                 Kind = UndoKind.Place,
-                Drawn = _drawn,
-                Rotation = _rotation,
-                Source = sourceBefore,
+                Before = before,
                 Cell = cell,
                 RewardedCells = perfect.ToArray(), // rapordaki liste abonelere açık; kayıt kendi kopyasını tutar
-                TilesGained = gained,
-                Quests = questsBefore,
-                QuestTiles = questGained,
             };
-            Draw();
             bool ended = !HasHand;
             if (ended)
             {
@@ -409,32 +455,35 @@ namespace MarsRomantik.Core.Play
             }
             bool paid = SendCost > 0;
             Tile sent = _drawn;
-            TileSourceState sourceBefore = _source.SaveState();
-            QuestBook.State questsBefore = Quests?.Save();
+            var before = new Checkpoint(this);
             if (!_source.TrySendDrawnToBottom(paid, out Tile removed, out int newEntry))
             {
                 return false;
             }
-            Quests?.OnSent(newEntry); // görev karoyla birlikte destenin altına gider
+            try
+            {
+                Quests?.OnSent(newEntry); // görev karoyla birlikte destenin altına gider
+                if (!paid)
+                {
+                    FreeSendsLeft--;
+                }
+                Draw();
+                if (!HasHand)
+                {
+                    throw new InvalidOperationException("Alta gönderdikten sonra elde karo olmalı; kaynak tutarsız.");
+                }
+            }
+            catch
+            {
+                before.RestoreInto(this); // hata güvenliği: deste, görevler ve hak eski haline
+                throw;
+            }
             _undo = new UndoRecord
             {
                 Kind = UndoKind.SendToBottom,
-                Drawn = _drawn,
-                Rotation = _rotation,
-                Source = sourceBefore,
+                Before = before,
                 RewardedCells = Array.Empty<HexCoord>(),
-                FreeSendsLeft = FreeSendsLeft,
-                Quests = questsBefore,
             };
-            if (!paid)
-            {
-                FreeSendsLeft--;
-            }
-            Draw();
-            if (!HasHand)
-            {
-                throw new InvalidOperationException("Alta gönderdikten sonra elde karo olmalı; kaynak tutarsız.");
-            }
             Version++;
             HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
             return true;
@@ -461,6 +510,7 @@ namespace MarsRomantik.Core.Play
             }
             UndoRecord undo = _undo;
             _undo = null;
+            int revoked = TilesGained + QuestTilesGained - undo.Before.TilesGained - undo.Before.QuestTilesGained;
             switch (undo.Kind)
             {
                 case UndoKind.Place:
@@ -472,25 +522,14 @@ namespace MarsRomantik.Core.Play
                     {
                         _rewarded.Remove(rewarded);
                     }
-                    TilesGained -= undo.TilesGained;
-                    PlacedCount--;
                     break;
                 case UndoKind.SendToBottom:
-                    FreeSendsLeft = undo.FreeSendsLeft; // hak ya da bedel olarak çıkan karo (destede) iade edilir
-                    break;
+                    break; // hak ya da bedel olarak çıkan karo (destede) kayıt noktasıyla iade edilir
                 default:
                     throw new InvalidOperationException("Bilinmeyen eylem türü: " + undo.Kind);
             }
-            _source.RestoreState(undo.Source);
-            if (Quests != null)
-            {
-                Quests.Restore(undo.Quests);
-                QuestTilesGained -= undo.QuestTiles;
-            }
-            _drawn = undo.Drawn;
-            _rotation = undo.Rotation;
-            HasHand = true;
-            report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, undo.TilesGained + undo.QuestTiles);
+            undo.Before.RestoreInto(this); // deste, görevler, el, dönüş ve sayaçlar tek yerden
+            report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, revoked);
             Version++;
             MoveUndone?.Invoke(report);
             return true;
