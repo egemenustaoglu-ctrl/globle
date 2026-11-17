@@ -37,7 +37,7 @@ namespace MarsRomantik.Core.Play
             int growBaseStep = DefaultGrowBaseStep, int questReward = DefaultQuestReward,
             int trackQuestBase = DefaultTrackQuestBase, int trackQuestBaseStep = DefaultTrackQuestBaseStep,
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
-            int deckBalancePercent = DefaultDeckBalancePercent)
+            int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null)
         {
             if (deckBalancePercent < 0 || deckBalancePercent > 100)
             {
@@ -86,6 +86,7 @@ namespace MarsRomantik.Core.Play
             EnergyQuestPercent = energyQuestPercent;
             FlagPercent = flagPercent;
             DeckBalancePercent = deckBalancePercent;
+            QuestVariant = questVariant ?? QuestVariant.None;
         }
 
         /// <summary>Deste dengesinin başlangıç değeri (Paket G: %50). 0 kapalıdır (tipler yalnızca ağırlıkla seçilir).</summary>
@@ -97,6 +98,9 @@ namespace MarsRomantik.Core.Play
         /// oranlar aynı kalır; tek oyundaki dört ihtiyacın kenar sayıları birbirine yaklaşır.
         /// </summary>
         public int DeckBalancePercent { get; }
+
+        /// <summary>Görev kuralı denemeleri (denge laboratuvarı); oyunda kapalı (<see cref="Play.QuestVariant.None"/>).</summary>
+        public QuestVariant QuestVariant { get; }
 
         /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
         public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)

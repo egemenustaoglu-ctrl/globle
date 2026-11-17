@@ -318,7 +318,7 @@ namespace MarsRomantik.Core.Sim
             {
                 foreach (Quest quest in session.Quests.OpenQuests)
                 {
-                    progressBefore[quest.Id] = QuestBook.Progress(session.Map, quest);
+                    progressBefore[quest.Id] = session.Quests.ProgressNow(session.Map, quest);
                 }
             }
             for (int i = 0; i < tries; i++)
@@ -369,7 +369,7 @@ namespace MarsRomantik.Core.Sim
                 {
                     continue;
                 }
-                int now = QuestBook.Progress(session.Map, quest);
+                int now = session.Quests.ProgressNow(session.Map, quest);
                 switch (quest.Kind)
                 {
                     case QuestKind.Grow:

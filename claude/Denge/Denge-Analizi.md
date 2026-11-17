@@ -71,3 +71,26 @@ Bu öneriler kural değiştirdiği için koda alınmadı; kararlaştırılırsa 
 ## Karar (2026-11-17)
 
 Ege Paket G'yi onayladı; oyunun varsayılanlarına ve GameConfig.asset'e işlendi (kural sürümü 4). Senaryo dosyasının tabanı artık Paket G; eski ayarlar [eski-taban] senaryosunda. Enerji ve bayrak görevi için kural önerileri karar bekliyor.
+
+## Kural denemeleri (2026-11-17, Paket G tabanında)
+
+Kural seçenekleri simülasyon için eklendi; oyunda **kapalı** (`GameConfig.QuestVariant.None`). Senaryo anahtarları: `enerjiKosul`, `enerjiOdul`, `bayrakOdul`, `odulAzalmaAdim`, `odulEnAz`.
+
+| Senaryo | Değişiklik | Skor | Δ | Alt %10 | Beceri × | Enerji başarı | Bayrak başarı | σ/ort. | Geçti/Uyarı/Kaldı |
+|---|---|---|---|---|---|---|---|---|---|
+| taban (Paket G) | — | 61,5 | — | 40 | 2,02 | %19 | %92 | 0,31 | 12/2/0 |
+| enerji-yumusak | Enerji: grubun karosunda herhangi bir Şimşek kenarı yeter | 65,6 | +4,1 | 42 | 2,16 | **%62** | %91 | 0,32 | 13/1/0 |
+| enerji-odul-8 | Enerji zor kalır, ödülü 8 | 63,1 | +1,5 | — | 2,07 | %19 | %92 | — | 12/2/0 |
+| bayrak-odul-2 | Bayrak ödülü 2 | 58,5 | −3,0 | — | 1,92 | %18 | %92 | — | 12/2/0 |
+| odul-azalma-30 | Görev ödülü her 30 karoda −1 (en az 2) | 55,4 | −6,1 | — | 1,82 | %18 | %92 | — | 12/2/0 |
+| **kural-paketi-1** | yumuşak Enerji + bayrak ödülü 2 | 62,2 | +0,7 | 41 | 2,05 | **%63** | %91 | **0,30** | 13/1/0 |
+| kural-paketi-2 | yumuşak Enerji (ödül 3) + bayrak ödülü 2, olasılık %50 | 61,8 | +0,3 | 41 | 2,03 | %60 | %92 | 0,28 | 13/1/0 |
+
+Bulgular:
+
+- **Yumuşak Enerji koşulu sorunu çözüyor:** başarı %19 → %62 (hedef %30–85), düşen görevler %34 → %22, oyun kontrolsüz uzamıyor (×2,9). Bugünkü koşulun zorluğu, iki Şimşek kenarının ayrıca birbirine bağlanması (aktif Şimşek) gerekmesinden geliyor.
+- **Enerji ödülünü artırmak işe yaramıyor:** görev yine çoğunlukla tamamlanmıyor; yalnızca iyi oyunlarda skoru artırıyor.
+- **Bayrak doğası gereği kolay** (grubu kapatmak): ödülünü 2'ye indirmek başarısını değiştirmez ama ekonomideki payını küçültür; skor yayılımı en düşük (0,30). Bayrak denetimindeki uyarı bu yüzden kalıyor ve kabul edilebilir: bayrak, küçük bir ek ödül olarak tasarlanmış olur.
+- **Azalan ödül gereksiz:** Paket G kartopunu zaten çözmüştü; azalan ödül beceri farkını ×1,8'e düşürüyor.
+
+**Önerim kural-paketi-1:** Enerji görevi "grubun bir karosunda Şimşek kenarı olsun" olur (aktif Şimşek gerekmez), bayrak görevinin ödülü 2 karo olur. Skor neredeyse aynı (+0,7), Enerji görevi oynanabilir hale gelir, oyun biraz daha tutarlı olur. Bu bir kural değişikliğidir (kural sürümü 5, GDD bölüm 10); arayüzde Enerji görevinin ilerleme göstergesi de yeni koşula uyarlanmalı.

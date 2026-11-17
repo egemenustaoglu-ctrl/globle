@@ -23,7 +23,8 @@ namespace MarsRomantik.Core.Play
             int decayPercent = GameConfig.DefaultQuestDecayPercent, int growBase = GameConfig.DefaultGrowBase,
             int growBaseStep = GameConfig.DefaultGrowBaseStep, int reward = GameConfig.DefaultQuestReward,
             int trackBase = GameConfig.DefaultTrackQuestBase, int trackBaseStep = GameConfig.DefaultTrackQuestBaseStep,
-            int energyPercent = GameConfig.DefaultEnergyQuestPercent, int flagPercent = GameConfig.DefaultFlagPercent)
+            int energyPercent = GameConfig.DefaultEnergyQuestPercent, int flagPercent = GameConfig.DefaultFlagPercent,
+            QuestVariant variant = null)
         {
             GameConfig.ValidateQuests(chancePercent, decayPercent, growBase, growBaseStep, reward);
             GameConfig.ValidateQuestKinds(trackBase, trackBaseStep, energyPercent, flagPercent);
@@ -37,6 +38,7 @@ namespace MarsRomantik.Core.Play
             TrackBaseStep = trackBaseStep;
             EnergyPercent = energyPercent;
             FlagPercent = flagPercent;
+            Variant = variant ?? QuestVariant.None;
         }
 
         /// <summary>Yapılandırmadaki görev sayılarıyla, verilen tohumdan.</summary>
@@ -48,7 +50,7 @@ namespace MarsRomantik.Core.Play
             }
             return new QuestRules(seed, config.QuestChancePercent, config.QuestDecayPercent, config.GrowBase,
                 config.GrowBaseStep, config.QuestReward, config.TrackQuestBase, config.TrackQuestBaseStep,
-                config.EnergyQuestPercent, config.FlagPercent);
+                config.EnergyQuestPercent, config.FlagPercent, config.QuestVariant);
         }
 
         public int Seed { get; }
@@ -61,6 +63,12 @@ namespace MarsRomantik.Core.Play
         public int TrackBaseStep { get; }
         public int EnergyPercent { get; }
         public int FlagPercent { get; }
+
+        /// <summary>Görev kuralı denemeleri (denge laboratuvarı); oyunda kapalı.</summary>
+        public QuestVariant Variant { get; }
+
+        /// <summary>Tamamlanan görevin ödülü (denemeler kapalıyken herkese <see cref="Reward"/>).</summary>
+        public int RewardFor(Quest quest, int placedCount) => Variant.RewardFor(quest.Kind, Reward, placedCount);
 
         /// <summary>Büyütme hedefinin tabanı: başlangıç tabanı, yerleştirilen her <see cref="GrowBaseStep"/> karoda +1.</summary>
         public int GrowBaseAt(int placedCount) => GrowBase + placedCount / GrowBaseStep;
@@ -367,7 +375,7 @@ namespace MarsRomantik.Core.Play
             Quest placed = _hand.IsTrack && _hand.Kind == QuestKind.Track
                 ? _hand.WithTarget(map.Tracks.LineOfNode(anchor).Length + _hand.Target)
                 : _hand;
-            if (placed.Kind == QuestKind.Energy && map.Groups.GroupOfBlock(anchor).IsEnergized)
+            if (placed.Kind == QuestKind.Energy && IsEnergyDone(map, anchor))
             {
                 // Zaten enerjili gruba kondu (Ege'nin kararı, 2026-11-17): bedava +5 yerine Büyütme görevi olur (enerjisiz bir
                 // grubu enerjili grupla birleştirmek de sayılır: görevin bloğu enerjili gruba katılmıştır); grubun şimdiki
@@ -398,7 +406,7 @@ namespace MarsRomantik.Core.Play
                         done = Progress(map, quest) >= quest.Target;
                         break;
                     case QuestKind.Energy:
-                        done = map.Groups.GroupOfBlock(quest.Anchor).IsEnergized;
+                        done = IsEnergyDone(map, quest.Anchor);
                         break;
                     case QuestKind.Close:
                         done = closed;
@@ -431,6 +439,44 @@ namespace MarsRomantik.Core.Play
             }
             CompletedCount += completed.Count;
             DroppedCount += dropped.Count;
+        }
+
+        /// <summary>Enerji görevi tamam mı: grup enerjili; yumuşak koşulda grubun bir karosunda Şimşek kenarı da yeter.</summary>
+        private bool IsEnergyDone(HexMap map, int anchor)
+        {
+            return map.Groups.GroupOfBlock(anchor).IsEnergized || (Rules.Variant.SoftEnergy && GroupTouchesBolt(map, anchor));
+        }
+
+        /// <summary>Bloğun grubunun kenarı bulunan karolardan birinde Şimşek kenarı var mı (aktif olması gerekmez).</summary>
+        public static bool GroupTouchesBolt(HexMap map, int anchor)
+        {
+            int root = map.Groups.GroupOfBlock(anchor).Id;
+            foreach (HexCoord cell in map.OccupiedCells)
+            {
+                if (!map.TryGetTile(cell, out Tile tile) || tile.CountOf(EdgeType.Bolt) == 0)
+                {
+                    continue;
+                }
+                for (int i = 0; i < HexDirections.Count; i++)
+                {
+                    int block = map.Groups.BlockAt(cell, (HexDirection)i);
+                    if (block >= 0 && map.Groups.GroupOfBlock(block).Id == root)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Görevin ilerlemesi, bu görev defterinin kurallarıyla (yumuşak Enerji koşulu dahil).</summary>
+        public int ProgressNow(HexMap map, Quest quest)
+        {
+            if (quest.IsOnMap && quest.Kind == QuestKind.Energy)
+            {
+                return IsEnergyDone(map, quest.Anchor) ? 1 : 0;
+            }
+            return Progress(map, quest);
         }
 
         /// <summary>

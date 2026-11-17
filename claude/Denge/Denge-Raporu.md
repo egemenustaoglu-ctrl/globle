@@ -1,6 +1,6 @@
 # Denge laboratuvarı raporu
 
-Tarih: 2026-11-17. Senaryo dosyası: `claude/Denge/Senaryolar.ini`. 41 senaryo, 123000 bot oyunu, 329 sn. Kural sürümü 4.
+Tarih: 2026-11-17. Senaryo dosyası: `claude/Denge/Senaryolar.ini`. 53 senaryo, 159000 bot oyunu, 409 sn. Kural sürümü 4.
 
 Ana bot: Planlayıcı (görev ve kusursuzu önceden gören iyi oyuncu); Rastgele alt sınır, Uyumcu orta. Bütün botlar ve senaryolar aynı tohumlarla oynar (eşli karşılaştırma). Denetimlerin eşikleri `BalanceTargets` içinde; tanımlar raporun sonunda.
 
@@ -49,12 +49,24 @@ Ana bot: Planlayıcı (görev ve kusursuzu önceden gören iyi oyuncu); Rastgele
 | bayrak-75 | bayrak=75 | 71.4 | +9.9 | 30.4 | 2.35 | 0.03 | 85.3 | 57/61/19/93 | %24.2–%26.1 | 10/4/0 |
 | enerji-150 | enerji=150 | 58.1 | -3.5 | 30.3 | 1.92 | 0.05 | 75.2 | 59/63/20/92 | %23.7–%26.3 | 12/2/0 |
 | enerji-300 | enerji=300 | 67.7 | +6.2 | 30.6 | 2.22 | 0.03 | 74.9 | 59/61/19/92 | %23.5–%28.0 | 11/3/0 |
+| enerji-yumusak | enerjiKosul=1 | 65.6 | +4.1 | 30.4 | 2.16 | 0.03 | 79.3 | 59/60/62/91 | %23.7–%26.8 | 13/1/0 |
+| enerji-odul-8 | enerjiOdul=8 | 63.1 | +1.5 | 30.4 | 2.07 | 0.05 | 76.3 | 58/61/19/92 | %23.5–%27.9 | 12/2/0 |
+| enerji-yumusak-odul-3 | enerjiKosul=1, enerjiOdul=3 | 64.4 | +2.8 | 30.4 | 2.12 | 0.03 | 78.1 | 59/61/62/91 | %23.4–%26.8 | 13/1/0 |
+| bayrak-odul-2 | bayrakOdul=2 | 58.5 | -3.0 | 30.4 | 1.92 | 0.06 | 71.7 | 59/62/18/92 | %23.8–%27.1 | 12/2/0 |
+| bayrak-odul-2-olasilik-50 | bayrak=50, bayrakOdul=2 | 59.9 | -1.6 | 30.4 | 1.97 | 0.06 | 73.2 | 59/62/20/93 | %23.8–%25.9 | 12/2/0 |
+| bayrak-odul-1-olasilik-50 | bayrak=50, bayrakOdul=1 | 57.3 | -4.3 | 30.4 | 1.88 | 0.07 | 70.4 | 59/62/20/92 | %23.5–%26.9 | 12/2/0 |
+| odul-azalma-30 | odulAzalmaAdim=30 | 55.4 | -6.1 | 30.4 | 1.82 | 0.10 | 68.6 | 59/63/18/92 | %24.0–%27.5 | 12/2/0 |
+| odul-azalma-20 | odulAzalmaAdim=20 | 52.6 | -8.9 | 30.3 | 1.73 | 0.11 | 65.4 | 59/63/18/93 | %24.2–%26.7 | 12/2/0 |
+| odul-5-azalma-25 | gorevOdul=5, odulAzalmaAdim=25 | 60.8 | -0.7 | 30.5 | 2.00 | 0.07 | 74.2 | 59/62/19/92 | %24.1–%26.6 | 12/2/0 |
+| kural-paketi-1 | bayrakOdul=2, enerjiKosul=1 | 62.2 | +0.7 | 30.4 | 2.05 | 0.04 | 75.8 | 59/60/63/91 | %23.3–%26.6 | 13/1/0 |
+| kural-paketi-2 | bayrak=50, bayrakOdul=2, enerjiKosul=1, enerjiOdul=3 | 61.8 | +0.3 | 30.4 | 2.03 | 0.05 | 75.6 | 58/61/60/92 | %24.0–%26.6 | 13/1/0 |
+| kural-paketi-3 | bayrakOdul=2, enerjiKosul=1, gorevOdul=5, odulAzalmaAdim=25 | 61.5 | -0.1 | 30.5 | 2.02 | 0.06 | 75.1 | 59/60/63/91 | %23.7–%26.6 | 13/1/0 |
 
 ## taban
 
 Bugünkü ayarlar (kural sürümü 4, Paket G): deste 45, deste dengesi %50, görev %20 (×0,85), büyütme tabanı 4 (+1/25), ödül 4, bayrak %25, hat görevi tabanı 2 (+1/40), enerji %200.
 
-Değişiklik: —. Bot başına 1000 oyun, tohum 1000–1999. Süre 10.2 sn.
+Değişiklik: —. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.2 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -102,7 +114,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Paket G öncesi (kural sürümü 3): deste 40, deste dengesi yok, ödül 5, bayrak %50.
 
-Değişiklik: bayrak=50, deste=40, desteDengesi=0, gorevOdul=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 10.2 sn.
+Değişiklik: bayrak=50, deste=40, desteDengesi=0, gorevOdul=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.7 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -150,7 +162,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Kısa oyun.
 
-Değişiklik: deste=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 4.1 sn.
+Değişiklik: deste=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 4.0 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -196,7 +208,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## deste-50
 
-Değişiklik: deste=50. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.8 sn.
+Değişiklik: deste=50. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.8 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -242,7 +254,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## deste-60
 
-Değişiklik: deste=60. Bot başına 1000 oyun, tohum 1000–1999. Süre 12.7 sn.
+Değişiklik: deste=60. Bot başına 1000 oyun, tohum 1000–1999. Süre 11.8 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -290,7 +302,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Deste dengesi kapalı (tipler yalnızca ağırlıkla).
 
-Değişiklik: desteDengesi=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.4 sn.
+Değişiklik: desteDengesi=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.3 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -338,7 +350,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Deste dengesi tam.
 
-Değişiklik: desteDengesi=100. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
+Değişiklik: desteDengesi=100. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.1 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -386,7 +398,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Tek tipli karolar daha sık (kolay uyum, az karmaşa).
 
-Değişiklik: tipSayisiAgirlik=10,65,17,6,2. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.0 sn.
+Değişiklik: tipSayisiAgirlik=10,65,17,6,2. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.9 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -434,7 +446,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Çok tipli karolar daha sık (zor uyum).
 
-Değişiklik: tipSayisiAgirlik=5,35,35,18,7. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.0 sn.
+Değişiklik: tipSayisiAgirlik=5,35,35,18,7. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.8 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -482,7 +494,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Tamamen Nötr karo azaltıldı.
 
-Değişiklik: tipSayisiAgirlik=4,52,30,11,3. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.0 sn.
+Değişiklik: tipSayisiAgirlik=4,52,30,11,3. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.7 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -528,7 +540,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## simsek-az
 
-Değişiklik: tipAgirlik=0,22,22,22,22,6,6. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.3 sn.
+Değişiklik: tipAgirlik=0,22,22,22,22,6,6. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.2 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -574,7 +586,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## simsek-cok
 
-Değişiklik: tipAgirlik=0,19,19,19,19,18,6. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.9 sn.
+Değişiklik: tipAgirlik=0,19,19,19,19,18,6. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -620,7 +632,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-yok
 
-Değişiklik: tipAgirlik=0,21,21,21,21,10,0. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.9 sn.
+Değişiklik: tipAgirlik=0,21,21,21,21,10,0. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.6 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -666,7 +678,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-az
 
-Değişiklik: tipAgirlik=0,21,21,21,21,10,3. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.0 sn.
+Değişiklik: tipAgirlik=0,21,21,21,21,10,3. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.8 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -712,7 +724,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-cok
 
-Değişiklik: tipAgirlik=0,20,20,20,20,10,12. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.9 sn.
+Değişiklik: tipAgirlik=0,20,20,20,20,10,12. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.8 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -758,7 +770,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-kenar-1-2
 
-Değişiklik: hatKenarEnCok=2. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.8 sn.
+Değişiklik: hatKenarEnCok=2. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.7 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -804,7 +816,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-kenar-2-4
 
-Değişiklik: hatKenarEnAz=2, hatKenarEnCok=4. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.8 sn.
+Değişiklik: hatKenarEnAz=2, hatKenarEnCok=4. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.6 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -850,7 +862,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## bolunme-0
 
-Değişiklik: bolunme=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.7 sn.
+Değişiklik: bolunme=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.6 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -896,7 +908,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## bolunme-30
 
-Değişiklik: bolunme=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.1 sn.
+Değişiklik: bolunme=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.0 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -942,7 +954,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## gorev-10
 
-Değişiklik: gorevOlasilik=10. Bot başına 1000 oyun, tohum 1000–1999. Süre 5.5 sn.
+Değişiklik: gorevOlasilik=10. Bot başına 1000 oyun, tohum 1000–1999. Süre 5.4 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -988,7 +1000,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## gorev-15
 
-Değişiklik: gorevOlasilik=15. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.5 sn.
+Değişiklik: gorevOlasilik=15. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.3 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1034,7 +1046,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## gorev-25
 
-Değişiklik: gorevOlasilik=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.6 sn.
+Değişiklik: gorevOlasilik=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1080,7 +1092,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## gorev-30
 
-Değişiklik: gorevOlasilik=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 10.1 sn.
+Değişiklik: gorevOlasilik=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.9 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1128,7 +1140,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 Açık görev başına olasılık daha hızlı düşer (aynı anda az görev).
 
-Değişiklik: gorevAzalma=70. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.7 sn.
+Değişiklik: gorevAzalma=70. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.6 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1174,7 +1186,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## gorev-azalma-95
 
-Değişiklik: gorevAzalma=95. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.8 sn.
+Değişiklik: gorevAzalma=95. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.6 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1266,7 +1278,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## buyutme-taban-5
 
-Değişiklik: buyutmeTaban=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.1 sn.
+Değişiklik: buyutmeTaban=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.9 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1312,7 +1324,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## buyutme-adim-15
 
-Değişiklik: buyutmeAdim=15. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.3 sn.
+Değişiklik: buyutmeAdim=15. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.1 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1358,7 +1370,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## buyutme-adim-40
 
-Değişiklik: buyutmeAdim=40. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.6 sn.
+Değişiklik: buyutmeAdim=40. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1404,7 +1416,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## odul-3
 
-Değişiklik: gorevOdul=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.2 sn.
+Değişiklik: gorevOdul=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.1 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1450,7 +1462,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## odul-5
 
-Değişiklik: gorevOdul=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.3 sn.
+Değişiklik: gorevOdul=5. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.0 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1496,7 +1508,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## odul-6
 
-Değişiklik: gorevOdul=6. Bot başına 1000 oyun, tohum 1000–1999. Süre 11.7 sn.
+Değişiklik: gorevOdul=6. Bot başına 1000 oyun, tohum 1000–1999. Süre 11.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1542,7 +1554,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-gorev-1
 
-Değişiklik: hatGorevTaban=1. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.6 sn.
+Değişiklik: hatGorevTaban=1. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1588,7 +1600,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-gorev-3
 
-Değişiklik: hatGorevTaban=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.4 sn.
+Değişiklik: hatGorevTaban=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.3 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1634,7 +1646,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## hat-gorev-adim-25
 
-Değişiklik: hatGorevAdim=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.6 sn.
+Değişiklik: hatGorevAdim=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.3 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1680,7 +1692,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## enerji-gorev-0
 
-Değişiklik: enerjiGorev=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.0 sn.
+Değişiklik: enerjiGorev=0. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.9 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1726,7 +1738,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## enerji-gorev-40
 
-Değişiklik: enerjiGorev=40. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.9 sn.
+Değişiklik: enerjiGorev=40. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.7 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1772,7 +1784,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## bayrak-50
 
-Değişiklik: bayrak=50. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.2 sn.
+Değişiklik: bayrak=50. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.7 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1818,7 +1830,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## bayrak-75
 
-Değişiklik: bayrak=75. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.0 sn.
+Değişiklik: bayrak=75. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.5 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1864,7 +1876,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## enerji-150
 
-Değişiklik: enerji=150. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
+Değişiklik: enerji=150. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.2 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1910,7 +1922,7 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 
 ## enerji-300
 
-Değişiklik: enerji=300. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.5 sn.
+Değişiklik: enerji=300. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.4 sn.
 
 | Ölçü | Rastgele | Uyumcu | Planlayici |
 |---|---|---|---|
@@ -1952,6 +1964,578 @@ Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama 
 | D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.76 (124 karo) | ≤ ×3.00 | GEÇTİ |
 | D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.35 | 0.50–2.00 | GEÇTİ |
 | D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.37 | ≤ 0.35 | UYARI |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.9 | ≤ %15.0 | GEÇTİ |
+
+## enerji-yumusak
+
+Enerji görevi: grubun bir karosunda herhangi bir Şimşek kenarı yeter (aktif olması gerekmez).
+
+Değişiklik: enerjiKosul=1. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.8 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 53.6 (16.0) | 65.6 (21.1) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 51 / 73 | 42 / 62 / 94 |
+| Skor en düşük–en yüksek | 14–49 | 20–142 | 20–184 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 57) | 63.5 (98 / 116) | 79.3 (132 / 158) |
+| Kusursuz oranı | %0.0 | %11.0 | %10.8 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 7.0 / 11.6 | 8.5 / 25.8 |
+| 10 karoda doğan görev | 1.30 | 1.38 | 1.51 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4645) · %0.8 · 13.3 | %45.4 · %36.5 / %26.9 / %36.5 (6677) · %0.4 · 11.5 | %58.6 · %49.5 / %23.7 / %26.8 (8819) · %0.7 · 11.0 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.3 · %19.8 / %7.0 / %73.3 (486) · %0.0 · 23.8 | %60.0 · %47.6 / %9.7 / %42.7 (660) · %0.0 · 20.9 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (901) · %0.0 · 11.3 | %25.1 · %20.2 / %27.5 / %52.3 (1008) · %0.0 · 16.9 | %62.2 · %55.2 / %22.8 / %22.0 (1327) · %0.0 · 13.4 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %30.6 · %25.7 / %0.0 / %74.3 (604) · %16.1 · 18.9 | %90.9 · %86.3 / %0.0 / %13.7 (1206) · %11.0 · 6.4 |
+| Darboğaz: Daire | %24.5 | %23.3 | %23.9 |
+| Darboğaz: Üçgen | %24.0 | %25.0 | %25.5 |
+| Darboğaz: Kare | %24.8 | %27.4 | %23.7 |
+| Darboğaz: Artı | %26.7 | %24.3 | %26.8 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.8 | %36.2 |
+| Skorun elektrikten gelen payı | %0.8 | %16.5 | %13.5 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %13.0 |
+| Erken çöküş | %0.0 | %0.1 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.02; şans r² = 0.03; beceri ×2.16.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %23.9 / Üçgen %25.5 / Kare %23.7 / Artı %26.8 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.16 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.03 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.6 (ham: tamam %49.5, düşen %23.7, sonda açık %26.8; 8819 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %60.0 (ham: tamam %47.6, düşen %9.7, sonda açık %42.7; 660 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %62.2 (ham: tamam %55.2, düşen %22.8, sonda açık %22.0; 1327 görev; ayrıca 319 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | GEÇTİ |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %90.9 (ham: tamam %86.3, düşen %0.0, sonda açık %13.7; 1206 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (30/5410) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.93 (132 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.36 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.32 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %13.0 | ≤ %15.0 | GEÇTİ |
+
+## enerji-odul-8
+
+Enerji görevi zor kalır ama ödülü 8 karo.
+
+Değişiklik: enerjiOdul=8. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.4 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 53.8 (16.8) | 63.1 (20.7) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 36 / 51 / 75 | 40 / 59 / 91 |
+| Skor en düşük–en yüksek | 14–49 | 20–158 | 20–184 |
+| Uzunluk ort. (%99 / en çok) | 45.6 (53 / 57) | 63.8 (99 / 116) | 76.3 (127 / 158) |
+| Kusursuz oranı | %0.0 | %11.0 | %10.8 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.6 | 7.0 / 11.8 | 8.2 / 23.1 |
+| 10 karoda doğan görev | 1.30 | 1.37 | 1.49 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4631) · %0.8 · 13.3 | %45.3 · %36.5 / %27.0 / %36.5 (6607) · %0.4 · 11.5 | %58.4 · %49.3 / %24.2 / %26.5 (8254) · %0.7 · 10.7 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.1 · %19.8 / %7.0 / %73.1 (484) · %0.0 · 24.3 | %61.1 · %47.3 / %9.4 / %43.4 (641) · %0.0 · 20.7 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (911) · %0.0 · 10.5 | %17.0 · %13.5 / %28.0 / %58.5 (1059) · %0.0 · 20.1 | %18.8 · %15.9 / %32.7 / %51.5 (1356) · %0.0 · 18.1 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %30.4 · %25.4 / %0.0 / %74.6 (602) · %15.0 · 19.2 | %91.5 · %87.3 / %0.0 / %12.7 (1116) · %11.0 · 6.3 |
+| Darboğaz: Daire | %24.6 | %23.6 | %23.5 |
+| Darboğaz: Üçgen | %23.9 | %24.8 | %23.5 |
+| Darboğaz: Kare | %24.8 | %27.1 | %25.1 |
+| Darboğaz: Artı | %26.7 | %24.5 | %27.9 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.8 | %36.4 |
+| Skorun elektrikten gelen payı | %0.8 | %16.5 | %13.5 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %13.0 |
+| Erken çöküş | %0.0 | %0.1 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.04; şans r² = 0.05; beceri ×2.07.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %23.5 / Üçgen %23.5 / Kare %25.1 / Artı %27.9 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.07 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.05 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.4 (ham: tamam %49.3, düşen %24.2, sonda açık %26.5; 8254 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.1 (ham: tamam %47.3, düşen %9.4, sonda açık %43.4; 641 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %18.8 (ham: tamam %15.9, düşen %32.7, sonda açık %51.5; 1356 görev; ayrıca 220 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %91.5 (ham: tamam %87.3, düşen %0.0, sonda açık %12.7; 1116 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (27/4584) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.82 (127 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.34 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.33 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %13.0 | ≤ %15.0 | GEÇTİ |
+
+## enerji-yumusak-odul-3
+
+Yumuşak Enerji koşulu, ödülü 3 (kolaylaştığı için).
+
+Değişiklik: enerjiKosul=1, enerjiOdul=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.4 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 53.3 (15.8) | 64.4 (20.4) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 50 / 73 | 42 / 61 / 93 |
+| Skor en düşük–en yüksek | 14–49 | 20–139 | 20–184 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 57) | 63.3 (96 / 116) | 78.1 (130 / 158) |
+| Kusursuz oranı | %0.0 | %10.9 | %10.7 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.9 / 11.3 | 8.4 / 24.7 |
+| 10 karoda doğan görev | 1.30 | 1.38 | 1.52 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4645) · %0.8 · 13.3 | %45.5 · %36.6 / %26.9 / %36.5 (6646) · %0.4 · 11.5 | %58.7 · %49.6 / %23.7 / %26.8 (8691) · %0.7 · 10.9 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.4 · %19.8 / %7.0 / %73.1 (484) · %0.0 · 23.8 | %61.3 · %47.9 / %9.5 / %42.7 (654) · %0.0 · 20.7 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (901) · %0.0 · 11.3 | %25.1 · %20.2 / %27.5 / %52.3 (1008) · %0.0 · 16.9 | %61.7 · %54.7 / %22.9 / %22.4 (1310) · %0.0 · 13.4 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %30.4 · %25.4 / %0.0 / %74.6 (603) · %15.7 · 18.9 | %91.1 · %86.0 / %0.0 / %14.0 (1195) · %10.9 · 6.3 |
+| Darboğaz: Daire | %24.5 | %23.7 | %24.0 |
+| Darboğaz: Üçgen | %24.0 | %24.7 | %25.9 |
+| Darboğaz: Kare | %24.8 | %27.4 | %23.4 |
+| Darboğaz: Artı | %26.7 | %24.2 | %26.8 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.8 | %36.2 |
+| Skorun elektrikten gelen payı | %0.8 | %16.6 | %13.4 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %13.0 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.03; şans r² = 0.03; beceri ×2.12.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.0 / Üçgen %25.9 / Kare %23.4 / Artı %26.8 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.12 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.03 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.7 (ham: tamam %49.6, düşen %23.7, sonda açık %26.8; 8691 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.3 (ham: tamam %47.9, düşen %9.5, sonda açık %42.7; 654 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %61.7 (ham: tamam %54.7, düşen %22.9, sonda açık %22.4; 1310 görev; ayrıca 322 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | GEÇTİ |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %91.1 (ham: tamam %86.0, düşen %0.0, sonda açık %14.0; 1195 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.5 (29/5338) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.89 (130 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.36 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.32 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %13.0 | ≤ %15.0 | GEÇTİ |
+
+## bayrak-odul-2
+
+Bayrak ödülü 2 karo (kolay görev az öder).
+
+Değişiklik: bayrakOdul=2. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.9 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 52.5 (15.4) | 58.5 (16.6) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 36 / 50 / 71 | 40 / 56 / 81 |
+| Skor en düşük–en yüksek | 14–49 | 20–142 | 20–156 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 55) | 62.6 (94 / 108) | 71.7 (111 / 142) |
+| Kusursuz oranı | %0.0 | %10.9 | %10.5 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.8 / 10.7 | 7.5 / 19.3 |
+| 10 karoda doğan görev | 1.30 | 1.38 | 1.51 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4631) · %0.8 · 13.3 | %45.4 · %36.5 / %27.0 / %36.6 (6511) · %0.4 · 11.4 | %58.8 · %49.4 / %24.0 / %26.6 (7847) · %0.6 · 10.3 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.6 · %20.0 / %6.9 / %73.1 (475) · %0.0 · 24.0 | %61.9 · %47.6 / %9.1 / %43.3 (594) · %0.0 · 19.8 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (911) · %0.0 · 10.5 | %17.1 · %13.5 / %28.2 / %58.3 (1043) · %0.0 · 19.8 | %18.3 · %14.9 / %31.9 / %53.2 (1299) · %0.0 · 17.1 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %30.4 · %25.2 / %0.0 / %74.8 (595) · %15.3 · 19.0 | %91.7 · %86.9 / %0.0 / %13.1 (1062) · %10.8 · 6.2 |
+| Darboğaz: Daire | %24.6 | %23.6 | %24.4 |
+| Darboğaz: Üçgen | %23.9 | %24.7 | %24.7 |
+| Darboğaz: Kare | %24.8 | %27.2 | %23.8 |
+| Darboğaz: Artı | %26.7 | %24.5 | %27.1 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.9 | %36.9 |
+| Skorun elektrikten gelen payı | %0.8 | %16.5 | %13.1 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.8 | %12.8 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.06; şans r² = 0.06; beceri ×1.92.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.4 / Üçgen %24.7 / Kare %23.8 / Artı %27.1 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×1.92 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.06 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.8 (ham: tamam %49.4, düşen %24.0, sonda açık %26.6; 7847 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.9 (ham: tamam %47.6, düşen %9.1, sonda açık %43.3; 594 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %18.3 (ham: tamam %14.9, düşen %31.9, sonda açık %53.2; 1299 görev; ayrıca 206 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %91.7 (ham: tamam %86.9, düşen %0.0, sonda açık %13.1; 1062 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (25/4351) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.47 (111 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.36 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.28 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.8 | ≤ %15.0 | GEÇTİ |
+
+## bayrak-odul-2-olasilik-50
+
+Bayrak ödülü 2, olasılığı yeniden %50 (daha sık ama ucuz).
+
+Değişiklik: bayrak=50, bayrakOdul=2. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.0 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 52.7 (15.5) | 59.9 (17.1) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 36 / 50 / 72 | 40 / 57 / 82 |
+| Skor en düşük–en yüksek | 14–49 | 20–132 | 20–138 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 57) | 62.8 (94 / 111) | 73.2 (117 / 138) |
+| Kusursuz oranı | %0.0 | %10.9 | %9.7 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.9 / 10.9 | 7.1 / 21.1 |
+| 10 karoda doğan görev | 1.30 | 1.44 | 1.61 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4625) · %0.8 · 13.2 | %45.6 · %36.9 / %27.3 / %35.8 (6336) · %0.4 · 11.5 | %58.5 · %49.2 / %24.5 / %26.3 (7888) · %0.6 · 10.6 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (348) · %0.0 · 33.0 | %27.8 · %20.3 / %7.0 / %72.7 (458) · %0.0 · 23.9 | %61.7 · %48.4 / %10.5 / %41.1 (593) · %0.0 · 19.3 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (911) · %0.0 · 10.5 | %17.1 · %13.7 / %28.5 / %57.7 (1013) · %0.0 · 19.6 | %19.9 · %16.2 / %33.6 / %50.2 (1307) · %0.0 · 19.4 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %15.4 · %10.5 / %0.0 / %89.5 (57) · %50.0 · 11.3 | %30.8 · %25.2 / %0.0 / %74.8 (1211) · %12.5 · 19.5 | %92.8 · %87.6 / %0.0 / %12.4 (2031) · %10.8 · 6.2 |
+| Darboğaz: Daire | %24.6 | %23.8 | %23.8 |
+| Darboğaz: Üçgen | %24.0 | %25.0 | %25.6 |
+| Darboğaz: Kare | %24.8 | %27.0 | %24.8 |
+| Darboğaz: Artı | %26.7 | %24.2 | %25.9 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %39.0 | %35.8 |
+| Skorun elektrikten gelen payı | %0.8 | %16.6 | %13.3 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.8 | %12.7 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.06; şans r² = 0.06; beceri ×1.97.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %23.8 / Üçgen %25.6 / Kare %24.8 / Artı %25.9 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×1.97 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.06 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.5 (ham: tamam %49.2, düşen %24.5, sonda açık %26.3; 7888 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.7 (ham: tamam %48.4, düşen %10.5, sonda açık %41.1; 593 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %19.9 (ham: tamam %16.2, düşen %33.6, sonda açık %50.2; 1307 görev; ayrıca 196 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %92.8 (ham: tamam %87.6, düşen %0.0, sonda açık %12.4; 2031 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (25/4379) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.60 (117 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.34 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.29 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.7 | ≤ %15.0 | GEÇTİ |
+
+## bayrak-odul-1-olasilik-50
+
+Değişiklik: bayrak=50, bayrakOdul=1. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.7 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 52.2 (14.8) | 57.3 (15.3) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 36 / 49 / 71 | 40 / 55 / 77 |
+| Skor en düşük–en yüksek | 14–49 | 20–132 | 20–130 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 55) | 62.3 (92 / 107) | 70.4 (104 / 122) |
+| Kusursuz oranı | %0.0 | %10.9 | %9.7 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.8 / 10.5 | 6.8 / 18.6 |
+| 10 karoda doğan görev | 1.30 | 1.44 | 1.62 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4625) · %0.8 · 13.2 | %45.5 · %36.8 / %27.2 / %36.0 (6302) · %0.4 · 11.4 | %58.7 · %49.1 / %24.3 / %26.6 (7622) · %0.6 · 10.3 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (348) · %0.0 · 33.0 | %28.2 · %20.4 / %6.8 / %72.8 (456) · %0.0 · 23.9 | %61.7 · %47.7 / %9.9 / %42.4 (576) · %0.0 · 18.7 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (911) · %0.0 · 10.5 | %17.4 · %13.8 / %28.2 / %58.0 (1010) · %0.0 · 19.6 | %19.7 · %15.9 / %32.6 / %51.6 (1268) · %0.0 · 18.5 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %15.4 · %10.5 / %0.0 / %89.5 (57) · %50.0 · 11.3 | %30.6 · %25.0 / %0.0 / %75.0 (1198) · %12.7 · 19.2 | %92.0 · %86.7 / %0.0 / %13.3 (1957) · %11.0 · 6.2 |
+| Darboğaz: Daire | %24.6 | %23.9 | %23.5 |
+| Darboğaz: Üçgen | %24.0 | %24.7 | %24.6 |
+| Darboğaz: Kare | %24.8 | %27.1 | %25.1 |
+| Darboğaz: Artı | %26.7 | %24.3 | %26.9 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %39.1 | %35.9 |
+| Skorun elektrikten gelen payı | %0.8 | %16.5 | %13.1 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.8 | %12.6 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.07; şans r² = 0.07; beceri ×1.88.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %23.5 / Üçgen %24.6 / Kare %25.1 / Artı %26.9 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×1.88 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.07 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.7 (ham: tamam %49.1, düşen %24.3, sonda açık %26.6; 7622 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.7 (ham: tamam %47.7, düşen %9.9, sonda açık %42.4; 576 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %19.7 (ham: tamam %15.9, düşen %32.6, sonda açık %51.6; 1268 görev; ayrıca 183 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %92.0 (ham: tamam %86.7, düşen %0.0, sonda açık %13.3; 1957 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.5 (23/4220) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.31 (104 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.34 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.27 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.6 | ≤ %15.0 | GEÇTİ |
+
+## odul-azalma-30
+
+Görev ödülü her 30 konan karoda 1 azalır (en az 2).
+
+Değişiklik: odulAzalmaAdim=30. Bot başına 1000 oyun, tohum 1000–1999. Süre 6.3 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.5) | 50.6 (13.6) | 55.4 (14.1) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 36 / 48 / 69 | 39 / 54 / 75 |
+| Skor en düşük–en yüksek | 14–49 | 20–122 | 20–117 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (52 / 54) | 60.6 (86 / 92) | 68.6 (99 / 104) |
+| Kusursuz oranı | %0.0 | %10.6 | %10.3 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.4 / 9.1 | 7.1 / 16.5 |
+| 10 karoda doğan görev | 1.30 | 1.39 | 1.52 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4628) · %0.8 · 13.3 | %45.8 · %36.6 / %26.8 / %36.5 (6322) · %0.4 · 11.1 | %59.1 · %49.3 / %23.9 / %26.8 (7553) · %0.7 · 10.1 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %26.9 · %19.6 / %7.1 / %73.3 (465) · %0.0 · 23.4 | %62.8 · %48.2 / %9.2 / %42.6 (566) · %0.0 · 19.3 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.6 / %70.0 (910) · %0.0 · 10.5 | %17.0 · %13.3 / %27.8 / %58.9 (1023) · %0.0 · 19.0 | %18.4 · %14.9 / %31.2 / %53.9 (1261) · %0.0 · 16.6 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %29.4 · %23.4 / %0.0 / %76.6 (582) · %16.9 · 16.3 | %92.0 · %83.9 / %0.0 / %16.1 (1028) · %11.4 · 5.9 |
+| Darboğaz: Daire | %24.5 | %23.4 | %24.3 |
+| Darboğaz: Üçgen | %23.8 | %25.1 | %24.2 |
+| Darboğaz: Kare | %25.0 | %26.4 | %24.0 |
+| Darboğaz: Artı | %26.7 | %25.0 | %27.5 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %39.1 | %37.3 |
+| Skorun elektrikten gelen payı | %0.8 | %16.3 | %13.0 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.7 | %12.7 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.09; şans r² = 0.10; beceri ×1.82.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.3 / Üçgen %24.2 / Kare %24.0 / Artı %27.5 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×1.82 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.10 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %59.1 (ham: tamam %49.3, düşen %23.9, sonda açık %26.8; 7553 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %62.8 (ham: tamam %48.2, düşen %9.2, sonda açık %42.6; 566 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %18.4 (ham: tamam %14.9, düşen %31.2, sonda açık %53.9; 1261 görev; ayrıca 195 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %92.0 (ham: tamam %83.9, düşen %0.0, sonda açık %16.1; 1028 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (26/4187) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.20 (99 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.37 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.25 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.7 | ≤ %15.0 | GEÇTİ |
+
+## odul-azalma-20
+
+Değişiklik: odulAzalmaAdim=20. Bot başına 1000 oyun, tohum 1000–1999. Süre 5.9 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.3 (4.5) | 48.8 (12.3) | 52.6 (12.7) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 35 / 47 / 65 | 38 / 51 / 70 |
+| Skor en düşük–en yüksek | 14–49 | 20–109 | 20–106 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (51 / 54) | 58.8 (80 / 86) | 65.4 (90 / 101) |
+| Kusursuz oranı | %0.0 | %10.4 | %10.1 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.4 | 6.1 / 7.7 | 6.6 / 13.8 |
+| 10 karoda doğan görev | 1.30 | 1.39 | 1.53 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4622) · %0.8 · 13.3 | %45.7 · %36.4 / %26.9 / %36.7 (6167) · %0.4 · 11.0 | %59.5 · %49.2 / %23.8 / %27.0 (7250) · %0.7 · 9.8 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.3 · %19.5 / %7.0 / %73.5 (456) · %0.0 · 22.6 | %63.0 · %47.2 / %9.0 / %43.8 (544) · %0.0 · 18.4 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (907) · %0.0 · 10.5 | %17.5 · %13.4 / %27.6 / %58.9 (1006) · %0.0 · 19.0 | %18.3 · %14.7 / %31.0 / %54.3 (1212) · %0.0 · 16.1 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %29.4 · %22.8 / %0.0 / %77.2 (567) · %17.8 · 15.4 | %93.1 · %83.9 / %0.0 / %16.1 (974) · %11.8 · 5.8 |
+| Darboğaz: Daire | %24.6 | %23.6 | %24.3 |
+| Darboğaz: Üçgen | %23.8 | %25.8 | %24.9 |
+| Darboğaz: Kare | %25.0 | %25.2 | %24.2 |
+| Darboğaz: Artı | %26.6 | %25.5 | %26.7 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.3 | %39.4 | %37.5 |
+| Skorun elektrikten gelen payı | %0.8 | %16.2 | %12.8 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.7 | %12.6 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.10; şans r² = 0.11; beceri ×1.73.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.3 / Üçgen %24.9 / Kare %24.2 / Artı %26.7 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×1.73 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.11 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %59.5 (ham: tamam %49.2, düşen %23.8, sonda açık %27.0; 7250 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %63.0 (ham: tamam %47.2, düşen %9.0, sonda açık %43.8; 544 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %18.3 (ham: tamam %14.7, düşen %31.0, sonda açık %54.3; 1212 görev; ayrıca 185 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %93.1 (ham: tamam %83.9, düşen %0.0, sonda açık %16.1; 974 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (25/4002) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.00 (90 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.38 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.24 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.6 | ≤ %15.0 | GEÇTİ |
+
+## odul-5-azalma-25
+
+Ödül 5'ten başlar, her 25 karoda 1 azalır (erken oyunda cömert, kartopu sınırlı).
+
+Değişiklik: gorevOdul=5, odulAzalmaAdim=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 7.1 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.5 (4.6) | 53.5 (15.8) | 60.8 (16.9) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 51 / 73 | 41 / 59 / 84 |
+| Skor en düşük–en yüksek | 14–50 | 20–139 | 20–140 |
+| Uzunluk ort. (%99 / en çok) | 45.6 (54 / 57) | 63.5 (95 / 109) | 74.2 (110 / 125) |
+| Kusursuz oranı | %0.0 | %11.0 | %10.7 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.6 | 7.0 / 11.5 | 7.9 / 21.3 |
+| 10 karoda doğan görev | 1.30 | 1.37 | 1.49 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4636) · %0.8 · 13.3 | %45.2 · %36.4 / %27.2 / %36.4 (6596) · %0.4 · 11.5 | %58.6 · %49.5 / %24.1 / %26.3 (8029) · %0.7 · 10.6 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.0 · %20.0 / %7.1 / %73.0 (481) · %0.0 · 24.3 | %61.6 · %47.7 / %9.3 / %43.0 (612) · %0.0 · 19.9 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.1 (912) · %0.0 · 10.5 | %17.1 · %13.7 / %28.1 / %58.2 (1049) · %0.0 · 20.1 | %18.8 · %15.6 / %32.2 / %52.2 (1339) · %0.0 · 17.6 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %31.4 · %25.5 / %0.0 / %74.5 (601) · %15.0 · 19.5 | %91.7 · %85.9 / %0.0 / %14.1 (1091) · %11.1 · 6.2 |
+| Darboğaz: Daire | %24.6 | %24.1 | %24.8 |
+| Darboğaz: Üçgen | %24.2 | %24.3 | %24.1 |
+| Darboğaz: Kare | %24.7 | %27.1 | %24.5 |
+| Darboğaz: Artı | %26.6 | %24.5 | %26.6 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.8 | %36.8 |
+| Skorun elektrikten gelen payı | %0.7 | %16.5 | %13.5 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %12.9 |
+| Erken çöküş | %0.0 | %0.1 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.06; şans r² = 0.07; beceri ×2.00.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.8 / Üçgen %24.1 / Kare %24.5 / Artı %26.6 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.00 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.07 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.6 (ham: tamam %49.5, düşen %24.1, sonda açık %26.3; 8029 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %61.6 (ham: tamam %47.7, düşen %9.3, sonda açık %43.0; 612 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %18.8 (ham: tamam %15.6, düşen %32.2, sonda açık %52.2; 1339 görev; ayrıca 210 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | UYARI |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %91.7 (ham: tamam %85.9, düşen %0.0, sonda açık %14.1; 1091 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.6 (26/4479) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.44 (110 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.35 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.28 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.9 | ≤ %15.0 | GEÇTİ |
+
+## kural-paketi-1
+
+Yumuşak Enerji + bayrak ödülü 2.
+
+Değişiklik: bayrakOdul=2, enerjiKosul=1. Bot başına 1000 oyun, tohum 1000–1999. Süre 9.0 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 53.1 (15.5) | 62.2 (18.4) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 50 / 72 | 41 / 59 / 87 |
+| Skor en düşük–en yüksek | 14–49 | 20–142 | 20–156 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 55) | 63.1 (96 / 108) | 75.8 (121 / 142) |
+| Kusursuz oranı | %0.0 | %10.9 | %10.5 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.9 / 11.2 | 8.0 / 22.8 |
+| 10 karoda doğan görev | 1.30 | 1.38 | 1.52 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4645) · %0.8 · 13.3 | %45.4 · %36.5 / %26.9 / %36.6 (6646) · %0.4 · 11.5 | %59.0 · %49.6 / %23.6 / %26.7 (8498) · %0.6 · 10.7 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.6 · %20.0 / %7.1 / %72.9 (480) · %0.0 · 23.8 | %59.5 · %46.8 / %9.6 / %43.6 (628) · %0.0 · 19.9 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (901) · %0.0 · 11.3 | %25.1 · %20.3 / %27.6 / %52.1 (1002) · %0.0 · 16.6 | %62.6 · %55.2 / %22.3 / %22.5 (1267) · %0.0 · 13.3 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %30.4 · %25.4 / %0.0 / %74.6 (602) · %16.3 · 18.5 | %90.7 · %85.8 / %0.0 / %14.2 (1155) · %11.0 · 6.3 |
+| Darboğaz: Daire | %24.5 | %23.3 | %23.3 |
+| Darboğaz: Üçgen | %24.0 | %24.7 | %25.3 |
+| Darboğaz: Kare | %24.8 | %27.6 | %24.8 |
+| Darboğaz: Artı | %26.7 | %24.3 | %26.6 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.9 | %36.5 |
+| Skorun elektrikten gelen payı | %0.8 | %16.5 | %13.2 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %12.9 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.04; şans r² = 0.04; beceri ×2.05.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %23.3 / Üçgen %25.3 / Kare %24.8 / Artı %26.6 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.05 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.04 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %59.0 (ham: tamam %49.6, düşen %23.6, sonda açık %26.7; 8498 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %59.5 (ham: tamam %46.8, düşen %9.6, sonda açık %43.6; 628 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %62.6 (ham: tamam %55.2, düşen %22.3, sonda açık %22.5; 1267 görev; ayrıca 308 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | GEÇTİ |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %90.7 (ham: tamam %85.8, düşen %0.0, sonda açık %14.2; 1155 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.5 (27/5210) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.69 (121 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.37 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.30 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.9 | ≤ %15.0 | GEÇTİ |
+
+## kural-paketi-2
+
+Yumuşak Enerji (ödül 3) + bayrak ödülü 2, olasılığı %50.
+
+Değişiklik: bayrak=50, bayrakOdul=2, enerjiKosul=1, enerjiOdul=3. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.8 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.4 (4.6) | 53.1 (15.6) | 61.8 (17.5) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 50 / 73 | 41 / 59 / 86 |
+| Skor en düşük–en yüksek | 14–49 | 20–132 | 20–135 |
+| Uzunluk ort. (%99 / en çok) | 45.5 (53 / 57) | 63.0 (95 / 111) | 75.6 (117 / 130) |
+| Kusursuz oranı | %0.0 | %11.0 | %9.6 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.5 | 6.9 / 11.1 | 7.3 / 23.4 |
+| 10 karoda doğan görev | 1.31 | 1.44 | 1.64 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4639) · %0.8 · 13.2 | %45.7 · %37.0 / %27.2 / %35.8 (6432) · %0.4 · 11.5 | %57.9 · %49.0 / %24.7 / %26.3 (8358) · %0.6 · 10.7 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (348) · %0.0 · 33.0 | %27.6 · %20.3 / %7.1 / %72.6 (463) · %0.0 · 23.7 | %60.6 · %49.3 / %10.2 / %40.5 (617) · %0.0 · 19.4 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.0 (901) · %0.0 · 11.3 | %25.1 · %20.6 / %28.0 / %51.5 (973) · %0.0 · 16.7 | %60.1 · %52.6 / %24.3 / %23.2 (1282) · %0.0 · 13.1 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %15.4 · %10.5 / %0.0 / %89.5 (57) · %50.0 · 11.3 | %30.8 · %25.1 / %0.0 / %74.9 (1229) · %12.3 · 19.5 | %91.7 · %86.9 / %0.0 / %13.1 (2153) · %10.4 · 6.3 |
+| Darboğaz: Daire | %24.5 | %23.9 | %24.5 |
+| Darboğaz: Üçgen | %24.1 | %24.9 | %26.6 |
+| Darboğaz: Kare | %24.8 | %27.3 | %25.0 |
+| Darboğaz: Artı | %26.7 | %23.9 | %24.0 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.9 | %35.4 |
+| Skorun elektrikten gelen payı | %0.8 | %16.6 | %13.0 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.8 | %12.9 |
+| Erken çöküş | %0.0 | %0.0 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.05; şans r² = 0.05; beceri ×2.03.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.5 / Üçgen %26.6 / Kare %25.0 / Artı %24.0 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.03 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.05 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %57.9 (ham: tamam %49.0, düşen %24.7, sonda açık %26.3; 8358 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %60.6 (ham: tamam %49.3, düşen %10.2, sonda açık %40.5; 617 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %60.1 (ham: tamam %52.6, düşen %24.3, sonda açık %23.2; 1282 görev; ayrıca 290 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | GEÇTİ |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %91.7 (ham: tamam %86.9, düşen %0.0, sonda açık %13.1; 2153 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.5 (23/5073) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.60 (117 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.36 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.28 | ≤ 0.35 | GEÇTİ |
+| D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.9 | ≤ %15.0 | GEÇTİ |
+
+## kural-paketi-3
+
+Yumuşak Enerji + bayrak ödülü 2 + ödül 5'ten başlayıp her 25 karoda azalır.
+
+Değişiklik: bayrakOdul=2, enerjiKosul=1, gorevOdul=5, odulAzalmaAdim=25. Bot başına 1000 oyun, tohum 1000–1999. Süre 8.7 sn.
+
+| Ölçü | Rastgele | Uyumcu | Planlayici |
+|---|---|---|---|
+| Skor ort. (σ) | 30.5 (4.6) | 53.7 (15.5) | 61.5 (16.6) |
+| Skor %10 / ortanca / %90 | 25 / 31 / 36 | 37 / 51 / 74 | 41 / 59 / 83 |
+| Skor en düşük–en yüksek | 14–50 | 20–136 | 20–140 |
+| Uzunluk ort. (%99 / en çok) | 45.6 (53 / 55) | 63.7 (95 / 105) | 75.1 (107 / 124) |
+| Kusursuz oranı | %0.0 | %11.0 | %10.5 |
+| Oyun başına kazanılan karo: kusursuz / görev | 0.0 / 0.6 | 7.0 / 11.7 | 7.9 / 22.2 |
+| 10 karoda doğan görev | 1.30 | 1.38 | 1.53 |
+| Büyütme: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %3.8 · %2.7 / %31.6 / %65.7 (4650) · %0.8 · 13.3 | %45.2 · %36.3 / %27.0 / %36.8 (6708) · %0.4 · 11.5 | %58.9 · %49.8 / %23.7 / %26.5 (8416) · %0.6 · 10.7 |
+| Hat: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.4 · %0.3 / %0.6 / %99.1 (350) · %0.0 · 33.0 | %27.0 · %20.1 / %7.3 / %72.6 (482) · %0.0 · 24.2 | %60.2 · %47.7 / %9.7 / %42.6 (619) · %0.0 · 19.9 |
+| Enerji: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %0.6 · %0.4 / %29.5 / %70.1 (902) · %0.0 · 11.3 | %24.6 · %20.2 / %27.7 / %52.1 (1002) · %0.0 · 16.8 | %62.7 · %55.1 / %22.4 / %22.5 (1266) · %0.0 · 13.3 |
+| Bayrak: başarı · tamam / düşen / sonda açık (adet) · anında · ort. hamle | %14.3 · %10.0 / %0.0 / %90.0 (30) · %33.3 · 12.3 | %31.5 · %25.9 / %0.0 / %74.1 (603) · %16.0 · 19.1 | %90.7 · %84.7 / %0.0 / %15.3 (1155) · %11.2 · 6.2 |
+| Darboğaz: Daire | %24.6 | %23.5 | %24.2 |
+| Darboğaz: Üçgen | %24.3 | %24.5 | %25.5 |
+| Darboğaz: Kare | %24.6 | %27.8 | %23.7 |
+| Darboğaz: Artı | %26.5 | %24.2 | %26.6 |
+| İhtiyaç farkı (en yüksek − en düşük) / en yüksek | %27.2 | %38.8 | %36.5 |
+| Skorun elektrikten gelen payı | %0.7 | %16.5 | %13.2 |
+| Konamayan karo / alta gönderme (oyun başına) | %0.00 / 0.00 | %0.00 / 0.00 | %0.00 / 0.00 |
+| Hiçbir dönüşte konamayan sınır hücresi | %12.4 | %12.9 | %12.9 |
+| Erken çöküş | %0.0 | %0.1 | %0.1 |
+
+Başlangıç destesi: ihtiyaç kenarları farkı (en çok − en az) / ortalama = %32.0; deste r² = 0.06; şans r² = 0.06; beceri ×2.02.
+
+| Denetim | Ölçülen | Hedef | Sonuç |
+|---|---|---|---|
+| D1 Darboğaz adaleti (Planlayici) | Daire %24.2 / Üçgen %25.5 / Kare %23.7 / Artı %26.6 | her ihtiyaç %17.0–%33.0 | GEÇTİ |
+| D2 Beceri farkı (Planlayici / Rastgele skor) | ×2.02 | ≥ ×1.60 | GEÇTİ |
+| D3 Deste şansı (aynı destede Rastgele ↔ Planlayici skor r²) | 0.06 | ≤ 0.40 | GEÇTİ |
+| D4.1 Büyütme görevi başarısı (Planlayici) | %58.9 (ham: tamam %49.8, düşen %23.7, sonda açık %26.5; 8416 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.2 Hat görevi başarısı (Planlayici) | %60.2 (ham: tamam %47.7, düşen %9.7, sonda açık %42.6; 619 görev) | %30.0–%85.0 | GEÇTİ |
+| D4.3 Enerji görevi başarısı (Planlayici) | %62.7 (ham: tamam %55.1, düşen %22.4, sonda açık %22.5; 1266 görev; ayrıca 304 Enerji görevi enerjili gruba konup Büyütme'ye döndü) | %30.0–%85.0 | GEÇTİ |
+| D4.4 Bayrak görevi başarısı (Planlayici) | %90.7 (ham: tamam %84.7, düşen %0.0, sonda açık %15.3; 1155 görev) | %30.0–%85.0 | UYARI |
+| D5 Anında tamamlanan görev (bayrak hariç) | %0.5 (27/5182) | ≤ %10.0 | GEÇTİ |
+| D6 Hiçbir yere konamayan karo | %0.00 | ≤ %0.5 | GEÇTİ |
+| D7 Erken çöküş (skor < ortancanın %40'ı) | %0.1 | ≤ %2.0 | GEÇTİ |
+| D8 Kaçak uzama (oyun uzunluğu %99 dilim / deste) | ×2.38 (107 karo) | ≤ ×3.00 | GEÇTİ |
+| D9 Görev sıklığı (10 karoda doğan görev, bayrak hariç) | 1.37 | 0.50–2.00 | GEÇTİ |
+| D10 Skor tutarlılığı (değişim katsayısı σ/ort.) | 0.27 | ≤ 0.35 | GEÇTİ |
 | D11 Hat kısıtı (hiçbir dönüşte konamayan sınır hücresi) | %12.9 | ≤ %15.0 | GEÇTİ |
 
 ## Ölçülerin tanımı

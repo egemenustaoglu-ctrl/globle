@@ -82,7 +82,8 @@ botlar = Uyumcu
                 { "hatKenarEnAz", "2" }, { "hatKenarEnCok", "4" }, { "altaGonderme", "7" }, { "enerji", "250" },
                 { "gorevOlasilik", "12" }, { "gorevAzalma", "70" }, { "buyutmeTaban", "6" }, { "buyutmeAdim", "13" },
                 { "gorevOdul", "3" }, { "hatGorevTaban", "4" }, { "hatGorevAdim", "17" }, { "enerjiGorev", "35" },
-                { "bayrak", "60" }, { "desteDengesi", "80" },
+                { "bayrak", "60" }, { "desteDengesi", "80" }, { "enerjiOdul", "8" }, { "bayrakOdul", "2" },
+                { "odulAzalmaAdim", "30" }, { "odulEnAz", "1" }, { "enerjiKosul", "1" },
             };
             CollectionAssert.AreEquivalent(BalanceConfigKeys.Known.Keys, values.Keys, "Her anahtar test edilmeli");
             GameConfig c = BalanceConfigKeys.Apply(GameConfig.Default, values, "deneme");
@@ -104,6 +105,14 @@ botlar = Uyumcu
             Assert.AreEqual(35, c.EnergyQuestPercent);
             Assert.AreEqual(60, c.FlagPercent);
             Assert.AreEqual(80, c.DeckBalancePercent);
+            Assert.AreEqual(8, c.QuestVariant.EnergyReward);
+            Assert.AreEqual(2, c.QuestVariant.FlagReward);
+            Assert.AreEqual(30, c.QuestVariant.RewardDecayStep);
+            Assert.AreEqual(1, c.QuestVariant.RewardMin);
+            Assert.IsTrue(c.QuestVariant.SoftEnergy);
+            Assert.IsTrue(GameConfig.Default.QuestVariant.IsNone, "Oyunda kural denemeleri kapalı");
+            Assert.Throws<ArgumentException>(() => BalanceConfigKeys.Apply(GameConfig.Default,
+                new Dictionary<string, string> { { "enerjiKosul", "2" } }, "x"));
             GameConfig same = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string>(), "boş");
             Assert.AreEqual(GameConfig.Default.QuestChancePercent, same.QuestChancePercent, "Değişiklik yoksa taban");
         }
@@ -193,6 +202,41 @@ botlar = Uyumcu
                 random += BotSimulation.Play(BotKind.Random, seed, GameConfig.Default).Score;
             }
             Assert.Greater(planner, random * 1.5);
+        }
+
+        [Test]
+        public void QuestVariant_RewardFor()
+        {
+            Assert.AreEqual(4, QuestVariant.None.RewardFor(QuestKind.Energy, 4, 100), "Kapalıyken herkese taban ödül");
+            var v = new QuestVariant(energyReward: 8, flagReward: 2, rewardDecayStep: 25, rewardMin: 2);
+            Assert.AreEqual(8, v.RewardFor(QuestKind.Energy, 5, 0));
+            Assert.AreEqual(2, v.RewardFor(QuestKind.Close, 5, 0));
+            Assert.AreEqual(5, v.RewardFor(QuestKind.Grow, 5, 24));
+            Assert.AreEqual(4, v.RewardFor(QuestKind.Grow, 5, 25), "Her 25 karoda 1 azalır");
+            Assert.AreEqual(2, v.RewardFor(QuestKind.Grow, 5, 1000), "Alt sınır");
+            Assert.AreEqual(2, v.RewardFor(QuestKind.Close, 5, 1000), "Taban alt sınırdan küçükse aynı kalır");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new QuestVariant(energyReward: -2));
+        }
+
+        [Test]
+        public void SoftEnergy_CompletesMoreEnergyQuests_AndRewardsFollowTheVariant()
+        {
+            GameConfig hard = GameConfig.Default;
+            GameConfig soft = BalanceConfigKeys.Apply(hard, new Dictionary<string, string> { { "enerjiKosul", "1" }, { "enerjiOdul", "7" } }, "x");
+            int hardDone = 0, softDone = 0;
+            for (int seed = 1; seed <= 30; seed++)
+            {
+                hardDone += BotSimulation.Play(BotKind.Planner, seed, hard).QuestCompleted[(int)QuestKind.Energy];
+                GameResult g = BotSimulation.Play(BotKind.Planner, seed, soft);
+                softDone += g.QuestCompleted[(int)QuestKind.Energy];
+                int expected = 0;
+                for (int k = 0; k < GameResult.QuestKinds; k++)
+                {
+                    expected += g.QuestCompleted[k] * (k == (int)QuestKind.Energy ? 7 : GameConfig.DefaultQuestReward);
+                }
+                Assert.AreEqual(expected, g.TilesFromQuests, "Enerji görevi kendi ödülünü verir");
+            }
+            Assert.Greater(softDone, hardDone * 2, "Yumuşak koşulda Enerji görevi belirgin daha sık tamamlanmalı");
         }
 
         [Test]

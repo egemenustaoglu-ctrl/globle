@@ -78,6 +78,11 @@ namespace MarsRomantik.Core.Sim
             { "enerjiGorev", "İhtiyaç bloğundaki görevin Enerji olma olasılığı (%)" },
             { "bayrak", "Tamamlanan görevden bayrak doğma olasılığı (%)" },
             { "desteDengesi", "Deste dengesi (%): az üretilen ihtiyaç tipi öne alınır (0 kapalı)" },
+            { "enerjiOdul", "Kural denemesi: Enerji görevinin ödülü (yoksa görev ödülü)" },
+            { "bayrakOdul", "Kural denemesi: bayrak görevinin ödülü (yoksa görev ödülü)" },
+            { "odulAzalmaAdim", "Kural denemesi: görev ödülü her N konan karoda 1 azalır (0 kapalı)" },
+            { "odulEnAz", "Kural denemesi: azalan ödülün alt sınırı (varsayılan 2)" },
+            { "enerjiKosul", "Kural denemesi: 0 aktif Şimşek (bugün), 1 grubun karosunda herhangi bir Şimşek kenarı" },
         };
 
         /// <summary>Değişiklikleri uygular; geçersiz anahtar ya da değerde senaryo ve anahtar adını söyleyen ArgumentException.</summary>
@@ -98,6 +103,9 @@ namespace MarsRomantik.Core.Sim
             int reward = baseConfig.QuestReward, trackBase = baseConfig.TrackQuestBase, trackStep = baseConfig.TrackQuestBaseStep;
             int energyQuest = baseConfig.EnergyQuestPercent, flag = baseConfig.FlagPercent;
             int deckBalance = baseConfig.DeckBalancePercent;
+            QuestVariant v = baseConfig.QuestVariant;
+            int energyReward = v.EnergyReward, flagReward = v.FlagReward, decayStep = v.RewardDecayStep, rewardMin = v.RewardMin;
+            int softEnergy = v.SoftEnergy ? 1 : 0;
 
             foreach (KeyValuePair<string, string> pair in overrides ?? new Dictionary<string, string>())
             {
@@ -122,6 +130,17 @@ namespace MarsRomantik.Core.Sim
                     case "enerjiGorev": energyQuest = Int(pair.Value, where); break;
                     case "bayrak": flag = Int(pair.Value, where); break;
                     case "desteDengesi": deckBalance = Int(pair.Value, where); break;
+                    case "enerjiOdul": energyReward = Int(pair.Value, where); break;
+                    case "bayrakOdul": flagReward = Int(pair.Value, where); break;
+                    case "odulAzalmaAdim": decayStep = Int(pair.Value, where); break;
+                    case "odulEnAz": rewardMin = Int(pair.Value, where); break;
+                    case "enerjiKosul":
+                        softEnergy = Int(pair.Value, where);
+                        if (softEnergy != 0 && softEnergy != 1)
+                        {
+                            throw new ArgumentException($"{where}: 0 ya da 1 olmalı.");
+                        }
+                        break;
                     default:
                         throw new ArgumentException($"{where}: bilinmeyen ayar. Bilinenler: {string.Join(", ", Known.Keys)}.");
                 }
@@ -129,7 +148,8 @@ namespace MarsRomantik.Core.Sim
             try
             {
                 return new GameConfig(deck, typeCount, typeWeights, split, trackMin, trackMax, sends, energy, chance, decay,
-                    growBase, growStep, reward, trackBase, trackStep, energyQuest, flag, deckBalance);
+                    growBase, growStep, reward, trackBase, trackStep, energyQuest, flag, deckBalance,
+                    new QuestVariant(energyReward, flagReward, decayStep, rewardMin, softEnergy == 1));
             }
             catch (ArgumentException exception)
             {
