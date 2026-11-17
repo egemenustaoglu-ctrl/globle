@@ -459,7 +459,7 @@ namespace MarsRomantik.Tests.EditMode
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             try
             {
-                Mesh mesh = TileMeshBuilder.BuildEnergyMesh(palette, 0b111111);
+                Mesh mesh = OverlayMeshBuilder.BuildEnergyMesh(palette, 0b111111);
                 try
                 {
                     Assert.Greater(mesh.vertexCount, 0);
@@ -480,7 +480,7 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     UnityEngine.Object.DestroyImmediate(mesh);
                 }
-                Assert.Throws<ArgumentOutOfRangeException>(() => TileMeshBuilder.BuildEnergyMesh(palette, 64));
+                Assert.Throws<ArgumentOutOfRangeException>(() => OverlayMeshBuilder.BuildEnergyMesh(palette, 64));
             }
             finally
             {

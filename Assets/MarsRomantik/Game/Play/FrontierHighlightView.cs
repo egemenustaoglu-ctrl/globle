@@ -72,11 +72,11 @@ namespace MarsRomantik.Game.Play
             _blockedCellMeshes.Sync(mapView.ShapeVersion);
             if (_openMesh == null)
             {
-                _openMesh = TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
+                _openMesh = OverlayMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
             }
             if (_blockedMesh == null)
             {
-                _blockedMesh = TileMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette);
+                _blockedMesh = OverlayMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette);
             }
             if (_container == null)
             {
@@ -166,8 +166,8 @@ namespace MarsRomantik.Game.Play
             {
                 CellShape shape = mapView.ShapeOf(cell);
                 mesh = blocked
-                    ? TileMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette, shape)
-                    : TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette, shape);
+                    ? OverlayMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette, shape)
+                    : OverlayMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette, shape);
                 cache.Set(cell, mesh);
             }
             return mesh;

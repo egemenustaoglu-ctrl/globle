@@ -196,8 +196,8 @@ namespace MarsRomantik.Tests.EditMode
         public void BlockedMarker_IsFlat_InsideTheHex_AndDiffersFromTheOpenRing()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
-            Mesh open = TileMeshBuilder.BuildFrontierMarkerMesh(palette);
-            Mesh blocked = TileMeshBuilder.BuildBlockedMarkerMesh(palette);
+            Mesh open = OverlayMeshBuilder.BuildFrontierMarkerMesh(palette);
+            Mesh blocked = OverlayMeshBuilder.BuildBlockedMarkerMesh(palette);
             try
             {
                 Assert.AreNotEqual(open.vertexCount, blocked.vertexCount);
@@ -230,8 +230,8 @@ namespace MarsRomantik.Tests.EditMode
             var three = new EdgeFit[6];
             three[0] = three[3] = three[5] = EdgeFit.Match;
             three[1] = EdgeFit.TrackBlocked;
-            Mesh single = TileMeshBuilder.BuildEdgeGlowMesh(palette, one, 0.5f);
-            Mesh triple = TileMeshBuilder.BuildEdgeGlowMesh(palette, three, 0.5f);
+            Mesh single = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, one, 0.5f);
+            Mesh triple = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, three, 0.5f);
             try
             {
                 Assert.Greater(single.vertexCount, 0);

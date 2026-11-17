@@ -74,12 +74,12 @@ namespace MarsRomantik.Tests.EditMode
             _created.Add(palette);
             var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
             var some = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.Match, EdgeFit.Open };
-            AssertFingerprint(TileMeshBuilder.BuildFrontierMarkerMesh(palette), 36, 8.6800987155241351, -9023818083705851997);
-            AssertFingerprint(TileMeshBuilder.BuildBlockedMarkerMesh(palette), 42, 14.773112275923548, -6807532729999449370);
-            AssertFingerprint(TileMeshBuilder.BuildEdgeGlowMesh(palette, all, 0.3f), 72, 182.50456725561006, -7312329294100811979);
-            AssertFingerprint(TileMeshBuilder.BuildEdgeGlowMesh(palette, some, 0.3f), 36, 89.286217797896583, -9023818083705851997);
-            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 63), 432, 970.69854350760579, 2186731899413584617); // görsel tur C5: sembollerin altında
-            AssertFingerprint(TileMeshBuilder.BuildEnergyMesh(palette, 5), 144, -205.76418361999094, -2188970560774103463);
+            AssertFingerprint(OverlayMeshBuilder.BuildFrontierMarkerMesh(palette), 36, 8.6800987155241351, -9023818083705851997);
+            AssertFingerprint(OverlayMeshBuilder.BuildBlockedMarkerMesh(palette), 42, 14.773112275923548, -6807532729999449370);
+            AssertFingerprint(OverlayMeshBuilder.BuildEdgeGlowMesh(palette, all, 0.3f), 72, 182.50456725561006, -7312329294100811979);
+            AssertFingerprint(OverlayMeshBuilder.BuildEdgeGlowMesh(palette, some, 0.3f), 36, 89.286217797896583, -9023818083705851997);
+            AssertFingerprint(OverlayMeshBuilder.BuildEnergyMesh(palette, 63), 432, 970.69854350760579, 2186731899413584617); // görsel tur C5: sembollerin altında
+            AssertFingerprint(OverlayMeshBuilder.BuildEnergyMesh(palette, 5), 144, -205.76418361999094, -2188970560774103463);
         }
 
         [Test]
@@ -224,8 +224,8 @@ namespace MarsRomantik.Tests.EditMode
                 CellShape body = shape.Inset(_palette.Gap);
 
                 // Halkalar hücrenin içinde, gövdeyi izler.
-                foreach (Mesh ring in new[] { TileMeshBuilder.BuildFrontierMarkerMesh(_palette, shape),
-                             TileMeshBuilder.BuildBlockedMarkerMesh(_palette, shape) })
+                foreach (Mesh ring in new[] { OverlayMeshBuilder.BuildFrontierMarkerMesh(_palette, shape),
+                             OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette, shape) })
                 {
                     foreach (Vector3 v in ring.vertices)
                     {
@@ -236,7 +236,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 // Enerji zikzağı gövdenin içinde. Kalın parçanın köşede uzatılan ucu dar organik köşede gövdeyi
                 // binde birkaç aşabilir (≈ 0,05 piksel, görünmez); pay EnergyEdgeTolerance.
-                Mesh energy = TileMeshBuilder.BuildEnergyMesh(_palette, 63, shape);
+                Mesh energy = OverlayMeshBuilder.BuildEnergyMesh(_palette, 63, shape);
                 foreach (Vector3 v in energy.vertices)
                 {
                     Assert.LessOrEqual(Outside(body, v), EnergyEdgeTolerance, $"{cell} enerji {v}");
@@ -246,7 +246,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 // Işıldama ortak kenar çizgisinin iki yanında: kenara uzaklığı bant yarı genişliğini (0,075 · √3/2)
                 // ve köşe uzamasını aşmaz.
-                Mesh glow = TileMeshBuilder.BuildEdgeGlowMesh(_palette, all, 0.3f, shape);
+                Mesh glow = OverlayMeshBuilder.BuildEdgeGlowMesh(_palette, all, 0.3f, shape);
                 foreach (Vector3 v in glow.vertices)
                 {
                     Assert.LessOrEqual(Mathf.Abs(Outside(shape, v)), 0.075f * 0.8661f + 1e-4f, $"{cell} ışıldama {v}");
@@ -410,7 +410,7 @@ namespace MarsRomantik.Tests.EditMode
         public void BlockedMarker_IsSolidPaper_NoDither()
         {
             // Gözden geçirme C3: ⊘ düz beyaz halka ve çizgi; dama/noktalı desen yok.
-            Mesh mesh = TileMeshBuilder.BuildBlockedMarkerMesh(_palette);
+            Mesh mesh = OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette);
             try
             {
                 foreach (Color32 color in mesh.colors32)

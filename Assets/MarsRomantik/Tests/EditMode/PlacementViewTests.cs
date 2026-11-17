@@ -187,7 +187,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void FrontierMarkerMesh_IsAFlatRingInsideTheHex()
         {
-            Mesh mesh = TileMeshBuilder.BuildFrontierMarkerMesh(_palette);
+            Mesh mesh = OverlayMeshBuilder.BuildFrontierMarkerMesh(_palette);
             _created.Add(mesh);
 
             Assert.Greater(mesh.vertexCount, 0);

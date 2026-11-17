@@ -82,12 +82,12 @@ namespace MarsRomantik.Game.Play
             if (mapView.IsOrganic)
             {
                 // Zikzak hücrenin kendi kenarlarını izler: mesh hücreye özeldir, maske değişince yenilenir.
-                mesh = TileMeshBuilder.BuildEnergyMesh(mapView.Palette, mask, mapView.ShapeOf(cell));
+                mesh = OverlayMeshBuilder.BuildEnergyMesh(mapView.Palette, mask, mapView.ShapeOf(cell));
                 _cellMeshes.Set(cell, mesh); // eski mesh'i yok eder
             }
             else if (!_meshes.TryGetValue(mask, out mesh))
             {
-                mesh = TileMeshBuilder.BuildEnergyMesh(mapView.Palette, mask);
+                mesh = OverlayMeshBuilder.BuildEnergyMesh(mapView.Palette, mask);
                 _meshes.Add(mask, mesh);
             }
             if (!_objects.TryGetValue(cell, out GameObject marker))

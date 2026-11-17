@@ -65,7 +65,7 @@ namespace MarsRomantik.Game.Play
                 {
                     _fits[i] = (pair.Value & (1 << i)) != 0 ? EdgeFit.Match : EdgeFit.Open;
                 }
-                Mesh mesh = TileMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, _fits, top, mapView.ShapeOf(pair.Key),
+                Mesh mesh = OverlayMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, _fits, top, mapView.ShapeOf(pair.Key),
                     InkSurface.Checker);
                 _meshes.Add(mesh);
                 var marker = new GameObject("Görev kenarı " + pair.Key);

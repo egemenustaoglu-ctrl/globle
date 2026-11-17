@@ -256,8 +256,8 @@ namespace MarsRomantik.Tests.EditMode
             try
             {
                 var fits = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open };
-                Mesh glow = TileMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular);
-                Mesh quest = TileMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular, InkSurface.Checker);
+                Mesh glow = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular);
+                Mesh quest = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular, InkSurface.Checker);
                 CollectionAssert.AreEqual(glow.vertices, quest.vertices, "Aynı şerit");
                 CollectionAssert.AreNotEqual(glow.colors32, quest.colors32, "Çekirdek deseni farklı (yüzey köşe renginde kodlu)");
                 Object.DestroyImmediate(glow);

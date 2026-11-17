@@ -1,0 +1,235 @@
+using System;
+using UnityEngine;
+
+namespace MarsRomantik.Game.View
+{
+    /// <summary>
+    /// Karonun üstüne ya da hücreye çizilen örtülerin mesh'leri (gözden geçirme D7: TileMeshBuilder'dan ayrıldı):
+    /// konulabilir hücre halkası, kapalı hücre işareti (⊘), uyum ışıldaması ve görev vurgusu şeridi, enerji zikzağı.
+    /// Hepsi altıgen boyutu 1 için, hücre şekliyle (düzenli ya da organik) üretilir. Çağıran mesh'i işi bitince yok etmelidir.
+    /// </summary>
+    public static class OverlayMeshBuilder
+    {
+        private const float MarkerOuter = 0.9f;
+        private const float MarkerInner = 0.84f;
+        private const float MarkerLift = 0.02f;
+        private const float BlockedBarHalfWidth = 0.06f;
+        private const float GlowFrameHalfWidth = 0.075f;
+        private const float GlowCoreHalfWidth = 0.035f;
+        /// <summary>
+        /// Konulabilir hücreyi gösteren düz altıgen halka (zemin düzeyinde, 1-bit gri). Çağıran mesh'i işi
+        /// bitince yok etmelidir.
+        /// </summary>
+        public static Mesh BuildFrontierMarkerMesh(TilePalette palette)
+        {
+            return BuildFrontierMarkerMesh(palette, CellShape.Regular);
+        }
+
+        /// <summary>Konulabilir hücre halkası, hücrenin (organik) şeklinde: oyuncu karonun alacağı biçimi önceden görür.</summary>
+        public static Mesh BuildFrontierMarkerMesh(TilePalette palette, CellShape shape)
+        {
+            RequirePalette(palette);
+            var buffer = new MeshBuffer();
+            AddHexRing(buffer, shape, palette.CornerRadius, InkSurface.Checker);
+            return buffer.ToMesh("Konulabilir hücre");
+        }
+
+        /// <summary>
+        /// Eldeki karonun mevcut dönüşüyle konamayan hücre işareti (⊘): koyu (mürekkepte nokta) halka ve içinden
+        /// geçen tek bir çapraz dama çizgi. Artı sembolüne (✚) benzememesi için tek çizgidir. Zemin düzeyinde, düzdür.
+        /// </summary>
+        public static Mesh BuildBlockedMarkerMesh(TilePalette palette)
+        {
+            return BuildBlockedMarkerMesh(palette, CellShape.Regular);
+        }
+
+        /// <summary>Kapalı hücre işareti (⊘), hücrenin (organik) şeklinde.</summary>
+        public static Mesh BuildBlockedMarkerMesh(TilePalette palette, CellShape shape)
+        {
+            RequirePalette(palette);
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            // Gerçek ⊘: düz beyaz halka ve çapraz çizgi, dither yok (gözden geçirme C3: dama desenli hali "yasak"
+            // demiyordu, sönük bir hat parçası gibi okunuyordu).
+            AddHexRing(buffer, shape, radius, InkSurface.Paper);
+            AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
+                InkSurface.Paper);
+            return buffer.ToMesh("Kapalı hücre");
+        }
+
+        /// <summary>
+        /// Uyumlu kenar ışıldaması (Dorfromantik'teki "uyan kenar beyaz yanar"ın 1-bit karşılığı): uyumlu her kenarın
+        /// çizgisinde, siyah çerçeveli kalın bir beyaz çizgi. <paramref name="height"/> yüksekliğinde, yukarı bakar.
+        /// Karonun kenarında kalır; sembollere girmez.
+        /// </summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height)
+        {
+            return BuildEdgeGlowMesh(palette, fits, height, CellShape.Regular);
+        }
+
+        /// <summary>Uyum ışıldaması, hücrenin (organik) ortak kenar çizgisinde.</summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape)
+        {
+            return BuildEdgeGlowMesh(palette, fits, height, shape, InkSurface.Paper);
+        }
+
+        /// <summary>
+        /// Kenar şeridi, çekirdek yüzeyi seçilerek: uyum ışıldaması beyaz (kâğıt) çekirdekli; görevin açık kenar vurgusu
+        /// (Backlog M3-4) gri (dama) çekirdekli, ki "uyuyor" ile "buraya büyüt" karışmasın.
+        /// </summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape,
+            InkSurface core)
+        {
+            RequirePalette(palette);
+            if (fits == null || fits.Length != TileGeometry.SliceCount)
+            {
+                throw new ArgumentException("Altı kenar durumu gerekir.", nameof(fits));
+            }
+
+            // 1-bit'te "yanan" kenar kontrastla okunur: kenarın tam üstünde, iki karonun arasında, siyah çerçeveli kalın
+            // bir beyaz çizgi. Hem açık dilimde (çerçeve) hem koyu dilimde (beyaz çekirdek) görünür.
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            float edgeLine = 1f; // iki karonun ortak kenar çizgisi (boşluğun ortası)
+            Vector3 frameLift = Up(height);
+            Vector3 coreLift = Up(height + 0.003f);
+            CellShape frameInner = shape.WithRadius(edgeLine - GlowFrameHalfWidth);
+            CellShape frameOuter = shape.WithRadius(edgeLine + GlowFrameHalfWidth);
+            CellShape coreInner = shape.WithRadius(edgeLine - GlowCoreHalfWidth);
+            CellShape coreOuter = shape.WithRadius(edgeLine + GlowCoreHalfWidth);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if (fits[i] != Core.Map.EdgeFit.Match)
+                {
+                    continue;
+                }
+                AddEdgeBand(buffer, i, frameInner, frameOuter, frameLift, InkSurface.Ink);
+                AddEdgeBand(buffer, i, coreInner, coreOuter, coreLift, core);
+            }
+            return buffer.ToMesh("Uyum ışıldaması");
+        }
+
+        /// <summary>Enerji işaretinin zikzak sayısı ve konumu (köşe yarıçapına oran).</summary>
+        public const int EnergyZigCount = 5;
+        private const float EnergyInner = 0.84f; // gözden geçirme C5: zikzak kenara yakın, sembollerden uzak
+        private const float EnergyOuter = 0.92f; // dar organik köşede gövdeyi aşmasın
+        private const float EnergyFrameHalfWidth = 0.05f; // desenli dilimde de seçilsin (konsey, desen incelemesi)
+        private const float EnergyCoreHalfWidth = 0.015f;
+
+        /// <summary>
+        /// Enerjili grup işareti (Backlog M2-3; 1-bit: renk değil desen): enerjili grubun her kenarının diliminde, kenar
+        /// boyunca siyah çerçeveli beyaz bir zikzak (kıvılcım). <paramref name="edgeMask"/> bit i = kenar i. Zikzak dilimin
+        /// dış kenarına yakın durur; sembole ve kenar çizgisindeki uyum ışıldamasına değmez. Karonun üst yüzünün az üstünde.
+        /// </summary>
+        public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask)
+        {
+            return BuildEnergyMesh(palette, edgeMask, CellShape.Regular);
+        }
+
+        /// <summary>Enerji zikzağı, hücrenin (organik) kenarları boyunca.</summary>
+        public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask, CellShape shape)
+        {
+            RequirePalette(palette);
+            if (edgeMask < 0 || edgeMask >= 1 << TileGeometry.SliceCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(edgeMask), edgeMask, "Altı bitlik kenar maskesi gerekir.");
+            }
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            // Karo yüzeyinin hemen üstünde, sembollerin altında: sembol ve halesi zikzağın üstünde kalır, zikzak
+            // sembolü ezmez (gözden geçirme C5, Görsel Tasarımcı).
+            float top = palette.Thickness;
+            Vector3 frameLift = Up(top + 0.001f);
+            Vector3 coreLift = Up(top + 0.002f);
+            CellShape inner = shape.WithRadius(radius * EnergyInner);
+            CellShape outer = shape.WithRadius(radius * EnergyOuter);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                if ((edgeMask & (1 << i)) == 0)
+                {
+                    continue;
+                }
+                Vector3 previous = ZigPoint(inner, outer, i, 0);
+                for (int k = 1; k <= EnergyZigCount + 1; k++)
+                {
+                    Vector3 next = ZigPoint(inner, outer, i, k);
+                    AddThickSegment(buffer, previous, next, EnergyFrameHalfWidth * radius, frameLift, InkSurface.Ink);
+                    AddThickSegment(buffer, previous, next, EnergyCoreHalfWidth * radius, coreLift, InkSurface.Paper);
+                    previous = next;
+                }
+            }
+            return buffer.ToMesh("Enerji " + edgeMask);
+        }
+
+        // Kenar i boyunca zikzağın k. noktası: köşeler arasında eşit aralıklı, yarıçapı içte ve dışta sırayla.
+        private static Vector3 ZigPoint(CellShape inner, CellShape outer, int edge, int k)
+        {
+            float t = 0.12f + 0.76f * k / (EnergyZigCount + 1);
+            CellShape ring = k % 2 == 0 ? inner : outer;
+            return Vector3.Lerp(ring.CornerBefore(edge), ring.CornerAfter(edge), t);
+        }
+
+        // İki nokta arasında yatay, kalın düz parça (yukarı bakan dörtgen).
+        private static void AddThickSegment(MeshBuffer buffer, Vector3 a, Vector3 b, float halfWidth, Vector3 lift, InkSurface surface)
+        {
+            Vector3 along = (b - a).normalized;
+            Vector3 side = new Vector3(-along.z, 0f, along.x) * halfWidth;
+            Vector3 extend = along * halfWidth; // köşelerde boşluk kalmasın
+            buffer.AddQuadOutward(a - extend + side + lift, b + extend + side + lift, b + extend - side + lift, a - extend - side + lift,
+                surface, lift + Vector3.down);
+        }
+
+        /// <summary>
+        /// Kenar i boyunca, iç ve dış şekil (aynı hücrenin farklı yarıçaplı ötelemeleri) arasında kalan düz şerit
+        /// (halkanın bir kenarı).
+        /// </summary>
+        private static void AddEdgeBand(MeshBuffer buffer, int edge, CellShape inner, CellShape outer, Vector3 lift,
+            InkSurface surface)
+        {
+            buffer.AddQuadOutward(
+                outer.CornerBefore(edge) + lift,
+                outer.CornerAfter(edge) + lift,
+                inner.CornerAfter(edge) + lift,
+                inner.CornerBefore(edge) + lift,
+                surface, lift + Vector3.down);
+        }
+
+        /// <summary>Zemin düzeyinde, hücrenin şeklinde düz halka.</summary>
+        private static void AddHexRing(MeshBuffer buffer, CellShape shape, float radius, InkSurface surface)
+        {
+            Vector3 lift = Up(MarkerLift);
+            CellShape outer = shape.WithRadius(radius * MarkerOuter);
+            CellShape inner = shape.WithRadius(radius * MarkerInner);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                AddEdgeBand(buffer, i, inner, outer, lift, surface);
+            }
+        }
+
+        /// <summary>Merkezi verilen noktada, yukarı bakan düz bir çapraz çizgi (ekranda sol alttan sağ üste).</summary>
+        private static void AddSlash(MeshBuffer buffer, float halfLength, float halfWidth, Vector3 center, InkSurface surface)
+        {
+            Vector3 a = new Vector3(1f, 0f, 1f).normalized;
+            Vector3 across = Vector3.Cross(Vector3.up, a).normalized;
+            buffer.AddQuadOutward(
+                center - a * halfLength - across * halfWidth,
+                center + a * halfLength - across * halfWidth,
+                center + a * halfLength + across * halfWidth,
+                center - a * halfLength + across * halfWidth,
+                surface, center + Vector3.down);
+        }
+
+        private static Vector3 Up(float height)
+        {
+            return new Vector3(0f, height, 0f);
+        }
+
+        private static void RequirePalette(TilePalette palette)
+        {
+            if (palette == null)
+            {
+                throw new ArgumentNullException(nameof(palette));
+            }
+        }
+    }
+}

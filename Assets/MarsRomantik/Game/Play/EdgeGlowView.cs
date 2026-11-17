@@ -62,7 +62,7 @@ namespace MarsRomantik.Game.Play
             if (_mesh == null || key != _key || height != _height || shapeChanged)
             {
                 ViewObjects.Destroy(_mesh);
-                _mesh = TileMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, fits, height, mapView.ShapeOf(cell));
+                _mesh = OverlayMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, fits, height, mapView.ShapeOf(cell));
                 _key = key;
                 _height = height;
                 _cell = cell;
