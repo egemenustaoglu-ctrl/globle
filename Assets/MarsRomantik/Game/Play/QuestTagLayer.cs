@@ -250,6 +250,10 @@ namespace MarsRomantik.Game.Play
         /// <summary>Yeni oturumda: etiketler ve vurgu sıfırlanır (görev kimlikleri baştan başlar).</summary>
         public void Reset()
         {
+            if (_tagObject != null)
+            {
+                _tagObject.SetActive(false); // yeni oturumda eski etiket görünmesin (Mimar)
+            }
             _tags.Clear();
             _tagState.Clear();
             _tagHovered = -1;

@@ -411,13 +411,20 @@ namespace MarsRomantik.Core.Play
             }
             catch
             {
-                // Hata güvenliği (gözden geçirme D4): yarım kalan hamle tamamen geri alınır, oturum tutarlı kalır.
-                Map.TryRemove(cell);
-                foreach (HexCoord rewarded in perfect)
+                // Hata güvenliği (gözden geçirme D4): yarım kalan hamle tamamen geri alınır, oturum tutarlı kalır;
+                // haritadan kaldırma da hata verirse oturum durumu yine geri sarılır.
+                try
                 {
-                    _rewarded.Remove(rewarded);
+                    Map.TryRemove(cell);
+                    foreach (HexCoord rewarded in perfect)
+                    {
+                        _rewarded.Remove(rewarded);
+                    }
                 }
-                before.RestoreInto(this);
+                finally
+                {
+                    before.RestoreInto(this);
+                }
                 throw;
             }
             _undo = new UndoRecord
@@ -456,12 +463,13 @@ namespace MarsRomantik.Core.Play
             bool paid = SendCost > 0;
             Tile sent = _drawn;
             var before = new Checkpoint(this);
-            if (!_source.TrySendDrawnToBottom(paid, out Tile removed, out int newEntry))
-            {
-                return false;
-            }
+            Tile removed;
             try
             {
+                if (!_source.TrySendDrawnToBottom(paid, out removed, out int newEntry))
+                {
+                    return false;
+                }
                 Quests?.OnSent(newEntry); // görev karoyla birlikte destenin altına gider
                 if (!paid)
                 {
