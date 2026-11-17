@@ -160,6 +160,12 @@ namespace MarsRomantik.Game.Play
             controller.SessionStarted -= Attach;
             controller.SessionStarted += Attach;
             controller.PointerBlocked = IsPointerOverUi;
+            controller.ShortcutsHandledByHud = true; // kısayolları arayüz işler (çift işlenmesin)
+            CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
+            if (cameraController != null)
+            {
+                cameraController.InputBlocked = () => IsPaused; // menü açıkken kamera oynamasın (gözden geçirme D1)
+            }
             if (controller.Session != null)
             {
                 Attach(controller.Session);
@@ -172,6 +178,12 @@ namespace MarsRomantik.Game.Play
             if (controller != null)
             {
                 controller.SessionStarted -= Attach;
+                controller.ShortcutsHandledByHud = false;
+                CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
+                if (cameraController != null)
+                {
+                    cameraController.InputBlocked = null;
+                }
                 if (controller.PointerBlocked == (System.Func<Vector2, bool>)IsPointerOverUi)
                 {
                     controller.PointerBlocked = null;
@@ -378,16 +390,25 @@ namespace MarsRomantik.Game.Play
 
         private void Update()
         {
+            // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null)
+            if (keyboard != null && _session != null)
             {
-                if (keyboard.escapeKey.wasPressedThisFrame)
+                switch (GameFlow.Decide(keyboard.escapeKey.wasPressedThisFrame, keyboard.eKey.wasPressedThisFrame,
+                            keyboard.rKey.wasPressedThisFrame, keyboard.zKey.wasPressedThisFrame, IsPaused, _session.IsOver))
                 {
-                    TogglePause();
-                }
-                else if (IsPaused && keyboard.eKey.wasPressedThisFrame)
-                {
-                    EndGameFromMenu();
+                    case FlowAction.TogglePause:
+                        TogglePause();
+                        break;
+                    case FlowAction.EndGame:
+                        EndGameFromMenu();
+                        break;
+                    case FlowAction.NewGame:
+                        controller?.Begin();
+                        return; // yeni oturum: bu karenin geri kalanı eski duruma bakmasın
+                    case FlowAction.Undo:
+                        controller?.Undo();
+                        break;
                 }
             }
 

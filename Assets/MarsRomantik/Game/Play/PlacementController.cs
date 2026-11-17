@@ -86,6 +86,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Yeni bir oturum başladığında (arayüz yeniden bağlanır).</summary>
         public event Action<PlacementSession> SessionStarted;
 
+        /// <summary>Kısayolları arayüz mü işliyor (HudView bağlanınca true; çift işlenmesin).</summary>
+        public bool ShortcutsHandledByHud { get; set; }
+
         /// <summary>Fare girdisi açık mı; duraklatma menüsü kapatır. Oyun bitince fare girdisi zaten yok sayılır.</summary>
         public bool InputEnabled { get; set; } = true;
 
@@ -267,19 +270,21 @@ namespace MarsRomantik.Game.Play
                 return;
             }
 
-            // R yeni oyun başlatır; yalnızca oyun bittiğinde. Oyun ortasında yeni oyun menüdeki düğmeyle ve onayla
-            // (Ege'nin kararı, 2026-11-17: yarım oyun onaysız silinmesin).
+            // Kısayollar: arayüz bağlıysa onları HudView işler; değilse (arayüzsüz sahne) R ve Z burada, aynı kurallarla.
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame && _session.IsOver)
+            if (keyboard != null && !ShortcutsHandledByHud)
             {
-                Begin();
-                return;
-            }
-
-            // Z (Ctrl+Z dahil): son yerleştirmeyi geri al. Menü açıkken ya da oyun bitince çalışmaz.
-            if (keyboard != null && keyboard.zKey.wasPressedThisFrame && InputEnabled && !_session.IsOver)
-            {
-                Undo();
+                FlowAction shortcut = GameFlow.Decide(false, false, keyboard.rKey.wasPressedThisFrame,
+                    keyboard.zKey.wasPressedThisFrame, !InputEnabled, _session.IsOver);
+                if (shortcut == FlowAction.NewGame)
+                {
+                    Begin();
+                    return;
+                }
+                if (shortcut == FlowAction.Undo)
+                {
+                    Undo();
+                }
             }
 
             Mouse mouse = Mouse.current;

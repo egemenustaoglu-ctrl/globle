@@ -124,6 +124,22 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)), "Sonra normal oynanır.");
         }
 
+        [TestCase(true, false, false, false, false, false, FlowAction.TogglePause)]
+        [TestCase(true, false, false, false, true, false, FlowAction.TogglePause)]
+        [TestCase(true, false, false, false, false, true, FlowAction.None)]
+        [TestCase(false, true, false, false, true, false, FlowAction.EndGame)]
+        [TestCase(false, true, false, false, false, false, FlowAction.None)]
+        [TestCase(false, false, true, false, false, false, FlowAction.None)]
+        [TestCase(false, false, true, false, true, false, FlowAction.None)]
+        [TestCase(false, false, true, false, false, true, FlowAction.NewGame)]
+        [TestCase(false, false, false, true, false, false, FlowAction.Undo)]
+        [TestCase(false, false, false, true, true, false, FlowAction.None)]
+        [TestCase(false, false, false, true, false, true, FlowAction.None)]
+        public void GameFlow_ShortcutRules(bool esc, bool e, bool r, bool z, bool paused, bool over, FlowAction expected)
+        {
+            // D1: kısayol kuralları tek yerde; R yalnızca oyun sonunda (Ege'nin kararı).
+            Assert.AreEqual(expected, GameFlow.Decide(esc, e, r, z, paused, over));
+        }
         [Test]
         public void SessionVersion_IncreasesOnEveryStateChange_NotOnRotate()
         {

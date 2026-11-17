@@ -130,8 +130,15 @@ namespace MarsRomantik.Game.Play
             return Mathf.Clamp(scroll, -MaxNotchesPerFrame, MaxNotchesPerFrame);
         }
 
+        /// <summary>True döndürürse kamera girdisi yok sayılır (menü açıkken; arayüz ayarlar).</summary>
+        public System.Func<bool> InputBlocked { get; set; }
+
         private void Update()
         {
+            if (InputBlocked != null && InputBlocked())
+            {
+                return;
+            }
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null)
             {
