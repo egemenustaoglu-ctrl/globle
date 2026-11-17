@@ -17,10 +17,10 @@ Dorfromantik'te oyun döngüsü tek elle döner: imleç karoyu taşır, tek tık
 - **Yumuşak el dönüşü:** Karo 0,11 sn'de yeni açısına dönüyor. Üst üste basışlar birikiyor, dönüş takılmıyor.
 - **Karonun yere inmesi:** Konan karo 0,14 sn'de elin yüksekliğinden yerine iniyor. Geri alınırsa geçiş anında bitiyor.
 - **İmlece doğru, yumuşak yakınlaştırma:** Tekerlek bir hedef boyut belirliyor, kamera ona yumuşakça yaklaşıyor. İmlecin altındaki nokta yerinde kalıyor.
-- **Home:** Başlangıç görünümüne 0,3 sn'lik bir geçişle dönüyor. Kaydırma ya da tekerlek geçişi kesiyor.
+- **Home bütün haritayı çerçeveliyor (ek tur):** Konan karolar ve çevrelerindeki sınır hücreleri (iki altıgen boyu pay) ekrana ortalanıp sığdırılıyor. Yakınlık en az başlangıçtaki kadar; harita en uzak görünüme sığmayacak kadar büyükse ortalanıp en uzak görünümde kalıyor. Geçiş 0,3 sn; kaydırma ya da tekerlek geçişi kesiyor.
 - **Oyunu bitirmeye onay:** "Oyunu bitir" düğmesine ilk basış "Emin misin? Tekrar bas" diyor; bir onay ötekini iptal ediyor (yeni oyundaki onayın aynısı). **E artık menüde oyunu bitirmiyor:** E oyun sırasında döndürme tuşu. Çift basan bir oyuncu menüyü açınca yanlışlıkla oyunu bitirmesin diye bitirmek yalnızca düğmeyle yapılıyor (konsey).
 - **Bildirim geçişi:** "Kusursuz / görev" bildirimi yukarıdan kayarak giriyor, süresi bitince yukarı kayarak çıkıyor (0,15 sn, tam piksel adımları; 1-bit görünüm bozulmuyor).
-- **İpuçları:** İlk beş hamle boyunca birer satır gösteriliyor. Yeni iki satır: "Q / E ya da Shift+tekerlek: döndür" ve "Tekerlek: yakınlaş · Home: başa dön".
+- **İpuçları:** İlk beş hamle boyunca birer satır gösteriliyor. Yeni iki satır: "Q / E ya da Shift+tekerlek: döndür" ve "Home: tüm harita · Tekerlek: yakınlaş".
 
 Tüm geçişler yalnızca görüntüyü yumuşatıyor. Oyun durumu anında değişiyor, editör testleri son durumu hemen görüyor.
 
@@ -29,7 +29,7 @@ Tüm geçişler yalnızca görüntüyü yumuşatıyor. Oyun durumu anında deği
 1. Karoyu Q ve E ile iki yöne çevir, Shift basılıyken tekerleği çevir. Dönüş akıcı olmalı.
 2. Karo koy: yukarıdan yerine inmeli.
 3. İmleci haritanın bir köşesine götürüp tekerlekle yakınlaş: o köşe ekranda yerinde kalmalı.
-4. Haritayı uzağa kaydır, Home'a bas: yumuşakça başa dönmeli.
+4. Haritayı uzağa kaydır, Home'a bas: bütün harita yumuşakça ortaya gelmeli. Büyük haritada da dene.
 5. Esc → Oyunu bitir: önce onay sormalı. Menüde E'ye basınca hiçbir şey olmamalı.
 6. Kusursuz bir yerleştirme yap: bildirim yukarıdan kayarak gelmeli.
 
@@ -42,8 +42,8 @@ Tüm geçişler yalnızca görüntüyü yumuşatıyor. Oyun durumu anında deği
 
 İşlenenler: menüde E kısayolu kaldırıldı (çift basışta oyun bitebiliyordu); Shift + tekerlek biriktirilerek çentik başına bir adım ve macOS yatay kaydırması; ipucunun deste kutusuna taşmadığını denetleyen test (en uzun ipucuyla aradaki boşluk ~10 px). Doğrulananlar: hızlı ardışık yerleştirme, iniş sırasında geri alma, dönerken hücre değiştirme sorunsuz. Kayıt (küçük): iniş süresince enerji işaretleri son yerinde, karo 0,14 sn yukarıda; imleç arayüzün üstündeyken de Q/E döndürüyor (Dorfromantik'teki gibi).
 
-Önerilen sonraki adımlar: (1) Home bütün haritayı çerçevelesin (harita büyüdükçe başlangıç görünümü işe yaramıyor); (2) menüde "tekerlek: döndür / yakınlaş" seçeneği; (3) koymadan önce "kusursuz" önizlemesi (elde uyan kenar sayısı, kusursuzsa işaret).
+Önerilen sonraki adımlar: (1) Home bütün haritayı çerçevelesin — ek turda yapıldı; (2) menüde "tekerlek: döndür / yakınlaş" seçeneği; (3) koymadan önce "kusursuz" önizlemesi (elde uyan kenar sayısı, kusursuzsa işaret).
 
 ## Testler
 
-EditMode 391/391 yeşil. Yeni `UxTests` (7 test; ipucu genişliği dahil) şunları kapsıyor: döndürme girdisi, oturumun iki yönlü dönmesi, yumuşatma hesapları, imlece doğru yakınlaştırmanın matematiği ve kamera üzerinde denenmesi, bildirim kayması. Oyunu bitirme onayı ile beş hamlelik ipucu testleri güncellendi.
+EditMode 393/393 yeşil (ek turla). Yeni `UxTests` (9 test; ipucu genişliği, çerçeve boyutu ve Home'un haritayı ortalaması dahil — bu test Z ekseninde bir hatayı yakaladı, düzeltildi) şunları kapsıyor: döndürme girdisi, oturumun iki yönlü dönmesi, yumuşatma hesapları, imlece doğru yakınlaştırmanın matematiği ve kamera üzerinde denenmesi, bildirim kayması. Oyunu bitirme onayı ile beş hamlelik ipucu testleri güncellendi.

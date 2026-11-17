@@ -135,6 +135,81 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void FrameSize_FitsTheMap_WithinLimits()
+        {
+            const float aspect = 16f / 9f, pitch = 55f;
+            float sin = Mathf.Sin(pitch * Mathf.Deg2Rad);
+            // Geniş harita: yatay sınırlar.
+            Assert.AreEqual(6f / aspect, CameraMath.FrameSize(new Vector2(-6f, -1f), new Vector2(6f, 1f), aspect, pitch, 1f, 0.5f, 100f), 1e-5f);
+            // Derin harita: eğik bakışta derinlik sin(eğim) ile kısalır.
+            Assert.AreEqual(5f * sin, CameraMath.FrameSize(new Vector2(-1f, -5f), new Vector2(1f, 5f), aspect, pitch, 1f, 0.5f, 100f), 1e-5f);
+            Assert.AreEqual(4f, CameraMath.FrameSize(Vector2.zero, Vector2.one, aspect, pitch, 4f, 2.5f, 4.5f), "Küçük haritada başlangıç yakınlığı");
+            Assert.AreEqual(4.5f, CameraMath.FrameSize(new Vector2(-50f, -50f), new Vector2(50f, 50f), aspect, pitch, 4f, 2.5f, 4.5f), "En uzak sınır");
+        }
+
+        [Test]
+        public void Home_CentersTheWholeMap()
+        {
+            var created = new System.Collections.Generic.List<Object>();
+            try
+            {
+                var palette = ScriptableObject.CreateInstance<TilePalette>();
+                created.Add(palette);
+                var cameraHost = new GameObject("Kamera");
+                created.Add(cameraHost);
+                Camera camera = cameraHost.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 4f;
+                cameraHost.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+                cameraHost.transform.position = -cameraHost.transform.forward * 30f;
+                var cameraController = cameraHost.AddComponent<CameraController>();
+                cameraController.RememberHome();
+
+                var host = new GameObject("Harita");
+                created.Add(host);
+                var mapView = host.AddComponent<MapView>();
+                mapView.Configure(palette, null, 1f);
+                var controller = host.AddComponent<PlacementController>();
+                controller.Configure(camera, null, 7);
+                controller.Begin(new MarsRomantik.Core.Play.FixedTileSource(
+                    MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
+                Assert.IsNotNull(cameraController.MapFrame, "Denetleyici haritayı kameraya bildirir");
+                var session = controller.Session;
+                var cell = new MarsRomantik.Core.Hex.HexCoord(1, 0);
+                for (int i = 0; i < 4; i++)
+                {
+                    Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
+                    cell = new MarsRomantik.Core.Hex.HexCoord(cell.Q + 1, cell.R);
+                }
+                Assert.IsTrue(controller.TryGetMapFrame(out Vector2 min, out Vector2 max));
+
+                cameraController.Pan(new Vector2(40f, -25f)); // harita gözden kayboldu
+                cameraController.FlyHome();                    // editörde anında
+                Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+                Vector3 ground = ray.origin + ray.direction * (-ray.origin.y / ray.direction.y);
+                Vector2 middle = (min + max) * 0.5f;
+                Assert.AreEqual(middle.x, ground.x, 1e-3f, "Harita ortada (X)");
+                Assert.AreEqual(middle.y, ground.z, 1e-3f, "Harita ortada (Z)");
+                Assert.GreaterOrEqual(camera.orthographicSize, 4f - 1e-4f);
+                Assert.LessOrEqual(camera.orthographicSize, cameraController.MaxSize + 1e-4f);
+            }
+            finally
+            {
+                foreach (Object item in created)
+                {
+                    if (item != null)
+                    {
+                        var view = item is GameObject go ? go.GetComponent<PlacementController>() : null;
+                        if (view != null) view.ReleaseResources();
+                        var map = item is GameObject g2 ? g2.GetComponent<MapView>() : null;
+                        if (map != null) map.ReleaseResources();
+                        Object.DestroyImmediate(item);
+                    }
+                }
+            }
+        }
+
+        [Test]
         public void ToastSlide_EntersAndLeavesFromAbove()
         {
             Assert.AreEqual(HudView.ToastSlidePixels, HudView.ToastSlide(0f, 1.6f), "Ekranın dışından başlar");

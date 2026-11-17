@@ -97,3 +97,4 @@ oEngineReferences`). Kritik mimari hata yok.
 - Açık kalanlar: görsel C6 (desen kırıntıları); kod D10 (Proje-Plani), E5; oyuncu B7 (2x arayüz ölçeği, klavye).
 - **2026-11-17, Organik-3 (kıvrımlı kenarlar):** kenar ortaları komşularla paylaşılan kıvrımla bükülüyor, titreme 0,15 — [Teslim/Organik-3.md](Teslim/Organik-3.md). Testler 384/384.
 - **2026-11-17, UX turu:** iki yönlü döndürme (Q/E, Shift+tekerlek), el dönüşü ve karo inişi geçişleri, imlece doğru yumuşak yakınlaştırma, Home geçişi, oyunu bitirmeye onay, bildirim kayması, 5 hamlelik ipuçları — [Teslim/UX-Turu.md](Teslim/UX-Turu.md). Testler 391/391.
+- **2026-11-17, UX ek tur:** Home bütün haritayı ortalayıp sığdırıyor. Testler 393/393.

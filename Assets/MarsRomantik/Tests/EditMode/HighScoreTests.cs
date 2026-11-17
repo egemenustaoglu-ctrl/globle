@@ -48,7 +48,7 @@ namespace MarsRomantik.Tests.EditMode
             }
             Assert.IsEmpty(HudText.Hint(session), "Beş hamleden sonra ipucu yok (UX turu: döndürme ve kamera ipuçları eklendi).");
             foreach (string hint in new[] { "Sağ tık: döndür · Sol tık: koy", "Skor: en düşük ihtiyaç", "Esc: menü · Z: geri al", HudText.Hint(null),
-                         "Q / E ya da Shift+tekerlek: döndür", "Tekerlek: yakınlaş · Home: başa dön" })
+                         "Q / E ya da Shift+tekerlek: döndür", "Home: tüm harita · Tekerlek: yakınlaş" })
             {
                 foreach (char c in hint)
                 {

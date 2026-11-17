@@ -47,7 +47,29 @@ namespace MarsRomantik.Game.Play
             }
             return cursorFromCenter * (1f - toSize / fromSize);
         }
+
+        /// <summary>
+        /// Zeminde (X, Z) [min, max] dikdörtgenini görüntüye sığdıran ortografik boyut (UX turu, Home). Eğik bakışta
+        /// ekranın dikeyi zeminde 2·boyut/sin(eğim) derinliği kapsar. Sonuç en az <paramref name="floor"/> (küçük
+        /// haritada başlangıç yakınlığı korunur) ve [minSize, maxSize] aralığındadır.
+        /// </summary>
+        public static float FrameSize(Vector2 min, Vector2 max, float aspect, float pitchDegrees, float floor,
+            float minSize, float maxSize)
+        {
+            float halfX = Mathf.Abs(max.x - min.x) * 0.5f;
+            float halfZ = Mathf.Abs(max.y - min.y) * 0.5f;
+            float sin = Mathf.Max(0.1f, Mathf.Sin(pitchDegrees * Mathf.Deg2Rad));
+            float need = Mathf.Max(halfX / Mathf.Max(0.1f, aspect), halfZ * sin);
+            if (float.IsNaN(need))
+            {
+                need = floor;
+            }
+            return Mathf.Clamp(Mathf.Max(need, floor), minSize, maxSize);
+        }
     }
+
+    /// <summary>Haritanın zemindeki (X, Z) kapladığı dikdörtgen; harita yoksa false.</summary>
+    public delegate bool MapFrameSource(out Vector2 min, out Vector2 max);
 
     /// <summary>
     /// Kamerayı kaydırır ve yakınlaştırır (Backlog M0-6). Kaydırma: W A S D ya da ok tuşları ve orta
@@ -96,6 +118,8 @@ namespace MarsRomantik.Game.Play
         private float _flyStart;
         private Vector3 _flyFromPosition;
         private float _flyFromSize;
+        private Vector3 _flyToPosition;
+        private float _flyToSize;
 
         public float MinSize => minSize;
         public float MaxSize => Mathf.Max(minSize, maxSize);
@@ -156,6 +180,12 @@ namespace MarsRomantik.Game.Play
             }
             return Mathf.Clamp(scroll, -MaxNotchesPerFrame, MaxNotchesPerFrame);
         }
+
+        /// <summary>
+        /// Haritanın kapladığı alan (yerleştirme denetleyicisi ayarlar). Varsa Home bütün haritayı çerçeveler; yoksa
+        /// başlangıç görünümüne döner.
+        /// </summary>
+        public MapFrameSource MapFrame { get; set; }
 
         /// <summary>True döndürürse kamera girdisi yok sayılır (menü açıkken; arayüz ayarlar).</summary>
         public System.Func<bool> InputBlocked { get; set; }
@@ -278,23 +308,40 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        /// <summary>Başlangıç görünümüne kısa, yavaşlayarak biten bir geçişle döner (Home tuşu).</summary>
+        /// <summary>
+        /// Home: harita biliniyorsa bütün haritayı ortalayıp sığdırır (en az başlangıç yakınlığında, en uzak sınırda
+        /// büyük harita ortalanır), bilinmiyorsa başlangıç görünümüne döner. Oyun çalışırken kısa, yavaşlayarak biten
+        /// bir geçişle; editörde anında.
+        /// </summary>
         public void FlyHome()
         {
             if (!_hasHome)
             {
                 return;
             }
-            if (!Application.isPlaying)
+            Vector3 position = _homePosition;
+            float size = _homeSize;
+            if (MapFrame != null && MapFrame(out Vector2 min, out Vector2 max)
+                && TryGround(TargetCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)), out Vector3 center))
             {
-                ResetView();
-                return;
+                Vector2 middle = (min + max) * 0.5f;
+                position = transform.position + new Vector3(middle.x - center.x, 0f, middle.y - center.z);
+                size = CameraMath.FrameSize(min, max, TargetCamera.aspect, transform.eulerAngles.x, _homeSize, MinSize, MaxSize);
             }
             _zooming = false;
+            if (!Application.isPlaying)
+            {
+                _flying = false;
+                transform.position = position;
+                TargetCamera.orthographicSize = size;
+                return;
+            }
             _flying = true;
             _flyStart = Time.unscaledTime;
             _flyFromPosition = transform.position;
             _flyFromSize = TargetCamera.orthographicSize;
+            _flyToPosition = position;
+            _flyToSize = size;
         }
 
         private void UpdateFlight()
@@ -304,8 +351,8 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, HomeSeconds);
-            transform.position = Vector3.Lerp(_flyFromPosition, _homePosition, done);
-            TargetCamera.orthographicSize = Mathf.Lerp(_flyFromSize, _homeSize, done);
+            transform.position = Vector3.Lerp(_flyFromPosition, _flyToPosition, done);
+            TargetCamera.orthographicSize = Mathf.Lerp(_flyFromSize, _flyToSize, done);
             _flying = done < 1f;
         }
 

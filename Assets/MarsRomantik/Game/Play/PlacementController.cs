@@ -230,7 +230,39 @@ namespace MarsRomantik.Game.Play
             _energy.Refresh(_session.Map);
             RefreshHighlight();
             RefreshHand();
+            // Home bütün haritayı çerçevelesin (UX turu).
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            if (cameraController != null)
+            {
+                cameraController.MapFrame = TryGetMapFrame;
+            }
             SessionStarted?.Invoke(_session);
+        }
+
+        /// <summary>
+        /// Haritanın zeminde (dünya X, Z) kapladığı alan: konan karolar ve çevrelerindeki sınır hücreleri (karo
+        /// merkezlerinin çevresinde iki altıgen boyu pay). Oturum yoksa false.
+        /// </summary>
+        public bool TryGetMapFrame(out Vector2 min, out Vector2 max)
+        {
+            min = max = Vector2.zero;
+            if (_session == null || _mapView == null || _session.Map.Count == 0)
+            {
+                return false;
+            }
+            bool first = true;
+            foreach (HexCoord cell in _session.Map.OccupiedCells)
+            {
+                Vector3 world = transform.TransformPoint(_mapView.CellToLocalPosition(cell));
+                var point = new Vector2(world.x, world.z);
+                min = first ? point : Vector2.Min(min, point);
+                max = first ? point : Vector2.Max(max, point);
+                first = false;
+            }
+            float margin = 2f * _mapView.HexSize * transform.lossyScale.x;
+            min -= new Vector2(margin, margin);
+            max += new Vector2(margin, margin);
+            return true;
         }
 
         /// <summary>
