@@ -236,7 +236,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 
 ## M4 — Denge ve kayıt
 
-### M4-1 Bot simülasyonu — Bekliyor
+### M4-1 Bot simülasyonu — Bitti (2026-11-17)
 - Rastgele ve açgözlü bot, sahne açmadan çekirdek üzerinde oyun oynar.
 - Çıktı: oyun uzunluğu, kusursuz oranı, karo başına görev, darboğaz dağılımı, enerjili grup oranı, hat kısıtıyla geçersiz kalan hücre sayısı, hiçbir yere konamayan karo sıklığı, hat görevi tamamlanma oranı.
 - Rastgele bot ile açgözlü botun skor farkı raporlanır (yerleştirme kararının skora etkisi).
