@@ -212,6 +212,34 @@ namespace MarsRomantik.Core.Map
             return false;
         }
 
+        /// <summary>
+        /// Bloğun grubunun açık kenarları (boş hücreye bakan kenarlar), hücre ve kenar sırasıyla listeye eklenir (Backlog
+        /// M3-4: görev işaretinin üzerine gelince vurgulanır). Sayısı <see cref="ElementGroup.OpenEdges"/>'e eşittir.
+        /// Haritanın tamamına bakar; yalnızca vurgu değişince çağrılır.
+        /// </summary>
+        public void GetOpenEdges(int block, List<(HexCoord cell, HexDirection edge)> into)
+        {
+            if (into == null)
+            {
+                throw new ArgumentNullException(nameof(into));
+            }
+            int root = GroupOfBlock(block).Id;
+            var cells = new List<HexCoord>(_edgeBlocks.Keys);
+            cells.Sort((a, b) => a.Q != b.Q ? a.Q.CompareTo(b.Q) : a.R.CompareTo(b.R)); // sözlük sırasına güvenilmez
+            foreach (HexCoord cell in cells)
+            {
+                int[] blocks = _edgeBlocks[cell];
+                for (int i = 0; i < HexDirections.Count; i++)
+                {
+                    if (blocks[i] >= 0 && _forest.Find(blocks[i]) == root
+                        && !_edgeBlocks.ContainsKey(cell.Neighbor((HexDirection)i)))
+                    {
+                        into.Add((cell, (HexDirection)i));
+                    }
+                }
+            }
+        }
+
         /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
         public int BlockAt(HexCoord cell, HexDirection edge)
         {

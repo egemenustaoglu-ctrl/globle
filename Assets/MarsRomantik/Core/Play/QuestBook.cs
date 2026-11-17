@@ -400,6 +400,30 @@ namespace MarsRomantik.Core.Play
             }
         }
 
+        /// <summary>
+        /// Görevin bağlı olduğu grubun açık kenarları ya da hattın açık uçları (Backlog M3-4: görev işaretinin üzerine
+        /// gelince vurgulanır). Karosu konmamış görev için bir şey eklemez.
+        /// </summary>
+        public static void GetOpenEdges(HexMap map, Quest quest, List<(HexCoord cell, HexDirection edge)> into)
+        {
+            if (map == null)
+            {
+                throw new ArgumentNullException(nameof(map));
+            }
+            if (!quest.IsOnMap)
+            {
+                return;
+            }
+            if (quest.IsTrack)
+            {
+                map.Tracks.GetOpenEnds(quest.Anchor, into);
+            }
+            else
+            {
+                map.Groups.GetOpenEdges(quest.Anchor, into);
+            }
+        }
+
         private static bool IsClosed(HexMap map, Quest quest)
         {
             return quest.IsTrack ? map.Tracks.LineOfNode(quest.Anchor).IsClosed : map.Groups.GroupOfBlock(quest.Anchor).IsClosed;

@@ -228,7 +228,7 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - M3-4 için konsey (Parça 17): görev işaretleri hücre başına yığın olarak çizilir (bayrak ana görevinin hücresini taşır); açık kenar ve uçların vurgusu için çekirdeğe "grubun açık kenarları" ve "hattın açık uçları" sorguları eklenir, görünüm kural hesaplamaz.
 - **Bağımlılık:** M2-2, M2-3, M3-1
 
-### M3-4 Görev arayüzü — Bekliyor
+### M3-4 Görev arayüzü — Bitti (2026-11-17)
 - Görev, karo üstünde hedef ve ilerlemeyle görünür.
 - Görev işaretinin üzerine gelince grubun açık kenarları vurgulanır.
 - Tek hamlede birden çok görev tamamlanabilir; ödüller toplanır.
@@ -260,3 +260,5 @@ Ege'nin kararı (2026-11-15): Mars teması kalkar; oyun soyut, minimalist ve Min
 - Enerji zikzağı: sabit diş aralığı, kenar başına tam sayı diş; zikzak sembolleri ezmesin (Görsel Tasarımcı).
 - Sıradaki karolar panelinde desen yoğunluğu küçük önizlemede çamurlaşıyor (Görsel Tasarımcı).
 - Enerji (Şimşek) karosunun koyu silueti siyah zeminde eriyor: 1 px beyaz kontur denenebilir (Görsel Tasarımcı).
+- HudView'deki görev etiketi kısmı ayrı `QuestTagView` bileşenine çıkarılmalı; HudView için geri alma/duraklatma testleri (Mimar, Şüpheci, Parça 18).
+- Görev etiketleri: komşu hücre etiketleri çakışıyor, ekran kenarında kırpılıyor (Parça 18 bilinen sınır).

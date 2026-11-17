@@ -76,6 +76,37 @@ namespace MarsRomantik.Core.Map
             return true;
         }
 
+        /// <summary>
+        /// Düğümün hattının açık uçları (boş hücreye bakan hat kenarları), hücre ve kenar sırasıyla listeye eklenir (Backlog
+        /// M3-4). Sayısı <see cref="TrackLine.OpenEnds"/>'e eşittir. Hat kısıtı gereği hat kenarının karşısı ya boş hücre ya
+        /// da başka bir hat kenarıdır.
+        /// </summary>
+        public void GetOpenEnds(int node, List<(HexCoord cell, HexDirection edge)> into)
+        {
+            if (into == null)
+            {
+                throw new ArgumentNullException(nameof(into));
+            }
+            int root = _forest.Find(LineOfNode(node).Id);
+            var cells = new List<HexCoord>(_trackMask.Keys);
+            cells.Sort((a, b) => a.Q != b.Q ? a.Q.CompareTo(b.Q) : a.R.CompareTo(b.R));
+            foreach (HexCoord cell in cells)
+            {
+                if (_forest.Find(_nodeOf[cell]) != root)
+                {
+                    continue;
+                }
+                int mask = _trackMask[cell];
+                for (int i = 0; i < HexDirections.Count; i++)
+                {
+                    if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((HexDirection)i)))
+                    {
+                        into.Add((cell, (HexDirection)i));
+                    }
+                }
+            }
+        }
+
         /// <summary>Tüm hatlar (yeni bir liste).</summary>
         public List<TrackLine> GetLines()
         {

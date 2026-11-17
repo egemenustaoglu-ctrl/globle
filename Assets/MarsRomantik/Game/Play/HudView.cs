@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Hex;
 using MarsRomantik.Core.Play;
@@ -116,6 +117,27 @@ namespace MarsRomantik.Game.Play
         private bool _hasNeedsRect;
         private int _clickFrame = -1;
 
+        // Görev etiketleri (Backlog M3-4): ayrı bir mesh; kamera kayınca ya da görevler değişince yeniden üretilir.
+        private GameObject _tagObject;
+        private MeshFilter _tagFilter;
+        private Mesh _tagMesh;
+        private readonly List<QuestTag> _tags = new List<QuestTag>();
+        private readonly List<(int questId, HexCoord cell, Vector2Int anchor, string text)> _tagSources =
+            new List<(int, HexCoord, Vector2Int, string)>();
+        private int _hoveredQuest = -1;
+        private int _tagHovered = -1;
+        private int _highlightVersion;
+        private QuestHighlightView _questHighlight;
+        private readonly List<(int, int, int, int, int, int)> _tagState = new List<(int, int, int, int, int, int)>();
+        private readonly List<(int, int, int, int, int, int)> _tagStateNow = new List<(int, int, int, int, int, int)>();
+        private Vector3 _anchorCameraPosition;
+
+        /// <summary>Gösterilen görev etiketleri (arayüz pikselinde; testler için).</summary>
+        public IReadOnlyList<QuestTag> QuestTagsShown => _tags;
+
+        /// <summary>Üzerine gelinen etiketin görevi; yoksa −1.</summary>
+        public int HoveredQuest => _hoveredQuest;
+
         /// <summary>Duraklatma menüsü açık mı.</summary>
         public bool IsPaused { get; private set; }
 
@@ -190,6 +212,15 @@ namespace MarsRomantik.Game.Play
             }
             IsPaused = false;
             _toastUntil = 0f;
+            // Yeni oyunda görev kimlikleri baştan başlar: eski etiket ve vurgu kalmasın.
+            _tags.Clear();
+            _tagState.Clear();
+            _tagHovered = -1;
+            _hoveredQuest = -1;
+            if (_questHighlight != null)
+            {
+                _questHighlight.Hide();
+            }
             // Yeni oturumda harita mesh'leri yeniden üretilir; önizleme eski mesh'le kalmasın diye her şey yeniden çizilir.
             _shownText = null;
             _shownUpcomingKey = null;
@@ -308,6 +339,7 @@ namespace MarsRomantik.Game.Play
             }
             return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
                 || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel));
+            // Görev etiketleri tıklamayı engellemez: uzak görünümde boş hücreleri örter (konsey, Parça 18; Ege'ye soruldu).
         }
 
         /// <summary>Gösterilen deste kutusunun yeri (arayüz pikseli); oyun sürmüyorsa false.</summary>
@@ -368,6 +400,7 @@ namespace MarsRomantik.Game.Play
                 Refresh();
             }
 
+
             if (_toastUntil > 0f && Time.unscaledTime >= _toastUntil)
             {
                 _toastUntil = 0f;
@@ -378,6 +411,11 @@ namespace MarsRomantik.Game.Play
         private void LateUpdate()
         {
             EnsureCamera();
+            // Etiketler kamera hareketinden sonra (CameraController Update'te) konumlanır; bir kare geride kalmasın.
+            Mouse mouse = Mouse.current;
+            Vector2Int tagPointer = default;
+            bool hasPointer = mouse != null && TryScreenToUi(mouse.position.ReadValue(), out tagPointer);
+            UpdateQuestTags(hasPointer, tagPointer);
         }
 
         private void OnDestroy()
@@ -385,9 +423,209 @@ namespace MarsRomantik.Game.Play
             ReleaseResources();
         }
 
+        /// <summary>
+        /// Görev etiketlerini yeniler: haritadaki her görev karosunun ekrandaki yerinin üstünde, eldeki görev el bir
+        /// hücrenin üstündeyken orada. İmleç bir etiketin üstündeyse o görevin açık kenarları haritada vurgulanır.
+        /// Her karede çağrılır; görev, ilerleme, kamera ya da üzerine gelinen etiket değişmedikçe mesh üretmez.
+        /// </summary>
+        public void UpdateQuestTags(bool hasPointer, Vector2Int pointer)
+        {
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _session.Quests != null && controller != null
+                && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
+            Camera viewCamera = playing ? ViewCamera() : null;
+            int hovered = -1;
+            if (hasPointer && QuestTags.TryHit(_tags, pointer, out int hit) && hit != QuestTags.HandTag)
+            {
+                hovered = hit;
+            }
+
+            // Önce metin üretmeden durum: görev, türü, ilerleme, hedef ve çapa (bellek ayırmadan karşılaştırılır).
+            _tagSources.Clear();
+            _tagStateNow.Clear();
+            if (viewCamera != null)
+            {
+                MapView mapView = controller.MapView;
+                BeginAnchors(viewCamera);
+                IReadOnlyList<Quest> open = _session.Quests.OpenQuests;
+                for (int i = 0; i < open.Count; i++)
+                {
+                    Quest quest = open[i];
+                    if (!quest.IsOnMap)
+                    {
+                        continue;
+                    }
+                    Vector2Int anchor = AnchorOf(viewCamera, mapView, quest.Cell);
+                    _tagStateNow.Add((quest.Id, (int)quest.Kind * 16 + (int)quest.Type, QuestBook.Progress(_session.Map, quest),
+                        quest.Target, anchor.x, anchor.y));
+                    _tagSources.Add((quest.Id, quest.Cell, anchor, null));
+                }
+                if (controller.HasHover && _session.HasHand && _session.Quests.TryGetHandQuest(out Quest hand))
+                {
+                    Vector2Int anchor = AnchorOf(viewCamera, mapView, controller.HoverCell);
+                    _tagStateNow.Add((QuestTags.HandTag, (int)hand.Kind * 16 + (int)hand.Type, hand.Id, hand.Target, anchor.x, anchor.y));
+                    _tagSources.Add((QuestTags.HandTag, controller.HoverCell, anchor, null));
+                }
+                EndAnchors(viewCamera);
+            }
+
+            // Vurgu yalnızca üzerine gelinen görev ya da harita (hamle, geri alma, görev sonucu) değişince yeniden kurulur;
+            // kamera kayınca kurulmaz (dünya uzayında durur).
+            int mapVersion = _session == null ? 0
+                : _session.PlacedCount * 7919 + _session.Map.OccupiedCells.Count * 31
+                  + (_session.Quests != null ? _session.Quests.CompletedCount * 131 + _session.Quests.DroppedCount : 0);
+            if (hovered != _hoveredQuest || (hovered >= 0 && mapVersion != _highlightVersion))
+            {
+                _hoveredQuest = hovered;
+                _highlightVersion = mapVersion;
+                ShowQuestHighlight(hovered);
+            }
+
+            bool same = hovered == _tagHovered && _tagStateNow.Count == _tagState.Count && (_tagMesh != null || _tagStateNow.Count == 0);
+            for (int i = 0; same && i < _tagStateNow.Count; i++)
+            {
+                same = _tagStateNow[i].Equals(_tagState[i]);
+            }
+            if (same)
+            {
+                return;
+            }
+            _tagHovered = hovered;
+            _tagState.Clear();
+            _tagState.AddRange(_tagStateNow);
+
+            // Metinler yalnızca değişince üretilir.
+            for (int i = 0; i < _tagSources.Count; i++)
+            {
+                (int questId, HexCoord cell, Vector2Int anchor, string _) = _tagSources[i];
+                string text = questId == QuestTags.HandTag
+                    ? (_session.Quests.TryGetHandQuest(out Quest hand) ? QuestTags.HandText(hand) : string.Empty)
+                    : QuestTags.Text(_session, FindQuest(questId));
+                _tagSources[i] = (questId, cell, anchor, text);
+            }
+            QuestTags.Layout(_tagSources, _tags);
+
+            ViewObjects.Destroy(_tagMesh);
+            _tagMesh = null;
+            if (_tags.Count == 0)
+            {
+                if (_tagObject != null)
+                {
+                    _tagObject.SetActive(false);
+                }
+                return;
+            }
+            var buffer = new MeshBuffer();
+            foreach (QuestTag tag in _tags)
+            {
+                // 1 piksellik siyah dış çizgi: beyaz (üzerine gelinmiş) etiket açık karonun üstünde de seçilsin.
+                RectInt rect = tag.Rect;
+                PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), InkSurface.Ink);
+                PixelUi.AddButton(buffer, rect, tag.Text, 1, tag.QuestId == _hoveredQuest ? ButtonState.Hover : ButtonState.Normal);
+            }
+            _tagMesh = buffer.ToMesh("Görev etiketleri");
+            if (_tagObject == null)
+            {
+                _tagObject = new GameObject("Görev etiketleri") { layer = UiLayer };
+                _tagObject.transform.SetParent(transform, false);
+                _tagObject.transform.localPosition = new Vector3(0f, 0f, -1f); // panelin önünde
+                _tagFilter = _tagObject.AddComponent<MeshFilter>();
+                var meshRenderer = _tagObject.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = material;
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+            }
+            _tagFilter.sharedMesh = _tagMesh;
+            _tagObject.SetActive(true);
+        }
+
+        private Quest FindQuest(int id)
+        {
+            if (!TryFindQuest(id, out Quest quest))
+            {
+                throw new InvalidOperationException("Açık görev bulunamadı: " + id);
+            }
+            return quest;
+        }
+
+        private bool TryFindQuest(int id, out Quest found)
+        {
+            foreach (Quest quest in _session.Quests.OpenQuests)
+            {
+                if (quest.Id == id)
+                {
+                    found = quest;
+                    return true;
+                }
+            }
+            found = default;
+            return false;
+        }
+
+        private void ShowQuestHighlight(int questId)
+        {
+            if (_questHighlight == null && controller != null)
+            {
+                _questHighlight = controller.QuestHighlight; // denetleyici kurar (EdgeGlowView gibi)
+            }
+            if (_questHighlight == null)
+            {
+                return;
+            }
+            // Görev bu arada tamamlanmış ya da düşmüş olabilir: vurgu kalkar.
+            if (questId < 0 || _session == null || _session.Quests == null || !TryFindQuest(questId, out Quest quest))
+            {
+                _questHighlight.Hide();
+                return;
+            }
+            _questHighlight.Show(_session.Map, quest);
+        }
+
+        // Çapalar, piksel ekranın çizimde kullandığı texel'e oturtulmuş kamera konumuyla hesaplanır; yoksa kayarken
+        // etiket karoya göre bir piksel titrer (konsey, Parça 18).
+        private void BeginAnchors(Camera viewCamera)
+        {
+            _anchorCameraPosition = viewCamera.transform.position;
+            if (display != null && display.IsActive && viewCamera.orthographic)
+            {
+                viewCamera.transform.position = PixelMath.SnapToTexel(_anchorCameraPosition, viewCamera.transform.rotation,
+                    PixelMath.TexelWorldSize(viewCamera.orthographicSize, display.Height));
+            }
+        }
+
+        private void EndAnchors(Camera viewCamera)
+        {
+            viewCamera.transform.position = _anchorCameraPosition;
+        }
+
+        // Hücrenin (karonun üst yüzünün kuzey ucu) oyun kamerasındaki yeri, arayüz pikselinde (merkez 0). Oyun kamerası piksel ekranın
+        // hedef dokusuna çizer; arayüz de aynı boyuttadır.
+        private static Vector2Int AnchorOf(Camera viewCamera, MapView mapView, HexCoord cell)
+        {
+            // Karonun üst (kuzey) köşesinin biraz içi: etiket karonun üst kenarında durur, ortadaki sembolleri örtmez.
+            Vector3 local = mapView.CellToLocalPosition(cell)
+                + new Vector3(0f, mapView.Palette.Thickness * mapView.HexSize, 0.75f * mapView.HexSize);
+            Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
+            return new Vector2Int(Mathf.RoundToInt(screen.x) - viewCamera.pixelWidth / 2,
+                Mathf.RoundToInt(screen.y) - viewCamera.pixelHeight / 2);
+        }
+
+
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
         public void ReleaseResources()
         {
+            ViewObjects.Destroy(_tagObject);
+            ViewObjects.Destroy(_tagMesh);
+            _tagObject = null;
+            _tagFilter = null;
+            _tagMesh = null;
+            _tags.Clear();
+            _tagState.Clear();
+            _tagHovered = -1;
+            if (_questHighlight != null)
+            {
+                _questHighlight.Hide();
+            }
+            _hoveredQuest = -1;
             ViewObjects.Destroy(_panelObject);
             ViewObjects.Destroy(_panelMesh);
             for (int i = 0; i < UpcomingCount; i++)

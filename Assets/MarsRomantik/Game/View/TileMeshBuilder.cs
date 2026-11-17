@@ -513,6 +513,16 @@ namespace MarsRomantik.Game.View
         /// <summary>Uyum ışıldaması, hücrenin (organik) ortak kenar çizgisinde.</summary>
         public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape)
         {
+            return BuildEdgeGlowMesh(palette, fits, height, shape, InkSurface.Paper);
+        }
+
+        /// <summary>
+        /// Kenar şeridi, çekirdek yüzeyi seçilerek: uyum ışıldaması beyaz (kâğıt) çekirdekli; görevin açık kenar vurgusu
+        /// (Backlog M3-4) gri (dama) çekirdekli, ki "uyuyor" ile "buraya büyüt" karışmasın.
+        /// </summary>
+        public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape,
+            InkSurface core)
+        {
             RequirePalette(palette);
             if (fits == null || fits.Length != TileGeometry.SliceCount)
             {
@@ -537,7 +547,7 @@ namespace MarsRomantik.Game.View
                     continue;
                 }
                 AddEdgeBand(buffer, i, frameInner, frameOuter, frameLift, InkSurface.Ink);
-                AddEdgeBand(buffer, i, coreInner, coreOuter, coreLift, InkSurface.Paper);
+                AddEdgeBand(buffer, i, coreInner, coreOuter, coreLift, core);
             }
             return buffer.ToMesh("Uyum ışıldaması");
         }

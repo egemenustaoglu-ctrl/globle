@@ -110,4 +110,7 @@
 
 ## Varsayımlar
 
-Onay bekleyen varsayım yok (2026-11-15 itibarıyla tümü onaylandı). Yeni varsayımlar buraya yazılır ve Ege onaylayınca tabloya taşınır.
+Onay bekleyen varsayımlar (Parça 18–20 art arda yapıldı; Ege sonda onaylayacak):
+
+- **V18-1** Görev etiketleri tıklamayı engellemez (engelleseydi uzak görünümde boş hücreleri örtüp karo koymayı engelliyordu). Etiket karonun üst kenarında durur.
+- **V18-2** Görev açık kenar vurgusu gri (dama) çekirdekli şerit; uyum ışıldaması beyaz çekirdekli kalır.

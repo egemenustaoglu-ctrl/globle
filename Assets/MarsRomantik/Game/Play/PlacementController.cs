@@ -57,6 +57,7 @@ namespace MarsRomantik.Game.Play
         private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
         private EdgeGlowView _glow;
         private EnergyView _energy;
+        private QuestHighlightView _questHighlight;
         private MapView _mapView;
 
         private PlacementSession _session;
@@ -66,6 +67,9 @@ namespace MarsRomantik.Game.Play
         private HexCoord _hoverCell;
         private bool _armed = true;
         private Vector2 _lastPlacementScreen;
+
+        /// <summary>Görevin açık kenar vurgusu (aynı nesnede; Begin'de yoksa eklenir; arayüz etiketlerden yönetir).</summary>
+        public QuestHighlightView QuestHighlight => _questHighlight;
 
         /// <summary>Enerjili grupların işareti (aynı nesnede; Begin'de yoksa eklenir).</summary>
         public EnergyView EnergyView => _energy;
@@ -155,6 +159,12 @@ namespace MarsRomantik.Game.Play
             {
                 _energy = gameObject.AddComponent<EnergyView>();
             }
+            _questHighlight = GetComponent<QuestHighlightView>();
+            if (_questHighlight == null)
+            {
+                _questHighlight = gameObject.AddComponent<QuestHighlightView>();
+            }
+            _questHighlight.Hide();
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;

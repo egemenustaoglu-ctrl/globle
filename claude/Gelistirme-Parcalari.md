@@ -67,7 +67,8 @@ Tarih: 2026-11-14. Geliştirme 20 parçaya bölündü. Her parça bir ya da iki 
 | 17 | **Bitti** (2026-11-16): konsey 1 geçer + 2 şartlı geçer, bulgular ve Ege'nin üç kararı işlendi; testler 274/274 yeşil; Hat, Enerji ve Kapatma (bayrak) görevleri. Ege'nin denemesi bekleniyor |
 | Organik-1 | **Bitti** (2026-11-16, Ege'nin isteğiyle Parça 18'den önce): organik altıgen altyapısı (köşe-titretme alanı, hücre şekli, şekle göre karo mesh'i); görünür değişiklik yok, bugünkü mesh altın testle korunuyor. Konsey 3 üye, kritik yok, bulgular işlendi; testler 304/304 yeşil |
 | Organik-2 | **Bitti** (2026-11-16): organik altıgen açıldı (titreme 0,12): hücreye özel karo mesh'i, el hücreye biçimlenir, görünen hücre seçilir, halka/⊘/ışıldama/enerji hücre şeklinde. Konsey 4 üye, kritik yok, bulgular işlendi; testler 321/321 yeşil. Ege denedi ve onayladı (2026-11-16) |
-| 18–20 | Bekliyor |
+| 18 | **Bitti** (2026-11-17): görev etiketleri karoların üstünde (hedef ve ilerleme, hücre başına yığın), etikete gelince açık kenarlar gri şeritle vurgulanır. Konsey 2 üye, kritik yok, bulgular işlendi; testler 333/333 yeşil. Ege'nin denemesi bekleniyor |
+| 19–20 | Bekliyor |
 
 Her parça bitince PM bu tabloyu ve backlog durumlarını günceller.
 

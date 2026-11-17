@@ -216,6 +216,25 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "9-arayuz");
             hud.TogglePause();
             CaptureFlat(uiCamera, "10-menu");
+            hud.TogglePause();
+
+            // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
+            var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);
+            playController.Begin(questDeck, Core.Play.GameConfig.DefaultFreeSends, Core.Play.GameConfig.DefaultEnergyPercent,
+                new Core.Play.QuestRules(Game.Play.PlacementController.DefaultSeed, chancePercent: 100, decayPercent: 100));
+            Core.Play.PlacementSession questSession = playController.Session;
+            for (int move = 0; move < 14 && questSession.HasHand; move++)
+            {
+                foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                {
+                    if (questSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                    {
+                        break;
+                    }
+                }
+            }
+            playController.MapView.Rebuild(questSession.Map);
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();
@@ -228,6 +247,64 @@ namespace MarsRomantik.EditorTools
             Object.DestroyImmediate(cameraObject);
             Debug.Log("QA ekran görüntüleri kaydedildi: " + Path.GetFullPath(OutputFolder));
             return true;
+        }
+
+        // Oyun kamerası ve arayüz kamerası aynı dokuya: haritanın üstünde arayüz (görev etiketleri) birlikte görünür.
+        // Etiketler oyun kamerasının dokudaki yerine göre konduğu için önce doku bağlanır, sonra etiketler hesaplanır.
+        private static void CaptureComposite(Camera camera, Camera uiCamera, float orthographicSize, Game.Play.HudView hud,
+            string name)
+        {
+            camera.orthographicSize = orthographicSize;
+            uiCamera.orthographicSize = PixelDisplay.DefaultHeight * 0.5f;
+            var target = new RenderTexture(PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24, RenderTextureFormat.ARGB32)
+            {
+                filterMode = FilterMode.Point,
+                antiAliasing = 1,
+            };
+            target.Create();
+            camera.targetTexture = target;
+            hud.UpdateQuestTags(false, default);
+            if (hud.QuestTagsShown.Count > 0)
+            {
+                // İlk haritadaki görevin etiketinin üzerine gel: açık kenarları vurgulanır.
+                foreach (Game.Play.QuestTag tag in hud.QuestTagsShown)
+                {
+                    if (tag.QuestId != Game.Play.QuestTags.HandTag)
+                    {
+                        hud.UpdateQuestTags(true, Vector2Int.RoundToInt(tag.Rect.center));
+                        break;
+                    }
+                }
+            }
+            camera.Render();
+            camera.targetTexture = null;
+            Texture2D map = Read(target);
+
+            // URP'de ikinci temel kamera zemini siler: arayüz saydam zeminle ayrı çizilir, sonra üst üste konur.
+            Color background = uiCamera.backgroundColor;
+            uiCamera.backgroundColor = Color.clear;
+            uiCamera.targetTexture = target;
+            uiCamera.Render();
+            uiCamera.targetTexture = null;
+            uiCamera.backgroundColor = background;
+            Texture2D ui = Read(target);
+
+            Color32[] mapPixels = map.GetPixels32();
+            Color32[] uiPixels = ui.GetPixels32();
+            for (int i = 0; i < mapPixels.Length; i++)
+            {
+                if (uiPixels[i].a > 127)
+                {
+                    mapPixels[i] = uiPixels[i];
+                }
+            }
+            map.SetPixels32(mapPixels);
+            map.Apply();
+            Write(map, name);
+            Object.DestroyImmediate(map);
+            Object.DestroyImmediate(ui);
+            target.Release();
+            Object.DestroyImmediate(target);
         }
 
         private static void CaptureFlat(Camera camera, string name)
@@ -256,32 +333,45 @@ namespace MarsRomantik.EditorTools
             camera.Render();
             camera.targetTexture = null;
             camera.transform.position = original;
+            Save(target, name);
+        }
 
+        private static void Save(RenderTexture target, string name)
+        {
+            Texture2D small = Read(target);
+            Write(small, name);
+            Object.DestroyImmediate(small);
+            target.Release();
+            Object.DestroyImmediate(target);
+        }
+
+        private static Texture2D Read(RenderTexture target)
+        {
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = target;
-            var small = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            var small = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
             small.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             small.Apply();
             RenderTexture.active = previous;
+            return small;
+        }
 
-            var big = new Texture2D(target.width * Upscale, target.height * Upscale, TextureFormat.RGB24, false);
+        private static void Write(Texture2D small, string name)
+        {
+            var big = new Texture2D(small.width * Upscale, small.height * Upscale, TextureFormat.RGB24, false);
             Color32[] source = small.GetPixels32();
             var pixels = new Color32[big.width * big.height];
             for (int y = 0; y < big.height; y++)
             {
                 for (int x = 0; x < big.width; x++)
                 {
-                    pixels[y * big.width + x] = source[(y / Upscale) * target.width + x / Upscale];
+                    pixels[y * big.width + x] = source[(y / Upscale) * small.width + x / Upscale];
                 }
             }
             big.SetPixels32(pixels);
             big.Apply();
             File.WriteAllBytes(Path.Combine(OutputFolder, name + ".png"), big.EncodeToPNG());
-
-            Object.DestroyImmediate(small);
             Object.DestroyImmediate(big);
-            target.Release();
-            Object.DestroyImmediate(target);
         }
     }
 }
