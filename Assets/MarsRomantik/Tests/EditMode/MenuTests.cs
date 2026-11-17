@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.Play;
@@ -174,6 +175,66 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_hud.Press(HudButton.NewGame));
             Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out main));
             Assert.AreEqual("Ana menü", main.Label, "Bir onay ötekini iptal eder");
+        }
+
+        // ---------- Menü cilası ----------
+
+        [Test]
+        public void KeyboardSelection_WrapsAndSkipsDisabledButtons()
+        {
+            var slots = new List<HudButtonSlot>
+            {
+                new HudButtonSlot(HudButton.Resume, "a", true, default),
+                new HudButtonSlot(HudButton.Undo, "b", false, default),
+                new HudButtonSlot(HudButton.NewGame, "c", true, default),
+            };
+            Assert.AreEqual(HudButton.Resume, HudView.NextSelection(slots, HudButton.None, 1), "Seçim yoksa aşağı ilk");
+            Assert.AreEqual(HudButton.NewGame, HudView.NextSelection(slots, HudButton.None, -1), "Seçim yoksa yukarı son");
+            Assert.AreEqual(HudButton.NewGame, HudView.NextSelection(slots, HudButton.Resume, 1), "Kapalı düğme atlanır");
+            Assert.AreEqual(HudButton.Resume, HudView.NextSelection(slots, HudButton.NewGame, 1), "Başa sarar");
+            Assert.AreEqual(HudButton.None, HudView.NextSelection(new List<HudButtonSlot>(), HudButton.None, 1));
+        }
+
+        [Test]
+        public void MainMenu_PreselectsPlay_AndBackReturnsToTheButtonItCameFrom()
+        {
+            _hud.ShowMainMenu();
+            Assert.AreEqual(HudButton.Play, _hud.KeySelected, "Enter hemen oynatır");
+            Assert.IsTrue(_hud.IsMenuVisible);
+            _hud.Press(HudButton.Settings);
+            _hud.Back();
+            Assert.AreEqual(HudButton.Settings, _hud.KeySelected);
+        }
+
+        [Test]
+        public void NewRecordRow_IsTheRankedLine()
+        {
+            var table = new List<HighScoreEntry> { new HighScoreEntry(9, 0, 0, ""), new HighScoreEntry(5, 0, 0, "") };
+            var lines = new List<string>();
+            HudView.ScreenContent(MenuScreen.HighScores, GameSettings.Current, table, false, lines, new List<HudButtonSlot>());
+            int line = HudView.HighScoreLine(table, 2);
+            StringAssert.StartsWith("2.  5", lines[line]);
+            Assert.AreEqual(-1, HudView.HighScoreLine(table, 0), "Tabloya girmeyen vurgulanmaz");
+            Assert.AreEqual(-1, HudView.HighScoreLine(table, 3), "Tablo silinmişse vurgu yok");
+        }
+
+        [Test]
+        public void MenuDemo_DrawsASampleColony_AndPlayStartsARealGame()
+        {
+            HexMap demo = PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30);
+            Assert.Greater(demo.Count, 25, "Örnek koloni");
+            Assert.AreEqual(demo.Count, PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30).Count,
+                "Her açılışta aynı");
+            _hud.SetMenuDemo(true);
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_controller.IsShowingDemo);
+            Assert.Greater(_mapView.TileViewCount, 25, "Arkada çizildi");
+            PlacementSession before = _controller.Session;
+            Assert.AreEqual(0, before.PlacedCount, "Oyun oturumu değişmez");
+            Assert.IsTrue(_hud.Press(HudButton.Play));
+            Assert.IsFalse(_controller.IsShowingDemo);
+            Assert.AreNotSame(before, _controller.Session, "Örnek haritanın yerine gerçek oyun");
+            Assert.AreEqual(1, _mapView.TileViewCount, "Yalnızca başlangıç karosu");
         }
 
         // ---------- Ayarlar ----------

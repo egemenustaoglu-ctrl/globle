@@ -37,3 +37,13 @@ Tarih: 2026-11-17. Ege'nin isteği: "ux ve ui üzerine çalış, ana menü yap. 
 ## Testler
 
 EditMode 434/434 yeşil. Yeni `MenuTests` (11 test; ilk oyunun tabloya bir kez yazılması ve onayların takılmaması dahil): rekor tablosunun sırası, kapasite ve eşitlik; metin kaydı ve bozuk satırların atlanması; oyun sonunda sıranın kaydı ve Rekorlar ekranı, onaylı silme; ayar varsayılanları, kalıcılık ve bildirim; tekerlek ayarı; ipucu ve uyum satırı ayarları (kusursuz her zaman); ana menünün girdiyi kapatması ve Oyna; ayarların ana menüden ve duraklatmadan açılıp doğru yere dönmesi; yarım oyundan ana menüye onaylı dönüş. QA: 14-ana-menu, 15-ayarlar, 16-rekorlar (örnek tabloyla).
+
+## Menü cilası (2026-11-17)
+
+- **Klavyeyle gezinme:** Bütün menülerde (ana menü, ayarlar, rekorlar, duraklatma, oyun sonu) ↑/↓ ya da Tab/Shift+Tab seçer, Enter ya da Boşluk basar. Seçili düğme fareyle üzerine gelinmiş gibi görünür; fare ve klavye aynı seçimi paylaşır. Ana menüde "Oyna" baştan seçili (açılışta Enter oyunu başlatır); Ayarlar ve Rekorlar'dan dönünce seçim geldiği düğmede kalır.
+- **Yeni rekorun vurgusu:** Az önce biten oyun ilk 10'a girdiyse Rekorlar ekranında o satır ters renkte (beyaz şerit, siyah yazı).
+- **Ana menü arka planı:** Arkada sabit tohumlu örnek bir koloni (60 karo, uyum arayan basit oyuncuyla kurulur) görünür. Oyna her zaman gerçek, yeni bir oyun başlatır. Menü kutularına dışta 2 piksel siyah kontur eklendi: beyaz çerçeve açık karoların üstünde kaybolmuyor.
+
+Ege nasıl dener: Play → ana menüde haritayı gör, Enter'a bas (oyun başlar); Esc → ↓/↑ ile gez, Enter ile seç; bir oyunu bitir → Rekorlar'da kendi satırın ters renkte.
+
+Testler: 438/438 (klavye seçimi kapalı düğmeyi atlar ve başa sarar; Oyna baştan seçili, Geri geldiği düğmeye döner; vurgulu satır doğru sıra; örnek harita çizilir, Oyna gerçek oyuna geçer). QA: 14-ana-menu artık haritayla.

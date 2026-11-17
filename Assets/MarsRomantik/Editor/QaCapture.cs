@@ -244,14 +244,16 @@ namespace MarsRomantik.EditorTools
             });
             sampleScores.Save(new Core.Play.HighScore(118, 1));
             playController.HighScores = sampleScores;
+            hud.SetMenuDemo(true); // arkada örnek koloni (oyunda her zaman)
             hud.ShowMainMenu();
-            CaptureFlat(uiCamera, "14-ana-menu");
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "14-ana-menu");
             hud.Press(Game.Play.HudButton.Settings);
             CaptureFlat(uiCamera, "15-ayarlar");
             hud.Back();
             hud.Press(Game.Play.HudButton.HighScores);
             CaptureFlat(uiCamera, "16-rekorlar");
             hud.Back();
+            hud.SetMenuDemo(false);
             hud.Press(Game.Play.HudButton.Play);
             playController.HighScores = null;
 

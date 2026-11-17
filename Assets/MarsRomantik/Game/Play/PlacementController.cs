@@ -185,6 +185,7 @@ namespace MarsRomantik.Game.Play
             int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null)
         {
             _mapView = GetComponent<MapView>();
+            IsShowingDemo = false;
             // Işıldama eski sahnelerde (bileşen eklenmeden kurulmuş) da çalışsın: yoksa eklenir.
             _glow = GetComponent<EdgeGlowView>();
             if (_glow == null)
@@ -237,6 +238,90 @@ namespace MarsRomantik.Game.Play
                 cameraController.MapFrame = TryGetMapFrame;
             }
             SessionStarted?.Invoke(_session);
+        }
+
+        /// <summary>Ana menünün arkasında örnek harita gösteriliyor mu (Oyna yeni oyun başlatır).</summary>
+        public bool IsShowingDemo { get; private set; }
+
+        /// <summary>Örnek haritanın tohumu ve karo sayısı (ana menü arka planı).</summary>
+        public const int DemoSeed = 20261117;
+        public const int DemoTiles = 60;
+
+        /// <summary>
+        /// Ana menünün arkasına örnek bir koloni çizer (menü cilası): sabit tohumlu bir deste, uyum arayan basit bir oyuncuyla
+        /// <see cref="DemoTiles"/> karo oynanır. Oyun oturumu değişmez; girdi menüde zaten kapalıdır. <see cref="Begin()"/>
+        /// gerçek oyunun haritasını yeniden çizer.
+        /// </summary>
+        public void ShowMenuDemo()
+        {
+            if (_mapView == null)
+            {
+                _mapView = GetComponent<MapView>();
+            }
+            HexMap map = BuildDemoMap(GameConfig.Default, DemoSeed, DemoTiles);
+            _mapView.SetShapeSeed(OrganicHexField.DeriveSeed(DemoSeed));
+            _mapView.Rebuild(map);
+            if (_energy != null)
+            {
+                _energy.Refresh(map);
+            }
+            if (highlight != null)
+            {
+                highlight.Show(map);
+            }
+            _hasHover = false;
+            RefreshHand();
+            IsShowingDemo = true;
+        }
+
+        /// <summary>Örnek harita: her karo, komşularıyla en çok kenarı uyan yere (eşitlikte ilk sıradaki) konur.</summary>
+        public static HexMap BuildDemoMap(GameConfig config, int seed, int tiles)
+        {
+            PlacementSession demo = PlacementSession.ForGame(config, seed);
+            var fits = new EdgeFit[HexDirections.Count];
+            for (int move = 0; move < tiles && demo.HasHand && !demo.IsOver; move++)
+            {
+                HexCoord bestCell = default;
+                int bestRotation = -1, bestMatches = -1;
+                HexCoord[] frontier = demo.Map.GetFrontierSorted();
+                for (int rotation = 0; rotation < HexDirections.Count; rotation++)
+                {
+                    foreach (HexCoord cell in frontier)
+                    {
+                        if (demo.CheckHand(cell) != PlacementResult.Ok)
+                        {
+                            continue;
+                        }
+                        demo.Map.GetEdgeFits(cell, demo.Hand, fits);
+                        int matches = 0;
+                        foreach (EdgeFit fit in fits)
+                        {
+                            matches += fit == EdgeFit.Match ? 1 : 0;
+                        }
+                        if (matches > bestMatches)
+                        {
+                            bestMatches = matches;
+                            bestCell = cell;
+                            bestRotation = demo.HandRotation;
+                        }
+                    }
+                    demo.RotateHandClockwise();
+                }
+                if (bestRotation < 0)
+                {
+                    if (!demo.TrySendHandToBottom())
+                    {
+                        break;
+                    }
+                    continue;
+                }
+                while (demo.HandRotation != bestRotation)
+                {
+                    demo.RotateHandClockwise();
+                }
+                demo.TryPlaceHand(bestCell);
+            }
+            return demo.Map;
         }
 
         /// <summary>

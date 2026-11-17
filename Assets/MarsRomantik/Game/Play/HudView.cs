@@ -142,6 +142,46 @@ namespace MarsRomantik.Game.Play
         private bool _confirmNewGame;
         private bool _confirmEndGame;
         private bool _confirmMainMenu;
+        private HudButton _keySelected; // klavyeyle seçili menü düğmesi (menü cilası)
+        private bool _menuDemo;         // ana menünün arkasında örnek harita (oyun çalışırken hep; QA açar)
+
+        /// <summary>Bir menü görünüyor mu (ana menü, ayarlar, rekorlar, duraklatma ya da oyun sonu).</summary>
+        public bool IsMenuVisible => _screen != MenuScreen.None || IsPaused || (_session != null && _session.IsOver);
+
+        /// <summary>Klavyeyle seçili düğme (yoksa None).</summary>
+        public HudButton KeySelected => _keySelected;
+
+        /// <summary>Ana menünün arkasında örnek harita gösterilsin mi (oyun çalışırken her zaman; QA için açılır).</summary>
+        public void SetMenuDemo(bool value) => _menuDemo = value;
+
+        /// <summary>
+        /// Klavyeyle sıradaki açık düğme (menü cilası): <paramref name="delta"/> 1 aşağı, −1 yukarı; uçlarda başa sarar.
+        /// Seçim yoksa aşağı ilk, yukarı son düğme.
+        /// </summary>
+        public static HudButton NextSelection(IReadOnlyList<HudButtonSlot> slots, HudButton current, int delta)
+        {
+            var enabled = new List<HudButton>();
+            foreach (HudButtonSlot slot in slots)
+            {
+                if (slot.Enabled)
+                {
+                    enabled.Add(slot.Id);
+                }
+            }
+            if (enabled.Count == 0)
+            {
+                return HudButton.None;
+            }
+            int index = enabled.IndexOf(current);
+            if (index < 0)
+            {
+                return delta >= 0 ? enabled[0] : enabled[enabled.Count - 1];
+            }
+            return enabled[((index + delta) % enabled.Count + enabled.Count) % enabled.Count];
+        }
+
+        // Görünen vurgu: fare bir düğmenin üstündeyse o, değilse klavye seçimi.
+        private HudButton Highlighted => _hovered != HudButton.None ? _hovered : _keySelected;
         private bool _confirmClear;
         private MenuScreen _screen;
         private MenuScreen _returnScreen; // Geri: ana menüye ya da (None) duraklatma menüsüne / oyun sonuna
@@ -161,6 +201,11 @@ namespace MarsRomantik.Game.Play
             _screen = MenuScreen.Main;
             _returnScreen = MenuScreen.Main;
             ClearConfirms();
+            _keySelected = HudButton.Play; // Enter hemen oynatır
+            if ((Application.isPlaying || _menuDemo) && controller != null)
+            {
+                controller.ShowMenuDemo(); // arkada örnek koloni (menü cilası)
+            }
             SetInput();
             Refresh();
         }
@@ -171,6 +216,7 @@ namespace MarsRomantik.Game.Play
             _returnScreen = _screen == MenuScreen.Main ? MenuScreen.Main : MenuScreen.None;
             _screen = screen;
             ClearConfirms();
+            _keySelected = HudButton.None;
             SetInput();
             Refresh();
         }
@@ -180,6 +226,7 @@ namespace MarsRomantik.Game.Play
         {
             if (_screen == MenuScreen.Settings || _screen == MenuScreen.HighScores)
             {
+                _keySelected = _screen == MenuScreen.Settings ? HudButton.Settings : HudButton.HighScores; // geldiği düğmeye döner
                 _screen = _returnScreen;
                 ClearConfirms();
                 SetInput();
@@ -208,6 +255,12 @@ namespace MarsRomantik.Game.Play
         }
 
         private IHighScoreTableStore TableStore => controller != null ? controller.HighScoreStoreForDisplay as IHighScoreTableStore : null;
+
+        /// <summary>Rekorlar ekranında sırası verilen satırın indeksi (başlık ve sürüm satırından sonra); yoksa −1.</summary>
+        public static int HighScoreLine(IReadOnlyList<HighScoreEntry> table, int rank)
+        {
+            return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
+        }
 
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
@@ -387,6 +440,7 @@ namespace MarsRomantik.Game.Play
             }
             IsPaused = !IsPaused;
             ClearConfirms();
+            _keySelected = HudButton.None;
             SetInput();
             Refresh();
         }
@@ -490,7 +544,7 @@ namespace MarsRomantik.Game.Play
                         return false;
                     }
                     // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
-                    if (_session == null || _session.IsOver || _session.PlacedCount > 0)
+                    if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo)
                     {
                         controller.Begin();
                     }
@@ -685,12 +739,42 @@ namespace MarsRomantik.Game.Play
             if (hovered != _hovered)
             {
                 _hovered = hovered;
+                if (hovered != HudButton.None)
+                {
+                    _keySelected = hovered; // fare ile klavye aynı seçimi paylaşır
+                }
                 Refresh();
             }
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && hovered != HudButton.None)
             {
                 _clickFrame = Time.frameCount;
                 Press(hovered);
+            }
+
+            // Menülerde klavye (menü cilası): ok tuşları ve Tab seçer, Enter ya da Boşluk basar.
+            if (keyboard != null && IsMenuVisible)
+            {
+                int delta = keyboard.downArrowKey.wasPressedThisFrame || (keyboard.tabKey.wasPressedThisFrame && !keyboard.shiftKey.isPressed) ? 1
+                    : keyboard.upArrowKey.wasPressedThisFrame || (keyboard.tabKey.wasPressedThisFrame && keyboard.shiftKey.isPressed) ? -1 : 0;
+                if (delta != 0)
+                {
+                    _keySelected = NextSelection(_slots, _keySelected, delta);
+                    Refresh();
+                }
+                else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame
+                    || keyboard.spaceKey.wasPressedThisFrame)
+                {
+                    if (_keySelected != HudButton.None && TryGetButton(_keySelected, out HudButtonSlot selected) && selected.Enabled)
+                    {
+                        _clickFrame = Time.frameCount;
+                        Press(_keySelected);
+                    }
+                    else
+                    {
+                        _keySelected = NextSelection(_slots, HudButton.None, 1); // seçim yoksa ilk Enter seçer
+                        Refresh();
+                    }
+                }
             }
 
             // Önizleme: eldeki karo başka hücreye geçti ya da döndü (bellek ayırmadan karşılaştırılır).
@@ -829,6 +913,7 @@ namespace MarsRomantik.Game.Play
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
             List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame, _confirmMainMenu);
+            int highlightLine = -1;
             if (_screen != MenuScreen.None)
             {
                 List<HighScoreEntry> table = TableStore?.LoadTable();
@@ -838,10 +923,15 @@ namespace MarsRomantik.Game.Play
                 }
                 ScreenContent(_screen, settings, table, _confirmClear, lines, buttons,
                     Application.platform != RuntimePlatform.WebGLPlayer);
+                if (_screen == MenuScreen.HighScores)
+                {
+                    // Son biten oyunun satırı ters renkte (menü cilası).
+                    highlightLine = HighScoreLine(table, controller != null && controller.HasHighScoreResult ? controller.LastRank : 0);
+                }
                 textBuilder.Clear().Append(string.Join("\n", lines));
                 text = textBuilder.ToString();
             }
-            string buttonsKey = ButtonsKey(buttons, _hovered);
+            string buttonsKey = ButtonsKey(buttons, Highlighted);
             int toastSlide = toast && settings.Animations ? ToastSlide(Time.unscaledTime - _toastStart, _toastUntil - Time.unscaledTime) : 0;
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
                 && toastSlide == _shownToastSlide)
@@ -876,7 +966,7 @@ namespace MarsRomantik.Game.Play
                     }
                     var rect = new RectInt(x, -height / 2 + CornerMargin, PixelUi.ButtonWidth(button.Label, 1),
                         PixelUi.ButtonHeight(1));
-                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
+                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, Highlighted));
                     _slots.Add(button.WithRect(rect));
                     x += rect.width + ButtonGap;
                 }
@@ -893,7 +983,7 @@ namespace MarsRomantik.Game.Play
                     // Kutuya yapışık: düğmenin alt çerçevesi kutunun üst çerçevesine biner (gözden geçirme C7).
                     var rect = new RectInt(_deckRect.xMax - buttonWidth, _deckRect.yMax - 2, buttonWidth,
                         PixelUi.ButtonHeight(1));
-                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, _hovered));
+                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, Highlighted));
                     _slots.Add(button.WithRect(rect));
                     // Düğmeyle kutu arasındaki boşluk da arayüzdür: oradaki tıklama haritaya geçmez.
                     _gapRect = new RectInt(rect.x, _deckRect.yMax, rect.width, ButtonGap);
@@ -921,7 +1011,8 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                AddMenu(buffer, lines, buttons, _hovered, _slots, _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1);
+                AddMenu(buffer, lines, buttons, Highlighted, _slots, _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1,
+                    highlightLine);
             }
 
             if (buffer.TriangleCount == 0)
@@ -1046,7 +1137,7 @@ namespace MarsRomantik.Game.Play
         /// Düğmelerin yerleri <paramref name="slots"/> listesine eklenir. Kutunun yerini döndürür.
         /// </summary>
         public static RectInt AddMenu(MeshBuffer buffer, IReadOnlyList<string> lines, IReadOnlyList<HudButtonSlot> buttons,
-            HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1)
+            HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1, int highlightLine = -1)
         {
             const int padding = 10;
             const int titleTopPadding = 8; // başlık çerçeveye yaslanmasın (gözden geçirme C8)
@@ -1073,6 +1164,8 @@ namespace MarsRomantik.Game.Play
             }
             height += titleTopPadding;
             var panel = new RectInt(-(width / 2) - padding, -(height / 2) - padding, width + 2 * padding, height + 2 * padding);
+            // Dışta 2 piksel siyah kontur: beyaz çerçeve açık karoların üstünde (ana menünün örnek haritası) kaybolmasın.
+            PixelUi.AddRect(buffer, new RectInt(panel.x - 2, panel.y - 2, panel.width + 4, panel.height + 4), InkSurface.Ink);
             PixelUi.AddPanel(buffer, panel, 2, InkSurface.Ink, InkSurface.Paper);
 
             int top = panel.yMax - padding - titleTopPadding;
@@ -1080,6 +1173,15 @@ namespace MarsRomantik.Game.Play
             {
                 int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
                 top -= PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
+                if (i == highlightLine)
+                {
+                    // Vurgulu satır ters renkte: beyaz şerit, siyah yazı.
+                    int textWidth = PixelFont.Measure(lines[i]) * scale;
+                    PixelUi.AddRect(buffer, new RectInt(-(textWidth / 2) - 4, top - 2, textWidth + 8, PixelFont.LineHeight * scale + 4),
+                        InkSurface.Paper);
+                    PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Ink);
+                    continue;
+                }
                 PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Paper);
             }
             top -= buttonsGap;
