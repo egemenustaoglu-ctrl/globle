@@ -12,8 +12,9 @@ namespace MarsRomantik.Core.Hex
     /// aynı köşeyi bit düzeyinde aynı görür ve dikişte çatlak açılmaz.
     /// </para>
     /// <para>
-    /// Kayma yalnızca tamsayı aritmetiğiyle üretilir (platformdan bağımsız). <c>Jitter</c> &lt; 0,25 iken her hücre
-    /// dışbükeydir ve en kısa kenarı ≥ (1 − 2·Jitter)·Size'dır.
+    /// Kayma yalnızca tamsayı aritmetiğiyle üretilir (platformdan bağımsız). <c>Jitter</c> &lt; 0,25 iken köşelerin
+    /// oluşturduğu altıgen dışbükeydir ve en kısa kenarı ≥ (1 − 2·Jitter)·Size'dır. Kıvrım (<c>Bend</c>) varsa kenar
+    /// ortaları içe/dışa itilir; hücre içbükey olabilir ama merkezden bakınca yıldız biçimli kalır.
     /// </para>
     /// </summary>
     public readonly struct OrganicHexField
@@ -39,7 +40,14 @@ namespace MarsRomantik.Core.Hex
 
         private static readonly bool[] OwnerTop = { false, true, false, true, false, true };
 
-        public OrganicHexField(HexLayout layout, uint seed, double jitter)
+        /// <summary>
+        /// İzin verilen en büyük kenar kıvrımı (boyuta oran). Köşe kaymasıyla birlikte kenar noktası merkezden en çok
+        /// (MaxJitter + MaxBend)·Size içeri girer; hücre merkezden bakınca yıldız biçimli kalır ve doğru hücre düzenli
+        /// adayın komşuluğunda bulunur.
+        /// </summary>
+        public const double MaxBend = 0.1;
+
+        public OrganicHexField(HexLayout layout, uint seed, double jitter, double bend = 0.0)
         {
             if (!(layout.Size > 0.0))
             {
@@ -50,15 +58,29 @@ namespace MarsRomantik.Core.Hex
                 throw new ArgumentOutOfRangeException(nameof(jitter), jitter,
                     "Titreme 0 ile " + MaxJitter + " arasında olmalı (dışbükeylik sınırı).");
             }
+            if (double.IsNaN(bend) || bend < 0.0 || bend > MaxBend)
+            {
+                throw new ArgumentOutOfRangeException(nameof(bend), bend, "Kıvrım 0 ile " + MaxBend + " arasında olmalı.");
+            }
             Layout = layout;
             Seed = seed;
             Jitter = jitter;
+            Bend = bend;
         }
 
         public HexLayout Layout { get; }
 
         /// <summary>Köşe kaymasının en büyük yarıçapı, altıgen boyutuna oran olarak.</summary>
         public double Jitter { get; }
+
+        /// <summary>
+        /// Kenar kıvrımının en büyük genliği, altıgen boyutuna oran olarak. 0 değilse her kenarın orta noktası, iki
+        /// komşunun paylaştığı bir kaymayla kenar normali boyunca dışa ya da içe itilir; kenar iki parçalı olur.
+        /// </summary>
+        public double Bend { get; }
+
+        /// <summary>Hücre düzenli altıgenden farklı mı (titreme ya da kıvrım var).</summary>
+        public bool IsOrganic => Jitter > 0.0 || Bend > 0.0;
 
         /// <summary>Şekil tohumu (oyun tohumundan ayrı türetilir; deste karışımını etkilemez).</summary>
         public uint Seed { get; }
@@ -114,15 +136,78 @@ namespace MarsRomantik.Core.Hex
             }
         }
 
-        /// <summary>Nokta hücrenin (titretilmiş) çokgeninin içinde ya da kenarında mı.</summary>
+        /// <summary>
+        /// Hücrenin i. kenarının orta noktası (kıvrım 0 ise köşeler arası düz kenarın ortası). Kenarın kanonik sahibi
+        /// kenarı 0–2 yönünde gören hücredir; nokta yalnızca sahibin köşelerinden ve (sahip, yön) anahtarından
+        /// hesaplandığı için iki komşu aynı noktayı bit düzeyinde aynı görür.
+        /// </summary>
+        public WorldPoint EdgeMid(HexCoord cell, int edgeIndex)
+        {
+            ValidateIndex(edgeIndex);
+            HexCoord owner = edgeIndex < 3 ? cell : cell.Neighbor((HexDirection)edgeIndex);
+            int direction = edgeIndex < 3 ? edgeIndex : edgeIndex - 3;
+            WorldPoint a = Corner(owner, direction);
+            WorldPoint b = Corner(owner, direction + 1);
+            double mx = (a.X + b.X) * 0.5;
+            double mz = (a.Z + b.Z) * 0.5;
+            if (Bend == 0.0)
+            {
+                return new WorldPoint(mx, mz);
+            }
+            double ex = b.X - a.X;
+            double ez = b.Z - a.Z;
+            double length = Math.Sqrt(ex * ex + ez * ez);
+            // Sahibin dışa bakan normali (köşeler yukarıdan saat yönünde): (−ez, ex).
+            double scale = Bend * Layout.Size * EdgeUnit(owner, direction, Seed) / Unit / length;
+            return new WorldPoint(mx - ez * scale, mz + ex * scale);
+        }
+
+        /// <summary>
+        /// Kenar kıvrımının birim genliği, ±<see cref="Unit"/> tamsayı ölçeğinde (pozitif: sahibin dışına). Köşe
+        /// kaymasından ayrı tuzla üretilir.
+        /// </summary>
+        public static int EdgeUnit(HexCoord owner, int direction, uint seed)
+        {
+            if (direction < 0 || direction >= 3)
+            {
+                throw new ArgumentOutOfRangeException(nameof(direction), direction, "Kenar yönü 0 ile 2 arasında olmalı.");
+            }
+            unchecked
+            {
+                uint h = Mix(seed ^ 0x165667B1u);
+                h = Mix(h ^ (uint)owner.Q);
+                h = Mix(h ^ ((uint)owner.R * 0x9E3779B9u));
+                h = Mix(h ^ (0x85EBCA6Bu + (uint)direction * 0x27D4EB2Fu));
+                return Math.Max(-Unit, (int)(h & 0xFFFF) - 32768);
+            }
+        }
+
+        /// <summary>
+        /// Hücre sınırının k. noktası: çift k köşe k/2, tek k kenar (k−1)/2'nin orta noktası (yukarıdan saat yönünde
+        /// 12 nokta).
+        /// </summary>
+        public WorldPoint OutlinePoint(HexCoord cell, int k)
+        {
+            if (k < 0 || k >= 2 * HexDirections.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(k), k, "Sınır noktası 0 ile 11 arasında olmalı.");
+            }
+            return k % 2 == 0 ? Corner(cell, k / 2) : EdgeMid(cell, k / 2);
+        }
+
+        /// <summary>Nokta hücrenin (titretilmiş, kıvrılmış) çokgeninin içinde ya da kenarında mı.</summary>
         public bool Contains(HexCoord cell, WorldPoint point) => OutsideDistance(cell, point) <= 0.0;
 
         /// <summary>
-        /// Noktanın hücre çokgenine göre konumu: içerideyse ≤ 0 (en yakın kenara uzaklığın eksisi), dışarıdaysa en çok
-        /// aşılan kenara olan dik uzaklık.
+        /// Noktanın hücre çokgenine göre konumu: içerideyse ≤ 0 (en yakın kenara uzaklığın eksisi), dışarıdaysa
+        /// kıvrımsız alanda en çok aşılan kenara olan dik uzaklık, kıvrımlı alanda sınıra en kısa uzaklık.
         /// </summary>
         public double OutsideDistance(HexCoord cell, WorldPoint point)
         {
+            if (Bend > 0.0)
+            {
+                return BentOutsideDistance(cell, point);
+            }
             WorldPoint first = Corner(cell, 0);
             WorldPoint previous = first;
             double worst = double.NegativeInfinity;
@@ -139,10 +224,40 @@ namespace MarsRomantik.Core.Hex
             return worst;
         }
 
+        // Kıvrımlı hücre içbükey olabilir (orta nokta içe kıvrılınca): içerisi ışın kesişimiyle, uzaklık 12 parçaya en
+        // kısa uzaklıkla bulunur. Ortak kenar iki komşuda ters yönde dolaşıldığından tam kenar üstündeki nokta son bitte
+        // ikisinde de ya da hiçbirinde "içeride" sayılabilir; TryLocate en yakın adayla bunu karşılar.
+        private double BentOutsideDistance(HexCoord cell, WorldPoint point)
+        {
+            const int count = 2 * HexDirections.Count;
+            WorldPoint first = OutlinePoint(cell, 0);
+            WorldPoint previous = first;
+            bool inside = false;
+            double nearest = double.PositiveInfinity;
+            for (int k = 1; k <= count; k++)
+            {
+                WorldPoint next = k == count ? first : OutlinePoint(cell, k);
+                if ((previous.Z > point.Z) != (next.Z > point.Z)
+                    && point.X < previous.X + (point.Z - previous.Z) * (next.X - previous.X) / (next.Z - previous.Z))
+                {
+                    inside = !inside;
+                }
+                double ex = next.X - previous.X;
+                double ez = next.Z - previous.Z;
+                double t = ((point.X - previous.X) * ex + (point.Z - previous.Z) * ez) / (ex * ex + ez * ez);
+                t = Math.Max(0.0, Math.Min(1.0, t));
+                double dx = point.X - (previous.X + ex * t);
+                double dz = point.Z - (previous.Z + ez * t);
+                nearest = Math.Min(nearest, Math.Sqrt(dx * dx + dz * dz));
+                previous = next;
+            }
+            return inside ? -nearest : nearest;
+        }
+
         /// <summary>
         /// Dünya noktasını içeren (titretilmiş) hücre. Düzenli ızgaradaki hücre bir aday verir; doğru hücre bu aday ya da
-        /// altı komşusundan biridir (köşe kayması düzenli ızgarada iki adım uzaktaki hücreler arasındaki boyut kadar
-        /// boşluğu aşamaz). Kenar üstündeki nokta önce adaya, sonra yön sırasıyla komşulara düşer. Yuvarlama yüzünden
+        /// altı komşusundan biridir (köşe kayması ve kenar kıvrımı birlikte en çok (0,2 + 0,1)·boyut; düzenli ızgarada
+        /// iki adım uzaktaki hücreler arasındaki boyut kadar boşluğu aşamaz). Kenar üstündeki nokta önce adaya, sonra yön sırasıyla komşulara düşer. Yuvarlama yüzünden
         /// hiçbirinin içinde sayılmazsa (ortak kenarın tam üstü) kenarına en yakın aday seçilir. Nokta sonlu değilse ya
         /// da çok uzaktaysa false döner.
         /// </summary>
@@ -154,7 +269,7 @@ namespace MarsRomantik.Core.Hex
                 return false;
             }
             cell = candidate;
-            if (Jitter == 0.0 || Contains(candidate, point))
+            if (!IsOrganic || Contains(candidate, point))
             {
                 return true;
             }

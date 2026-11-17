@@ -52,7 +52,7 @@ namespace MarsRomantik.Core.Map
         /// hücredir. Değilse (dolu hücrenin ya da haritanın dışındaki boşluğun üstü), merkezi
         /// <paramref name="maxDistance"/> içinde kalan sınır hücrelerinden **görünen çokgeni** noktaya en yakın olana
         /// yapışılır; böylece imleç bir hücrenin çokgenine girerken el başka hücreden sıçramaz (konsey incelemesi).
-        /// Eşitlikte küçük q, sonra küçük r kazanır. Titreme 0 iken <see cref="TryNearest"/> ile aynıdır.
+        /// Eşitlikte küçük q, sonra küçük r kazanır. Alan organik değilken (titreme ve kıvrım 0) <see cref="TryNearest"/> ile aynıdır.
         /// </summary>
         public static bool TryPick(HexMap map, OrganicHexField field, WorldPoint point, double maxDistance, out HexCoord cell)
         {
@@ -60,7 +60,7 @@ namespace MarsRomantik.Core.Map
             {
                 throw new System.ArgumentNullException(nameof(map));
             }
-            if (field.Jitter == 0.0)
+            if (!field.IsOrganic)
             {
                 return TryNearest(map, field.Layout, point, maxDistance, out cell);
             }

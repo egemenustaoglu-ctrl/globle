@@ -85,6 +85,24 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void BendWithoutJitter_IsOrganic_AndPlaysNormally()
+        {
+            // Konsey (Organik-3): titreme 0 + kıvrım > 0 da organik yoldur (şekil, hücreye özel mesh, seçim).
+            _palette.SetOrganicJitter(0f);
+            _palette.SetOrganicBend(0.06f);
+            _controller.Begin(new FixedTileSource(Mixed));
+            Assert.IsTrue(_mapView.IsOrganic);
+            Assert.AreEqual(0.06, _mapView.Field.Bend, 1e-6);
+            HexCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            Assert.IsTrue(_mapView.ShapeOf(target).IsBent);
+            _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+            Assert.IsTrue(_controller.HasHover);
+            Assert.AreEqual(target, _controller.HoverCell);
+            Assert.IsTrue(_controller.PlaceAtHover());
+            Assert.AreEqual(_mapView.TileViewCount, _mapView.OwnedMeshCount, "Karo başına bir mesh");
+        }
+
+        [Test]
         public void ZeroJitter_MapViewSharesTodaysMeshes()
         {
             _palette.SetOrganicJitter(0f);

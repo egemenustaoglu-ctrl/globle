@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.View.TilePalette
   thickness: 0.25
   gap: 0.05
-  organicJitter: 0.12
+  organicJitter: 0.15
+  organicBend: 0.06
   symbolScale: 1
   symbolHeight: 0.025
   symbolBorder: 0.035

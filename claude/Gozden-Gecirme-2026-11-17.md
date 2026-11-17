@@ -5,7 +5,8 @@ Ege'nin isteği: "tüm projeyi en baştan tüm detaylarıyla kontrol et". Yönte
 ## Sağlık durumu
 
 - EditMode testleri **339/339** yeşil; derleyici uyarısı yok; 13 QA görüntüsü hatasız.
-- Katman sınırı sağlam: Core'da UnityEngine yok (`noEngineReferences`). Kritik mimari hata yok.
+- Katman sınırı sağlam: Core'da UnityEngine yok (
+oEngineReferences`). Kritik mimari hata yok.
 - Kurallar büyük ölçüde GDD ile uyumlu (kenar uyumu, hat kısıtı, bloklar, enerji, skor, kusursuz, alta gönderme, geri alma, görev düşme kuralları, rekor).
 - Doğrulanmayan bulgu: "sınır halkaları düzenli altıgen kalıyor" (Görsel Tasarımcı) — test halkaların organik olduğunu gösterdi; titreme halkada gözle zor seçiliyor.
 
@@ -87,4 +88,11 @@ Ege'nin isteği: "tüm projeyi en baştan tüm detaylarıyla kontrol et". Yönte
 ## Durum
 
 - **2026-11-17, kural kararları uygulandı:** A2 (Büyütme kendi bloğunu sayar), A3 (Enerji → Büyütme), A4 (girdiye bağlı zar), A6 (Yeni oyun onayı, R yalnızca oyun sonunda), A5 (kural sürümü 3). Simülasyonla etkisi: bedava görevler kapandı, uyumcu botta karo başına görev 0,060 → 0,045, skor 52,8 → 44,4; beceri farkı ×2,0 korunuyor. Testler 342/342.
-- **2026-11-17, hızlı düzeltmeler uygulandı:** A1 (oyun çalışırken her yeni oyun yeni tohum; editör testleri/QA ve `Configure` ile verilen tohum sabit), A9 (`GameConfig.asset` bütün görev/enerji/alta gönderme alanlarını açıkça taşıyor), E1 (QA menüsü Play modunda çalışmaz, kaydedilmemiş sahneyi sorar, hata olursa bildirir), E4 (simülasyon menüsünde ölü parametre kaldırıldı, ayar hatası ve eksik klasör güvenli, batch hata çıkış kodu), D11 (sahipsiz/çift belge yorumları ve eski "GDD: 15/3" notları düzeltildi). Testler 343/343.`n- **2026-11-17, oyuncu deneyimi turu uygulandı:** B1–B5 ([Teslim/Oyuncu-Deneyimi.md](Teslim/Oyuncu-Deneyimi.md)); Oyuncu Savunucusu incelemesi işlendi (etiket çakışması, oyun sonu tekrarları, "kaldı" ifadesi). Testler 347/347.`n- **2026-11-17, görsel tur uygulandı:** C3 (⊘), C2 (hat rayı), C5 (zikzak sembollerin altında) — [Teslim/Gorsel-Tur.md](Teslim/Gorsel-Tur.md). Testler 348/348.`n- **2026-11-17, kod sağlığı turu (ilk bölüm):** D3, D5, D6, D8, E2 — [Teslim/Kod-Sagligi.md](Teslim/Kod-Sagligi.md). Testler 354/354.`n- **2026-11-17, büyük yeniden yazımlar:** D1, D2, D4, D7, D9, E3 — [Teslim/Buyuk-Yeniden-Yazimlar.md](Teslim/Buyuk-Yeniden-Yazimlar.md). Testler 367/367; QA görüntüleri piksel piksel aynı.`n- **2026-11-17, kalan görsel işler:** C5 (Şimşek kenarı), C7, C8; C1 gerek görülmedi ([Teslim/Gorsel-Tur.md](Teslim/Gorsel-Tur.md)).`n- Açık kalanlar: görsel C6 (desen kırıntıları); kod D10 (Proje-Plani), E5; oyuncu B7 (2x arayüz ölçeği, klavye).
+- **2026-11-17, hızlı düzeltmeler uygulandı:** A1 (oyun çalışırken her yeni oyun yeni tohum; editör testleri/QA ve `Configure` ile verilen tohum sabit), A9 (`GameConfig.asset` bütün görev/enerji/alta gönderme alanlarını açıkça taşıyor), E1 (QA menüsü Play modunda çalışmaz, kaydedilmemiş sahneyi sorar, hata olursa bildirir), E4 (simülasyon menüsünde ölü parametre kaldırıldı, ayar hatası ve eksik klasör güvenli, batch hata çıkış kodu), D11 (sahipsiz/çift belge yorumları ve eski "GDD: 15/3" notları düzeltildi). Testler 343/343.
+- **2026-11-17, oyuncu deneyimi turu uygulandı:** B1–B5 ([Teslim/Oyuncu-Deneyimi.md](Teslim/Oyuncu-Deneyimi.md)); Oyuncu Savunucusu incelemesi işlendi (etiket çakışması, oyun sonu tekrarları, "kaldı" ifadesi). Testler 347/347.
+- **2026-11-17, görsel tur uygulandı:** C3 (⊘), C2 (hat rayı), C5 (zikzak sembollerin altında) — [Teslim/Gorsel-Tur.md](Teslim/Gorsel-Tur.md). Testler 348/348.
+- **2026-11-17, kod sağlığı turu (ilk bölüm):** D3, D5, D6, D8, E2 — [Teslim/Kod-Sagligi.md](Teslim/Kod-Sagligi.md). Testler 354/354.
+- **2026-11-17, büyük yeniden yazımlar:** D1, D2, D4, D7, D9, E3 — [Teslim/Buyuk-Yeniden-Yazimlar.md](Teslim/Buyuk-Yeniden-Yazimlar.md). Testler 367/367; QA görüntüleri piksel piksel aynı.
+- **2026-11-17, kalan görsel işler:** C5 (Şimşek kenarı), C7, C8; C1 gerek görülmedi ([Teslim/Gorsel-Tur.md](Teslim/Gorsel-Tur.md)).
+- Açık kalanlar: görsel C6 (desen kırıntıları); kod D10 (Proje-Plani), E5; oyuncu B7 (2x arayüz ölçeği, klavye).
+- **2026-11-17, Organik-3 (kıvrımlı kenarlar):** kenar ortaları komşularla paylaşılan kıvrımla bükülüyor, titreme 0,15 — [Teslim/Organik-3.md](Teslim/Organik-3.md). Testler 384/384.

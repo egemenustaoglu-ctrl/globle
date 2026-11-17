@@ -37,6 +37,7 @@ namespace MarsRomantik.Game.View
         private TileMeshLibrary _library;
         private uint _shapeSeed;
         private float _activeJitter; // paletten Configure/ReleaseResources'ta alınır: tek doğruluk kaynağı
+        private float _activeBend;   // kenar kıvrımı; titremeyle aynı anda alınır
 
         /// <summary>Sahnedeki karo nesnesi sayısı.</summary>
         public int TileViewCount => _tileObjects.Count;
@@ -55,11 +56,12 @@ namespace MarsRomantik.Game.View
         /// <see cref="Rebuild"/>, yeni oyun) anında alınır; paletteki değişiklik bir sonraki yeniden çizimde geçerli olur.
         /// Böylece seçim, görünen şekiller ve örtüler hep aynı titremeyi kullanır (konsey incelemesi).
         /// </summary>
-        public bool IsOrganic => _activeJitter > 0f;
+        public bool IsOrganic => _activeJitter > 0f || _activeBend > 0f;
 
         /// <summary>Organik altıgen alanı: görünen hücre şekilleri ve fare seçimi bundan gelir.</summary>
         public OrganicHexField Field =>
-            new OrganicHexField(Layout, _shapeSeed, Math.Min(_activeJitter, OrganicHexField.MaxJitter)); // 0,2f double'da 0,2'yi az aşar
+            new OrganicHexField(Layout, _shapeSeed, Math.Min(_activeJitter, OrganicHexField.MaxJitter), // 0,2f double'da 0,2'yi az aşar
+                Math.Min(_activeBend, OrganicHexField.MaxBend));
 
         /// <summary>Önbellekteki hücre şekli sayısı (testler için).</summary>
         public int ShapeCacheCount => _shapes.Count;
@@ -119,6 +121,7 @@ namespace MarsRomantik.Game.View
             tileMaterial = newMaterial;
             hexSize = newHexSize;
             _activeJitter = newPalette.OrganicJitter;
+            _activeBend = newPalette.OrganicBend;
             ShapeVersion++;
         }
 
@@ -306,6 +309,7 @@ namespace MarsRomantik.Game.View
             DisposeHandCache();
             _shapes.Clear(); // palet titremesi değişmiş olabilir
             _activeJitter = palette != null ? palette.OrganicJitter : 0f;
+            _activeBend = palette != null ? palette.OrganicBend : 0f;
             ShapeVersion++;
         }
 

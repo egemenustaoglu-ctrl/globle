@@ -112,12 +112,15 @@ namespace MarsRomantik.Game.View
                 {
                     continue;
                 }
-                buffer.AddQuadOutward(
-                    body.CornerBefore(i) + lift,
-                    body.CornerAfter(i) + lift,
-                    inner.CornerAfter(i) + lift,
-                    inner.CornerBefore(i) + lift,
-                    InkSurface.Paper, lift + Vector3.down);
+                for (int s = 0; s + 1 < body.EdgePointCount; s++)
+                {
+                    buffer.AddQuadOutward(
+                        body.EdgePoint(i, s) + lift,
+                        body.EdgePoint(i, s + 1) + lift,
+                        inner.EdgePoint(i, s + 1) + lift,
+                        inner.EdgePoint(i, s) + lift,
+                        InkSurface.Paper, lift + Vector3.down);
+                }
             }
         }
 
@@ -127,20 +130,28 @@ namespace MarsRomantik.Game.View
             Vector3 lift = Up(palette.Thickness);
             Vector3 interior = Up(palette.Thickness * 0.5f);
 
+            // Kıvrımlı kenarda dilim iki üçgen, yan yüz iki dörtgendir (köşe → orta → köşe).
+            int points = body.EdgePointCount;
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                buffer.AddTriangleOutward(
-                    lift,
-                    body.CornerBefore(i) + lift,
-                    body.CornerAfter(i) + lift,
-                    TilePalette.SliceSurface(tile.GetEdge(i)), interior);
+                for (int s = 0; s + 1 < points; s++)
+                {
+                    buffer.AddTriangleOutward(
+                        lift,
+                        body.EdgePoint(i, s) + lift,
+                        body.EdgePoint(i, s + 1) + lift,
+                        TilePalette.SliceSurface(tile.GetEdge(i)), interior);
+                }
             }
 
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                Vector3 a = body.CornerBefore(i);
-                Vector3 b = body.CornerAfter(i);
-                buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurface, interior);
+                for (int s = 0; s + 1 < points; s++)
+                {
+                    Vector3 a = body.EdgePoint(i, s);
+                    Vector3 b = body.EdgePoint(i, s + 1);
+                    buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurface, interior);
+                }
             }
         }
 
@@ -302,11 +313,19 @@ namespace MarsRomantik.Game.View
         {
             float room = float.MaxValue;
             Vector3 previous = Vector3.zero;
-            for (int k = 0; k <= count; k++)
+            for (int k = 0; k < count; k++)
             {
-                Vector3 corner = body.CornerBefore((first + k) % TileGeometry.SliceCount);
-                room = Mathf.Min(room, SegmentDistance(point, previous, corner));
-                previous = corner;
+                int edge = (first + k) % TileGeometry.SliceCount;
+                for (int s = 0; s < body.EdgePointCount; s++)
+                {
+                    if (k > 0 && s == 0)
+                    {
+                        continue; // önceki kenarın son noktası
+                    }
+                    Vector3 next = body.EdgePoint(edge, s);
+                    room = Mathf.Min(room, SegmentDistance(point, previous, next));
+                    previous = next;
+                }
             }
             return Mathf.Min(room, SegmentDistance(point, previous, Vector3.zero));
         }
@@ -472,6 +491,11 @@ namespace MarsRomantik.Game.View
         {
             Vector3 direction = body.PortDirection(edge);
             Vector3 side = new Vector3(-direction.z, 0f, direction.x) * halfWidth;
+            if (body.IsBent)
+            {
+                AddBentTrackStrip(buffer, body, edge, direction, side, thickness, height, surface);
+                return;
+            }
             Vector3 a = body.CornerBefore(edge);
             Vector3 along = body.CornerAfter(edge) - a;
             float denominator = Cross2(direction, along);
@@ -485,6 +509,39 @@ namespace MarsRomantik.Game.View
                 new Vector2(-side.x, -side.z),
             };
             PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, surface, surface);
+        }
+
+        // Kıvrımlı kenarda şerit kapıda (orta noktada) kırılır: sol yarısı köşe → orta parçasında, sağ yarısı orta → köşe
+        // parçasında biter. Uç içe kıvrılınca da boşluğa taşmasın diye iki dışbükey yarım olarak çizilir.
+        private static void AddBentTrackStrip(MeshBuffer buffer, CellShape body, int edge, Vector3 direction, Vector3 side,
+            float thickness, float height, InkSurface surface)
+        {
+            Vector3 port = body.Port(edge);
+            Vector3 endLeft = StripEnd(side, direction, body.EdgePoint(edge, 0), port);
+            Vector3 endRight = StripEnd(-side, direction, port, body.EdgePoint(edge, 2));
+            var left = new[]
+            {
+                new Vector2(side.x, side.z),
+                new Vector2(endLeft.x, endLeft.z),
+                new Vector2(port.x, port.z),
+                Vector2.zero,
+            };
+            var right = new[]
+            {
+                Vector2.zero,
+                new Vector2(port.x, port.z),
+                new Vector2(endRight.x, endRight.z),
+                new Vector2(-side.x, -side.z),
+            };
+            PrimitiveShapes.ConvexPrism(buffer, left, Up(thickness), 1f, height, surface, surface);
+            PrimitiveShapes.ConvexPrism(buffer, right, Up(thickness), 1f, height, surface, surface);
+        }
+
+        // Kenar çizgisi (start + direction·s) ile a–b doğrusunun kesişimi.
+        private static Vector3 StripEnd(Vector3 start, Vector3 direction, Vector3 a, Vector3 b)
+        {
+            Vector3 along = b - a;
+            return start + direction * (Cross2(a - start, along) / Cross2(direction, along));
         }
 
         private static float Cross2(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;

@@ -22,19 +22,22 @@ namespace MarsRomantik.Game.View
         private static readonly float Sqrt3 = Mathf.Sqrt(3f);
 
         private readonly Vector3[] _corners; // null: düzenli şekil
+        private readonly Vector3[] _mids;    // null: kenarlar düz; değilse kenar i'nin kıvrım noktası
         private readonly Vector3[] _ports;
         private readonly float _radius;      // düzenli şeklin köşe yarıçapı
 
         private CellShape(float radius)
         {
             _corners = null;
+            _mids = null;
             _ports = null;
             _radius = radius;
         }
 
-        private CellShape(Vector3[] corners, Vector3[] ports)
+        private CellShape(Vector3[] corners, Vector3[] mids, Vector3[] ports)
         {
             _corners = corners;
+            _mids = mids;
             _ports = ports;
             _radius = 0f;
         }
@@ -44,11 +47,11 @@ namespace MarsRomantik.Game.View
 
 
         /// <summary>
-        /// Organik alandaki hücrenin şekli, karo yerel uzayında ve boyut 1'e ölçekli. Titreme 0 ise düzenli şekil döner.
+        /// Organik alandaki hücrenin şekli, karo yerel uzayında ve boyut 1'e ölçekli. Alan organik değilse (titreme ve kıvrım 0) düzenli şekil döner.
         /// </summary>
         public static CellShape FromField(OrganicHexField field, HexCoord cell)
         {
-            if (field.Jitter == 0.0)
+            if (!field.IsOrganic)
             {
                 return Regular;
             }
@@ -57,10 +60,51 @@ namespace MarsRomantik.Game.View
             var corners = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
-                WorldPoint corner = field.Corner(cell, i);
-                corners[i] = new Vector3((float)((corner.X - center.X) * inverse), 0f, (float)((corner.Z - center.Z) * inverse));
+                corners[i] = Local(field.Corner(cell, i), center, inverse);
             }
-            return FromCorners(corners);
+            if (field.Bend == 0.0)
+            {
+                return FromCorners(corners);
+            }
+            var mids = new Vector3[N];
+            for (int i = 0; i < N; i++)
+            {
+                mids[i] = Local(field.EdgeMid(cell, i), center, inverse);
+            }
+            return FromOutline(corners, mids);
+        }
+
+        private static Vector3 Local(WorldPoint point, WorldPoint center, double inverse)
+        {
+            return new Vector3((float)((point.X - center.X) * inverse), 0f, (float)((point.Z - center.Z) * inverse));
+        }
+
+        /// <summary>
+        /// Altı köşe ve altı kıvrım noktasından (kenar i: köşe i → orta i → köşe i + 1) şekil. Kenarlar iki parçalıdır;
+        /// kapı orta noktadır. Şekil içbükey olabilir ama merkezden bakınca yıldız biçimli olmalı: her parça merkezi
+        /// sağında bırakır (saat yönü). Değilse ArgumentException.
+        /// </summary>
+        public static CellShape FromOutline(Vector3[] corners, Vector3[] mids)
+        {
+            if (corners == null || corners.Length != N || mids == null || mids.Length != N)
+            {
+                throw new ArgumentException("Altı köşe ve altı orta nokta gerekir.");
+            }
+            var c = new Vector3[N];
+            var m = new Vector3[N];
+            for (int i = 0; i < N; i++)
+            {
+                c[i] = new Vector3(corners[i].x, 0f, corners[i].z);
+                m[i] = new Vector3(mids[i].x, 0f, mids[i].z);
+            }
+            for (int i = 0; i < N; i++)
+            {
+                if (Cross(c[i], m[i]) >= 0f || Cross(m[i], c[(i + 1) % N]) >= 0f)
+                {
+                    throw new ArgumentException("Şekil merkezden bakınca saat yönünde yıldız biçimli olmalı (kenar " + i + ").");
+                }
+            }
+            return new CellShape(c, m, (Vector3[])m.Clone());
         }
 
         /// <summary>
@@ -94,7 +138,7 @@ namespace MarsRomantik.Game.View
                 }
                 ports[i] = (a + b) * 0.5f;
             }
-            return new CellShape(copy, ports);
+            return new CellShape(copy, null, ports);
         }
 
         /// <summary>Altı köşeyi verilen diziye yazar (köşe i = kenar i'nin önceki köşesi).</summary>
@@ -125,6 +169,43 @@ namespace MarsRomantik.Game.View
         {
             ValidateIndex(edgeIndex);
             return IsRegular ? TileGeometry.CornerAfter(edgeIndex, RadiusOrDefault) : _corners[(edgeIndex + 1) % N];
+        }
+
+        /// <summary>Kenarlar kıvrımlı mı (her kenar köşe → orta → köşe, iki parça).</summary>
+        public bool IsBent => _mids != null;
+
+        /// <summary>Bir kenarın sınır noktası sayısı: düz kenarda 2 (iki köşe), kıvrımlı kenarda 3 (köşe, orta, köşe).</summary>
+        public int EdgePointCount => _mids == null ? 2 : 3;
+
+        /// <summary>
+        /// Kenar i'nin k. sınır noktası, saat yönünde: 0 önceki köşe, son nokta sonraki köşe, kıvrımlı kenarda 1 orta
+        /// nokta. Çizimler kenarı ardışık noktalar arasındaki parçalarla kurar.
+        /// </summary>
+        public Vector3 EdgePoint(int edgeIndex, int k)
+        {
+            ValidateIndex(edgeIndex);
+            if (k < 0 || k >= EdgePointCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(k), k, "Kenar noktası indeksi geçersiz.");
+            }
+            if (k == 0)
+            {
+                return CornerBefore(edgeIndex);
+            }
+            return k == EdgePointCount - 1 ? CornerAfter(edgeIndex) : _mids[edgeIndex];
+        }
+
+        /// <summary>Kenar i boyunca t (0 önceki köşe, 1 sonraki köşe) konumundaki nokta; kıvrımlı kenarda orta 0,5'tedir.</summary>
+        public Vector3 PointAlongEdge(int edgeIndex, float t)
+        {
+            if (!IsBent)
+            {
+                return Vector3.Lerp(CornerBefore(edgeIndex), CornerAfter(edgeIndex), t);
+            }
+            ValidateIndex(edgeIndex);
+            return t < 0.5f
+                ? Vector3.Lerp(_corners[edgeIndex], _mids[edgeIndex], t * 2f)
+                : Vector3.Lerp(_mids[edgeIndex], _corners[(edgeIndex + 1) % N], t * 2f - 1f);
         }
 
         /// <summary>Kenar i'nin kapısı: hattın kenara ulaştığı nokta.</summary>
@@ -158,8 +239,21 @@ namespace MarsRomantik.Game.View
             }
             Vector3 a = CornerBefore(edgeIndex);
             Vector3 b = CornerAfter(edgeIndex);
+            if (IsBent)
+            {
+                // Kıvrımlı kenar: iki parçaya en kısa uzaklık (içe kıvrılan kenarda orta nokta en yakındır).
+                Vector3 m = _mids[edgeIndex];
+                return Mathf.Min(SegmentDistance(Vector3.zero, a, m), SegmentDistance(Vector3.zero, m, b));
+            }
             Vector3 edge = b - a;
             return Mathf.Abs(Cross(edge, -a)) / edge.magnitude;
+        }
+
+        private static float SegmentDistance(Vector3 p, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Vector3.Dot(ab, ab));
+            return (p - (a + ab * t)).magnitude;
         }
 
         /// <summary>Şeklin iç teğet çemberinin (merkezli) yarıçapı: en kısa kenar uzaklığı.</summary>
@@ -203,7 +297,15 @@ namespace MarsRomantik.Game.View
             Vector3 b = CornerAfter(edgeIndex);
             float area2 = Mathf.Abs(Cross(a, b));
             float perimeter = a.magnitude + b.magnitude + (b - a).magnitude;
-            return area2 / perimeter;
+            float inradius = area2 / perimeter;
+            if (IsBent)
+            {
+                // İçe kıvrılan kenar üçgenin dış kenarından içeri girer: çember iki parçaya da değmesin.
+                Vector3 anchor = SliceAnchor(edgeIndex);
+                Vector3 m = _mids[edgeIndex];
+                inradius = Mathf.Min(inradius, Mathf.Min(SegmentDistance(anchor, a, m), SegmentDistance(anchor, m, b)));
+            }
+            return inradius;
         }
 
         /// <summary>
@@ -243,6 +345,12 @@ namespace MarsRomantik.Game.View
             }
 
             float distance = (1f - radius) * Sqrt3 / 2f; // pozitif: içe
+            if (IsBent)
+            {
+                // Uç ayarlarda (en büyük titreme + kıvrım, dar köşe) yarım parça ötelemeye yetmeyebilir: o zaman çökmek
+                // yerine kıvrımsız şekil ötelenir (konsey, Organik-3). Varsayılan ayarlarda hiç olmaz (test).
+                return TryOffsetOutline(distance, out CellShape bent) ? bent : Straightened().WithRadius(radius);
+            }
             var normals = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
@@ -274,8 +382,81 @@ namespace MarsRomantik.Game.View
                     throw new InvalidOperationException("Öteleme şekle göre çok büyük: ötelenen şekil bozuldu.");
                 }
             }
-            return new CellShape(corners, ports);
+            return new CellShape(corners, null, ports);
         }
+
+        // Kıvrımlı şekil: 12 parçanın her biri kendi normali boyunca ötelenir. İki parçanın buluştuğu nokta
+        // v − d·(n₁ + n₂)/(1 + n₁·n₂) (iki ötelenmiş doğrunun kesişimi; parçalar paralelse v − d·n).
+        /// <summary>
+        /// Kıvrımlı şeklin ötelemesi geri düşüşsüz denenir (testler için): ötelenen şekil bozulursa false. Kıvrımsız
+        /// şekilde <see cref="WithRadius"/> ile aynıdır.
+        /// </summary>
+        public bool TryWithRadius(float radius, out CellShape shape)
+        {
+            if (!IsBent || radius == 1f)
+            {
+                shape = WithRadius(radius);
+                return true;
+            }
+            if (float.IsNaN(radius) || radius <= 0.5f || radius >= 1.5f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(radius), radius, "Yarıçap 0,5 ile 1,5 arasında olmalı.");
+            }
+            return TryOffsetOutline((1f - radius) * Sqrt3 / 2f, out shape);
+        }
+
+        // Aynı köşelerle kıvrımsız şekil (kapılar kenar ortasında).
+        private CellShape Straightened()
+        {
+            return FromCorners(_corners);
+        }
+
+        private bool TryOffsetOutline(float distance, out CellShape result)
+        {
+            result = default;
+            const int count = 2 * N;
+            var points = new Vector3[count];
+            for (int i = 0; i < N; i++)
+            {
+                points[2 * i] = _corners[i];
+                points[2 * i + 1] = _mids[i];
+            }
+            var normals = new Vector3[count];
+            for (int k = 0; k < count; k++)
+            {
+                Vector3 edge = (points[(k + 1) % count] - points[k]).normalized;
+                normals[k] = new Vector3(-edge.z, 0f, edge.x); // saat yönünde çokgende dışa bakan normal
+            }
+            var moved = new Vector3[count];
+            for (int k = 0; k < count; k++)
+            {
+                Vector3 n1 = normals[(k + count - 1) % count];
+                Vector3 n2 = normals[k];
+                moved[k] = points[k] - (n1 + n2) * (distance / (1f + Vector3.Dot(n1, n2)));
+            }
+            var corners = new Vector3[N];
+            var mids = new Vector3[N];
+            for (int k = 0; k < count; k++)
+            {
+                Vector3 a = moved[k];
+                Vector3 b = moved[(k + 1) % count];
+                if (Cross(a, b) >= 0f || Vector3.Dot(b - a, points[(k + 1) % count] - points[k]) <= 0f)
+                {
+                    return false; // öteleme şekle göre çok büyük
+                }
+                if (k % 2 == 0)
+                {
+                    corners[k / 2] = a;
+                }
+                else
+                {
+                    mids[k / 2] = a;
+                }
+            }
+            result = new CellShape(corners, mids, (Vector3[])mids.Clone());
+            return true;
+        }
+
         private float RadiusOrDefault => _radius > 0f ? _radius : 1f;
 
         private static float Cross(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;

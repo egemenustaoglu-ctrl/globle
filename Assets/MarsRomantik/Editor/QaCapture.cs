@@ -91,11 +91,13 @@ namespace MarsRomantik.EditorTools
 
             // Organik altıgen: karşılaştırma için aynı harita düzenli altıgenle (titreme 0). Varlık kaydedilmez.
             float jitter = palette.OrganicJitter;
-            if (jitter > 0f)
+            float bend = palette.OrganicBend;
+            if (jitter > 0f || bend > 0f)
             {
                 try
                 {
                     palette.SetOrganicJitter(0f);
+                    palette.SetOrganicBend(0f);
                     view.Rebuild(map);
                     highlight.Show(map);
                     Capture(camera, MainSceneSetup.CameraOrthographicSize, "0-duzenli");
@@ -103,6 +105,7 @@ namespace MarsRomantik.EditorTools
                 finally
                 {
                     palette.SetOrganicJitter(jitter); // paylaşılan varlık 0'da kalıp diske yazılmasın
+                    palette.SetOrganicBend(bend);
                 }
                 view.Rebuild(map);
                 highlight.Show(map);

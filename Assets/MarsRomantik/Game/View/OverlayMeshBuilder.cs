@@ -52,8 +52,16 @@ namespace MarsRomantik.Game.View
             // Gerçek ⊘: düz beyaz halka ve çapraz çizgi, dither yok (gözden geçirme C3: dama desenli hali "yasak"
             // demiyordu, sönük bir hat parçası gibi okunuyordu).
             AddHexRing(buffer, shape, radius, InkSurface.Paper);
-            AddSlash(buffer, radius * MarkerInner * 0.8f, radius * BlockedBarHalfWidth, Up(MarkerLift + 0.001f),
-                InkSurface.Paper);
+            float halfLength = radius * MarkerInner * 0.8f;
+            float halfWidth = radius * BlockedBarHalfWidth;
+            if (shape.IsBent)
+            {
+                // İçe kıvrılan kenar halkayı çizginin ucuna yaklaştırabilir: çizgi halkanın içinde kalsın.
+                CellShape inner = shape.WithRadius(radius * MarkerInner);
+                Vector3 along = SlashDirection;
+                halfLength = Mathf.Min(halfLength, Mathf.Min(RayToOutline(inner, along), RayToOutline(inner, -along)) - halfWidth * 1.5f);
+            }
+            AddSlash(buffer, halfLength, halfWidth, Up(MarkerLift + 0.001f), InkSurface.Paper);
             return buffer.ToMesh("Kapalı hücre");
         }
 
@@ -166,7 +174,7 @@ namespace MarsRomantik.Game.View
         {
             float t = 0.12f + 0.76f * k / (EnergyZigCount + 1);
             CellShape ring = k % 2 == 0 ? inner : outer;
-            return Vector3.Lerp(ring.CornerBefore(edge), ring.CornerAfter(edge), t);
+            return ring.PointAlongEdge(edge, t);
         }
 
         // İki nokta arasında yatay, kalın düz parça (yukarı bakan dörtgen).
@@ -186,12 +194,15 @@ namespace MarsRomantik.Game.View
         private static void AddEdgeBand(MeshBuffer buffer, int edge, CellShape inner, CellShape outer, Vector3 lift,
             InkSurface surface)
         {
-            buffer.AddQuadOutward(
-                outer.CornerBefore(edge) + lift,
-                outer.CornerAfter(edge) + lift,
-                inner.CornerAfter(edge) + lift,
-                inner.CornerBefore(edge) + lift,
-                surface, lift + Vector3.down);
+            for (int s = 0; s + 1 < outer.EdgePointCount; s++)
+            {
+                buffer.AddQuadOutward(
+                    outer.EdgePoint(edge, s) + lift,
+                    outer.EdgePoint(edge, s + 1) + lift,
+                    inner.EdgePoint(edge, s + 1) + lift,
+                    inner.EdgePoint(edge, s) + lift,
+                    surface, lift + Vector3.down);
+            }
         }
 
         /// <summary>Zemin düzeyinde, hücrenin şeklinde düz halka.</summary>
@@ -207,9 +218,37 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>Merkezi verilen noktada, yukarı bakan düz bir çapraz çizgi (ekranda sol alttan sağ üste).</summary>
+        private static readonly Vector3 SlashDirection = new Vector3(1f, 0f, 1f).normalized;
+
+        // Merkezden verilen yönde şeklin sınırına uzaklık (şekil merkezden bakınca yıldız biçimli).
+        private static float RayToOutline(CellShape shape, Vector3 direction)
+        {
+            float best = float.MaxValue;
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                for (int s = 0; s + 1 < shape.EdgePointCount; s++)
+                {
+                    Vector3 a = shape.EdgePoint(i, s);
+                    Vector3 e = shape.EdgePoint(i, s + 1) - a;
+                    float denominator = direction.x * e.z - direction.z * e.x;
+                    if (Mathf.Abs(denominator) < 1e-6f)
+                    {
+                        continue;
+                    }
+                    float t = (a.x * e.z - a.z * e.x) / denominator;        // ışın boyunca
+                    float u = (a.x * direction.z - a.z * direction.x) / denominator; // parça boyunca
+                    if (t > 0f && u >= -1e-5f && u <= 1f + 1e-5f)
+                    {
+                        best = Mathf.Min(best, t);
+                    }
+                }
+            }
+            return best;
+        }
+
         private static void AddSlash(MeshBuffer buffer, float halfLength, float halfWidth, Vector3 center, InkSurface surface)
         {
-            Vector3 a = new Vector3(1f, 0f, 1f).normalized;
+            Vector3 a = SlashDirection;
             Vector3 across = Vector3.Cross(Vector3.up, a).normalized;
             buffer.AddQuadOutward(
                 center - a * halfLength - across * halfWidth,

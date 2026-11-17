@@ -21,6 +21,8 @@ namespace MarsRomantik.Game.View
         [Header("Organik altıgen")]
         [Tooltip("Izgara köşelerinin en büyük kayması (altıgen boyutuna oran). 0 = düzenli altıgen. Önerilen 0,08–0,16.")]
         [SerializeField, Range(0f, 0.2f)] private float organicJitter;
+        [Tooltip("Kenar ortalarının en büyük kıvrımı (altıgen boyutuna oran); komşular aynı kıvrımı paylaşır. 0 = düz kenar. Önerilen 0,03–0,08.")]
+        [SerializeField, Range(0f, 0.1f)] private float organicBend;
 
         [Header("Semboller")]
         [Tooltip("Sembollerin ölçeği. 1,1'e kadar semboller dilimin içinde kalır.")]
@@ -57,6 +59,19 @@ namespace MarsRomantik.Game.View
                 throw new ArgumentOutOfRangeException(nameof(jitter), jitter, "Titreme 0 ile 0,2 arasında olmalı.");
             }
             organicJitter = jitter;
+        }
+
+        /// <summary>Organik kenar kıvrımı (0 = düz kenar).</summary>
+        public float OrganicBend => organicBend;
+
+        /// <summary>Kenar kıvrımını ayarlar (sahne kurulumu, QA ve testler için).</summary>
+        public void SetOrganicBend(float bend)
+        {
+            if (float.IsNaN(bend) || bend < 0f || bend > (float)Core.Hex.OrganicHexField.MaxBend)
+            {
+                throw new ArgumentOutOfRangeException(nameof(bend), bend, "Kıvrım 0 ile 0,1 arasında olmalı.");
+            }
+            organicBend = bend;
         }
 
         public float SymbolScale => symbolScale;
