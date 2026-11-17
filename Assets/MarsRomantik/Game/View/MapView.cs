@@ -31,7 +31,7 @@ namespace MarsRomantik.Game.View
         public const int HandCacheCapacity = 6;
 
         private readonly Dictionary<HexCoord, GameObject> _tileObjects = new Dictionary<HexCoord, GameObject>();
-        private readonly Dictionary<HexCoord, Mesh> _ownedMeshes = new Dictionary<HexCoord, Mesh>();
+        private readonly CellMeshCache _ownedMeshes = new CellMeshCache(); // organik karolar: hücreye özel mesh
         private readonly Dictionary<HexCoord, CellShape> _shapes = new Dictionary<HexCoord, CellShape>();
         private readonly List<(HexCoord cell, int key, Mesh mesh)> _handCache = new List<(HexCoord, int, Mesh)>();
         private TileMeshLibrary _library;
@@ -153,13 +153,17 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>Hücredeki karoyu çizer; hücrede zaten bir karo nesnesi varsa yenisiyle değiştirir.</summary>
+        /// <summary>Son <see cref="SetTile"/> eldeki karonun mesh'ini devraldı mı (el o mesh'i artık göstermemeli).</summary>
+        public bool LastSetTookHandMesh { get; private set; }
+
         public void SetTile(HexCoord cell, Tile tile)
         {
+            LastSetTookHandMesh = false;
             Mesh mesh = IsOrganic ? TakeOwnedMesh(cell, tile) : GetTileMesh(tile);
             RemoveTile(cell);
             if (IsOrganic)
             {
-                _ownedMeshes[cell] = mesh;
+                _ownedMeshes.Set(cell, mesh);
             }
 
             var tileObject = new GameObject("Karo " + cell);
@@ -237,6 +241,7 @@ namespace MarsRomantik.Game.View
             {
                 Mesh taken = _handCache[index].mesh;
                 _handCache.RemoveAt(index);
+                LastSetTookHandMesh = true;
                 return taken;
             }
             return TileMeshBuilder.BuildMesh(tile, RequirePalette(), ShapeOf(cell));
@@ -272,11 +277,7 @@ namespace MarsRomantik.Game.View
             }
             _tileObjects.Remove(cell);
             ViewObjects.Destroy(existing);
-            if (_ownedMeshes.TryGetValue(cell, out Mesh owned))
-            {
-                _ownedMeshes.Remove(cell);
-                ViewObjects.Destroy(owned);
-            }
+            _ownedMeshes.Release(cell);
             return true;
         }
 
@@ -294,10 +295,6 @@ namespace MarsRomantik.Game.View
                 ViewObjects.Destroy(tileObject);
             }
             _tileObjects.Clear();
-            foreach (Mesh mesh in _ownedMeshes.Values)
-            {
-                ViewObjects.Destroy(mesh);
-            }
             _ownedMeshes.Clear();
         }
 

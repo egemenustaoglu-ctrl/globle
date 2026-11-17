@@ -27,10 +27,8 @@ namespace MarsRomantik.Game.Play
         private Mesh _openMesh;
         private Mesh _blockedMesh;
         // Organik: hücreye özel halka mesh'leri (açık, kapalı); şekil ayarı değişince bırakılır.
-        private readonly Dictionary<HexCoord, Mesh> _openCellMeshes = new Dictionary<HexCoord, Mesh>();
-        private readonly Dictionary<HexCoord, Mesh> _blockedCellMeshes = new Dictionary<HexCoord, Mesh>();
-        private int _shapeVersion = -1;
-        private readonly List<HexCoord> _prune = new List<HexCoord>();
+        private readonly CellMeshCache _openCellMeshes = new CellMeshCache();
+        private readonly CellMeshCache _blockedCellMeshes = new CellMeshCache();
         private readonly HashSet<HexCoord> _cellSet = new HashSet<HexCoord>();
         private int _activeCount;
         private int _blockedCount;
@@ -70,11 +68,8 @@ namespace MarsRomantik.Game.Play
                 throw new InvalidOperationException("MapView'a palet atanmamış.");
             }
 
-            if (mapView.ShapeVersion != _shapeVersion)
-            {
-                ReleaseCellMeshes();
-                _shapeVersion = mapView.ShapeVersion;
-            }
+            _openCellMeshes.Sync(mapView.ShapeVersion);
+            _blockedCellMeshes.Sync(mapView.ShapeVersion);
             if (_openMesh == null)
             {
                 _openMesh = TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
@@ -126,8 +121,8 @@ namespace MarsRomantik.Game.Play
                 }
                 _cellSet.Add(cells[i]);
             }
-            PruneCellMeshes(_openCellMeshes, _cellSet);
-            PruneCellMeshes(_blockedCellMeshes, _blocked);
+            _openCellMeshes.PruneExcept(_cellSet);
+            _blockedCellMeshes.PruneExcept(_blocked);
         }
 
         /// <summary>İşaretleri ve mesh'leri bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
@@ -149,14 +144,15 @@ namespace MarsRomantik.Game.Play
             ViewObjects.Destroy(_blockedMesh);
             _openMesh = null;
             _blockedMesh = null;
-            ReleaseCellMeshes();
+            _openCellMeshes.Clear();
+            _blockedCellMeshes.Clear();
         }
 
         /// <summary>Hücreye özel (organik) halka mesh'i sayısı.</summary>
         public int CellMeshCount => _openCellMeshes.Count + _blockedCellMeshes.Count;
 
         /// <summary>Hücrenin önbellekte (organik) halka mesh'i var mı.</summary>
-        public bool HasCellMesh(HexCoord cell) => _openCellMeshes.ContainsKey(cell) || _blockedCellMeshes.ContainsKey(cell);
+        public bool HasCellMesh(HexCoord cell) => _openCellMeshes.Contains(cell) || _blockedCellMeshes.Contains(cell);
 
         // Organik hücrede halka hücrenin kendi şeklindedir: oyuncu karonun alacağı biçimi önceden görür.
         private Mesh MarkerMesh(MapView mapView, HexCoord cell, bool blocked)
@@ -165,48 +161,16 @@ namespace MarsRomantik.Game.Play
             {
                 return blocked ? _blockedMesh : _openMesh;
             }
-            Dictionary<HexCoord, Mesh> cache = blocked ? _blockedCellMeshes : _openCellMeshes;
-            if (!cache.TryGetValue(cell, out Mesh mesh))
+            CellMeshCache cache = blocked ? _blockedCellMeshes : _openCellMeshes;
+            if (!cache.TryGet(cell, out Mesh mesh))
             {
                 CellShape shape = mapView.ShapeOf(cell);
                 mesh = blocked
                     ? TileMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette, shape)
                     : TileMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette, shape);
-                cache.Add(cell, mesh);
+                cache.Set(cell, mesh);
             }
             return mesh;
-        }
-
-        // Artık sınırda olmayan (dolmuş) hücrelerin halka mesh'leri bırakılır; önbellek haritayla büyümesin.
-        private void PruneCellMeshes(Dictionary<HexCoord, Mesh> cache, HashSet<HexCoord> shown)
-        {
-            _prune.Clear();
-            foreach (HexCoord cell in cache.Keys)
-            {
-                if (!shown.Contains(cell))
-                {
-                    _prune.Add(cell);
-                }
-            }
-            foreach (HexCoord cell in _prune)
-            {
-                ViewObjects.Destroy(cache[cell]);
-                cache.Remove(cell);
-            }
-        }
-
-        private void ReleaseCellMeshes()
-        {
-            foreach (Mesh mesh in _openCellMeshes.Values)
-            {
-                ViewObjects.Destroy(mesh);
-            }
-            foreach (Mesh mesh in _blockedCellMeshes.Values)
-            {
-                ViewObjects.Destroy(mesh);
-            }
-            _openCellMeshes.Clear();
-            _blockedCellMeshes.Clear();
         }
 
         private void OnDestroy()

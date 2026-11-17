@@ -288,6 +288,12 @@ namespace MarsRomantik.Core.Play
         /// <summary>Hücre kusursuzluk ödülünü almış mı.</summary>
         public bool IsRewarded(HexCoord cell) => _rewarded.Contains(cell);
 
+        /// <summary>
+        /// Oturumun durum sürümü: her yerleştirme, geri alma, alta gönderme ve oyun sonunda 1 artar (döndürme haritayı
+        /// değiştirmez, saymaz). Görünümler "değişti mi" sorusunu buna sorar (gözden geçirme D5).
+        /// </summary>
+        public int Version { get; private set; }
+
         /// <summary>Eldeki karoyu saat yönünde 60° döndürür. Elde karo yoksa bir şey yapmaz.</summary>
         public void RotateHandClockwise()
         {
@@ -366,6 +372,7 @@ namespace MarsRomantik.Core.Play
             {
                 IsOver = true; // durum olaylardan önce kurulur; aboneler tutarlı bir oturum görür
             }
+            Version++;
             MoveCompleted?.Invoke(new MoveReport(cell, placed, perfect, gained, ended, completed, questGained, dropped));
             if (ended)
             {
@@ -414,6 +421,7 @@ namespace MarsRomantik.Core.Play
             {
                 throw new InvalidOperationException("Alta gönderdikten sonra elde karo olmalı; kaynak tutarsız.");
             }
+            Version++;
             HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
             return true;
         }
@@ -469,6 +477,7 @@ namespace MarsRomantik.Core.Play
             _rotation = undo.Rotation;
             HasHand = true;
             report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, undo.TilesGained + undo.QuestTiles);
+            Version++;
             MoveUndone?.Invoke(report);
             return true;
         }
@@ -522,6 +531,7 @@ namespace MarsRomantik.Core.Play
                 return; // bir abone EndGame çağırsa da olay bir kez
             }
             _endAnnounced = true;
+            Version++;
             GameEnded?.Invoke(Score);
         }
 

@@ -373,8 +373,28 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
-            pixel = new Vector2Int(Mathf.FloorToInt(target.x) - display.Width / 2, Mathf.FloorToInt(target.y) - display.Height / 2);
+            pixel = TargetToUi(target, display.Width, display.Height);
             return true;
+        }
+
+        /// <summary>
+        /// Ekran pikselini arayüz pikseline çevirir (saf hesap; gözden geçirme E2): piksel ekranın pencereye oturduğu
+        /// dikdörtgen (<paramref name="viewRect"/>) dışındaysa false.
+        /// </summary>
+        public static bool ScreenToUi(Rect viewRect, int width, int height, Vector2 screen, out Vector2Int pixel)
+        {
+            pixel = default;
+            if (!PixelMath.ScreenToTarget(viewRect, width, height, screen, out Vector2 target))
+            {
+                return false;
+            }
+            pixel = TargetToUi(target, width, height);
+            return true;
+        }
+
+        private static Vector2Int TargetToUi(Vector2 target, int width, int height)
+        {
+            return new Vector2Int(Mathf.FloorToInt(target.x) - width / 2, Mathf.FloorToInt(target.y) - height / 2);
         }
 
         private void Update()
@@ -486,9 +506,7 @@ namespace MarsRomantik.Game.Play
 
             // Vurgu yalnızca üzerine gelinen görev ya da harita (hamle, geri alma, görev sonucu) değişince yeniden kurulur;
             // kamera kayınca kurulmaz (dünya uzayında durur).
-            int mapVersion = _session == null ? 0
-                : _session.PlacedCount * 7919 + _session.Map.OccupiedCells.Count * 31
-                  + (_session.Quests != null ? _session.Quests.CompletedCount * 131 + _session.Quests.DroppedCount : 0);
+            int mapVersion = _session == null ? 0 : _session.Version; // gözden geçirme D5: tek sürüm sayacı
             if (hovered != _hoveredQuest || (hovered >= 0 && mapVersion != _highlightVersion))
             {
                 _hoveredQuest = hovered;

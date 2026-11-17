@@ -189,10 +189,13 @@ namespace MarsRomantik.Game.Play
             {
                 _session.GameEnded -= OnGameEnded;
                 _session.MoveUndone -= OnMoveUndone;
+                _session.MoveCompleted -= OnMoveCompleted;
                 _session.HandSentToBottom -= OnHandSent;
             }
             _session = new PlacementSession(source, freeSends, energyPercent, quests);
             _session.GameEnded += OnGameEnded;
+            // Haritanın görünümü yerleştirmeyi kim yaparsa yapsın olaydan yenilenir (gözden geçirme D3; geri alma gibi).
+            _session.MoveCompleted += OnMoveCompleted;
             _session.HandSentToBottom += OnHandSent;
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
             _session.MoveUndone += OnMoveUndone;
@@ -379,12 +382,7 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
 
-            _mapView.SetTile(cell, placed); // haritadaki karo çizilir, eldeki kopya değil
-            if (_handFilter != null && _mapView.IsOrganic)
-            {
-                _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
-            }
-            _energy.Refresh(_session.Map);
+            // Karo ve enerji işaretleri OnMoveCompleted'te çizildi.
             if (Application.isPlaying && _session.TilesGained > _lastGained)
             {
                 Debug.Log("Kusursuz! Desteye +" + (_session.TilesGained - _lastGained) + " karo.", this);
@@ -429,6 +427,16 @@ namespace MarsRomantik.Game.Play
                     : "Karo alta gönderildi. Kalan ücretsiz hak: " + _session.FreeSendsLeft + ".", this);
             }
             LogDeck();
+        }
+
+        private void OnMoveCompleted(MoveReport report)
+        {
+            _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
+            if (_handFilter != null && _mapView.LastSetTookHandMesh)
+            {
+                _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
+            }
+            _energy.Refresh(_session.Map);
         }
 
         private void OnMoveUndone(UndoReport report)
