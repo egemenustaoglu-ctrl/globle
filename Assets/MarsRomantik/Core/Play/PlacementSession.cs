@@ -146,6 +146,20 @@ namespace MarsRomantik.Core.Play
         /// <param name="freeSends">Oyun başına ücretsiz alta gönderme hakkı (GDD: 5).</param>
         /// <param name="energyPercent">Enerjili grubun üretim çarpanı, yüzde (GDD: 200 = ×2).</param>
         /// <param name="quests">Görev kuralları (Backlog M3-1); null ise görev gelmez (testler ve deneme).</param>
+        /// <summary>
+        /// Gerçek oyun: oyun ayarlarının tamamı ve tohumla kurulmuş deste, alta gönderme hakkı, enerji çarpanı ve görevler
+        /// (gözden geçirme D9: ayarlar oturuma parça parça geçmesin). Denetleyici, bot simülasyonu ve QA bunu kullanır.
+        /// </summary>
+        public static PlacementSession ForGame(GameConfig config, int seed)
+        {
+            if (config == null)
+            {
+                throw new ArgumentNullException(nameof(config));
+            }
+            return new PlacementSession(new TileDeck(seed, config), config.FreeSends, config.EnergyPercent,
+                QuestRules.From(config, seed));
+        }
+
         public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
             int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null)
         {

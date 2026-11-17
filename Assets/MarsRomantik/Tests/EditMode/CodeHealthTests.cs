@@ -68,6 +68,19 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void ForGame_UsesTheWholeConfig()
+        {
+            // D9.
+            PlacementSession session = PlacementSession.ForGame(GameConfig.Default, 42);
+            Assert.AreEqual(GameConfig.Default.FreeSends, session.FreeSendsLeft);
+            Assert.AreEqual(GameConfig.Default.EnergyPercent, session.EnergyPercent);
+            Assert.IsNotNull(session.Quests);
+            Assert.AreEqual(GameConfig.Default.QuestChancePercent, session.Quests.Rules.ChancePercent);
+            Assert.AreEqual(42, session.Quests.Rules.Seed);
+            Assert.AreEqual(GameConfig.Default.StartingDeckSize, session.TilesLeft);
+        }
+
+        [Test]
         public void SessionVersion_IncreasesOnEveryStateChange_NotOnRotate()
         {
             // D5.

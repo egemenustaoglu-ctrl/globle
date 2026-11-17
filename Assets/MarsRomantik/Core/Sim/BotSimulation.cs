@@ -65,8 +65,7 @@ namespace MarsRomantik.Core.Sim
             {
                 throw new ArgumentNullException(nameof(config));
             }
-            var session = new PlacementSession(new TileDeck(seed, config), config.FreeSends, config.EnergyPercent,
-                QuestRules.From(config, seed));
+            PlacementSession session = PlacementSession.ForGame(config, seed);
             var random = new Random(seed ^ 0x5BD1E995);
             var result = new GameResult { Seed = seed };
             var needs = new int[ScoreRules.Needs.Count];
