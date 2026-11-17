@@ -6,13 +6,13 @@ using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.Play;
 using NUnit.Framework;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>M3-2 (Kapatma görevi, bayrak) ve M3-3 (Hat ve Enerji görevleri) testleri.</summary>
     public class QuestKindTests
     {
-        private static ListSource Source(params string[] tiles) => new ListSource(tiles.Select(TileText.Parse).ToArray());
-
         private static QuestRules Rules(int growBase = 4, int trackBase = 3, int energy = 0, int flag = 0)
         {
             return new QuestRules(9, chancePercent: 100, decayPercent: 100, growBase: growBase, trackBase: trackBase,

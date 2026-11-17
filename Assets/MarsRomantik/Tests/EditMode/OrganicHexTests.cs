@@ -6,6 +6,8 @@ using MarsRomantik.Game.View;
 using NUnit.Framework;
 using UnityEngine;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>
@@ -17,16 +19,6 @@ namespace MarsRomantik.Tests.EditMode
         private const double Size = 1.0;
         private static readonly HexLayout Layout = new HexLayout(Size);
 
-        private static IEnumerable<HexCoord> Area(int radius)
-        {
-            for (int q = -radius; q <= radius; q++)
-            {
-                for (int r = Math.Max(-radius, -q - radius); r <= Math.Min(radius, -q + radius); r++)
-                {
-                    yield return new HexCoord(q, r);
-                }
-            }
-        }
 
         private static int HexDistance(HexCoord c) => Math.Max(Math.Abs(c.Q), Math.Max(Math.Abs(c.R), Math.Abs(c.Q + c.R)));
 
@@ -526,21 +518,8 @@ namespace MarsRomantik.Tests.EditMode
                     Mesh mesh = TileMeshBuilder.BuildMesh(TileText.Parse(entry.tile), palette);
                     try
                     {
-                        Vector3[] v = mesh.vertices;
-                        double sum = 0;
-                        for (int k = 0; k < v.Length; k++)
-                        {
-                            sum += v[k].x * (k % 7 + 1) + v[k].y * (k % 5 + 1) * 3 + v[k].z * (k % 3 + 1) * 7;
-                        }
-                        long hash = 17;
-                        unchecked
-                        {
-                            foreach (int index in mesh.triangles)
-                            {
-                                hash = hash * 31 + index;
-                            }
-                        }
-                        Assert.AreEqual(entry.count, v.Length, entry.tile + " köşe sayısı");
+                        (int count, double sum, long hash) = Fingerprint(mesh);
+                        Assert.AreEqual(entry.count, count, entry.tile + " köşe sayısı");
                         Assert.AreEqual(entry.triangles, hash, entry.tile + " üçgenler");
                         Assert.AreEqual(entry.sum, sum, 1e-6, entry.tile + " köşeler");
                     }

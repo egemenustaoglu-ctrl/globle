@@ -8,32 +8,15 @@ using MarsRomantik.Game.View;
 using NUnit.Framework;
 using UnityEngine;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>M3-4 görev arayüzü: açık kenar ve uç sorguları, görev etiketleri, açık kenar vurgusu.</summary>
     public class QuestUiTests
     {
-        private static PlacementSession PlayedSession(int seed, int moves, QuestRules quests = null)
-        {
-            var session = new PlacementSession(new TileDeck(seed, GameConfig.Default), quests: quests);
-            for (int move = 0; move < moves && session.HasHand; move++)
-            {
-                bool placed = false;
-                foreach (HexCoord cell in session.Map.GetFrontierSorted())
-                {
-                    if (session.TryPlaceHand(cell) == PlacementResult.Ok)
-                    {
-                        placed = true;
-                        break;
-                    }
-                }
-                if (!placed)
-                {
-                    session.TrySendHandToBottom();
-                }
-            }
-            return session;
-        }
+        private static PlacementSession PlayedSession(int seed, int moves, QuestRules quests = null) =>
+            PlayFirstLegal(new PlacementSession(new TileDeck(seed, GameConfig.Default), quests: quests), moves);
 
         // ---------- Çekirdek sorguları ----------
 

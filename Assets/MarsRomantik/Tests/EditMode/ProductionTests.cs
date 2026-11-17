@@ -10,6 +10,8 @@ using MarsRomantik.Game.View;
 using NUnit.Framework;
 using UnityEngine;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>M2-2 (hat), M2-3 (Şimşek çarpanı) ve M2-4 (üretim ve skor) testleri.</summary>
@@ -17,8 +19,6 @@ namespace MarsRomantik.Tests.EditMode
     {
         // Kenar 0'dan 5'e (Doğu, Güneydoğu, Güneybatı, Batı, Kuzeybatı, Kuzeydoğu): N Nötr, C Daire, T Üçgen, S Kare,
         // X Artı, B Şimşek, H Hat.
-        private static Tile T(string edges) => TileText.Parse(edges);
-
         private const int Times2 = GameConfig.DefaultEnergyPercent;
 
         private static void Place(HexMap map, int q, int r, string edges)

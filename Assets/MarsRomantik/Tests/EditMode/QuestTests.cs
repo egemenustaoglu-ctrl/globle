@@ -9,18 +9,13 @@ using MarsRomantik.Game.Play;
 using NUnit.Framework;
 using UnityEngine;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>M3-1 (Büyütme görevi) ve M2-5 (ihtiyaç önizlemesi) testleri.</summary>
     public class QuestTests
     {
-        private static Tile T(string edges) => TileText.Parse(edges);
-
-        private static ListSource Source(params string[] tiles)
-        {
-            return new ListSource(tiles.Select(T).ToArray());
-        }
-
         // Her karoya görev gelir (olasılık %100, açık görevler düşürmez); taban verilen değer, her 25 karoda +1.
         private static QuestRules Always(int growBase = 3, int decay = 100) // 3 + tek dilimlik blok (1) = eski taban 4
         {

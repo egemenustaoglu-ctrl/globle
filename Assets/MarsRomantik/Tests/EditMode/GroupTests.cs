@@ -7,6 +7,8 @@ using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
 using NUnit.Framework;
 
+using static MarsRomantik.Tests.EditMode.TestKit;
+
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>M2-1 testleri: element blokları ve grupları (GDD bölüm 6).</summary>
@@ -14,8 +16,6 @@ namespace MarsRomantik.Tests.EditMode
     {
         // Karo yazımı: kenar 0'dan 5'e (Doğu, Güneydoğu, Güneybatı, Batı, Kuzeybatı, Kuzeydoğu) birer harf.
         // N Nötr, C Daire, T Üçgen, S Kare, X Artı, B Şimşek, H Hat.
-        private static Tile T(string edges) => TileText.Parse(edges);
-
         private static int[] Blocks(string edges, out int count)
         {
             var blocks = new int[6];
