@@ -129,13 +129,29 @@ namespace MarsRomantik.Game.View
         // Gövde: boşluğu açılmış şekil.
         private static void AddBaseBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
         {
+            // Sembol açıklıkları (görsel tur 2): sembolün halesine değen desen motifi çizilmez; sembol temiz bir açıklıkta durur.
+            var clearings = new Vector4[TileGeometry.SliceCount];
+            foreach (var plan in PlanSymbols(tile, palette, body))
+            {
+                float radius = SymbolReach(plan.type, plan.size, palette) + ClearingMargin;
+                for (int k = 0; k < plan.length; k++)
+                {
+                    Vector3 c = plan.anchor + Up(palette.Thickness);
+                    clearings[(plan.start + k) % TileGeometry.SliceCount] = new Vector4(c.x, c.y, c.z, radius);
+                }
+            }
             Vector3 lift = Up(palette.Thickness);
             Vector3 interior = Up(palette.Thickness * 0.5f);
 
             // Kıvrımlı kenarda dilim iki üçgen, yan yüz iki dörtgendir (köşe → orta → köşe).
             int points = body.EdgePointCount;
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            if (!body.IsRegular)
             {
+                AddOrganicSlices(buffer, tile, body, lift, interior, clearings); // dilim sınırları da kıvrımlı (görsel tur 2)
+            }
+            for (int i = 0; i < TileGeometry.SliceCount && body.IsRegular; i++)
+            {
+                buffer.SetClearing(clearings[i]);
                 InkSurface surface = TilePalette.SliceSurface(tile.GetEdge(i));
                 InkSurface before = TilePalette.SliceSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
                 InkSurface after = TilePalette.SliceSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
@@ -154,6 +170,7 @@ namespace MarsRomantik.Game.View
                 }
             }
 
+            buffer.SetClearing(Vector4.zero);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
                 for (int s = 0; s + 1 < points; s++)
@@ -161,6 +178,69 @@ namespace MarsRomantik.Game.View
                     Vector3 a = body.EdgePoint(i, s);
                     Vector3 b = body.EdgePoint(i, s + 1);
                     buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurface, interior);
+                }
+            }
+        }
+
+        /// <summary>Merkezden köşeye uzanan dilim sınırının ortasının en büyük yana kayması (organik karo).</summary>
+        public const float SpokeBend = 0.07f; // sembol odası bunun için küçültülmez: hale sınırın üstünü temiz örter, sembol okunur kalır
+
+        /// <summary>
+        /// Organik karoda dilim sınırının (merkez → köşe k) kıvrım noktası: çizginin ortası, köşenin konumundan türeyen
+        /// deterministik bir oranla dik yönde ±<see cref="SpokeBend"/> kaydırılır. Aynı hücre aynı kıvrımı verir.
+        /// </summary>
+        public static Vector3 SpokeMid(Vector3 corner)
+        {
+            unchecked
+            {
+                uint h = (uint)Mathf.RoundToInt(corner.x * 4096f) * 0x8DA6B343u ^ (uint)Mathf.RoundToInt(corner.z * 4096f) * 0xD8163841u;
+                h ^= h >> 13;
+                h *= 0x5BD1E995u;
+                h ^= h >> 15;
+                float u = (h & 0xFFFF) / 32767.5f - 1f; // −1..1
+                Vector3 perpendicular = new Vector3(-corner.z, 0f, corner.x).normalized;
+                return corner * 0.5f + perpendicular * (SpokeBend * u);
+            }
+        }
+
+        // Organik karonun üst yüzü: her dilim, kıvrımlı sınırlarıyla (merkez → kıvrım → köşe → [kenar ortası] → köşe →
+        // kıvrım → merkez) bir çokgendir; dilimin iç noktasından üçgenlenir. Desen sınırı maskesi çokgen kenarlarında.
+        private static void AddOrganicSlices(MeshBuffer buffer, Tile tile, CellShape body, Vector3 lift, Vector3 interior,
+            Vector4[] clearings)
+        {
+            const int n = TileGeometry.SliceCount;
+            var mids = new Vector3[n];
+            for (int k = 0; k < n; k++)
+            {
+                mids[k] = SpokeMid(body.CornerBefore(k));
+            }
+            var polygon = new List<Vector3>(8);
+            var boundary = new List<bool>(8);
+            for (int i = 0; i < n; i++)
+            {
+                InkSurface surface = TilePalette.SliceSurface(tile.GetEdge(i));
+                bool before = TilePalette.SliceSurface(tile.GetEdge((i + n - 1) % n)) != surface;
+                bool after = TilePalette.SliceSurface(tile.GetEdge((i + 1) % n)) != surface;
+                polygon.Clear();
+                boundary.Clear();
+                polygon.Add(Vector3.zero); boundary.Add(before);   // merkez → kıvrım
+                polygon.Add(mids[i]); boundary.Add(before);        // kıvrım → köşe
+                for (int s = 0; s + 1 < body.EdgePointCount; s++)
+                {
+                    polygon.Add(body.EdgePoint(i, s)); boundary.Add(true); // dış kenar parçaları
+                }
+                polygon.Add(body.CornerAfter(i)); boundary.Add(after);    // köşe → kıvrım
+                polygon.Add(mids[(i + 1) % n]); boundary.Add(after);      // kıvrım → merkez
+                Vector3 anchor = body.SliceAnchor(i);
+                int count = polygon.Count;
+                buffer.SetClearing(clearings[i]);
+                for (int k = 0; k < count; k++)
+                {
+                    int previous = (k + count - 1) % count;
+                    int next = (k + 1) % count;
+                    buffer.AddTriangleOutward(anchor + lift, polygon[k] + lift, polygon[next] + lift,
+                        surface, interior, boundary[k] ? 2 : 0,
+                        polygon[previous] + lift, boundary[previous], polygon[(k + 2) % count] + lift, boundary[next]);
                 }
             }
         }
@@ -252,6 +332,13 @@ namespace MarsRomantik.Game.View
         private static void PlaceRunSymbol(MeshBuffer buffer, Tile tile, EdgeType type, int start, int length,
             TilePalette palette, CellShape body)
         {
+            PlaceRunSymbol(buffer, tile, type, start, length, palette, body, out _, out _);
+        }
+
+        // Bloğun sembolünü yerleştirir; buffer null ise yalnızca hesaplar.
+        private static void PlaceRunSymbol(MeshBuffer buffer, Tile tile, EdgeType type, int start, int length,
+            TilePalette palette, CellShape body, out Vector3 plannedAnchor, out float plannedSize)
+        {
             float radius = palette.CornerRadius;
             Vector3 anchor;
             float roomRadius; // bloğun içine sığan en büyük çemberin yarıçapı
@@ -301,6 +388,7 @@ namespace MarsRomantik.Game.View
                 roomRadius = RegionRoom(body, anchor, first, length % 2 == 0 ? 2 : 3);
             }
 
+
             float unitReach = SymbolReach(type, 1f, palette); // temel boyutta sembolün merkezden en uzak noktası
             float room = roomRadius;
             if (tile.CountOf(EdgeType.Track) > 0)
@@ -312,8 +400,34 @@ namespace MarsRomantik.Game.View
             // Düzenli dilimde temel boyut her zaman sığar (alt sınır 1 bugünkü görünüm). Organik dilim daralabilir:
             // sembol taşmasın diye alt sınır yoktur (konsey incelemesi; okunurluk QA'da Ege'yle ayarlanır).
             float size = body.IsRegular ? Mathf.Max(1f, fit) : ShrinkToFit(type, fit, room, palette);
-            AddSymbolAt(buffer, type, anchor, size, palette);
+            if (buffer != null)
+            {
+                AddSymbolAt(buffer, type, anchor, size, palette);
+            }
+            plannedAnchor = anchor;
+            plannedSize = size;
         }
+
+        // Karonun sembolleri (çizmeden): her blok için çapa ve boyut. Desen açıklığı için üst yüzden önce hesaplanır.
+        private static List<(int start, int length, EdgeType type, Vector3 anchor, float size)> PlanSymbols(Tile tile,
+            TilePalette palette, CellShape body)
+        {
+            var plans = new List<(int, int, EdgeType, Vector3, float)>();
+            foreach ((int start, int length) in Runs(tile))
+            {
+                EdgeType type = tile.GetEdge(start);
+                if (!SymbolShapes.HasSymbol(type))
+                {
+                    continue;
+                }
+                PlaceRunSymbol(null, tile, type, start, length, palette, body, out Vector3 anchor, out float size);
+                plans.Add((start, length, type, anchor, size));
+            }
+            return plans;
+        }
+
+        /// <summary>Sembolün çevresinde desensiz açıklık payı (halenin dışında).</summary>
+        private const float ClearingMargin = -0.01f; // halenin dış çizgisinin az içi: yalnızca hale gerçekten örttüğü motifler gider, küçük dilimde desen kalır
 
         /// <summary>
         /// Noktanın, merkez ile <paramref name="first"/>'ten başlayan <paramref name="count"/> dilimin oluşturduğu bölgenin

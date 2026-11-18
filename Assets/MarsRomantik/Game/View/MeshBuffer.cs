@@ -65,6 +65,17 @@ namespace MarsRomantik.Game.View
         private readonly List<Vector4> _triangleA = new List<Vector4>();
         private readonly List<Vector4> _triangleB = new List<Vector4>();
         private readonly List<Vector4> _triangleC = new List<Vector4>();
+        // Komşu sınır parçaları (organik dilim çokgeni): önceki parça (önceki nokta → b), sonraki parça (c → sonraki nokta).
+        private readonly List<Vector4> _neighborPrevious = new List<Vector4>();
+        private readonly List<Vector4> _neighborNext = new List<Vector4>();
+        private readonly List<Vector4> _clearing = new List<Vector4>();
+        private Vector4 _currentClearing;
+
+        /// <summary>
+        /// Bundan sonra eklenen üçgenlerin desen açıklığı (yerel merkez xyz, yarıçap w; w = 0 yok): shader bu dairenin
+        /// içine değen desen motifini çizmez (sembolün çevresi temiz kalır).
+        /// </summary>
+        public void SetClearing(Vector4 clearing) => _currentClearing = clearing;
         private bool _hasBoundaries;
 
         public IReadOnlyList<Vector3> Vertices => _vertices;
@@ -107,6 +118,18 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public bool AddTriangleOutward(Vector3 a, Vector3 b, Vector3 c, InkSurface surface, Vector3 interior, int boundaryMask)
         {
+            return AddTriangleOutward(a, b, c, surface, interior, boundaryMask, Vector3.zero, false, Vector3.zero, false);
+        }
+
+        /// <summary>
+        /// Çokgen yelpazesinin üçgeni (a = yelpaze merkezi): kendi sınırına ek olarak komşu sınır parçaları da verilir,
+        /// <paramref name="previous"/> → b ve c → <paramref name="next"/>. Shader motifi bunları da aşıyorsa çizmez (motif iki
+        /// yelpaze üçgeninin arasına düşünce yarım kalmasın).
+        /// </summary>
+        public bool AddTriangleOutward(Vector3 a, Vector3 b, Vector3 c, InkSurface surface, Vector3 interior, int boundaryMask,
+            Vector3 previous, bool previousIsBoundary, Vector3 next, bool nextIsBoundary)
+        {
+            bool swapped = false;
             // Unity'de ön yüz saat yönünde sarılır; normali cross(b − a, c − a)'dır.
             Vector3 cross = Vector3.Cross(b - a, c - a);
             if (cross.sqrMagnitude < MinCrossSqrMagnitude)
@@ -123,6 +146,7 @@ namespace MarsRomantik.Game.View
                 cross = -cross;
                 // Kenarlar yer değiştirdi: a→b eski c→a, b→c eski c→b (aynı kenar), c→a eski a→b.
                 boundaryMask = ((boundaryMask >> 2) & 1) | (boundaryMask & 2) | ((boundaryMask & 1) << 2);
+                swapped = true;
             }
 
             Vector3 normal = cross.normalized;
@@ -139,11 +163,18 @@ namespace MarsRomantik.Game.View
             var triangleA = new Vector4(a.x, a.y, a.z, boundaryMask);
             var triangleB = new Vector4(b.x, b.y, b.z, 0f);
             var triangleC = new Vector4(c.x, c.y, c.z, 0f);
+            // Bayraklar: 1 önceki parça sınır, 2 sonraki parça sınır, 4 b ve c yer değiştirdi (parçaların uçları ona göre).
+            int flags = (previousIsBoundary ? 1 : 0) | (nextIsBoundary ? 2 : 0) | (swapped ? 4 : 0);
+            var neighborPrevious = new Vector4(previous.x, previous.y, previous.z, flags);
+            var neighborNext = new Vector4(next.x, next.y, next.z, 0f);
             for (int k = 0; k < 3; k++)
             {
                 _triangleA.Add(triangleA);
                 _triangleB.Add(triangleB);
                 _triangleC.Add(triangleC);
+                _neighborPrevious.Add(neighborPrevious);
+                _neighborNext.Add(neighborNext);
+                _clearing.Add(_currentClearing);
             }
             _hasBoundaries |= boundaryMask != 0;
             return true;
@@ -188,6 +219,9 @@ namespace MarsRomantik.Game.View
                 mesh.SetUVs(2, _triangleA);
                 mesh.SetUVs(3, _triangleB);
                 mesh.SetUVs(4, _triangleC);
+                mesh.SetUVs(5, _neighborPrevious);
+                mesh.SetUVs(6, _neighborNext);
+                mesh.SetUVs(7, _clearing);
             }
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateBounds();

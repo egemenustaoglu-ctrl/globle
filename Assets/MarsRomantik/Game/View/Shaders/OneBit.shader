@@ -43,6 +43,9 @@ Shader "MarsRomantik/OneBit"
                 float4 triangleA : TEXCOORD2; // üçgenin köşeleri (yerel) ve desen sınırı maskesi (w); yoksa 0
                 float4 triangleB : TEXCOORD3;
                 float4 triangleC : TEXCOORD4;
+                float4 neighborPrevious : TEXCOORD5; // önceki sınır parçasının ucu + bayraklar (w)
+                float4 neighborNext : TEXCOORD6;     // sonraki sınır parçasının ucu
+                float4 clearing : TEXCOORD7;         // sembol açıklığı: merkez (yerel) ve yarıçap (w; 0 yok)
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -55,6 +58,9 @@ Shader "MarsRomantik/OneBit"
                 nointerpolation float3 triangleB : TEXCOORD3;
                 nointerpolation float3 triangleC : TEXCOORD4;
                 float heightOS : TEXCOORD5; // nesne uzayında yükseklik (yan yüzün alt bandı için)
+                nointerpolation float4 neighborPrevious : TEXCOORD6;
+                nointerpolation float3 neighborNext : TEXCOORD7;
+                nointerpolation float4 clearing : TEXCOORD8; // dünya uzayında merkez ve yarıçap
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -70,6 +76,11 @@ Shader "MarsRomantik/OneBit"
                 output.triangleB = TransformObjectToWorld(input.triangleB.xyz);
                 output.triangleC = TransformObjectToWorld(input.triangleC.xyz);
                 output.heightOS = input.positionOS.y;
+                output.neighborPrevious = float4(TransformObjectToWorld(input.neighborPrevious.xyz), round(input.neighborPrevious.w));
+                output.neighborNext = TransformObjectToWorld(input.neighborNext.xyz);
+                // Yarıçap nesnenin ölçeğiyle büyür (karo hücre boyutuyla ölçeklenir; eksenler eşit).
+                float scale = length(TransformObjectToWorldDir(float3(1, 0, 0), false));
+                output.clearing = float4(TransformObjectToWorld(input.clearing.xyz), input.clearing.w * scale);
                 return output;
             }
 
@@ -192,10 +203,14 @@ Shader "MarsRomantik/OneBit"
                 return side * test >= 0.0;
             }
 
-            // Motif (kutusunun dört köşesi, piksel merkezlerine yakın) desen sınırı olan bütün kenarların içinde mi.
-            bool MotifInside(int2 lo, int2 hi, float mask, float2 a, float2 b, float2 c)
+            // Motif (kutusunun dört köşesi, piksel merkezlerine yakın) desen sınırı olan bütün kenarların içinde mi; komşu
+            // parçalar (organik dilim yelpazesi) yelpaze merkezine (a) göre denetlenir.
+            bool MotifInside(int2 lo, int2 hi, float mask, float2 a, float2 b, float2 c, float flags, float2 previous, float2 next)
             {
                 int m = (int)mask;
+                int f = (int)flags;
+                float2 previousEnd = (f & 4) != 0 ? c : b; // b ve c yer değiştirdiyse önceki parça c'ye bağlanır
+                float2 nextStart = (f & 4) != 0 ? b : c;
                 float2 corners[4] = { float2(lo) + 0.2, float2(hi.x + 0.8, lo.y + 0.2), float2(lo.x + 0.2, hi.y + 0.8), float2(hi) + 0.8 };
                 [unroll] for (int k = 0; k < 4; k++)
                 {
@@ -203,8 +218,35 @@ Shader "MarsRomantik/OneBit"
                     if ((m & 1) != 0 && !SameSide(a, b, c, x)) return false;
                     if ((m & 2) != 0 && !SameSide(b, c, a, x)) return false;
                     if ((m & 4) != 0 && !SameSide(c, a, b, x)) return false;
+                    if ((f & 1) != 0 && !SameSide(previous, previousEnd, a, x)) return false;
+                    if ((f & 2) != 0 && !SameSide(nextStart, next, a, x)) return false;
                 }
                 return true;
+            }
+
+            // Desen uzayındaki nokta (sürekli piksel), y = clearing.y düzleminde dünya noktasına; oradan açıklık merkezine
+            // uzaklık yarıçaptan küçük mü. Kutu köşeleri ve merkezi denetlenir.
+            bool MotifTouchesClearing(int2 lo, int2 hi, float4 clearing)
+            {
+                float texel = 2.0 * unity_OrthoParams.y / max(_ScreenParams.y, 1.0);
+                float3 r = UNITY_MATRIX_V[0].xyz;
+                float3 u = UNITY_MATRIX_V[1].xyz;
+                float h = clearing.y;
+                // u·t = Rx x + Rz z + Ry h, v·t = Ux x + Uz z + Uy h  →  (x, z) çözülür.
+                float det = r.x * u.z - r.z * u.x;
+                if (abs(det) < 1e-5) return false;
+                float2 samples[5] = { float2(lo) + 0.5, float2(hi.x + 0.5, lo.y + 0.5), float2(lo.x + 0.5, hi.y + 0.5),
+                                      float2(hi) + 0.5, (float2(lo) + float2(hi)) * 0.5 + 0.5 };
+                [unroll] for (int k = 0; k < 5; k++)
+                {
+                    float a = samples[k].x * texel - r.y * h;
+                    float b = samples[k].y * texel - u.y * h;
+                    float x = (a * u.z - r.z * b) / det;
+                    float z = (r.x * b - a * u.x) / det;
+                    float2 d = float2(x - clearing.x, z - clearing.z);
+                    if (dot(d, d) < clearing.w * clearing.w) return true;
+                }
+                return false;
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -213,9 +255,18 @@ Shader "MarsRomantik/OneBit"
                 float ink = InkAt(input.surface, p, input.heightOS);
                 // Desen kırıntısı yok (görsel tur 2): motif dilim/karo sınırını aşıyorsa hiç çizilmez.
                 int2 lo, hi;
-                if (ink > 0.5 && input.triangleA.w > 0.5 && MotifBox(input.surface, p, lo, hi)
+                bool hasBoundary = input.triangleA.w > 0.5 || ((int)input.neighborPrevious.w & 3) != 0;
+                if (ink > 0.5 && hasBoundary && MotifBox(input.surface, p, lo, hi)
                     && !MotifInside(lo, hi, input.triangleA.w, PatternPoint(input.triangleA.xyz),
-                        PatternPoint(input.triangleB), PatternPoint(input.triangleC)))
+                        PatternPoint(input.triangleB), PatternPoint(input.triangleC), input.neighborPrevious.w,
+                        PatternPoint(input.neighborPrevious.xyz), PatternPoint(input.neighborNext)))
+                {
+                    ink = 0.0;
+                }
+                // Sembol açıklığı: motifin kutusu sembolün halesine değiyorsa çizilmez. Kutu köşeleri desen uzayından üst
+                // yüzün düzlemine (açıklık merkezinin yüksekliği) geri çevrilir, uzaklık dünyada ölçülür.
+                if (ink > 0.5 && input.clearing.w > 0.0 && MotifBox(input.surface, p, lo, hi)
+                    && MotifTouchesClearing(lo, hi, input.clearing))
                 {
                     ink = 0.0;
                 }
