@@ -139,9 +139,9 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(Source("TNNNNB", "NNBNNN", "NNNNNN"), quests: Rules());
             Place(session, 1, 0);
             Place(session, 2, -1); // Şimşek eşleşir: Üçgen grubu enerjili
-            string triangle = HudText.NeedsPanel(session, null).Single(r => r.text.StartsWith("Üçgen")).text;
-            StringAssert.Contains("enerji)", triangle);
-            StringAssert.StartsWith("Üçgen 2 (+1 enerji)", triangle, "1 kenar × %200 = 2, elektriksiz 1.");
+            string triangle = HudText.NeedsPanel(session, null).Single(r => r.text.StartsWith("Triangle")).text;
+            StringAssert.Contains("power)", triangle);
+            StringAssert.StartsWith("Triangle 2 (+1 power)", triangle, "1 kenar × %200 = 2, elektriksiz 1.");
         }
 
         [Test]
@@ -350,11 +350,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Panel_NamesEveryQuestKind()
         {
-            Assert.AreEqual("Büyüt Üçgen 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
-            Assert.AreEqual("Hat uzat +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
-            Assert.AreEqual("Enerji Kare", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
-            Assert.AreEqual("Bayrak Artı", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
-            foreach (string text in new[] { "Büyüt Şimşek 99/99", "Bayrak Hat 9 kaldı", "Elde Enerji Üçgen" })
+            Assert.AreEqual("Grow Triangle 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
+            Assert.AreEqual("Extend rail +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
+            Assert.AreEqual("Power Square", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
+            Assert.AreEqual("Close Plus", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
+            foreach (string text in new[] { "Grow Triangle 99/99", "Close Rail (9 open)", "Hand: Power Triangle" })
             {
                 foreach (char c in text)
                 {

@@ -39,7 +39,7 @@ namespace MarsRomantik.Game.View
             return Glyphs.ContainsKey(UpperChar(c));
         }
 
-        /// <summary>Metni Türkçe kurallarla büyük harfe çevirir.</summary>
+        /// <summary>Metni büyük harfe çevirir (İngilizce kuralı: i → I; Türkçe ı ve İ de I olarak çizilir).</summary>
         public static string Upper(string text)
         {
             if (string.IsNullOrEmpty(text))
@@ -59,7 +59,7 @@ namespace MarsRomantik.Game.View
         {
             switch (c)
             {
-                case 'i': return 'İ';
+                case 'i': return 'I'; // oyun İngilizce: noktalı İ yalnızca metinde İ varsa
                 case 'ı': return 'I';
                 default: return char.ToUpperInvariant(c);
             }
@@ -194,6 +194,7 @@ namespace MarsRomantik.Game.View
             Add('(', new[] { "..#", ".#.", "#..", "#..", "#..", ".#.", "..#" });
             Add(')', new[] { "#..", ".#.", "..#", "..#", "..#", ".#.", "#.." });
             Add('·', new[] { "...", "...", "...", ".#.", "...", "...", "..." });
+            Add('=', new[] { "....", "....", "####", "....", "####", "....", "...." });
             return g;
         }
     }

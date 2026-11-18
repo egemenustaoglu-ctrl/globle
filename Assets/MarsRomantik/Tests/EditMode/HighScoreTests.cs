@@ -38,7 +38,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Hints_ShowForTheFirstFiveMoves_ThenStop()
         {
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
-            StringAssert.Contains("döndür", HudText.Hint(session));
+            StringAssert.Contains("rotate", HudText.Hint(session));
             foreach (MarsRomantik.Core.Hex.HexCoord cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0),
                          new MarsRomantik.Core.Hex.HexCoord(-1, 0), new MarsRomantik.Core.Hex.HexCoord(0, 1),
                          new MarsRomantik.Core.Hex.HexCoord(0, -1), new MarsRomantik.Core.Hex.HexCoord(-1, 1) })
@@ -47,8 +47,8 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
             }
             Assert.IsEmpty(HudText.Hint(session), "Beş hamleden sonra ipucu yok (UX turu: döndürme ve kamera ipuçları eklendi).");
-            foreach (string hint in new[] { "Sağ tık: döndür · Sol tık: koy", "Skor: en düşük ihtiyaç", "Esc: menü · Z: geri al", HudText.Hint(null),
-                         "Q / E ya da Shift+tekerlek: döndür", "Home: tüm harita · Tekerlek: yakınlaş" })
+            foreach (string hint in new[] { "Right click: rotate · Left click: place", "Score = your lowest need", "Esc: menu · Z: undo", HudText.Hint(null),
+                         "Q / E or Shift+wheel: rotate", "Home: whole map · Wheel: zoom" })
             {
                 foreach (char c in hint)
                 {
@@ -64,8 +64,8 @@ namespace MarsRomantik.Tests.EditMode
             session.TryPlaceHand(new MarsRomantik.Core.Hex.HexCoord(1, 0));
             session.EndGame();
             string text = string.Join("\n", HudView.Lines(session, false, 0));
-            StringAssert.Contains("Darboğaz: Üçgen, Kare ve Artı", text);
-            StringAssert.Contains("Kazanılan karo +0 (kusursuz)", text, "Görevsiz oyunda görev yazmaz.");
+            StringAssert.Contains("Bottleneck: Triangle, Square and Plus", text);
+            StringAssert.Contains("Tiles earned +0 (perfect)", text, "Görevsiz oyunda görev yazmaz.");
             foreach (char c in text)
             {
                 Assert.IsTrue(c == ' ' || c == '\n' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
@@ -92,12 +92,12 @@ namespace MarsRomantik.Tests.EditMode
             session.EndGame();
             var store = new MemoryHighScoreStore();
             HighScoreResult first = HighScoreResult.Submit(store, session.Score, 1);
-            StringAssert.Contains("İlk skor kaydedildi", string.Join("\n", HudView.Lines(session, false, 0, 0, true, first)));
+            StringAssert.Contains("First score saved", string.Join("\n", HudView.Lines(session, false, 0, 0, true, first)));
             HighScoreResult second = HighScoreResult.Submit(store, session.Score, 2);
-            StringAssert.Contains("En yüksek skor " + session.Score,
+            StringAssert.Contains("High score " + session.Score,
                 string.Join("\n", HudView.Lines(session, false, 0, 0, true, second)));
             HighScoreResult third = HighScoreResult.Submit(store, session.Score + 1, 3);
-            StringAssert.Contains("Yeni rekor!", string.Join("\n", HudView.Lines(session, false, 0, 0, true, third)));
+            StringAssert.Contains("New high score!", string.Join("\n", HudView.Lines(session, false, 0, 0, true, third)));
             StringAssert.DoesNotContain("rekor", string.Join("\n", HudView.Lines(session, false, 0)));
         }
     }

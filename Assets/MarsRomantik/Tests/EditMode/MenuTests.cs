@@ -107,7 +107,7 @@ namespace MarsRomantik.Tests.EditMode
             _controller.Session.EndGame();
             Assert.AreEqual(2, _controller.LastRank, "999'un arkasına girer");
             Assert.AreEqual(2, _scores.LoadTable().Count);
-            StringAssert.Contains("Rekor tablosunda 2.", _hud.ShownText);
+            StringAssert.Contains("Rank 2 in high scores", _hud.ShownText);
             Assert.IsTrue(_hud.TryGetButton(HudButton.HighScores, out _), "Oyun sonunda Rekorlar");
             Assert.IsTrue(_hud.Press(HudButton.HighScores));
             Assert.AreEqual(MenuScreen.HighScores, _hud.Screen);
@@ -117,7 +117,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(2, _scores.LoadTable().Count, "İlk basış yalnızca onay ister");
             Assert.IsTrue(_hud.Press(HudButton.ClearScores));
             Assert.AreEqual(0, _scores.LoadTable().Count);
-            StringAssert.Contains("Henüz rekor yok", _hud.ShownText);
+            StringAssert.Contains("No scores yet", _hud.ShownText);
             Assert.IsTrue(_hud.Press(HudButton.Back));
             Assert.AreEqual(MenuScreen.None, _hud.Screen, "Oyun sonu ekranına döner");
         }
@@ -170,11 +170,11 @@ namespace MarsRomantik.Tests.EditMode
             _hud.TogglePause();
             _hud.TogglePause();
             Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out HudButtonSlot main));
-            Assert.AreEqual("Ana menü", main.Label, "Menü kapanıp açılınca onay düşer");
+            Assert.AreEqual("Main menu", main.Label, "Menü kapanıp açılınca onay düşer");
             Assert.IsTrue(_hud.Press(HudButton.MainMenu));
             Assert.IsTrue(_hud.Press(HudButton.NewGame));
             Assert.IsTrue(_hud.TryGetButton(HudButton.MainMenu, out main));
-            Assert.AreEqual("Ana menü", main.Label, "Bir onay ötekini iptal eder");
+            Assert.AreEqual("Main menu", main.Label, "Bir onay ötekini iptal eder");
         }
 
         // ---------- Menü cilası ----------
@@ -252,7 +252,7 @@ namespace MarsRomantik.Tests.EditMode
             settings.Toggle(GameSetting.Animations);
             Assert.AreEqual(GameSetting.Animations, changed);
             Assert.IsFalse(new GameSettings(store).Animations, "Saklanır ve yeniden okunur");
-            StringAssert.Contains("Kapalı", settings.Label(GameSetting.Animations));
+            StringAssert.Contains("Off", settings.Label(GameSetting.Animations));
             for (int i = 0; i < GameSettings.Count; i++)
             {
                 foreach (char c in settings.Label((GameSetting)i))
@@ -278,9 +278,9 @@ namespace MarsRomantik.Tests.EditMode
             var plain = new PlacementPreview(1, 2, 0);
             var perfect = new PlacementPreview(6, 6, 1);
             Assert.AreEqual(string.Empty, HudText.Hint(session, null, false, true), "İpuçları kapalı");
-            Assert.AreEqual("Uyum 1/2", HudText.Hint(session, plain, false, true));
+            Assert.AreEqual("Match 1/2", HudText.Hint(session, plain, false, true));
             Assert.AreEqual(string.Empty, HudText.Hint(session, plain, false, false), "Uyum satırı kapalı");
-            Assert.AreEqual("Kusursuz! +1 karo", HudText.Hint(session, perfect, false, false), "Kusursuz her zaman");
+            Assert.AreEqual("Perfect! +1 tile", HudText.Hint(session, perfect, false, false), "Kusursuz her zaman");
         }
 
         // ---------- Akış ----------
@@ -310,7 +310,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_hud.Press(HudButton.ToggleHints));
             Assert.IsFalse(GameSettings.Current.Hints, "Düğme ayarı değiştirir");
             Assert.IsTrue(_hud.TryGetButton(HudButton.ToggleHints, out HudButtonSlot hints));
-            StringAssert.Contains("Kapalı", hints.Label, "Etiket hemen yenilenir");
+            StringAssert.Contains("Off", hints.Label, "Etiket hemen yenilenir");
             Assert.IsTrue(_hud.Press(HudButton.Back));
             Assert.AreEqual(MenuScreen.Main, _hud.Screen);
 

@@ -167,10 +167,10 @@ namespace MarsRomantik.Tests.EditMode
                 int progress = QuestBook.Progress(session.Map, quest);
                 switch (quest.Kind)
                 {
-                    case QuestKind.Grow: Assert.AreEqual("Büyüt " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target, text); break;
-                    case QuestKind.Track: Assert.AreEqual("Hat " + progress + "/" + quest.Target, text); break;
-                    case QuestKind.Energy: Assert.AreEqual("Enerji " + HudText.NeedName(quest.Type), text); break;
-                    default: Assert.AreEqual("Bayrak " + HudText.NeedName(quest.Type) + " " + progress + " kaldı", text); break;
+                    case QuestKind.Grow: Assert.AreEqual("Grow " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target, text); break;
+                    case QuestKind.Track: Assert.AreEqual("Rail " + progress + "/" + quest.Target, text); break;
+                    case QuestKind.Energy: Assert.AreEqual("Power " + HudText.NeedName(quest.Type), text); break;
+                    default: Assert.AreEqual("Close " + HudText.NeedName(quest.Type) + " (" + progress + " open)", text); break;
                 }
                 Assert.LessOrEqual(PixelFont.Measure(text), PixelFont.Measure("Büyüt Şimşek 99/99"), "Etiket kısa kalmalı");
                 seen++;

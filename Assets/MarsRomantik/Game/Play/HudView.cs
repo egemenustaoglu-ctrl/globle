@@ -272,45 +272,45 @@ namespace MarsRomantik.Game.Play
             {
                 case MenuScreen.Main:
                     lines.Add("MARSROMANTIK"); // marka adı: Türkçe büyük harf "İ" üretmesin
-                    lines.Add(table != null && table.Count > 0 ? "En yüksek skor " + table[0].Score : "Mars'ta bir koloni kur");
-                    buttons.Add(new HudButtonSlot(HudButton.Play, "Oyna", true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.HighScores, "Rekorlar", true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.Settings, "Ayarlar", true, default));
+                    lines.Add(table != null && table.Count > 0 ? "High score " + table[0].Score : "A quiet tile-laying game");
+                    buttons.Add(new HudButtonSlot(HudButton.Play, "Play", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
                     if (canQuit)
                     {
-                        buttons.Add(new HudButtonSlot(HudButton.Quit, "Çıkış", true, default)); // tarayıcıda (WebGL) çıkış yok
+                        buttons.Add(new HudButtonSlot(HudButton.Quit, "Quit", true, default)); // tarayıcıda (WebGL) çıkış yok
                     }
                     break;
                 case MenuScreen.Settings:
-                    lines.Add("Ayarlar");
-                    lines.Add("Değişiklikler hemen geçerli olur");
-                    lines.Add("Shift + tekerlek, tekerleğin öbür işini yapar");
+                    lines.Add("Settings");
+                    lines.Add("Changes apply immediately");
+                    lines.Add("Shift + wheel does the other job");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.Back, "Geri", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
-                    lines.Add("Rekorlar");
-                    lines.Add("Kural sürümü " + GameConfig.RulesVersion + " (denge değişince yeni tablo)");
+                    lines.Add("High scores");
+                    lines.Add("Rules v" + GameConfig.RulesVersion + " (new table when the balance changes)");
                     if (table == null || table.Count == 0)
                     {
-                        lines.Add("Henüz rekor yok");
+                        lines.Add("No scores yet");
                     }
                     else
                     {
                         for (int i = 0; i < table.Count; i++)
                         {
                             HighScoreEntry entry = table[i];
-                            string placed = entry.Placed > 0 ? "   " + entry.Placed + " karo" : "";
+                            string placed = entry.Placed > 0 ? "   " + entry.Placed + " tiles" : "";
                             string date = entry.Date.Length > 0 ? "   " + entry.Date : "";
                             lines.Add((i + 1) + ".  " + entry.Score + placed + date);
                         }
-                        buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Hepsi silinsin mi? Tekrar bas" : "Rekorları sil", true, default));
+                        buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Clear all? Press again" : "Clear scores", true, default));
                     }
-                    buttons.Add(new HudButtonSlot(HudButton.Back, "Geri", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
             }
         }
@@ -1075,22 +1075,22 @@ namespace MarsRomantik.Game.Play
             }
             if (session.IsOver)
             {
-                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.HighScores, "Rekorlar", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.MainMenu, "Ana menü", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "New game", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.MainMenu, "Main menu", true, default));
             }
             else if (paused)
             {
-                buttons.Add(new HudButtonSlot(HudButton.Resume, "Devam et", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.Settings, "Ayarlar", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.EndGame, confirmEndGame ? NewGameConfirmLabel : "Oyunu bitir", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "Yeni oyun", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? NewGameConfirmLabel : "Ana menü", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Resume, "Resume", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.EndGame, confirmEndGame ? NewGameConfirmLabel : "End game", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "New game", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? NewGameConfirmLabel : "Main menu", true, default));
             }
             else
             {
-                buttons.Add(new HudButtonSlot(HudButton.Menu, "Menü", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.Undo, "Geri al", session.CanUndo, default));
+                buttons.Add(new HudButtonSlot(HudButton.Menu, "Menu", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Undo, "Undo", session.CanUndo, default));
                 if (session.HasFiniteDeck)
                 {
                     buttons.Add(new HudButtonSlot(HudButton.SendToBottom, SendLabel(session), session.CanSendToBottom, default));
@@ -1100,7 +1100,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Menüde "Yeni oyun"un onay etiketi.</summary>
-        public const string NewGameConfirmLabel = "Emin misin? Tekrar bas";
+        public const string NewGameConfirmLabel = "Sure? Press again";
 
         /// <summary>
         /// Alta gönder düğmesinin etiketi: haklar varken kalan hak ("Alta gönder 5"), bitince bedel
@@ -1109,8 +1109,8 @@ namespace MarsRomantik.Game.Play
         public static string SendLabel(PlacementSession session)
         {
             return session.SendCost > 0
-                ? "Alta gönder (-" + session.SendCost + " karo)"
-                : "Alta gönder (" + session.FreeSendsLeft + " hak)";
+                ? "Skip tile (-" + session.SendCost + " tile)"
+                : "Skip tile (" + session.FreeSendsLeft + " free)";
         }
 
         private static ButtonState StateOf(HudButtonSlot button, HudButton hovered)
@@ -1227,7 +1227,7 @@ namespace MarsRomantik.Game.Play
             if (counter.Length > 0)
             {
                 PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 34, 3, InkSurface.Paper);
-                PixelUi.AddCenteredText(buffer, "Kalan", counterX, rect.y + 16, 1, InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
             }
 
             MapView mapView = controller != null ? controller.MapView : null;
@@ -1338,40 +1338,40 @@ namespace MarsRomantik.Game.Play
             }
             if (session.IsOver)
             {
-                lines.Add("Oyun bitti");
-                lines.Add("Skor " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
+                lines.Add("Game over");
+                lines.Add("Score " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
                 lines.Add(NeedLine(session));
                 lines.Add(HudText.BottleneckLine(session));
-                lines.Add("Konan karo " + session.PlacedCount + (session.Quests != null ? "   Görev " + session.Quests.CompletedCount : ""));
+                lines.Add("Tiles placed " + session.PlacedCount + (session.Quests != null ? "   Quests " + session.Quests.CompletedCount : ""));
                 lines.Add(HudText.EarnedLine(session));
                 if (hasHighScore)
                 {
-                    lines.Add(!highScore.Previous.HasScore ? "İlk skor kaydedildi"
-                        : highScore.IsNewBest ? "Yeni rekor!" : "En yüksek skor " + highScore.Best.Score);
+                    lines.Add(!highScore.Previous.HasScore ? "First score saved"
+                        : highScore.IsNewBest ? "New high score!" : "High score " + highScore.Best.Score);
                     if (rank > 1 && !highScore.IsNewBest)
                     {
-                        lines.Add("Rekor tablosunda " + rank + ".");
+                        lines.Add("Rank " + rank + " in high scores");
                     }
                 }
                 return lines;
             }
             if (paused)
             {
-                lines.Add("Duraklatıldı");
-                lines.Add("Skor " + session.Score + "   Kalan karo " + session.TilesLeft);
+                lines.Add("Paused");
+                lines.Add("Score " + session.Score + "   Tiles left " + session.TilesLeft);
                 lines.Add(NeedLine(session));
                 return lines;
             }
             string counter = CounterText(session);
             if (counter.Length > 0)
             {
-                lines.Add("Kalan " + counter);
+                lines.Add("Tiles " + counter);
             }
             if (toastGained > 0 || toastQuests > 0)
             {
                 // Bildirim her zaman son satır.
-                string perfect = toastGained > 0 ? "Kusursuz +" + toastGained + " karo" : "";
-                string quest = toastQuests > 0 ? "Görev +" + toastQuests + " karo" : "";
+                string perfect = toastGained > 0 ? "Perfect +" + toastGained + (toastGained == 1 ? " tile" : " tiles") : "";
+                string quest = toastQuests > 0 ? "Quest +" + toastQuests + (toastQuests == 1 ? " tile" : " tiles") : "";
                 lines.Add(perfect.Length > 0 && quest.Length > 0 ? perfect + "  " + quest : perfect + quest);
             }
             return lines;
@@ -1444,7 +1444,7 @@ namespace MarsRomantik.Game.Play
         private static string NeedLine(PlacementSession session)
         {
             int[] values = session.NeedValues();
-            return "Daire " + values[0] + "  Üçgen " + values[1] + "  Kare " + values[2] + "  Artı " + values[3];
+            return "Circle " + values[0] + "  Triangle " + values[1] + "  Square " + values[2] + "  Plus " + values[3];
         }
         private void EnsurePanelObject()
         {

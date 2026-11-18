@@ -841,7 +841,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsFalse(mapView.TryGetTileObject(E, out GameObject _), "Geri alınan karo haritadan kalkmalı.");
                 Assert.AreEqual(1, controller.Session.Map.Count);
                 Assert.AreEqual(4, controller.Session.TilesLeft);
-                StringAssert.Contains("Kalan 4", hud.ShownText, "Sayaç geri almadan sonra yenilenir.");
+                StringAssert.Contains("Tiles 4", hud.ShownText, "Sayaç geri almadan sonra yenilenir.");
                 Assert.IsTrue(hud.IsUpcomingShowing(0) && hud.IsUpcomingShowing(1));
                 Assert.IsFalse(controller.Undo(), "Tek adım.");
 
@@ -895,10 +895,10 @@ namespace MarsRomantik.Tests.EditMode
                     Assert.IsTrue(c == ' ' || PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "' (" + line + ")");
                 }
             }
-            CollectionAssert.Contains(HudView.Lines(new PlacementSession(new ListSource(Blank)), false, 2), "Kusursuz +2 karo",
+            CollectionAssert.Contains(HudView.Lines(new PlacementSession(new ListSource(Blank)), false, 2), "Perfect +2 tiles",
                 "Bildirim gerçek kazancı göstermeli.");
-            Assert.AreEqual("BİTTİ", PixelFont.Upper("bitti"), "i → İ");
-            Assert.AreEqual("KALAN KARO DURAKLATILDI", PixelFont.Upper("Kalan karo duraklatıldı"), "ı → I");
+            Assert.AreEqual("QUIT", PixelFont.Upper("Quit"), "i → I (oyun İngilizce)");
+            Assert.AreEqual("TILES LEFT PAUSED", PixelFont.Upper("Tiles left paused"), "küçük harf → büyük");
             Assert.AreEqual(5, PixelFont.Measure("I"));
             Assert.AreEqual(11, PixelFont.Measure("II"));
             Assert.Greater(PixelFont.Pixels("İ").Count, PixelFont.Pixels("I").Count, "İ'nin noktası var.");
@@ -984,7 +984,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 // Alta gönder: destenin yanında, kalan hakkı gösterir; geri alınınca hak iade edilir.
                 Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out HudButtonSlot send));
-                Assert.AreEqual("Alta gönder (5 hak)", send.Label);
+                Assert.AreEqual("Skip tile (5 free)", send.Label);
                 Assert.IsTrue(send.Enabled);
                 Assert.IsTrue(hud.TryGetDeckRect(out RectInt deckRect));
                 Assert.AreEqual(deckRect.yMax - 2, send.Rect.yMin, "Deste kutusuna yapışık: çerçeveler üst üste (gözden geçirme C7).");
@@ -992,12 +992,12 @@ namespace MarsRomantik.Tests.EditMode
                 Tile handBefore = controller.Session.Hand;
                 Assert.IsTrue(hud.Press(HudButton.SendToBottom));
                 Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out send));
-                Assert.AreEqual("Alta gönder (4 hak)", send.Label, "Etiket kalan hakla yenilenir.");
+                Assert.AreEqual("Skip tile (4 free)", send.Label, "Etiket kalan hakla yenilenir.");
                 Assert.IsTrue(hud.TryGetButton(HudButton.Undo, out undo) && undo.Enabled, "Alta gönderme geri alınabilir.");
                 Assert.IsTrue(hud.Press(HudButton.Undo));
                 Assert.AreEqual(5, controller.Session.FreeSendsLeft, "Geri alınca hak iade edilir.");
                 Assert.AreEqual(handBefore, controller.Session.Hand);
-                Assert.AreEqual("Alta gönder (-1 karo)", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
+                Assert.AreEqual("Skip tile (-1 tile)", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
                     "Haklar bitince düğme bedeli gösterir.");
                 Assert.IsFalse(HudView.Buttons(new PlacementSession(new ListSource(Blanks(1))), false)
                     .Find(b => b.Id == HudButton.SendToBottom).Enabled, "Gönderilemiyorsa düğme kapalı.");
@@ -1165,23 +1165,23 @@ namespace MarsRomantik.Tests.EditMode
                 hud.Configure(controller, null, null);
                 hud.Bind();
 
-                StringAssert.StartsWith("Kalan 5", hud.ShownText, "Oyun sürerken kalan karo.");
+                StringAssert.StartsWith("Tiles 5", hud.ShownText, "Oyun sürerken kalan karo.");
                 StringAssert.DoesNotContain("Esc", hud.ShownText, "Tuş yazılmaz; düğmeler var.");
                 Assert.IsTrue(hud.IsUpcomingShowing(0) && hud.IsUpcomingShowing(1), "Sıradaki iki karo görünmeli.");
                 hud.TogglePause();
                 Assert.IsTrue(hud.IsPaused);
                 Assert.IsFalse(hud.IsUpcomingShowing(0), "Menü açıkken önizleme gizlenir.");
                 Assert.IsFalse(controller.InputEnabled, "Menü açıkken tıklama karo koymamalı.");
-                StringAssert.Contains("DURAKLATILDI", PixelFont.Upper(hud.ShownText));
+                StringAssert.Contains("PAUSED", PixelFont.Upper(hud.ShownText));
 
                 hud.EndGameFromMenu();
                 Assert.IsTrue(controller.Session.IsOver);
                 Assert.IsFalse(hud.IsPaused);
-                StringAssert.Contains("Skor " + controller.Session.Score, hud.ShownText);
+                StringAssert.Contains("Score " + controller.Session.Score, hud.ShownText);
 
                 controller.Begin(new ListSource(Blanks(3)));
                 Assert.IsTrue(controller.InputEnabled, "Yeni oyunda girdi açılır.");
-                StringAssert.StartsWith("Kalan 3", hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
+                StringAssert.StartsWith("Tiles 3", hud.ShownText, "Arayüz yeni oturuma kendiliğinden bağlanmalı.");
                 hud.Unbind();
             }
             finally

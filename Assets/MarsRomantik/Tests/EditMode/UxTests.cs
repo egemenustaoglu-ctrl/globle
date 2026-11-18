@@ -285,7 +285,7 @@ namespace MarsRomantik.Tests.EditMode
                 MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             var plain = new MarsRomantik.Core.Play.PlacementPreview(1, 1, 0);
             var perfect = new MarsRomantik.Core.Play.PlacementPreview(6, 6, 2);
-            Assert.AreEqual("Kusursuz! +2 karo", HudText.Hint(session, perfect), "Ödül ipucundan önce");
+            Assert.AreEqual("Perfect! +2 tiles", HudText.Hint(session, perfect), "Ödül ipucundan önce");
             Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, plain), "İlk hamlelerde ipucu");
             Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, null));
             foreach (var cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0), new MarsRomantik.Core.Hex.HexCoord(-1, 0),
@@ -294,9 +294,9 @@ namespace MarsRomantik.Tests.EditMode
             {
                 session.TryPlaceHand(cell);
             }
-            Assert.AreEqual("Uyum 1/1", HudText.Hint(session, plain), "İpucu bitince uyum");
+            Assert.AreEqual("Match 1/1", HudText.Hint(session, plain), "İpucu bitince uyum");
             Assert.AreEqual(string.Empty, HudText.Hint(session, new MarsRomantik.Core.Play.PlacementPreview(0, 0, 0)));
-            foreach (string line in new[] { "Kusursuz! +12 karo", "Uyum 6/6" })
+            foreach (string line in new[] { "Perfect! +12 tiles", "Match 6/6" })
             {
                 foreach (char c in line)
                 {

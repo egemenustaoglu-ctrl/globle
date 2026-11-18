@@ -48,18 +48,18 @@ namespace MarsRomantik.Game.Play
             {
                 // Tip de yazılır: aynı karoda birden çok blok olabilir (gözden geçirme B4).
                 case QuestKind.Grow:
-                    return "Büyüt " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target;
+                    return "Grow " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target;
                 case QuestKind.Track:
-                    return "Hat " + progress + "/" + quest.Target;
+                    return "Rail " + progress + "/" + quest.Target;
                 case QuestKind.Energy:
-                    return "Enerji " + HudText.NeedName(quest.Type);
+                    return "Power " + HudText.NeedName(quest.Type);
                 default:
-                    return "Bayrak " + HudText.NeedName(quest.Type) + " " + progress + " kaldı";
+                    return "Close " + HudText.NeedName(quest.Type) + " (" + progress + " open)";
             }
         }
 
         /// <summary>Eldeki görevin etiketi: "Elde Büyüt Üçgen 7+".</summary>
-        public static string HandText(Quest quest) => "Elde " + HudText.QuestLabel(quest);
+        public static string HandText(Quest quest) => "Hand: " + HudText.QuestLabel(quest);
 
         /// <summary>
         /// Etiketleri yerleştirir: her biri çapasının (karonun ekrandaki yeri) üstünde ortalanır; aynı hücredekiler

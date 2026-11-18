@@ -26,11 +26,11 @@ namespace MarsRomantik.Game.Play
             int score = ScoreRules.Min(needs);
             // Hepsi eşitken (oyun başı) darboğaz yoktur; panelin tamamı ters renk olmasın (gözden geçirme B1).
             bool allEqual = needs[0] == needs[1] && needs[1] == needs[2] && needs[2] == needs[3];
-            rows.Add(("Skor " + score + Delta(score, preview == null ? score : ScoreRules.Min(preview)), false));
+            rows.Add(("Score " + score + Delta(score, preview == null ? score : ScoreRules.Min(preview)), false));
             for (int i = 0; i < needs.Length; i++)
             {
                 // Elektriğin payı görünür olsun (gözden geçirme B2): "Üçgen 12 (+4 enerji)".
-                string energy = needs[i] > withoutEnergy[i] ? " (+" + (needs[i] - withoutEnergy[i]) + " enerji)" : "";
+                string energy = needs[i] > withoutEnergy[i] ? " (+" + (needs[i] - withoutEnergy[i]) + " power)" : "";
                 rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
                     !allEqual && needs[i] == score));
             }
@@ -39,14 +39,14 @@ namespace MarsRomantik.Game.Play
             {
                 if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
                 {
-                    rows.Add(("Elde " + QuestLabel(hand), false));
+                    rows.Add(("Hand: " + QuestLabel(hand), false));
                 }
                 int shown = 0;
                 foreach (Quest open in quests.OpenQuests)
                 {
                     if (shown == MaxQuestRows)
                     {
-                        rows.Add(("+" + (quests.OpenQuests.Count - shown) + " görev daha", false));
+                        rows.Add(("+" + (quests.OpenQuests.Count - shown) + " more quests", false));
                         break;
                     }
                     rows.Add((QuestRow(session, open), false));
@@ -64,14 +64,14 @@ namespace MarsRomantik.Game.Play
             switch (quest.Kind)
             {
                 case QuestKind.Grow:
-                    return "Büyüt " + NeedName(quest.Type) + " " + quest.Target + "+";
+                    return "Grow " + NeedName(quest.Type) + " " + quest.Target + "+";
                 case QuestKind.Track:
                     // Elde göreli hedef (hattı N karo uzat); haritada mutlak hedef ilerlemesiyle QuestRow'da.
-                    return quest.IsOnMap ? "Hat " + quest.Target + "+" : "Hat uzat +" + quest.Target;
+                    return quest.IsOnMap ? "Rail " + quest.Target + "+" : "Extend rail +" + quest.Target;
                 case QuestKind.Energy:
-                    return "Enerji " + NeedName(quest.Type);
+                    return "Power " + NeedName(quest.Type);
                 default:
-                    return "Bayrak " + NeedName(quest.Type);
+                    return "Close " + NeedName(quest.Type);
             }
         }
 
@@ -84,13 +84,13 @@ namespace MarsRomantik.Game.Play
             switch (quest.Kind)
             {
                 case QuestKind.Grow:
-                    return "Büyüt " + NeedName(quest.Type) + " " + progress + "/" + quest.Target;
+                    return "Grow " + NeedName(quest.Type) + " " + progress + "/" + quest.Target;
                 case QuestKind.Track:
-                    return "Hat " + progress + "/" + quest.Target;
+                    return "Rail " + progress + "/" + quest.Target;
                 case QuestKind.Energy:
-                    return "Enerji " + NeedName(quest.Type);
+                    return "Power " + NeedName(quest.Type);
                 default:
-                    return "Bayrak " + NeedName(quest.Type) + " " + progress + " kaldı";
+                    return "Close " + NeedName(quest.Type) + " (" + progress + " open)";
             }
         }
 
@@ -106,11 +106,11 @@ namespace MarsRomantik.Game.Play
             }
             switch (session.PlacedCount)
             {
-                case 0: return "Sağ tık: döndür · Sol tık: koy";
-                case 1: return "Skor: en düşük ihtiyaç";
-                case 2: return "Esc: menü · Z: geri al";
-                case 3: return "Q / E ya da Shift+tekerlek: döndür";
-                case 4: return "Home: tüm harita · Tekerlek: yakınlaş";
+                case 0: return "Right click: rotate · Left click: place";
+                case 1: return "Score = your lowest need";
+                case 2: return "Esc: menu · Z: undo";
+                case 3: return "Q / E or Shift+wheel: rotate";
+                case 4: return "Home: whole map · Wheel: zoom";
                 default: return string.Empty;
             }
         }
@@ -123,9 +123,9 @@ namespace MarsRomantik.Game.Play
         {
             if (preview.TilesGained > 0)
             {
-                return "Kusursuz! +" + preview.TilesGained + " karo";
+                return "Perfect! +" + preview.TilesGained + (preview.TilesGained == 1 ? " tile" : " tiles");
             }
-            return preview.Neighbors > 0 ? "Uyum " + preview.Matches + "/" + preview.Neighbors : string.Empty;
+            return preview.Neighbors > 0 ? "Match " + preview.Matches + "/" + preview.Neighbors : string.Empty;
         }
 
         /// <summary>
@@ -172,7 +172,7 @@ namespace MarsRomantik.Game.Play
                     names.Add(NeedName(ScoreRules.Needs[i]));
                 }
             }
-            return "Darboğaz: " + JoinWithAnd(names); // sayı skorda (konsey: tekrar olmasın)
+            return "Bottleneck: " + JoinWithAnd(names); // sayı skorda (konsey: tekrar olmasın)
         }
 
         /// <summary>Oyun sonu: becerinin kazandırdığı karolar (gözden geçirme B3, B6).</summary>
@@ -180,8 +180,8 @@ namespace MarsRomantik.Game.Play
         {
             int earned = session.TilesGained + session.QuestTilesGained;
             return session.Quests == null
-                ? "Kazanılan karo +" + earned + " (kusursuz)"
-                : "Kazanılan karo +" + earned + " (kusursuz " + session.TilesGained + " · görev " + session.QuestTilesGained + ")";
+                ? "Tiles earned +" + earned + " (perfect)"
+                : "Tiles earned +" + earned + " (perfect " + session.TilesGained + " · quests " + session.QuestTilesGained + ")";
         }
 
         private static string JoinWithAnd(List<string> names)
@@ -190,24 +190,24 @@ namespace MarsRomantik.Game.Play
             {
                 return names.Count == 1 ? names[0] : string.Empty;
             }
-            return string.Join(", ", names.GetRange(0, names.Count - 1)) + " ve " + names[names.Count - 1];
+            return string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
         }
 
         /// <summary>Panelin en dar genişliği (piksel): "+n" gelip gidince panel ve tıklanmayan alan zıplamasın.</summary>
-        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Bayrak Şimşek 99 kaldı");
+        public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Close Triangle (99 open)");
 
         /// <summary>Kenar türünün Türkçe adı.</summary>
         public static string NeedName(EdgeType type)
         {
             switch (type)
             {
-                case EdgeType.Circle: return "Daire";
-                case EdgeType.Triangle: return "Üçgen";
-                case EdgeType.Square: return "Kare";
-                case EdgeType.Cross: return "Artı";
-                case EdgeType.Bolt: return "Şimşek";
-                case EdgeType.Track: return "Hat";
-                default: return "Nötr";
+                case EdgeType.Circle: return "Circle";
+                case EdgeType.Triangle: return "Triangle";
+                case EdgeType.Square: return "Square";
+                case EdgeType.Cross: return "Plus";
+                case EdgeType.Bolt: return "Bolt";
+                case EdgeType.Track: return "Rail";
+                default: return "Blank";
             }
         }
 

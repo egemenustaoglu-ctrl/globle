@@ -128,11 +128,11 @@ namespace MarsRomantik.Game.Play
             bool on = Get(setting);
             switch (setting)
             {
-                case GameSetting.Fullscreen: return "Tam ekran: " + (on ? "Açık" : "Kapalı");
-                case GameSetting.WheelRotates: return "Tekerlek: " + (on ? "Döndür" : "Yakınlaş");
-                case GameSetting.Animations: return "Animasyonlar: " + (on ? "Açık" : "Kapalı");
-                case GameSetting.Hints: return "İpuçları: " + (on ? "Açık" : "Kapalı");
-                case GameSetting.FitLine: return "Uyum satırı: " + (on ? "Açık" : "Kapalı");
+                case GameSetting.Fullscreen: return "Fullscreen: " + (on ? "On" : "Off");
+                case GameSetting.WheelRotates: return "Mouse wheel: " + (on ? "Rotate" : "Zoom");
+                case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
+                case GameSetting.Hints: return "Hints: " + (on ? "On" : "Off");
+                case GameSetting.FitLine: return "Match line: " + (on ? "On" : "Off");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }
         }
