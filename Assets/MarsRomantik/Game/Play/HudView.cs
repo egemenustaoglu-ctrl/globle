@@ -123,6 +123,21 @@ namespace MarsRomantik.Game.Play
         private bool _hasPreview;
         private bool _hasPlacement;          // kusursuz önizlemesi (UX turu)
         private PlacementPreview _placement;
+        private readonly List<int> _finishing = new List<int>(); // imleçteki hamleyle tamamlanacak görevler
+
+        // Animasyonlar (Ege, 2026-11-18): görev sonrası sayaç zıplaması, açılışta arayüzün kayarak gelişi, oyun sonu kutusunun inişi.
+        /// <summary>Sayaç zıplamasının süresi (saniye).</summary>
+        public const float PulseSeconds = 0.55f;
+        /// <summary>Açılışta arayüzün kenarlardan kayma süresi (saniye) ve mesafesi (piksel).</summary>
+        public const float IntroSlideSeconds = 0.45f;
+        public const int IntroSlidePixels = 90;
+        /// <summary>Oyun sonu kutusunun iniş süresi (saniye).</summary>
+        public const float GameOverDropSeconds = 0.7f;
+        private float _pulseAt = -1f;
+        private int _pulseTiles;
+        private float _attachTime;
+        private float _overAt = -1f;
+        private int _shownAnimKey;
         private readonly int[] _previewNeeds = new int[ScoreRules.Needs.Count];
         private bool _warnedNoDisplay;
         private string _shownText;
@@ -429,9 +444,24 @@ namespace MarsRomantik.Game.Play
             _hovered = HudButton.None;
             _hoverActive = false;
             _hasPreview = false;
+            _pulseAt = -1f;
+            _overAt = -1f;
+            _attachTime = Time.unscaledTime;
             SetInput();
             Refresh();
         }
+
+        /// <summary>Eldeki karonun önizlemesini hemen yeniler (Update beklemeden; QA ve testler için).</summary>
+        public void SyncHover()
+        {
+            if (UpdateHover())
+            {
+                Refresh();
+            }
+        }
+
+        /// <summary>QUEST FINISHER etiketi gösteriliyor mu.</summary>
+        public bool ShowsQuestFinisher => _tagLayer != null && _tagLayer.ShowsFinisher;
 
         /// <summary>Duraklatma menüsünü açar ya da kapatır (Esc). Bitmiş oyunda bir şey yapmaz.</summary>
         public void TogglePause()
@@ -787,6 +817,11 @@ namespace MarsRomantik.Game.Play
             }
 
 
+            if (IsAnimating())
+            {
+                Refresh(); // animasyon karesi değişmedikçe mesh üretmez
+            }
+
             if (_toastUntil > 0f && Time.unscaledTime >= _toastUntil)
             {
                 _toastUntil = 0f;
@@ -826,7 +861,8 @@ namespace MarsRomantik.Game.Play
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
-                _hasNeedsRect ? _needsRect : (RectInt?)null, _hasQuestsRect ? _questsRect : (RectInt?)null);
+                _hasNeedsRect ? _needsRect : (RectInt?)null, _hasQuestsRect ? _questsRect : (RectInt?)null,
+                playing && _hoverActive && _hasPlacement && _placement.FinishesQuest);
         }
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
         public void ReleaseResources()
@@ -856,6 +892,12 @@ namespace MarsRomantik.Game.Play
 
         private void OnMove(MoveReport report)
         {
+            if (report.QuestTilesGained > 0 && !report.EndedGame && controller != null && controller.LastWaveSeconds > 0f)
+            {
+                // Dalga bütün karolardan geçince deste sayacı zıplar ve kazanılan karo üstünde belirir.
+                _pulseAt = Time.unscaledTime + controller.LastWaveSeconds * 0.7f;
+                _pulseTiles = report.QuestTilesGained;
+            }
             if ((report.TilesGained > 0 || report.QuestTilesGained > 0) && !report.EndedGame)
             {
                 _toastGained = report.TilesGained;
@@ -874,11 +916,15 @@ namespace MarsRomantik.Game.Play
         private void OnUndo(UndoReport report)
         {
             _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
+            _pulseAt = -1f;
             Refresh();
         }
 
         private void OnGameEnded(int score)
         {
+            // Oyun sonu kutusu çöküş dalgası bitince yukarıdan sekerek iner.
+            _overAt = controller != null && controller.LastCollapseSeconds > 0f ? Time.unscaledTime + controller.LastCollapseSeconds * 0.8f : -1f;
+            _pulseAt = -1f;
             IsPaused = false;
             SetInput();
             Refresh();
@@ -904,11 +950,12 @@ namespace MarsRomantik.Game.Play
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
                 : new List<(string, bool)>();
-            List<(string text, bool bottleneck)> questPanel = playing ? HudText.QuestsPanel(_session) : new List<(string, bool)>();
             bool hovering = playing && _hoverActive && _hasPlacement;
+            List<(string text, bool bottleneck)> questPanel = playing
+                ? HudText.QuestsPanel(_session, hovering && _placement.FinishesQuest ? _finishing : null) : new List<(string, bool)>();
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
-            bool celebrate = hovering && _placement.TilesGained > 0; // kusursuz önizlemesi ters renkte
+            bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
             var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
             foreach ((string row, bool bottleneck) in panel)
             {
@@ -917,6 +964,11 @@ namespace MarsRomantik.Game.Play
             foreach ((string row, bool _) in questPanel)
             {
                 textBuilder.Append("\n#").Append(row); // "#": görev paneli satırı (yalnızca anahtar ve test için)
+            }
+            textBuilder.Append("\n%"); // görev panelinde ters renkli satırlar (QUEST FINISHER), yalnızca anahtar için
+            foreach ((string _, bool marked) in questPanel)
+            {
+                textBuilder.Append(marked ? '*' : '.');
             }
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
@@ -941,11 +993,17 @@ namespace MarsRomantik.Game.Play
             }
             string buttonsKey = ButtonsKey(buttons, Highlighted);
             int toastSlide = toast && settings.Animations ? ToastSlide(Time.unscaledTime - _toastStart, _toastUntil - Time.unscaledTime) : 0;
+            int intro = playing ? IntroSlide() : 0;
+            float pulse = playing ? PulsePhase() : -1f;
+            int pulseStep = pulse < 0f ? -1 : Mathf.RoundToInt(pulse * 20f);
+            int overDrop = GameOverDrop(display != null ? display.Height : PixelDisplay.DefaultHeight);
+            int animKey = (intro * 31 + pulseStep) * 4099 + overDrop;
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
-                && toastSlide == _shownToastSlide)
+                && toastSlide == _shownToastSlide && animKey == _shownAnimKey)
             {
                 return;
             }
+            _shownAnimKey = animKey;
             _shownToastSlide = toastSlide;
             _shownText = text;
             _shownUpcomingKey = upcomingKey;
@@ -966,6 +1024,9 @@ namespace MarsRomantik.Game.Play
             if (playing)
             {
                 // Oyun sürerken: sol altta düğmeler (Menü, Geri al), sağ altta deste kutusu; kusursuzda üstte bildirim.
+                // Açılışta (intro > 0) üstteki kutular yukarıdan, alttakiler aşağıdan kayarak gelir: ekran boyu büyütülerek çizilir.
+                int fullHeight = height;
+                height += 2 * intro;
                 int x = -width / 2 + CornerMargin;
                 foreach (HudButtonSlot button in buttons)
                 {
@@ -1021,6 +1082,7 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
                         celebrate ? InkSurface.Ink : InkSurface.Paper);
                 }
+                height = fullHeight;
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
                     // Bildirim her zaman son satır; yukarıdan kayarak girer, süresi bitince yukarı kayarak çıkar.
@@ -1043,6 +1105,7 @@ namespace MarsRomantik.Game.Play
             }
             _panelMesh = buffer.ToMesh("Arayüz");
             EnsurePanelObject();
+            _panelObject.transform.localPosition = new Vector3(0f, overDrop, 0f); // oyun sonu kutusu yukarıdan iner
             _panelFilter.sharedMesh = _panelMesh;
             _panelObject.SetActive(true);
         }
@@ -1214,6 +1277,54 @@ namespace MarsRomantik.Game.Play
             return panel;
         }
 
+        // Animasyon kareleri (Ege, 2026-11-18). Animasyonlar kapalıysa hepsi durgun.
+        private bool IsAnimating()
+        {
+            float now = Time.unscaledTime;
+            return (_pulseAt >= 0f && now < _pulseAt + PulseSeconds)
+                || (_overAt >= 0f && now < _overAt + GameOverDropSeconds)
+                || (controller != null && controller.LastIntroSeconds > 0f && now < IntroStart() + IntroSlideSeconds);
+        }
+
+        // Sayaç zıplamasının ilerlemesi (0..1); zıplama yoksa −1.
+        private float PulsePhase()
+        {
+            if (_pulseAt < 0f || _session == null || !_session.HasFiniteDeck)
+            {
+                return -1f;
+            }
+            float u = (Time.unscaledTime - _pulseAt) / PulseSeconds;
+            return u >= 0f && u < 1f ? u : -1f;
+        }
+
+        private float IntroStart() => _attachTime + (controller != null ? controller.LastIntroSeconds * 0.6f : 0f);
+
+        // Açılışta kutuların ekran dışından kalan kayması (piksel).
+        private int IntroSlide()
+        {
+            if (controller == null || controller.LastIntroSeconds <= 0f)
+            {
+                return 0;
+            }
+            float elapsed = Time.unscaledTime - IntroStart();
+            return elapsed < 0f ? IntroSlidePixels : Mathf.RoundToInt(IntroSlidePixels * ViewEasing.Remaining(elapsed, IntroSlideSeconds));
+        }
+
+        // Oyun sonu kutusunun yukarıdan inişi: kalan yükseklik (piksel); çöküş sürerken ekranın üstünde bekler.
+        private int GameOverDrop(int screenHeight)
+        {
+            if (_overAt < 0f || _session == null || !_session.IsOver || _screen != MenuScreen.None)
+            {
+                return 0;
+            }
+            float u = (Time.unscaledTime - _overAt) / GameOverDropSeconds;
+            if (u >= 1f)
+            {
+                return 0;
+            }
+            return Mathf.RoundToInt(screenHeight * (1f - MapEffects.EaseOutBounce(Mathf.Max(0f, u))));
+        }
+
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
         public static string CounterText(PlacementSession session)
         {
@@ -1242,7 +1353,27 @@ namespace MarsRomantik.Game.Play
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
             string counter = CounterText(_session);
             int counterX = rect.x + 30;
-            if (counter.Length > 0)
+            float pulse = PulsePhase();
+            if (counter.Length > 0 && pulse >= 0f)
+            {
+                // Görev sonrası (Ege, 2026-11-18): sayaç şişip zıplar, ters renge döner; kazanılan karo üstünde yükselir.
+                float swell = Mathf.Sin(Mathf.PI * pulse);
+                int scale = swell > 0.3f ? 4 : 3;
+                int lift = Mathf.RoundToInt(swell * 5f);
+                int digitsWidth = PixelFont.Measure(counter) * scale;
+                int digitsHeight = PixelFont.LineHeight * scale;
+                int baseY = rect.y + 34 - (scale - 3) * PixelFont.LineHeight / 2 + lift;
+                if (swell > 0.3f)
+                {
+                    PixelUi.AddRect(buffer, new RectInt(counterX - digitsWidth / 2 - 4, baseY - PixelFont.Below * scale - 3,
+                        digitsWidth + 8, digitsHeight + 6), InkSurface.Paper);
+                }
+                PixelUi.AddCenteredText(buffer, counter, counterX, baseY, scale, swell > 0.3f ? InkSurface.Ink : InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
+                int rise = Mathf.RoundToInt(pulse * 18f);
+                PixelUi.AddCenteredText(buffer, "+" + _pulseTiles, counterX, rect.yMax + 4 + rise, 2, InkSurface.Paper);
+            }
+            else if (counter.Length > 0)
             {
                 PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 34, 3, InkSurface.Paper);
                 PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
@@ -1406,6 +1537,7 @@ namespace MarsRomantik.Game.Play
                 _hoverActive = false;
                 _hasPreview = false;
                 _hasPlacement = false;
+                _finishing.Clear();
                 return changed;
             }
             HexCoord cell = controller.HoverCell;
@@ -1420,7 +1552,8 @@ namespace MarsRomantik.Game.Play
             _hoverPlaced = _session.PlacedCount;
             _hoverLeft = _session.TilesLeft;
             _hasPreview = _session.TryPreviewNeeds(cell, _previewNeeds);
-            _hasPlacement = _session.TryPreviewPlacement(cell, out _placement);
+            _finishing.Clear();
+            _hasPlacement = _session.TryPreviewPlacement(cell, out _placement, _finishing);
             return true;
         }
 

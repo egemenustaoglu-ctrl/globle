@@ -275,6 +275,52 @@ namespace MarsRomantik.EditorTools
             playController.MapView.Rebuild(questSession.Map);
             hud.Bind(); // harita yeniden kuruldu: arayüz önizleme karolarını yeni mesh'lerden alsın
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
+
+            // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
+            bool finisherFound = false;
+            HexCoord finisherCell = default;
+            for (int move = 0; move < 80 && questSession.HasHand && !finisherFound; move++)
+            {
+                foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                {
+                    for (int turn = 0; turn < 6 && !finisherFound; turn++)
+                    {
+                        if (questSession.TryPreviewPlacement(cell, out Core.Play.PlacementPreview finisherPreview) && finisherPreview.FinishesQuest)
+                        {
+                            finisherFound = true;
+                            finisherCell = cell;
+                            break;
+                        }
+                        questSession.RotateHandClockwise();
+                    }
+                    if (finisherFound)
+                    {
+                        break;
+                    }
+                }
+                if (!finisherFound)
+                {
+                    foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                    {
+                        if (questSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+            if (finisherFound)
+            {
+                playController.MapView.Rebuild(questSession.Map);
+                hud.Bind();
+                playController.HoverAt(playController.MapView.Layout.CellToWorld(finisherCell));
+                hud.SyncHover();
+                CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "17-quest-finisher");
+            }
+            else
+            {
+                Debug.LogWarning("QA: görevi bitiren hamle bulunamadı; 17-quest-finisher çekilmedi.");
+            }
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();

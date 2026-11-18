@@ -93,6 +93,40 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Preview_ShowsTheQuestFinisher_WithoutChangingTheGame()
+        {
+            // QUEST FINISHER (Ege, 2026-11-18): koymadan önce bu hamlenin görevi bitirdiği bilinir; önizleme hiçbir şeyi değiştirmez.
+            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 1));
+            Quest a = HandQuest(session);
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
+            string before = Describe(session);
+            int version = session.Version;
+
+            var finishing = new List<int>();
+            Assert.IsTrue(session.TryPreviewPlacement(new HexCoord(2, 0), out PlacementPreview preview, finishing));
+            Assert.IsTrue(preview.FinishesQuest);
+            Assert.AreEqual(1, preview.QuestsCompleted);
+            Assert.AreEqual(GameConfig.DefaultQuestReward, preview.QuestTilesGained);
+            CollectionAssert.AreEqual(new[] { a.Id }, finishing);
+            StringAssert.StartsWith("Quest finisher! +" + GameConfig.DefaultQuestReward, HudText.PreviewLine(preview));
+            Assert.AreEqual(before, Describe(session), "Önizleme görevleri ve desteyi değiştirmez.");
+            Assert.AreEqual(version, session.Version);
+            Assert.AreEqual(2, session.Map.Count, "Harita eski hâlinde.");
+            Assert.IsTrue(HudText.QuestsPanel(session, finishing).Any(r => r.bottleneck && r.text.StartsWith("Grow ")),
+                "Bitecek görev panelde ters renkte.");
+
+            finishing.Clear();
+            Assert.IsTrue(session.TryPreviewPlacement(new HexCoord(0, 1), out preview, finishing));
+            Assert.IsFalse(preview.FinishesQuest, "Uzak hücre görevi bitirmez.");
+            Assert.AreEqual(0, finishing.Count);
+
+            // Önizlemeden sonra gerçek hamle aynı sonucu verir.
+            MoveReport report = null;
+            session.MoveCompleted += r => report = r;
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(2, 0)));
+            Assert.AreEqual(a.Id, report.CompletedQuests.Single().Id);
+        }
+        [Test]
         public void ReachingTheTarget_CompletesTheQuest_AndAdds5Tiles_ExceedingIsFine()
         {
             var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Always(growBase: 1));

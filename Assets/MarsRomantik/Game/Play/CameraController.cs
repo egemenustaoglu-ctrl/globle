@@ -339,6 +339,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             _flying = true;
+            _flySeconds = HomeSeconds;
             _flyStart = Time.unscaledTime;
             _flyFromPosition = transform.position;
             _flyFromSize = TargetCamera.orthographicSize;
@@ -352,10 +353,38 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, HomeSeconds);
+            float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, _flySeconds);
             transform.position = Vector3.Lerp(_flyFromPosition, _flyToPosition, done);
             TargetCamera.orthographicSize = Mathf.Lerp(_flyFromSize, _flyToSize, done);
             _flying = done < 1f;
+        }
+
+        /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
+        public const float IntroSeconds = 1.1f;
+
+        private float _flySeconds = HomeSeconds;
+
+        /// <summary>
+        /// Oyun başı (Ege, 2026-11-18): kamera başlangıç görünümünün çok uzağından ve biraz kuzeyinden yavaşlayarak süzülür.
+        /// Animasyonlar kapalıysa ya da başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
+        /// </summary>
+        public float PlayIntro()
+        {
+            if (!_hasHome || !Application.isPlaying || !GameSettings.Current.Animations)
+            {
+                return 0f;
+            }
+            _zooming = false;
+            _flying = true;
+            _flySeconds = IntroSeconds;
+            _flyStart = Time.unscaledTime;
+            _flyToPosition = _homePosition;
+            _flyToSize = _homeSize;
+            _flyFromSize = Mathf.Min(MaxSize, _homeSize * 2.6f);
+            _flyFromPosition = _homePosition + new Vector3(0f, 0f, 2.5f * _homeSize);
+            transform.position = _flyFromPosition;
+            TargetCamera.orthographicSize = _flyFromSize;
+            return IntroSeconds;
         }
 
         /// <summary>Kamerayı zemin düzleminde (X, Z) kaydırır; yüksekliği ve açısı değişmez.</summary>

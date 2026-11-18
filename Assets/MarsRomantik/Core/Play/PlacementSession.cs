@@ -300,6 +300,15 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public bool TryPreviewPlacement(HexCoord cell, out PlacementPreview preview)
         {
+            return TryPreviewPlacement(cell, out preview, null);
+        }
+
+        /// <summary>
+        /// Önizleme; <paramref name="finished"/> verilirse bu hamleyle tamamlanacak görevlerin kimlikleri eklenir (eldeki
+        /// görev de olabilir). Görevler hamle denenip geri sarılarak bulunur: harita, görevler ve oturum değişmez.
+        /// </summary>
+        public bool TryPreviewPlacement(HexCoord cell, out PlacementPreview preview, List<int> finished)
+        {
             preview = default;
             if (!HasHand || IsOver || Map.CheckPlacement(cell, Hand) != PlacementResult.Ok)
             {
@@ -336,8 +345,38 @@ namespace MarsRomantik.Core.Play
                     perfect++;
                 }
             }
-            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward);
+            PreviewQuests(cell, hand, finished, out int questsDone, out int questTiles);
+            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles);
             return true;
+        }
+
+        // Görev önizlemesi: karo haritaya konur, görevler değerlendirilir, sonra hepsi geri sarılır (geri almadaki gibi).
+        private void PreviewQuests(HexCoord cell, Tile hand, List<int> finished, out int count, out int tiles)
+        {
+            count = 0;
+            tiles = 0;
+            if (Quests == null || Map.TryPlace(cell, hand) != PlacementResult.Ok)
+            {
+                return;
+            }
+            QuestBook.State saved = Quests.Save();
+            var completed = new List<Quest>();
+            try
+            {
+                Quests.OnPlaced(Map, cell, _rotation, PlacedCount);
+                Quests.Settle(Map, completed, new List<Quest>());
+                foreach (Quest quest in completed)
+                {
+                    tiles += Quests.Rules.RewardFor(quest, PlacedCount + 1);
+                    finished?.Add(quest.Id);
+                }
+                count = completed.Count;
+            }
+            finally
+            {
+                Quests.Restore(saved);
+                Map.TryRemove(cell);
+            }
         }
 
         /// <summary>

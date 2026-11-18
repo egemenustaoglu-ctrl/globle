@@ -49,6 +49,15 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static List<(string text, bool bottleneck)> QuestsPanel(PlacementSession session)
         {
+            return QuestsPanel(session, null);
+        }
+
+        /// <summary>
+        /// Görev paneli; <paramref name="finishing"/> içindeki görevler (eldeki karo imleçteki hücreye konsa tamamlanacaklar)
+        /// ters renkte: oyuncu hangi görevi bitireceğini görür.
+        /// </summary>
+        public static List<(string text, bool bottleneck)> QuestsPanel(PlacementSession session, ICollection<int> finishing)
+        {
             var rows = new List<(string, bool)> { (QuestsTitle, true) };
             QuestBook quests = session.Quests;
             if (quests == null)
@@ -58,7 +67,7 @@ namespace MarsRomantik.Game.Play
             }
             if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
             {
-                rows.Add(("Hand: " + QuestLabel(hand), false));
+                rows.Add(("Hand: " + QuestLabel(hand), finishing != null && finishing.Contains(hand.Id)));
             }
             int shown = 0;
             foreach (Quest open in quests.OpenQuests)
@@ -68,7 +77,7 @@ namespace MarsRomantik.Game.Play
                     rows.Add(("+" + (quests.OpenQuests.Count - shown) + " more", false));
                     break;
                 }
-                rows.Add((QuestRow(session, open), false));
+                rows.Add((QuestRow(session, open), finishing != null && finishing.Contains(open.Id)));
                 shown++;
             }
             if (rows.Count == 1)
@@ -143,6 +152,12 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static string PreviewLine(PlacementPreview preview)
         {
+            if (preview.FinishesQuest)
+            {
+                // QUEST FINISHER (Ege, 2026-11-18): koymadan önce bu hamlenin görevi bitirdiği görünsün.
+                int total = preview.QuestTilesGained + preview.TilesGained;
+                return "Quest finisher! +" + total + (total == 1 ? " tile" : " tiles");
+            }
             if (preview.TilesGained > 0)
             {
                 return "Perfect! +" + preview.TilesGained + (preview.TilesGained == 1 ? " tile" : " tiles");
@@ -169,7 +184,7 @@ namespace MarsRomantik.Game.Play
             {
                 return string.Empty;
             }
-            if (preview.HasValue && preview.Value.TilesGained > 0)
+            if (preview.HasValue && (preview.Value.TilesGained > 0 || preview.Value.FinishesQuest))
             {
                 return PreviewLine(preview.Value);
             }

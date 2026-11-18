@@ -57,9 +57,10 @@ namespace MarsRomantik.Game.Play
         /// Her karede çağrılır; görev, ilerleme, kamera ya da üzerine gelinen etiket değişmedikçe mesh üretmez.
         /// </summary>
         public void Update(PlacementSession session, PlacementController controller, PixelDisplay display, Camera viewCamera,
-            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null)
+            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null, bool finisher = false)
         {
             _session = session;
+            UpdateFinisher(finisher && viewCamera != null && controller != null && controller.HasHover, viewCamera);
             _controller = controller;
             _display = display;
             if (session == null || session.Quests == null || controller == null)
@@ -251,12 +252,82 @@ namespace MarsRomantik.Game.Play
 
 
 
+        /// <summary>QUEST FINISHER etiketinin yazısı.</summary>
+        public const string FinisherText = "QUEST FINISHER!";
+
+        /// <summary>QUEST FINISHER etiketi gösteriliyor mu (testler için).</summary>
+        public bool ShowsFinisher => _finisherObject != null && _finisherObject.activeSelf;
+
+        private GameObject _finisherObject;
+        private MeshFilter _finisherFilter;
+        private Mesh _finisherMesh;
+        private Vector2Int _finisherShown = new Vector2Int(int.MinValue, 0);
+
+        // QUEST FINISHER (Ege, 2026-11-18): eldeki karo bu hücreye bu dönüşle konursa görev tamamlanacaksa, karonun altında
+        // büyük, ters renkli, hafifçe zıplayan bir etiket. Animasyonlar kapalıysa durur.
+        private void UpdateFinisher(bool show, Camera viewCamera)
+        {
+            if (!show)
+            {
+                if (_finisherObject != null)
+                {
+                    _finisherObject.SetActive(false);
+                }
+                _finisherShown = new Vector2Int(int.MinValue, 0);
+                return;
+            }
+            MapView mapView = _controller.MapView;
+            BeginAnchors(viewCamera);
+            Vector3 local = mapView.CellToLocalPosition(_controller.HoverCell)
+                + new Vector3(0f, mapView.Palette.Thickness * mapView.HexSize, -0.95f * mapView.HexSize);
+            Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
+            EndAnchors(viewCamera);
+            int bob = Application.isPlaying && GameSettings.Current.Animations
+                ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * 9f)) : 0;
+            var anchor = new Vector2Int(Mathf.RoundToInt(screen.x) - viewCamera.pixelWidth / 2,
+                Mathf.RoundToInt(screen.y) - viewCamera.pixelHeight / 2 + bob);
+            if (anchor == _finisherShown && _finisherObject != null && _finisherObject.activeSelf)
+            {
+                return;
+            }
+            _finisherShown = anchor;
+            const int scale = 2;
+            int width = PixelUi.ButtonWidth(FinisherText, scale);
+            int height = PixelUi.ButtonHeight(scale);
+            var rect = new RectInt(anchor.x - width / 2, anchor.y - 8 - height, width, height);
+            var buffer = new MeshBuffer();
+            // Çift çerçeve: dışta siyah, içte beyaz kutu, siyah yazı; açık karoların ve siyah zeminin üstünde seçilir.
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), InkSurface.Ink);
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), InkSurface.Paper);
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), InkSurface.Ink);
+            PixelUi.AddButton(buffer, rect, FinisherText, scale, ButtonState.Hover);
+            ViewObjects.Destroy(_finisherMesh);
+            _finisherMesh = buffer.ToMesh("Quest finisher");
+            if (_finisherObject == null)
+            {
+                _finisherObject = new GameObject("Quest finisher") { layer = _layer };
+                _finisherObject.transform.SetParent(_parent, false);
+                _finisherObject.transform.localPosition = new Vector3(0f, 0f, -2f); // etiketlerin de önünde
+                _finisherFilter = _finisherObject.AddComponent<MeshFilter>();
+                var meshRenderer = _finisherObject.AddComponent<MeshRenderer>();
+                meshRenderer.sharedMaterial = _material;
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+            }
+            _finisherFilter.sharedMesh = _finisherMesh;
+            _finisherObject.SetActive(true);
+        }
+
         /// <summary>Yeni oturumda: etiketler ve vurgu sıfırlanır (görev kimlikleri baştan başlar).</summary>
         public void Reset()
         {
             if (_tagObject != null)
             {
                 _tagObject.SetActive(false); // yeni oturumda eski etiket görünmesin (Mimar)
+            }
+            if (_finisherObject != null)
+            {
+                _finisherObject.SetActive(false);
             }
             _tags.Clear();
             _tagState.Clear();
@@ -271,6 +342,11 @@ namespace MarsRomantik.Game.Play
         /// <summary>Nesneyi ve mesh'i bırakır.</summary>
         public void Release()
         {
+            ViewObjects.Destroy(_finisherObject);
+            ViewObjects.Destroy(_finisherMesh);
+            _finisherObject = null;
+            _finisherFilter = null;
+            _finisherMesh = null;
             ViewObjects.Destroy(_tagObject);
             ViewObjects.Destroy(_tagMesh);
             _tagObject = null;

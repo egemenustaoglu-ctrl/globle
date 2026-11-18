@@ -85,6 +85,21 @@ namespace MarsRomantik.Game.Play
         private float _dropHeight;
         private float _dropStart;
 
+        private MapEffects _effects;
+        private HexCoord _lastPlacedCell = HexMap.StartCell;
+
+        /// <summary>Haritanın toplu hareketleri (görev dalgası, açılış, çöküş; aynı nesnede, Begin'de yoksa eklenir).</summary>
+        public MapEffects Effects => _effects;
+
+        /// <summary>Son hamlenin görev dalgasının bitmesine kalan süre (saniye; dalga yoksa 0). Arayüz sayacı ardından zıplar.</summary>
+        public float LastWaveSeconds { get; private set; }
+
+        /// <summary>Oyun sonu çöküşünün süresi (saniye; animasyon yoksa 0). Oyun sonu kutusu ardından iner.</summary>
+        public float LastCollapseSeconds { get; private set; }
+
+        /// <summary>Oyun başı açılışının süresi (saniye; animasyon yoksa 0).</summary>
+        public float LastIntroSeconds { get; private set; }
+
         /// <summary>Görevin açık kenar vurgusu (aynı nesnede; Begin'de yoksa eklenir; arayüz etiketlerden yönetir).</summary>
         public QuestHighlightView QuestHighlight => _questHighlight;
 
@@ -177,6 +192,7 @@ namespace MarsRomantik.Game.Play
             }
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed));
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
+            PlayIntro();
             LogDeck();
         }
 
@@ -203,6 +219,16 @@ namespace MarsRomantik.Game.Play
                 _questHighlight = gameObject.AddComponent<QuestHighlightView>();
             }
             _questHighlight.Hide();
+            _effects = GetComponent<MapEffects>();
+            if (_effects == null)
+            {
+                _effects = gameObject.AddComponent<MapEffects>();
+            }
+            _effects.StopAll();
+            LastWaveSeconds = 0f;
+            LastCollapseSeconds = 0f;
+            LastIntroSeconds = 0f;
+            _lastPlacedCell = HexMap.StartCell;
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
@@ -227,6 +253,7 @@ namespace MarsRomantik.Game.Play
             // Organik hücre şekilleri oyun tohumundan türer: aynı oyun aynı haritayı verir, deste karışımından bağımsız.
             _mapView.SetShapeSeed(OrganicHexField.DeriveSeed(seed));
             _mapView.Rebuild(_session.Map);
+            _effects.Bind(_mapView, _session.Map);
             _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
             _energy.Refresh(_session.Map);
             RefreshHighlight();
@@ -239,6 +266,25 @@ namespace MarsRomantik.Game.Play
             }
             SessionStarted?.Invoke(_session);
         }
+
+        /// <summary>
+        /// Oyun başı açılışı (Ege, 2026-11-18): kamera uzaktan başlangıç görünümüne süzülür, başlangıç karosu gökten sekerek
+        /// iner; arayüz ardından kenarlardan kayarak gelir (HudView). Animasyonlar kapalıysa bir şey yapmaz.
+        /// </summary>
+        public void PlayIntro()
+        {
+            if (!Application.isPlaying || !GameSettings.Current.Animations || _effects == null)
+            {
+                LastIntroSeconds = 0f;
+                return;
+            }
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            float swoop = cameraController != null ? cameraController.PlayIntro() : 0f;
+            LastIntroSeconds = Mathf.Max(swoop, _effects.PlayDrop(HexMap.StartCell, IntroDropDelay));
+        }
+
+        /// <summary>Başlangıç karosunun inişe başlamadan önce beklediği süre (kamera süzülürken).</summary>
+        public const float IntroDropDelay = 0.35f;
 
         /// <summary>Ana menünün arkasında örnek harita gösteriliyor mu (Oyna yeni oyun başlatır).</summary>
         public bool IsShowingDemo { get; private set; }
@@ -373,6 +419,8 @@ namespace MarsRomantik.Game.Play
 
         private void OnGameEnded(int score)
         {
+            // Oyun sonu (Ege, 2026-11-18): son karodan yayılan çöküş dalgası; oyun sonu kutusu ardından iner (HudView).
+            LastCollapseSeconds = _effects != null ? _effects.PlayCollapse(_lastPlacedCell, DropSeconds) : 0f;
             IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore ? new PlayerPrefsHighScoreStore() : null);
             if (store != null)
             {
@@ -681,6 +729,9 @@ namespace MarsRomantik.Game.Play
         {
             _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
             StartDrop(report.Cell);
+            _lastPlacedCell = report.Cell;
+            // Görev tamamlandı (Ege, 2026-11-18): karo indikten sonra bütün karolardan dalga geçer.
+            LastWaveSeconds = report.CompletedQuests.Count > 0 && !report.EndedGame ? _effects.PlayWave(report.Cell, DropSeconds) : 0f;
             if (_handFilter != null && _mapView.LastSetTookHandMesh)
             {
                 _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
@@ -691,6 +742,8 @@ namespace MarsRomantik.Game.Play
         private void OnMoveUndone(UndoReport report)
         {
             FinishDrop(); // geri alınan karo inerken kalkabilir
+            _effects.StopAll();
+            LastWaveSeconds = 0f;
             _spinFrom = 0f;
             if (report.HasCell)
             {
