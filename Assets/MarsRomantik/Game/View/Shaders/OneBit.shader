@@ -90,22 +90,22 @@ Shader "MarsRomantik/OneBit"
                 return ((a % n) + n) % n;
             }
 
-            // Minik üçgenler: 5 piksel geniş, 3 piksel yüksek, sivri ucu yukarıda; 8×5'lik hücrelerde, satırlar
-            // yarım hücre kaydırılmış. y yukarı doğru artar.
+            // Minik üçgenler: 5 piksel geniş, 3 piksel yüksek, sivri ucu yukarıda; 10×7'lik hücrelerde (seyrek: büyük sembol
+            // desenden ayrışsın, Ege 2026-11-18), satırlar yarım hücre kaydırılmış. y yukarı doğru artar.
             float MicroTriangle(int2 p)
             {
-                int row = (p.y - Wrap(p.y, 5)) / 5;
-                int a = Wrap(p.x + Wrap(row, 2) * 4, 8);
-                int b = 4 - Wrap(p.y, 5); // 1 = tepe, 3 = taban
+                int row = (p.y - Wrap(p.y, 7)) / 7;
+                int a = Wrap(p.x + Wrap(row, 2) * 5, 10);
+                int b = 4 - Wrap(p.y, 7); // 1 = tepe, 3 = taban
                 return ((b == 1 && a == 2) || (b == 2 && a >= 1 && a <= 3) || (b == 3 && a <= 4)) ? 1.0 : 0.0;
             }
 
-            // Minik artılar: 3×3; 6×6'lık hücrelerde, satırlar yarım hücre kaydırılmış.
+            // Minik artılar: 3×3; 8×8'lik hücrelerde (seyrek), satırlar yarım hücre kaydırılmış.
             float MicroPlus(int2 p)
             {
-                int row = (p.y - Wrap(p.y, 6)) / 6;
-                int a = Wrap(p.x + Wrap(row, 2) * 3, 6);
-                int b = Wrap(p.y, 6);
+                int row = (p.y - Wrap(p.y, 8)) / 8;
+                int a = Wrap(p.x + Wrap(row, 2) * 4, 8);
+                int b = Wrap(p.y, 8);
                 return ((a == 2 && b >= 1 && b <= 3) || (b == 2 && a >= 1 && a <= 3)) ? 1.0 : 0.0;
             }
 
@@ -134,8 +134,8 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 1.5) return 1.0;                                                  // mürekkep
                 if (surface < 2.5) return (Wrap(p.x, 6) == 1 && Wrap(p.y, 6) == 1) ? 1.0 : 0.0; // seyrek nokta
                 if (surface < 3.5) return MicroTriangle(p);                                     // minik üçgenler
-                if (surface < 4.5) return (Wrap(p.x, 7) >= 1 && Wrap(p.x, 7) <= 3
-                                       && Wrap(p.y, 7) >= 1 && Wrap(p.y, 7) <= 3) ? 1.0 : 0.0; // minik kareler (3×3)
+                if (surface < 4.5) return (Wrap(p.x, 9) >= 1 && Wrap(p.x, 9) <= 3
+                                       && Wrap(p.y, 9) >= 1 && Wrap(p.y, 9) <= 3) ? 1.0 : 0.0; // minik kareler (3×3, 9'luk hücre)
                 if (surface < 5.5) return MicroPlus(p);                                         // minik artılar
                 if (surface < 6.5) return (Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0;               // dama
                 if (surface < 7.5) return (Wrap(p.x, 3) == 1 && Wrap(p.y, 3) == 1) ? 0.0 : 1.0; // mürekkepte nokta
@@ -166,27 +166,27 @@ Shader "MarsRomantik/OneBit"
             {
                 lo = p;
                 hi = p;
-                if (surface > 2.5 && surface < 3.5) // minik üçgenler: 8×5 hücre, motif 5×3, satırlar 4 kaydırılmış
+                if (surface > 2.5 && surface < 3.5) // minik üçgenler: 10×7 hücre, motif 5×3, satırlar 5 kaydırılmış
                 {
-                    int y0 = p.y - Wrap(p.y, 5);
-                    int row = y0 / 5;
-                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 4, 8);
+                    int y0 = p.y - Wrap(p.y, 7);
+                    int row = y0 / 7;
+                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 5, 10);
                     lo = int2(x0, y0 + 1);
                     hi = int2(x0 + 4, y0 + 3);
                     return true;
                 }
-                if (surface > 3.5 && surface < 4.5) // minik kareler: 7×7 hücre, motif 3×3
+                if (surface > 3.5 && surface < 4.5) // minik kareler: 9×9 hücre, motif 3×3
                 {
-                    int2 c0 = int2(p.x - Wrap(p.x, 7), p.y - Wrap(p.y, 7));
+                    int2 c0 = int2(p.x - Wrap(p.x, 9), p.y - Wrap(p.y, 9));
                     lo = c0 + 1;
                     hi = c0 + 3;
                     return true;
                 }
-                if (surface > 4.5 && surface < 5.5) // minik artılar: 6×6 hücre, motif 3×3, satırlar 3 kaydırılmış
+                if (surface > 4.5 && surface < 5.5) // minik artılar: 8×8 hücre, motif 3×3, satırlar 4 kaydırılmış
                 {
-                    int y0 = p.y - Wrap(p.y, 6);
-                    int row = y0 / 6;
-                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 3, 6);
+                    int y0 = p.y - Wrap(p.y, 8);
+                    int row = y0 / 8;
+                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 4, 8);
                     lo = int2(x0 + 1, y0 + 1);
                     hi = int2(x0 + 3, y0 + 3);
                     return true;

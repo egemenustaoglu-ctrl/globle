@@ -66,7 +66,7 @@ namespace MarsRomantik.Game.Play
                     _fits[i] = (pair.Value & (1 << i)) != 0 ? EdgeFit.Match : EdgeFit.Open;
                 }
                 Mesh mesh = OverlayMeshBuilder.BuildEdgeGlowMesh(mapView.Palette, _fits, top, mapView.ShapeOf(pair.Key),
-                    InkSurface.Checker);
+                    InkSurface.Ink); // düz siyah kalın kenar: beyaz çekirdekli uyum ışıldamasından ayrı, dither yok (2026-11-18)
                 _meshes.Add(mesh);
                 var marker = new GameObject("Görev kenarı " + pair.Key);
                 marker.transform.SetParent(transform, false);

@@ -30,7 +30,7 @@ namespace MarsRomantik.Game.View
         {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            AddHexRing(buffer, shape, palette.CornerRadius, InkSurface.Checker);
+            AddHexRing(buffer, shape, palette.CornerRadius, InkSurface.Paper); // düz beyaz ince halka, dither yok (2026-11-18)
             return buffer.ToMesh("Konulabilir hücre");
         }
 

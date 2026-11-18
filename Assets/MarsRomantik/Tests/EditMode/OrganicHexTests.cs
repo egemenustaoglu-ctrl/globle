@@ -497,18 +497,18 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TileMesh_RegularPath_MatchesMeshBeforeOrganicChange()
         {
-            // Organik değişiklikten önceki koddan (commit e3ca772) alınmış parmak izleri; hatlı karolarınki görsel turda (ray) bilerek yenilendi: düzenli yol bugünkü görünümü
+            // Organik değişiklikten önceki koddan (commit e3ca772) alınmış parmak izleri; hatlı karolarınki görsel turda (ray), sembollü karolarınki kenar başına sembol ve dilim ayırıcılarıyla (2026-11-18) bilerek yenilendi: düzenli yol bugünkü görünümü
             // birebir korumalı. Köşe sayısı ve üçgen hash'i tam, köşe toplamı float toleransıyla.
             var golden = new (string tile, int count, double sum, long triangles)[]
             {
-                ("CTSXBH", 1368, 6114.2158049526688, 2812885465193332669), // ray (C2), Şimşek kenarı (C5), traversler (görsel tur 2)
-                ("CCCCCC", 822, 1962.8316282462017, 5306935647749850860),
+                ("CTSXBH", 1398, 6121.6672025438347, 2197902752957382668), // ray (C2), Şimşek kenarı (C5), traversler (görsel tur 2)
+                ("CCCCCC", 4662, 11426.41150048246, -8158391754553168276),
                 ("HNHNHN", 738, 1753.5757709361903, 1989931072055690562), // traversler
-                ("CCTTSB", 1008, 2033.6744607045539, 82193627050169353), // Şimşek kenarı (C5)
-                ("HHCCCN", 1296, 1299.6896522998036, 3753042120918077593), // traversler
-                ("BBBBBH", 444, 1724.2210803714961, 4343729329178723695), // traversler
-                ("XXXXNN", 150, -327.37941322886513, -6315863315191203428),
-                ("TTTNNN", 90, 10.754071157042489, 8753649492371475710),
+                ("CCTTSB", 1830, 2576.589070222954, 221932301176027876), // Şimşek kenarı (C5)
+                ("HHCCCN", 2844, 3020.2912912380789, 554079025573608991), // traversler
+                ("BBBBBH", 810, 2639.00625542318, -2066246354873596826), // traversler
+                ("XXXXNN", 450, -177.91629291884806, 3461111462486395058),
+                ("TTTNNN", 174, -36.039295294551152, 7647013346495295144),
             };
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             try
@@ -582,7 +582,8 @@ namespace MarsRomantik.Tests.EditMode
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             try
             {
-                float surface = palette.Thickness + 1e-4f;
+                float surface = palette.Thickness + 0.003f; // semboller (hale +0,004) sayılır
+                float divider = TileMeshBuilder.DividerHeight(palette);
                 foreach (uint seed in new uint[] { 21, 22, 23 })
                 {
                     var field = new OrganicHexField(Layout, seed, OrganicHexField.MaxJitter);
@@ -604,7 +605,7 @@ namespace MarsRomantik.Tests.EditMode
                                 {
                                     foreach (Vector3 v in mesh.vertices)
                                     {
-                                        if (v.y > surface)
+                                        if (v.y > surface && Mathf.Abs(v.y - divider) > 1e-5f) // ayırıcı çizgi sınırın üstündedir
                                         {
                                             Assert.IsTrue(InsideRegion(body, start, length, v, 1e-4f),
                                                 $"{cell} blok {start}+{length} (tohum {seed}): {v} kendi dilimleri dışında");

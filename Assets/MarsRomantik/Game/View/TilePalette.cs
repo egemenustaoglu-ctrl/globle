@@ -103,7 +103,7 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Karonun yan yüzleri: 1-bit gri (dama), böylece kalınlık okunur.</summary>
-        public static InkSurface SideSurface => InkSurface.SideShade;
+        /// <summary>Karonun yan yüzleri: düz siyah; karo siyah zeminde temiz beyaz bir altıgen olarak okunur.</summary>
+        public static InkSurface SideSurface => InkSurface.Ink; // düz siyah (Ege, 2026-11-18: kırçıllı görüntü yok, göz yorulmasın)
     }
 }

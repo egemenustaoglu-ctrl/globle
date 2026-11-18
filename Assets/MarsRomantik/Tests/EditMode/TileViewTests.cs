@@ -98,6 +98,22 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void TopSurface_IsPlainPaper_ForEveryType()
+        {
+            // Ege (2026-11-18): zemindeki kırçıllı görüntü (regolit benekleri, desenler) kalktı; Şimşek beyaz zeminde siyah.
+            foreach (EdgeType type in AllTypes)
+            {
+                Assert.AreEqual(InkSurface.Paper, TileMeshBuilder.TopSurface(type), type.ToString());
+            }
+            var buffer = new MeshBuffer();
+            TileMeshBuilder.AddBase(buffer, Tile.Uniform(EdgeType.Bolt), _palette);
+            for (int i = 0; i < TileMeshBuilder.TopTriangleCount * 3; i++)
+            {
+                Assert.AreEqual(InkSurface.Paper, buffer.SurfaceAt(i), "Şimşek dilimi beyaz.");
+            }
+        }
+
+        [Test]
         public void Surfaces_InvalidEdgeType_Throws()
         {
             Assert.Throws<System.ArgumentOutOfRangeException>(() => TilePalette.SliceSurface((EdgeType)7));
@@ -157,7 +173,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(TileMeshBuilder.BaseTriangleCount, buffer.TriangleCount);
             for (int i = 0; i < TileMeshBuilder.TopTriangleCount; i++)
             {
-                InkSurface expected = TilePalette.SliceSurface(SixDifferent.GetEdge(i));
+                InkSurface expected = TileMeshBuilder.TopSurface(SixDifferent.GetEdge(i)); // açık ihtiyaç dilimi düz kâğıt (2026-11-18)
                 Vector3 centroid = Vector3.zero;
                 for (int v = 0; v < 3; v++)
                 {
@@ -265,7 +281,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 var buffer = new MeshBuffer();
                 TileMeshBuilder.AddSymbol(buffer, type, 2, _palette);
-                bool dark = TileMeshBuilder.IsDark(TilePalette.SliceSurface(type));
+                bool dark = TileMeshBuilder.IsDark(TileMeshBuilder.TopSurface(type)); // 2026-11-18: hepsi kâğıt, Şimşek de siyah sembol
                 InkSurface expectedFace = dark ? InkSurface.Paper : InkSurface.Ink;
                 InkSurface expectedHalo = dark ? InkSurface.Ink : InkSurface.Paper;
 
@@ -301,8 +317,9 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Symbols_OnePerBlock_BiggerForBiggerBlocks_AndInsideTheBlock()
+        public void Symbols_OnePerEdge_SameSize_NeverMergedIntoABiggerOne()
         {
+            // Ege (2026-11-18): yan yana aynı tip kenarlar birleşip büyük tek sembol olmaz; her kenarın kendi sembolü.
             var cases = new[]
             {
                 new Tile(EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
@@ -311,25 +328,45 @@ namespace MarsRomantik.Tests.EditMode
                 Tile.Uniform(EdgeType.Circle),
             };
             var widths = new List<float>();
+            int singleCount = 0;
             foreach (Tile tile in cases)
             {
                 var buffer = new MeshBuffer();
                 TileMeshBuilder.AddSymbols(buffer, tile, _palette);
+                int circles = tile.CountOf(EdgeType.Circle);
+                if (circles == 1)
+                {
+                    singleCount = buffer.Vertices.Count;
+                }
+                Assert.AreEqual(singleCount * circles, buffer.Vertices.Count, tile + ": her kenara bir sembol.");
+                var perSlice = new int[TileGeometry.SliceCount];
                 float minX = float.MaxValue, maxX = float.MinValue;
                 foreach (Vector3 vertex in buffer.Vertices)
                 {
-                    minX = Mathf.Min(minX, vertex.x);
-                    maxX = Mathf.Max(maxX, vertex.x);
                     Assert.IsTrue(IsInsideHex(vertex, _palette.CornerRadius), tile + " sembolü karodan taşıyor.");
                     int slice = SliceOf(vertex);
                     Assert.IsTrue(slice < 0 || tile.GetEdge(slice) == EdgeType.Circle,
                         tile + " sembolü başka tipin dilimine taşıyor: " + vertex);
+                    if (slice >= 0)
+                    {
+                        perSlice[slice]++;
+                    }
+                    if (SliceOf(vertex) == 0)
+                    {
+                        minX = Mathf.Min(minX, vertex.x);
+                        maxX = Mathf.Max(maxX, vertex.x);
+                    }
+                }
+                for (int i = 0; i < TileGeometry.SliceCount; i++)
+                {
+                    Assert.AreEqual(tile.GetEdge(i) == EdgeType.Circle, perSlice[i] > 0, tile + " dilim " + i);
                 }
                 widths.Add(maxX - minX);
             }
-            Assert.Greater(widths[1], widths[0], "İki dilimlik bloğun sembolü tek dilimlikten büyük olmalı.");
-            Assert.GreaterOrEqual(widths[2], widths[1], "Üç dilimlik blok en az iki dilimlik kadar.");
-            Assert.Greater(widths[3], widths[2], "Altısı aynı karonun sembolü en büyük olmalı.");
+            for (int k = 1; k < widths.Count; k++)
+            {
+                Assert.AreEqual(widths[0], widths[k], 1e-3f, "Blok büyüdükçe sembol büyümez (kenar 0'ın sembolü).");
+            }
 
             // Tek dilimlik sembol temel boyuttan (AddSymbol, boyut 1) belirgin büyük: dilime sığan en büyük boyut
             // (Ege'nin kararı, 2026-11-15: küçük semboller okunmuyordu).

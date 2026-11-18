@@ -79,6 +79,7 @@ namespace MarsRomantik.Game.View
             CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
             AddBaseBody(buffer, tile, palette, body);
             AddDarkSliceEdges(buffer, tile, palette, body);
+            AddSliceDividers(buffer, tile, palette, body);
             AddSymbolsBody(buffer, tile, palette, body);
             AddTrackBody(buffer, tile, palette, body);
         }
@@ -110,7 +111,7 @@ namespace MarsRomantik.Game.View
             Vector3 lift = Up(palette.Thickness + 0.001f);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                if (!IsDark(TilePalette.SliceSurface(tile.GetEdge(i))))
+                if (!IsDark(TopSurface(tile.GetEdge(i))))
                 {
                     continue;
                 }
@@ -124,6 +125,82 @@ namespace MarsRomantik.Game.View
                         InkSurface.Paper, lift + Vector3.down);
                 }
             }
+        }
+
+        /// <summary>Dilim ayırıcısının yarı genişliği (dünya birimi).</summary>
+        private const float DividerHalfWidth = 0.02f; // en uzakta da kesiksiz düz çizgi
+
+        /// <summary>Dilim ayırıcısının köşeye yaklaştığı en uzak oran: kalınlığıyla köşeden taşmasın.</summary>
+        private const float DividerEnd = 0.93f;
+
+        /// <summary>Dilim ayırıcısının merkezde bıraktığı boşluk (karo yarıçapına oran): altı çizgi ortada leke olmasın.</summary>
+        private const float DividerHubGap = 0.14f;
+
+        /// <summary>
+        /// Farklı tip dilimlerin arasında ince çizgi (en az biri sembollüyse; Ege, 2026-11-18): tip sınırı düz kâğıt zeminde
+        /// okunur. Aynı tip komşular arasında çizgi yoktur; her kenarın sembolü yine ayrıdır. Açık dilimler arasında mürekkep, iki koyu (Şimşek) dilim arasında
+        /// kâğıt; açık ile koyu arası zaten zıt olduğundan çizilmez. Organik karoda çizgi dilim sınırının kıvrımını izler.
+        /// </summary>
+        private static void AddSliceDividers(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        {
+            const int n = TileGeometry.SliceCount;
+            // Sembol halesinin üstünde, sembol yüzünün altında: hale çizgiyi kesmez, çizgi kesintisiz okunur.
+            Vector3 lift = Up(DividerHeight(palette));
+            for (int k = 0; k < n; k++)
+            {
+                EdgeType before = tile.GetEdge((k + n - 1) % n);
+                EdgeType after = tile.GetEdge(k);
+                if (before == after || (!SymbolShapes.HasSymbol(before) && !SymbolShapes.HasSymbol(after)))
+                {
+                    continue; // aynı tip komşular arasında çizgi yok (Ege, 2026-11-18): semboller yine ayrı
+                }
+                bool darkBefore = IsDark(TopSurface(before));
+                bool darkAfter = IsDark(TopSurface(after));
+                if (darkBefore != darkAfter)
+                {
+                    continue;
+                }
+                InkSurface color = darkBefore ? InkSurface.Paper : InkSurface.Ink;
+                Vector3 corner = body.CornerBefore(k);
+                Vector3 start = corner * DividerHubGap;
+                Vector3 end = corner * DividerEnd; // köşede gövdenin dışına taşmasın
+                if (body.IsRegular)
+                {
+                    AddStrip(buffer, start, end, lift, color);
+                }
+                else
+                {
+                    Vector3 mid = SpokeMid(corner);
+                    AddStrip(buffer, start, mid, lift, color);
+                    AddStrip(buffer, mid, end, lift, color);
+                }
+            }
+        }
+
+        /// <summary>Dilim ayırıcısının yüksekliği: sembol halesinin üstü ile sembol yüzü arası.</summary>
+        public static float DividerHeight(TilePalette palette)
+        {
+            return palette.Thickness + BorderLift + palette.SymbolHeight + SymbolLift * 0.5f;
+        }
+
+        private static void AddStrip(MeshBuffer buffer, Vector3 a, Vector3 b, Vector3 lift, InkSurface color)
+        {
+            Vector3 along = b - a;
+            Vector3 side = new Vector3(-along.z, 0f, along.x).normalized * DividerHalfWidth;
+            Vector3 cap = along.normalized * DividerHalfWidth; // uçlar birbirine biner, kıvrımda boşluk kalmaz
+            buffer.AddQuadOutward(a - cap - side + lift, a - cap + side + lift, b + cap + side + lift, b + cap - side + lift,
+                color, lift + Vector3.down);
+        }
+
+        /// <summary>
+        /// Dilimin üst yüzünün deseni: her dilim düz kâğıt (Ege, 2026-11-18). Kenar başına sembol geldiğinden minik sembol
+        /// desenleri yalnızca kırıntı bırakıyordu; regolit benekleri kaldırıldı ("kırçıllı görüntü"); Şimşek beyaz zeminde
+        /// siyah sembol. Tipi sembol ve dilim ayırıcıları gösterir. Desen eşlemesi (<see cref="TilePalette.SliceSurface"/>) yerinde durur.
+        /// </summary>
+        public static InkSurface TopSurface(EdgeType type)
+        {
+            TilePalette.SliceSurface(type); // tipi doğrular
+            return InkSurface.Paper;
         }
 
         // Gövde: boşluğu açılmış şekil.
@@ -152,16 +229,17 @@ namespace MarsRomantik.Game.View
             for (int i = 0; i < TileGeometry.SliceCount && body.IsRegular; i++)
             {
                 buffer.SetClearing(clearings[i]);
-                InkSurface surface = TilePalette.SliceSurface(tile.GetEdge(i));
-                InkSurface before = TilePalette.SliceSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
-                InkSurface after = TilePalette.SliceSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
+                InkSurface surface = TopSurface(tile.GetEdge(i));
+                InkSurface before = TopSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
+                InkSurface after = TopSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
+                bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
                 for (int s = 0; s + 1 < points; s++)
                 {
                     // Desen sınırları (görsel tur 2): dış kenar her zaman; merkezden köşeye uzanan çizgi yalnızca komşu
                     // dilimin deseni farklıysa. Aynı desenli dilimler arası çizgide motif kesilmez.
                     int mask = 2; // p_s → p_s+1: dış kenar
-                    if (s == 0 && before != surface) mask |= 1;          // merkez → önceki köşe
-                    if (s + 2 == points && after != surface) mask |= 4;  // sonraki köşe → merkez
+                    if (s == 0 && (before != surface || symbol)) mask |= 1;          // merkez → önceki köşe
+                    if (s + 2 == points && (after != surface || symbol)) mask |= 4;  // sonraki köşe → merkez
                     buffer.AddTriangleOutward(
                         lift,
                         body.EdgePoint(i, s) + lift,
@@ -218,9 +296,10 @@ namespace MarsRomantik.Game.View
             var boundary = new List<bool>(8);
             for (int i = 0; i < n; i++)
             {
-                InkSurface surface = TilePalette.SliceSurface(tile.GetEdge(i));
-                bool before = TilePalette.SliceSurface(tile.GetEdge((i + n - 1) % n)) != surface;
-                bool after = TilePalette.SliceSurface(tile.GetEdge((i + 1) % n)) != surface;
+                InkSurface surface = TopSurface(tile.GetEdge(i));
+                bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
+                bool before = symbol || TopSurface(tile.GetEdge((i + n - 1) % n)) != surface;
+                bool after = symbol || TopSurface(tile.GetEdge((i + 1) % n)) != surface;
                 polygon.Clear();
                 boundary.Clear();
                 polygon.Add(Vector3.zero); boundary.Add(before);   // merkez → kıvrım
@@ -264,16 +343,18 @@ namespace MarsRomantik.Game.View
             AddSymbolsBody(buffer, tile, palette, shape.Inset(palette.Gap));
         }
 
+        // Her kenarın kendi sembolü, kendi diliminde (Ege, 2026-11-18): yan yana aynı tip kenarlar birleşip büyük tek bir
+        // sembol olmaz; her dilim ayrı okunur.
         private static void AddSymbolsBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
         {
-            foreach ((int start, int length) in Runs(tile))
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                EdgeType type = tile.GetEdge(start);
+                EdgeType type = tile.GetEdge(i);
                 if (!SymbolShapes.HasSymbol(type))
                 {
                     continue;
                 }
-                PlaceRunSymbol(buffer, tile, type, start, length, palette, body);
+                PlaceRunSymbol(buffer, tile, type, i, 1, palette, body);
             }
         }
 
@@ -413,21 +494,21 @@ namespace MarsRomantik.Game.View
             TilePalette palette, CellShape body)
         {
             var plans = new List<(int, int, EdgeType, Vector3, float)>();
-            foreach ((int start, int length) in Runs(tile))
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                EdgeType type = tile.GetEdge(start);
+                EdgeType type = tile.GetEdge(i);
                 if (!SymbolShapes.HasSymbol(type))
                 {
                     continue;
                 }
-                PlaceRunSymbol(null, tile, type, start, length, palette, body, out Vector3 anchor, out float size);
-                plans.Add((start, length, type, anchor, size));
+                PlaceRunSymbol(null, tile, type, i, 1, palette, body, out Vector3 anchor, out float size);
+                plans.Add((i, 1, type, anchor, size));
             }
             return plans;
         }
 
         /// <summary>Sembolün çevresinde desensiz açıklık payı (halenin dışında).</summary>
-        private const float ClearingMargin = -0.01f; // halenin dış çizgisinin az içi: yalnızca hale gerçekten örttüğü motifler gider, küçük dilimde desen kalır
+        private const float ClearingMargin = 0.02f; // halenin az dışı: sembol desenden ayrı, temiz bir açıklıkta durur (Ege, 2026-11-18)
 
         /// <summary>
         /// Noktanın, merkez ile <paramref name="first"/>'ten başlayan <paramref name="count"/> dilimin oluşturduğu bölgenin
@@ -511,7 +592,7 @@ namespace MarsRomantik.Game.View
                 return;
             }
 
-            bool darkSlice = IsDark(TilePalette.SliceSurface(type));
+            bool darkSlice = IsDark(TopSurface(type));
             InkSurface face = darkSlice ? InkSurface.Paper : InkSurface.Ink;
             InkSurface halo = darkSlice ? InkSurface.Ink : InkSurface.Paper;
 
