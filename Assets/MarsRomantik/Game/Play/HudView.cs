@@ -138,6 +138,8 @@ namespace MarsRomantik.Game.Play
         private bool _hasGapRect;
         private RectInt _needsRect;
         private bool _hasNeedsRect;
+        private RectInt _questsRect;
+        private bool _hasQuestsRect;
         private int _clickFrame = -1;
         private bool _confirmNewGame;
         private bool _confirmEndGame;
@@ -652,7 +654,8 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
             return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
-                || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel));
+                || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel))
+                || (_hasQuestsRect && _questsRect.Contains(pixel));
             // Görev etiketleri tıklamayı engellemez: uzak görünümde boş hücreleri örter (konsey, Parça 18; Ege'ye soruldu).
         }
 
@@ -823,7 +826,7 @@ namespace MarsRomantik.Game.Play
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
-                _hasNeedsRect ? _needsRect : (RectInt?)null);
+                _hasNeedsRect ? _needsRect : (RectInt?)null, _hasQuestsRect ? _questsRect : (RectInt?)null);
         }
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
         public void ReleaseResources()
@@ -901,6 +904,7 @@ namespace MarsRomantik.Game.Play
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
                 : new List<(string, bool)>();
+            List<(string text, bool bottleneck)> questPanel = playing ? HudText.QuestsPanel(_session) : new List<(string, bool)>();
             bool hovering = playing && _hoverActive && _hasPlacement;
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
@@ -909,6 +913,10 @@ namespace MarsRomantik.Game.Play
             foreach ((string row, bool bottleneck) in panel)
             {
                 textBuilder.Append('\n').Append(bottleneck ? "!" : "").Append(row); // "!": darboğaz (yalnızca anahtar ve test için)
+            }
+            foreach ((string row, bool _) in questPanel)
+            {
+                textBuilder.Append("\n#").Append(row); // "#": görev paneli satırı (yalnızca anahtar ve test için)
             }
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
@@ -946,6 +954,7 @@ namespace MarsRomantik.Game.Play
             _hasDeckRect = false;
             _hasGapRect = false;
             _hasNeedsRect = false;
+            _hasQuestsRect = false;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -971,7 +980,16 @@ namespace MarsRomantik.Game.Play
                     x += rect.width + ButtonGap;
                 }
                 AddDeckPanel(buffer, width, height);
-                AddNeedsPanel(buffer, panel, width, height);
+                if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect))
+                {
+                    _needsRect = needsRect;
+                    _hasNeedsRect = true;
+                }
+                if (AddCornerPanel(buffer, questPanel, width, height, true, HudText.MinPanelTextWidth, out RectInt questsRect))
+                {
+                    _questsRect = questsRect;
+                    _hasQuestsRect = true;
+                }
                 // Alta gönder: deste kutusunun hemen üstünde, sağ kenarına hizalı (GDD: destenin yanında).
                 foreach (HudButtonSlot button in buttons)
                 {
@@ -1406,27 +1424,28 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        // Sol üst köşede siyah kutu; darboğaz satırları ters renkte (beyaz şerit, siyah yazı).
-        private void AddNeedsPanel(MeshBuffer buffer, List<(string text, bool bottleneck)> rows, int width, int height)
+        // Üst köşede (sol: ihtiyaçlar, sağ: görevler) siyah kutu; işaretli satırlar ters renkte (beyaz şerit, siyah yazı).
+        private static bool AddCornerPanel(MeshBuffer buffer, List<(string text, bool bottleneck)> rows, int width, int height,
+            bool right, int minTextWidth, out RectInt rect)
         {
+            rect = default;
             if (rows.Count == 0)
             {
-                return;
+                return false;
             }
             const int padding = 5;
             const int rowGap = 3;
             int rowHeight = PixelFont.LineHeight;
-            int textWidth = HudText.MinPanelTextWidth;
+            int textWidth = minTextWidth;
             foreach ((string text, bool _) in rows)
             {
                 textWidth = Mathf.Max(textWidth, PixelFont.Measure(text));
             }
             int panelHeight = rows.Count * rowHeight + (rows.Count - 1) * rowGap + 2 * padding;
-            var rect = new RectInt(-width / 2 + CornerMargin, height / 2 - CornerMargin - panelHeight, textWidth + 2 * padding,
-                panelHeight);
+            int panelWidth = textWidth + 2 * padding;
+            int x = right ? width / 2 - CornerMargin - panelWidth : -width / 2 + CornerMargin;
+            rect = new RectInt(x, height / 2 - CornerMargin - panelHeight, panelWidth, panelHeight);
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
-            _needsRect = rect;
-            _hasNeedsRect = true;
             int top = rect.yMax - padding;
             foreach ((string text, bool bottleneck) in rows)
             {
@@ -1439,6 +1458,7 @@ namespace MarsRomantik.Game.Play
                     1, bottleneck ? InkSurface.Ink : InkSurface.Paper);
                 top -= rowGap;
             }
+            return true;
         }
 
         private static string NeedLine(PlacementSession session)

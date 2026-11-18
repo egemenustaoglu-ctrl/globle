@@ -57,7 +57,7 @@ namespace MarsRomantik.Game.Play
         /// Her karede çağrılır; görev, ilerleme, kamera ya da üzerine gelinen etiket değişmedikçe mesh üretmez.
         /// </summary>
         public void Update(PlacementSession session, PlacementController controller, PixelDisplay display, Camera viewCamera,
-            bool hasPointer, Vector2Int pointer, RectInt? avoid)
+            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null)
         {
             _session = session;
             _controller = controller;
@@ -137,6 +137,10 @@ namespace MarsRomantik.Game.Play
             if (avoid.HasValue)
             {
                 _tagAvoid.Add(avoid.Value);
+            }
+            if (avoid2.HasValue)
+            {
+                _tagAvoid.Add(avoid2.Value);
             }
             QuestTags.Layout(_tagSources, _tags, _tagAvoid);
 

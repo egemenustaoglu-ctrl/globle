@@ -842,6 +842,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(1, controller.Session.Map.Count);
                 Assert.AreEqual(4, controller.Session.TilesLeft);
                 StringAssert.Contains("Tiles 4", hud.ShownText, "Sayaç geri almadan sonra yenilenir.");
+                StringAssert.Contains("\n#" + HudText.QuestsTitle, hud.ShownText, "Görev paneli oyun boyunca açık (görevsiz oyunda da).");
                 Assert.IsTrue(hud.IsUpcomingShowing(0) && hud.IsUpcomingShowing(1));
                 Assert.IsFalse(controller.Undo(), "Tek adım.");
 

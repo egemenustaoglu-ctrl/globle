@@ -5,17 +5,16 @@ using MarsRomantik.Core.Tiles;
 namespace MarsRomantik.Game.Play
 {
     /// <summary>
-    /// Arayüzün saf metinleri (görünümden ayrı, test edilebilir): sol üstteki ihtiyaç ve görev paneli (Backlog M2-5,
+    /// Arayüzün saf metinleri (görünümden ayrı, test edilebilir): sol üstteki ihtiyaç paneli, sağ üstteki görev paneli (Backlog M2-5,
     /// M3-1) ve tür adları. Çizimi <see cref="HudView"/> yapar.
     /// </summary>
     public static class HudText
     {
-        /// <summary>Panelde gösterilen en çok açık görev satırı; fazlası "+n görev daha".</summary>
-        public const int MaxQuestRows = 3; // panel haritayı örtmesin (gözden geçirme B4)
+        /// <summary>Görev panelinde gösterilen en çok açık görev satırı; fazlası "+n more".</summary>
+        public const int MaxQuestRows = 8; // sağ üst panel deste kutusuna kadar uzanabilir
 
         /// <summary>
-        /// İhtiyaç paneli: skor, dört ihtiyaç (en düşük olanlar darboğaz olarak işaretli) ve görevler (eldeki görev,
-        /// haritadaki açık görevler ilerlemesiyle). <paramref name="preview"/> verilirse (eldeki karo bir hücrenin
+        /// İhtiyaç paneli (sol üst): skor ve dört ihtiyaç (en düşük olanlar darboğaz olarak işaretli). <paramref name="preview"/> verilirse (eldeki karo bir hücrenin
         /// üstünde) her değerin yanında konarsa ne kadar artacağı yazar ("+3").
         /// </summary>
         public static List<(string text, bool bottleneck)> NeedsPanel(PlacementSession session, int[] preview)
@@ -34,24 +33,47 @@ namespace MarsRomantik.Game.Play
                 rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
                     !allEqual && needs[i] == score));
             }
+            return rows;
+        }
+
+        /// <summary>Görev panelinin başlığı (sağ üst, ters renk).</summary>
+        public const string QuestsTitle = "Active quests";
+
+        /// <summary>Haritada açık görev yokken görev panelinin tek satırı.</summary>
+        public const string NoQuestsLine = "None yet";
+
+        /// <summary>
+        /// Sağ üstteki görev paneli (Ege, 2026-11-18: "aktif görevler hep açık ve görünür olsun"): başlık, eldeki
+        /// görev ve haritadaki bütün açık görevler ilerlemesiyle. Görev yoksa bile panel görünür ("None yet").
+        /// <c>bottleneck</c> alanı burada ters renkli satırı (başlık) işaretler.
+        /// </summary>
+        public static List<(string text, bool bottleneck)> QuestsPanel(PlacementSession session)
+        {
+            var rows = new List<(string, bool)> { (QuestsTitle, true) };
             QuestBook quests = session.Quests;
-            if (quests != null)
+            if (quests == null)
             {
-                if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
+                rows.Add((NoQuestsLine, false));
+                return rows;
+            }
+            if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
+            {
+                rows.Add(("Hand: " + QuestLabel(hand), false));
+            }
+            int shown = 0;
+            foreach (Quest open in quests.OpenQuests)
+            {
+                if (shown == MaxQuestRows)
                 {
-                    rows.Add(("Hand: " + QuestLabel(hand), false));
+                    rows.Add(("+" + (quests.OpenQuests.Count - shown) + " more", false));
+                    break;
                 }
-                int shown = 0;
-                foreach (Quest open in quests.OpenQuests)
-                {
-                    if (shown == MaxQuestRows)
-                    {
-                        rows.Add(("+" + (quests.OpenQuests.Count - shown) + " more quests", false));
-                        break;
-                    }
-                    rows.Add((QuestRow(session, open), false));
-                    shown++;
-                }
+                rows.Add((QuestRow(session, open), false));
+                shown++;
+            }
+            if (rows.Count == 1)
+            {
+                rows.Add((NoQuestsLine, false));
             }
             return rows;
         }
@@ -195,6 +217,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Panelin en dar genişliği (piksel): "+n" gelip gidince panel ve tıklanmayan alan zıplamasın.</summary>
         public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Close Triangle (99 open)");
+
+        /// <summary>İhtiyaç panelinin en dar metin genişliği (önizleme "+n" gelince kutu zıplamasın).</summary>
+        public static int MinNeedsTextWidth => Game.View.PixelFont.Measure("Triangle 99 (+9 power) +9");
 
         /// <summary>Kenar türünün Türkçe adı.</summary>
         public static string NeedName(EdgeType type)

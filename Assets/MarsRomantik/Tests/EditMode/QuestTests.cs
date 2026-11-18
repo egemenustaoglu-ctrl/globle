@@ -362,7 +362,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual("Score 0", rows[0].text);
             Assert.AreEqual(("Circle 0", false), rows[1], "Hepsi eşitken darboğaz gösterilmez (gözden geçirme B1).");
             Assert.IsFalse(rows[2].bottleneck || rows[3].bottleneck || rows[4].bottleneck, "Hepsi 0: darboğaz yok.");
-            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Hand: Grow ")), "Eldeki görev görünür.");
+            Assert.AreEqual(5, rows.Count, "Görevler artık sağ üstteki ayrı panelde.");
+            Assert.IsTrue(HudText.QuestsPanel(session).Any(r => r.text.StartsWith("Hand: Grow ")), "Eldeki görev görünür.");
 
             var preview = new int[4];
             Assert.IsTrue(session.TryPreviewNeeds(new HexCoord(1, 0), preview));
@@ -375,14 +376,36 @@ namespace MarsRomantik.Tests.EditMode
             rows = HudText.NeedsPanel(session, null);
             Assert.IsFalse(rows[1].bottleneck, "Daire 1 artık darboğaz değil.");
             Assert.IsTrue(rows[3].bottleneck, "Kare 0 darboğaz.");
-            Assert.IsTrue(rows.Any(r => r.text.StartsWith("Grow ") && r.text.Contains("/")), "Haritadaki görev ilerlemesiyle görünür.");
-            foreach ((string text, bool _) in rows)
+            List<(string text, bool bottleneck)> quests = HudText.QuestsPanel(session);
+            Assert.IsTrue(quests.Any(r => r.text.StartsWith("Grow ") && r.text.Contains("/")), "Haritadaki görev ilerlemesiyle görünür.");
+            foreach ((string text, bool _) in rows.Concat(quests))
             {
                 foreach (char c in text)
                 {
                     Assert.IsTrue(c == ' ' || Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: '" + c + "'");
                 }
             }
+        }
+
+        [Test]
+        public void QuestsPanel_IsAlwaysThere_WithTitleHandAndEveryOpenQuest()
+        {
+            // Görevsiz oyun: panel yine görünür (Ege: "hep açık ve görünür olsun").
+            var plain = new PlacementSession(Source("TTCNNN", "NNNNNN"));
+            List<(string text, bool bottleneck)> rows = HudText.QuestsPanel(plain);
+            Assert.AreEqual((HudText.QuestsTitle, true), rows[0], "Başlık ters renkte.");
+            Assert.AreEqual((HudText.NoQuestsLine, false), rows[1]);
+            Assert.AreEqual(2, rows.Count);
+
+            var session = new PlacementSession(Source("TTCNNN", "NNNNNN", "NNNNNN", "NNNNNN", "NNNNNN"), quests: Always());
+            rows = HudText.QuestsPanel(session);
+            Assert.AreEqual(HudText.QuestsTitle, rows[0].text);
+            Assert.IsTrue(rows[1].text.StartsWith("Hand: "), "Eldeki görev başlığın hemen altında.");
+            Assert.IsFalse(rows.Any(r => r.text == HudText.NoQuestsLine), "Elde görev varken boş satırı yazmaz.");
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(1, 0)));
+            rows = HudText.QuestsPanel(session);
+            Assert.AreEqual(session.Quests.OpenQuests.Count, rows.Count(r => r.text.Contains("/") || r.text.StartsWith("Power ") || r.text.StartsWith("Close ")),
+                "Haritadaki her açık görev bir satır.");
         }
     }
 }
