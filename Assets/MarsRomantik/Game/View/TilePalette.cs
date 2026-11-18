@@ -91,19 +91,19 @@ namespace MarsRomantik.Game.View
         {
             switch (type)
             {
-                case EdgeType.Neutral: return InkSurface.Paper;
+                case EdgeType.Neutral: return InkSurface.Regolith;
                 case EdgeType.Circle: return InkSurface.Dots;
                 case EdgeType.Triangle: return InkSurface.MicroTriangles;
                 case EdgeType.Square: return InkSurface.MicroSquares;
                 case EdgeType.Cross: return InkSurface.MicroPluses;
                 case EdgeType.Bolt: return InkSurface.InkDots;
-                case EdgeType.Track: return InkSurface.Paper;
+                case EdgeType.Track: return InkSurface.Regolith;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Geçersiz kenar tipi.");
             }
         }
 
         /// <summary>Karonun yan yüzleri: 1-bit gri (dama), böylece kalınlık okunur.</summary>
-        public static InkSurface SideSurface => InkSurface.Checker;
+        public static InkSurface SideSurface => InkSurface.SideShade;
     }
 }

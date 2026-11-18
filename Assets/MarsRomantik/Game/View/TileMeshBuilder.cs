@@ -39,6 +39,8 @@ namespace MarsRomantik.Game.View
         private const float TrackClearance = 0.04f;
         private const float RailGap = 0.38f;   // ray arası kâğıt şeridin hat genişliğine oranı
         private const float RailLift = 0.002f; // kâğıt şerit mürekkebin az üstünde
+        private const float TieSpacing = 0.12f;  // traversler arası (görsel tur 2: hat ray gibi okunsun)
+        private const float TieHalfLength = 0.014f; // traversin hat boyunca yarı kalınlığı
         private const float DarkEdgeRadius = 0.95f; // koyu dilimin kâğıt kenarı: gövdenin %95'i ile kendisi arası
 
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
@@ -134,13 +136,21 @@ namespace MarsRomantik.Game.View
             int points = body.EdgePointCount;
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
+                InkSurface surface = TilePalette.SliceSurface(tile.GetEdge(i));
+                InkSurface before = TilePalette.SliceSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
+                InkSurface after = TilePalette.SliceSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
                 for (int s = 0; s + 1 < points; s++)
                 {
+                    // Desen sınırları (görsel tur 2): dış kenar her zaman; merkezden köşeye uzanan çizgi yalnızca komşu
+                    // dilimin deseni farklıysa. Aynı desenli dilimler arası çizgide motif kesilmez.
+                    int mask = 2; // p_s → p_s+1: dış kenar
+                    if (s == 0 && before != surface) mask |= 1;          // merkez → önceki köşe
+                    if (s + 2 == points && after != surface) mask |= 4;  // sonraki köşe → merkez
                     buffer.AddTriangleOutward(
                         lift,
                         body.EdgePoint(i, s) + lift,
                         body.EdgePoint(i, s + 1) + lift,
-                        TilePalette.SliceSurface(tile.GetEdge(i)), interior);
+                        surface, interior, mask);
                 }
             }
 
@@ -468,12 +478,16 @@ namespace MarsRomantik.Game.View
                     // karışmaz (gözden geçirme C2). Göbek ortadaki şeridin ucunu örter.
                     PrimitiveShapes.Box(buffer, center + Up(RailLift), TileGeometry.EdgeTangent(i), Vector3.up, direction,
                         new Vector3(halfWidth * RailGap, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Paper);
+                    AddTies(buffer, direction, TileGeometry.EdgeTangent(i), apothem, halfWidth, palette, radius);
                 }
                 else
                 {
                     AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight, InkSurface.Ink);
                     AddOrganicTrackStrip(buffer, body, i, halfWidth * RailGap, thickness + RailLift, palette.TrackHeight,
                         InkSurface.Paper);
+                    Vector3 portDirection = body.PortDirection(i);
+                    AddTies(buffer, portDirection, new Vector3(portDirection.z, 0f, -portDirection.x), body.PortDistance(i),
+                        halfWidth, palette, radius);
                 }
             }
 
@@ -509,6 +523,21 @@ namespace MarsRomantik.Game.View
                 new Vector2(-side.x, -side.z),
             };
             PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, surface, surface);
+        }
+
+        // Traversler (görsel tur 2): göbekten kapıya, ray arasındaki kâğıt şeridi düzenli aralıklarla kesen kısa mürekkep
+        // çizgiler. Hat düz bir yol değil ray gibi okunur. Ucu kenara değmez (kenardan bir aralık içeride biter).
+        private static void AddTies(MeshBuffer buffer, Vector3 direction, Vector3 tangent, float portDistance, float halfWidth,
+            TilePalette palette, float radius)
+        {
+            float start = palette.HubRadius * radius + TieSpacing * 0.6f;
+            float end = portDistance - TieSpacing * 0.4f;
+            Vector3 height = Up(palette.Thickness + palette.TrackHeight * 0.5f + 2f * RailLift);
+            for (float d = start; d <= end; d += TieSpacing)
+            {
+                PrimitiveShapes.Box(buffer, direction * d + height, tangent, Vector3.up, direction,
+                    new Vector3(halfWidth * RailGap, palette.TrackHeight * 0.5f, TieHalfLength), InkSurface.Ink);
+            }
         }
 
         // Kıvrımlı kenarda şerit kapıda (orta noktada) kırılır: sol yarısı köşe → orta parçasında, sağ yarısı orta → köşe

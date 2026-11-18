@@ -101,3 +101,4 @@ oEngineReferences`). Kritik mimari hata yok.
 - **2026-11-17, UX ek tur:** kusursuz önizlemesi (koymadan önce alt şeritte ters renkli "Kusursuz! +n karo", ipuçlarından sonra "Uyum m/n"). Testler 395/395.
 - **2026-11-17, denge laboratuvarı:** senaryo dosyasıyla tekrarlanabilir bot simülasyonu (Tools/DengeLab, Unity menüsü), 49 senaryo; bulgular ve paket önerisi [Denge/Denge-Analizi.md](Denge/Denge-Analizi.md). Ayar değişikliği Ege'nin kararını bekliyor. Testler 421/421.
 - **2026-11-17, menü turu:** ana menü, ayarlar (tam ekran, tekerlek, animasyonlar, ipuçları, uyum satırı), rekor tablosu (ilk 10) — [Teslim/Menu-Ayarlar-Rekorlar.md](Teslim/Menu-Ayarlar-Rekorlar.md). Testler 434/434.
+- **2026-11-18, görsel tur 2:** C6 desen kırıntıları kapandı (shader motifi sınırı aşıyorsa çizmiyor); regolit benekleri, ray traversleri, iki tonlu yan yüz — [Teslim/Gorsel-Tur-2.md](Teslim/Gorsel-Tur-2.md). Testler 438/438.

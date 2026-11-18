@@ -35,6 +35,15 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Mürekkep üstünde seyrek kâğıt noktalar (koyu gri); Şimşek dilimi. Siyah zeminden ayrılır.</summary>
         InkDots = 7,
+
+        /// <summary>
+        /// Regolit (görsel tur 2): kâğıt üstünde çok seyrek, düzensiz tek piksel benekler ve ara sıra 2×2 taş; Nötr ve hat
+        /// dilimi. Mars toprağı gibi okunur, Daire'nin düzenli noktalarıyla karışmaz (yoğunluğu onun üçte birinden az).
+        /// </summary>
+        Regolith = 8,
+
+        /// <summary>Karo yan yüzü (görsel tur 2): üstte dama, alt bantta daha koyu (%75) — derinlik.</summary>
+        SideShade = 9,
     }
 
     /// <summary>
@@ -44,13 +53,19 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 8;
+        public const int SurfaceCount = 10;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 
         private readonly List<Vector3> _vertices = new List<Vector3>();
         private readonly List<Vector3> _normals = new List<Vector3>();
         private readonly List<Color32> _colors = new List<Color32>();
+        // Desen sınırı (görsel tur 2): her köşede üçgenin üç köşesi (yerel uzay) ve hangi kenarlarının desen sınırı olduğu.
+        // Shader, motifi ancak tamamı sınırların içindeyse çizer (dilim ve karo sınırında yarım motif kırıntısı olmaz).
+        private readonly List<Vector4> _triangleA = new List<Vector4>();
+        private readonly List<Vector4> _triangleB = new List<Vector4>();
+        private readonly List<Vector4> _triangleC = new List<Vector4>();
+        private bool _hasBoundaries;
 
         public IReadOnlyList<Vector3> Vertices => _vertices;
         public IReadOnlyList<Vector3> Normals => _normals;
@@ -83,6 +98,15 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public bool AddTriangleOutward(Vector3 a, Vector3 b, Vector3 c, InkSurface surface, Vector3 interior)
         {
+            return AddTriangleOutward(a, b, c, surface, interior, 0);
+        }
+
+        /// <summary>
+        /// Üçgeni ekler; <paramref name="boundaryMask"/> hangi kenarlarının desen sınırı olduğunu söyler (bit 0: a→b, bit 1:
+        /// b→c, bit 2: c→a). Shader desen motifini sınır kenarlarını aşıyorsa çizmez. 0 ise sınır yok (bugünkü davranış).
+        /// </summary>
+        public bool AddTriangleOutward(Vector3 a, Vector3 b, Vector3 c, InkSurface surface, Vector3 interior, int boundaryMask)
+        {
             // Unity'de ön yüz saat yönünde sarılır; normali cross(b − a, c − a)'dır.
             Vector3 cross = Vector3.Cross(b - a, c - a);
             if (cross.sqrMagnitude < MinCrossSqrMagnitude)
@@ -97,6 +121,8 @@ namespace MarsRomantik.Game.View
                 b = c;
                 c = swap;
                 cross = -cross;
+                // Kenarlar yer değiştirdi: a→b eski c→a, b→c eski c→b (aynı kenar), c→a eski a→b.
+                boundaryMask = ((boundaryMask >> 2) & 1) | (boundaryMask & 2) | ((boundaryMask & 1) << 2);
             }
 
             Vector3 normal = cross.normalized;
@@ -110,8 +136,21 @@ namespace MarsRomantik.Game.View
             _colors.Add(encoded);
             _colors.Add(encoded);
             _colors.Add(encoded);
+            var triangleA = new Vector4(a.x, a.y, a.z, boundaryMask);
+            var triangleB = new Vector4(b.x, b.y, b.z, 0f);
+            var triangleC = new Vector4(c.x, c.y, c.z, 0f);
+            for (int k = 0; k < 3; k++)
+            {
+                _triangleA.Add(triangleA);
+                _triangleB.Add(triangleB);
+                _triangleC.Add(triangleC);
+            }
+            _hasBoundaries |= boundaryMask != 0;
             return true;
         }
+
+        /// <summary>Verilen köşenin üçgeninin desen sınırı maskesi (testler için).</summary>
+        public int BoundaryMaskAt(int vertexIndex) => (int)_triangleA[vertexIndex].w;
 
         /// <summary>Çevre sırasıyla verilen dörtgeni iki üçgen olarak, dışarı bakacak biçimde ekler.</summary>
         public void AddQuadOutward(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, InkSurface surface, Vector3 interior)
@@ -143,6 +182,13 @@ namespace MarsRomantik.Game.View
             mesh.SetVertices(_vertices);
             mesh.SetNormals(_normals);
             mesh.SetColors(_colors);
+            if (_hasBoundaries)
+            {
+                // Desen sınırı yalnızca karo üst yüzlerinde var; diğer mesh'ler UV taşımaz (bugünkü mesh'lerle aynı).
+                mesh.SetUVs(2, _triangleA);
+                mesh.SetUVs(3, _triangleB);
+                mesh.SetUVs(4, _triangleC);
+            }
             mesh.SetTriangles(indices, 0);
             mesh.RecalculateBounds();
             return mesh;

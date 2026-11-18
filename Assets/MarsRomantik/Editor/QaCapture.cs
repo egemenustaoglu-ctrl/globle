@@ -273,6 +273,7 @@ namespace MarsRomantik.EditorTools
                 }
             }
             playController.MapView.Rebuild(questSession.Map);
+            hud.Bind(); // harita yeniden kuruldu: arayüz önizleme karolarını yeni mesh'lerden alsın
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
             hud.Unbind();
             hud.ReleaseResources();

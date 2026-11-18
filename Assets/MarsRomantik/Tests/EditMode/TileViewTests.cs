@@ -93,7 +93,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(patterns.Add(surface), need + " deseni başka bir ihtiyaçla aynı.");
             }
             Assert.AreEqual(InkSurface.InkDots, TilePalette.SliceSurface(EdgeType.Bolt), "Şimşek koyu ama siyah zeminden ayrı olmalı.");
-            Assert.AreEqual(InkSurface.Paper, TilePalette.SliceSurface(EdgeType.Neutral));
+            Assert.AreEqual(InkSurface.Regolith, TilePalette.SliceSurface(EdgeType.Neutral)); // görsel tur 2: regolit benekleri
             Assert.IsFalse(patterns.Contains(TilePalette.SideSurface), "Yan yüz deseni bir ihtiyaçla karışmamalı.");
         }
 

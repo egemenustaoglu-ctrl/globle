@@ -501,12 +501,12 @@ namespace MarsRomantik.Tests.EditMode
             // birebir korumalı. Köşe sayısı ve üçgen hash'i tam, köşe toplamı float toleransıyla.
             var golden = new (string tile, int count, double sum, long triangles)[]
             {
-                ("CTSXBH", 1218, 4728.3982819965477, 7208908319383579186), // ray (C2), Şimşek kenarı (C5)
+                ("CTSXBH", 1368, 6114.2158049526688, 2812885465193332669), // ray (C2), Şimşek kenarı (C5), traversler (görsel tur 2)
                 ("CCCCCC", 822, 1962.8316282462017, 5306935647749850860),
-                ("HNHNHN", 288, 642.54886649390744, 2361029642327964833),
+                ("HNHNHN", 738, 1753.5757709361903, 1989931072055690562), // traversler
                 ("CCTTSB", 1008, 2033.6744607045539, 82193627050169353), // Şimşek kenarı (C5)
-                ("HHCCCN", 996, 1013.7540981944487, 4161623964121512323),
-                ("BBBBBH", 294, 334.20355426824767, 4765023139857102820),
+                ("HHCCCN", 1296, 1299.6896522998036, 3753042120918077593), // traversler
+                ("BBBBBH", 444, 1724.2210803714961, 4343729329178723695), // traversler
                 ("XXXXNN", 150, -327.37941322886513, -6315863315191203428),
                 ("TTTNNN", 90, 10.754071157042489, 8753649492371475710),
             };

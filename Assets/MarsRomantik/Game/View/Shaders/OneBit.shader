@@ -1,7 +1,8 @@
 // 1-bit karo shader'ı (Backlog M0-7). Ekrana yalnızca iki renk çıkar: mürekkep ve kâğıt.
 // Yüzey türü köşe renginin kırmızı kanalında sayı olarak gelir (MeshBuffer.Encode, InkSurface):
 //   0 kâğıt, 1 mürekkep, 2 seyrek nokta (Daire), 3 minik üçgenler (Üçgen), 4 minik kareler (Kare),
-//   5 minik artılar (Artı), 6 dama, 7 mürekkepte nokta (Şimşek). Dört ihtiyacın deseni kendi sembolünün minik
+//   5 minik artılar (Artı), 6 dama, 7 mürekkepte nokta (Şimşek), 8 regolit (Nötr: seyrek düzensiz benek),
+//   9 yan yüz (dama, alt bant koyu). Dört ihtiyacın deseni kendi sembolünün minik
 //   tekrarıdır (Ege'nin kararı, 2026-11-15): desenler açıyla değil cinsle ayrılır.
 // Tanımsız bir değer 1 piksellik dikey çizgilerle (hata deseni) çizilir.
 // Desenin bir birimi, düşük çözünürlüklü hedefin bir pikselidir (PixelDisplay). Desen ekrana değil dünyaya
@@ -39,6 +40,9 @@ Shader "MarsRomantik/OneBit"
             {
                 float4 positionOS : POSITION;
                 float4 color : COLOR;
+                float4 triangleA : TEXCOORD2; // üçgenin köşeleri (yerel) ve desen sınırı maskesi (w); yoksa 0
+                float4 triangleB : TEXCOORD3;
+                float4 triangleC : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -47,6 +51,10 @@ Shader "MarsRomantik/OneBit"
                 float4 positionHCS : SV_POSITION;
                 float3 positionWS : TEXCOORD1;
                 nointerpolation float surface : TEXCOORD0;
+                nointerpolation float4 triangleA : TEXCOORD2; // dünya uzayında köşe + maske
+                nointerpolation float3 triangleB : TEXCOORD3;
+                nointerpolation float3 triangleC : TEXCOORD4;
+                float heightOS : TEXCOORD5; // nesne uzayında yükseklik (yan yüzün alt bandı için)
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -58,6 +66,10 @@ Shader "MarsRomantik/OneBit"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionHCS = TransformWorldToHClip(output.positionWS);
                 output.surface = round(input.color.r * 255.0);
+                output.triangleA = float4(TransformObjectToWorld(input.triangleA.xyz), round(input.triangleA.w));
+                output.triangleB = TransformObjectToWorld(input.triangleB.xyz);
+                output.triangleC = TransformObjectToWorld(input.triangleC.xyz);
+                output.heightOS = input.positionOS.y;
                 return output;
             }
 
@@ -86,8 +98,26 @@ Shader "MarsRomantik/OneBit"
                 return ((a == 2 && b >= 1 && b <= 3) || (b == 2 && a >= 1 && a <= 3)) ? 1.0 : 0.0;
             }
 
-            // 1 = mürekkep, 0 = kâğıt.
-            float InkAt(float surface, int2 p)
+            // Tam sayı karıştırma (desen pikseli → sözde rastgele); platformdan bağımsız, dünyaya kilitli.
+            uint Hash2(int2 p)
+            {
+                uint h = (uint)p.x * 0x8DA6B343u ^ (uint)p.y * 0xD8163841u;
+                h ^= h >> 13;
+                h *= 0x5BD1E995u;
+                h ^= h >> 15;
+                return h;
+            }
+
+            // Regolit: binde 8 tek benek, ayrıca 2×2 hücrelerin binde 3'ünde küçük taş.
+            float Regolith(int2 p)
+            {
+                if (Hash2(p) % 1000u < 8u) return 1.0;
+                int2 cell = int2((p.x - Wrap(p.x, 2)) / 2, (p.y - Wrap(p.y, 2)) / 2);
+                return (Hash2(cell + int2(7919, 104729)) % 1000u < 3u) ? 1.0 : 0.0;
+            }
+
+            // 1 = mürekkep, 0 = kâğıt. height: nesne uzayında yükseklik (yan yüz).
+            float InkAt(float surface, int2 p, float height)
             {
                 if (surface < 0.5) return 0.0;                                                  // kâğıt
                 if (surface < 1.5) return 1.0;                                                  // mürekkep
@@ -98,24 +128,99 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 5.5) return MicroPlus(p);                                         // minik artılar
                 if (surface < 6.5) return (Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0;               // dama
                 if (surface < 7.5) return (Wrap(p.x, 3) == 1 && Wrap(p.y, 3) == 1) ? 0.0 : 1.0; // mürekkepte nokta
+                if (surface < 8.5) return Regolith(p);                                          // regolit
+                if (surface < 9.5) return height < 0.075                                        // yan yüz: alt bant %75
+                                       ? ((Wrap(p.x, 2) == 0 && Wrap(p.y, 2) == 0) ? 0.0 : 1.0)
+                                       : ((Wrap(p.x + p.y, 2) == 0) ? 1.0 : 0.0);
                 return (Wrap(p.x, 2) == 0) ? 1.0 : 0.0;                                         // hata deseni
             }
 
-            // Noktanın dünyaya kilitli piksel koordinatı (ortografik kamera).
-            int2 PatternPixel(float3 positionWS)
+            // Noktanın dünyaya kilitli sürekli piksel koordinatı (ortografik kamera).
+            float2 PatternPoint(float3 positionWS)
             {
                 float texel = 2.0 * unity_OrthoParams.y / max(_ScreenParams.y, 1.0);
                 float3 right = UNITY_MATRIX_V[0].xyz;
                 float3 up = UNITY_MATRIX_V[1].xyz;
-                float2 c = float2(dot(positionWS, right), dot(positionWS, up)) / max(texel, 1e-6);
-                return int2(floor(c));
+                return float2(dot(positionWS, right), dot(positionWS, up)) / max(texel, 1e-6);
+            }
+
+            // Noktanın dünyaya kilitli piksel koordinatı.
+            int2 PatternPixel(float3 positionWS)
+            {
+                return int2(floor(PatternPoint(positionWS)));
+            }
+
+            // p pikselini içeren motifin kutusu (piksel, uçlar dahil); motifi olmayan desende false.
+            bool MotifBox(float surface, int2 p, out int2 lo, out int2 hi)
+            {
+                lo = p;
+                hi = p;
+                if (surface > 2.5 && surface < 3.5) // minik üçgenler: 8×5 hücre, motif 5×3, satırlar 4 kaydırılmış
+                {
+                    int y0 = p.y - Wrap(p.y, 5);
+                    int row = y0 / 5;
+                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 4, 8);
+                    lo = int2(x0, y0 + 1);
+                    hi = int2(x0 + 4, y0 + 3);
+                    return true;
+                }
+                if (surface > 3.5 && surface < 4.5) // minik kareler: 7×7 hücre, motif 3×3
+                {
+                    int2 c0 = int2(p.x - Wrap(p.x, 7), p.y - Wrap(p.y, 7));
+                    lo = c0 + 1;
+                    hi = c0 + 3;
+                    return true;
+                }
+                if (surface > 4.5 && surface < 5.5) // minik artılar: 6×6 hücre, motif 3×3, satırlar 3 kaydırılmış
+                {
+                    int y0 = p.y - Wrap(p.y, 6);
+                    int row = y0 / 6;
+                    int x0 = p.x - Wrap(p.x + Wrap(row, 2) * 3, 6);
+                    lo = int2(x0 + 1, y0 + 1);
+                    hi = int2(x0 + 3, y0 + 3);
+                    return true;
+                }
+                return false;
+            }
+
+            // Nokta, kenarın (p→q) üçüncü köşe (r) ile aynı yanında mı (kenar üstü içeride sayılır).
+            bool SameSide(float2 p, float2 q, float2 r, float2 x)
+            {
+                float2 e = q - p;
+                float side = e.x * (r.y - p.y) - e.y * (r.x - p.x);
+                float test = e.x * (x.y - p.y) - e.y * (x.x - p.x);
+                return side * test >= 0.0;
+            }
+
+            // Motif (kutusunun dört köşesi, piksel merkezlerine yakın) desen sınırı olan bütün kenarların içinde mi.
+            bool MotifInside(int2 lo, int2 hi, float mask, float2 a, float2 b, float2 c)
+            {
+                int m = (int)mask;
+                float2 corners[4] = { float2(lo) + 0.2, float2(hi.x + 0.8, lo.y + 0.2), float2(lo.x + 0.2, hi.y + 0.8), float2(hi) + 0.8 };
+                [unroll] for (int k = 0; k < 4; k++)
+                {
+                    float2 x = corners[k];
+                    if ((m & 1) != 0 && !SameSide(a, b, c, x)) return false;
+                    if ((m & 2) != 0 && !SameSide(b, c, a, x)) return false;
+                    if ((m & 4) != 0 && !SameSide(c, a, b, x)) return false;
+                }
+                return true;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
                 int2 p = PatternPixel(input.positionWS);
+                float ink = InkAt(input.surface, p, input.heightOS);
+                // Desen kırıntısı yok (görsel tur 2): motif dilim/karo sınırını aşıyorsa hiç çizilmez.
+                int2 lo, hi;
+                if (ink > 0.5 && input.triangleA.w > 0.5 && MotifBox(input.surface, p, lo, hi)
+                    && !MotifInside(lo, hi, input.triangleA.w, PatternPoint(input.triangleA.xyz),
+                        PatternPoint(input.triangleB), PatternPoint(input.triangleC)))
+                {
+                    ink = 0.0;
+                }
                 // Malzeme renkleri Unity tarafından çalışma renk uzayına çevrilmiş gelir; ek dönüşüm gerekmez.
-                half3 color = InkAt(input.surface, p) > 0.5 ? _Ink.rgb : _Paper.rgb;
+                half3 color = ink > 0.5 ? _Ink.rgb : _Paper.rgb;
                 return half4(color, 1.0);
             }
             ENDHLSL
