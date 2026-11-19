@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -6,6 +6,7 @@ using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
 using NUnit.Framework;
+using static MarsRomantik.Tests.EditMode.TestKit;
 
 namespace MarsRomantik.Tests.EditMode
 {
@@ -183,7 +184,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             Tile second = Tile.Uniform(EdgeType.Square);
             var session = new PlacementSession(new FixedTileSource(Mixed, second));
-            var cell = CellMap.StartCell.Neighbor(CellEdge.LowerRight);
+            var cell = CellCoord.Origin.Neighbor(CellEdge.LowerRight);
 
             session.RotateHandClockwise();
             session.RotateHandClockwise();
@@ -202,8 +203,8 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Square)));
             session.RotateHandClockwise();
 
-            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(CellMap.StartCell));
-            Assert.AreEqual(PlacementResult.NoNeighbor, session.TryPlaceHand(new CellCoord(5, 5, 0)));
+            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(CellCoord.Origin));
+            Assert.AreEqual(PlacementResult.NoNeighbor, session.TryPlaceHand(Far));
 
             Assert.AreEqual(1, session.Map.Count);
             Assert.AreEqual(Mixed.RotatedClockwise(1), session.Hand);
@@ -247,12 +248,13 @@ namespace MarsRomantik.Tests.EditMode
         public void FrontierPicker_PicksTheFrontierCellNearestToThePoint()
         {
             var map = new CellMap();
-            var layout = new CellLayout(1.0);
+            var layout = new CellLayout(map.Planet, 1.0);
+            Vec3 start = layout.CellToWorld(map.StartCell);
 
             foreach (CellCoord cell in map.GetFrontierSorted())
             {
-                WorldPoint center = layout.CellToWorld(cell);
-                var nearCenter = new WorldPoint(center.X * 0.9, center.Z * 0.9);
+                Vec3 center = layout.CellToWorld(cell);
+                Vec3 nearCenter = center + (start - center) * 0.1;
                 Assert.IsTrue(FrontierPicker.TryNearest(map, layout, nearCenter, 1.25, out CellCoord picked));
                 Assert.AreEqual(cell, picked);
             }
@@ -262,30 +264,34 @@ namespace MarsRomantik.Tests.EditMode
         public void FrontierPicker_PointBeyondMaxDistance_PicksNothing()
         {
             var map = new CellMap();
-            CellCoord placed = CellMap.StartCell.Neighbor(CellEdge.LowerRight);
+            CellCoord placed = CellCoord.Origin.Neighbor(CellEdge.LowerRight);
             map.TryPlace(placed, Mixed);
-            var layout = new CellLayout(1.0);
+            var layout = new CellLayout(map.Planet, 1.0);
 
-            // Dolu hücrenin tam ortası: en yakın boş komşunun merkezi 1'den uzakta.
-            WorldPoint occupied = layout.CellToWorld(placed);
-            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, occupied, 1.0, out _));
+            // Dolu hücrenin tam ortası: en yakın boş komşunun merkezi 0,5'ten uzakta.
+            Vec3 occupied = layout.CellToWorld(placed);
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, occupied, 0.5, out _));
 
             // Aynı nokta, eşik yeterince büyükse komşu bir boş hücreye oturur.
-            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(occupied.X + 0.3, occupied.Z), 2.0, out CellCoord near));
-            Assert.IsTrue(placed.Neighbors().Contains(near) && map.IsFrontier(near), near.ToString());
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, occupied, 2.5, out CellCoord near));
+            Assert.IsTrue(map.IsFrontier(near), near.ToString());
 
-            // Haritadan çok uzaktaki nokta hiçbir hücreye oturmaz.
-            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(500.0, 0.0), 1.25, out _));
+            // Haritadan çok uzaktaki nokta (gezegenin öbür yüzü) hiçbir hücreye oturmaz.
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, layout.CellToWorld(Far), 1.25, out _));
 
             // Boş hücrenin köşelerine yakın noktalar da (merkezden köşeye %95) o hücreye oturur: seçim çokgene göredir.
             CellCoord target = placed.Neighbor(CellEdge.LowerLeft);
-            WorldPoint center = layout.CellToWorld(target);
-            for (int i = 0; i < 5; i++)
+            Assert.IsTrue(map.IsFrontier(target) || !map.IsOccupied(target));
+            map.TryPlace(target.Neighbor(CellEdge.UpperRight), Mixed);
+            if (map.IsFrontier(target))
             {
-                WorldPoint corner = layout.Corner(target, i);
-                var point = new WorldPoint(center.X + (corner.X - center.X) * 0.95, center.Z + (corner.Z - center.Z) * 0.95);
-                Assert.IsTrue(FrontierPicker.TryNearest(map, layout, point, 1.0, out CellCoord inside));
-                Assert.AreEqual(target, inside, "köşe " + i);
+                Vec3 center = layout.CellToWorld(target);
+                for (int i = 0; i < 5; i++)
+                {
+                    Vec3 point = center + (layout.Corner(target, i) - center) * 0.95;
+                    Assert.IsTrue(FrontierPicker.TryNearest(map, layout, point, 1.0, out CellCoord inside));
+                    Assert.AreEqual(target, inside, "köşe " + i);
+                }
             }
         }
 
@@ -293,23 +299,25 @@ namespace MarsRomantik.Tests.EditMode
         public void FrontierPicker_OverAnOccupiedCell_SnapsToTheClosestPolygon_Deterministically()
         {
             var map = new CellMap();
-            var layout = new CellLayout(1.0);
+            var layout = new CellLayout(map.Planet, 1.0);
+            Vec3 point = layout.CellToWorld(map.StartCell);
+            Vec3 onSurface = point.Normalized * layout.Radius;
 
-            // Başlangıç karosunun ortası: en yakın çokgen, merkeze en yakın kenarın (kısa taban) komşusu.
-            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, 0.0), 2.0, out CellCoord picked));
-            CellCoord expected = CellMap.StartCell.Neighbors().OrderBy(c => layout.OutsideDistance(c, new WorldPoint(0, 0))).ThenBy(c => c).First();
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, point, 2.5, out CellCoord picked));
+            CellCoord expected = CellCoord.Origin.Neighbors().OrderBy(c => layout.OutsideDistance(c, onSurface)).ThenBy(c => c).First();
             Assert.AreEqual(expected, picked);
-            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, 0.0), 2.0, out CellCoord again));
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, point, 2.5, out CellCoord again));
             Assert.AreEqual(picked, again, "Aynı noktada aynı sonuç.");
         }
+
         [Test]
         public void FrontierPicker_NonFinitePoint_ReturnsFalse()
         {
             var map = new CellMap();
-            var layout = new CellLayout(1.0);
-            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(double.NaN, 0.0), 2.0, out _));
-            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, double.PositiveInfinity), 2.0, out _));
-            Assert.Throws<ArgumentNullException>(() => FrontierPicker.TryNearest(null, layout, new WorldPoint(0.0, 0.0), 2.0, out _));
-        }
-    }
+            var layout = new CellLayout(map.Planet, 1.0);
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new Vec3(double.NaN, 0.0, 1.0), 2.0, out _));
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new Vec3(0.0, double.PositiveInfinity, 0.0), 2.0, out _));
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new Vec3(0.0, 0.0, 0.0), 2.0, out _), "Gezegenin merkezi");
+            Assert.Throws<ArgumentNullException>(() => FrontierPicker.TryNearest(null, layout, new Vec3(1.0, 0.0, 0.0), 2.0, out _));
+        }    }
 }

@@ -5,9 +5,10 @@ using UnityEngine;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Karo görünümünün geometri sözleşmesi: Kahire beşgeni (kar kare duali), yönelim K = 0, boyut 1, karo yerel uzayında XZ
-    /// düzleminde, merkezi (köşelerin ortalaması) orijinde. Köşe i kenar i'nin başıdır (yukarıdan bakınca saat yönünde; köşe
-    /// konumları <see cref="CellLayout.LocalCorner"/>). Diğer yönelimler bu şeklin 90°·K saat yönünün tersine dönmüşüdür
+    /// Karo görünümünün düzenli geometrisi: düzlemsel Kahire beşgeni (kar kare duali), yönelim K = 0, boyut 1, karo yerel
+    /// uzayında XZ düzleminde, merkezi (köşelerin ortalaması) orijinde. Köşe i kenar i'nin başıdır (yukarıdan bakınca saat
+    /// yönünde). Gezegendeki hücrelerin şekli kendi köşelerinden gelir (<see cref="CellShape"/>); düzenli şekil deste
+    /// önizlemesi ve hücre dışındaki karo içindir. Diğer yönelimler bu şeklin 90°·K saat yönünün tersine dönmüşüdür
     /// (<see cref="Rotate"/>). Ölçek (<c>scale</c>) karolar arası boşluk için şekli merkeze göre küçültür.
     /// <para>
     /// Kenar i'nin dilimi, merkez ile kenarın iki köşesinin oluşturduğu üçgendir; dilimler eşit değildir (kısa taban dilimi
@@ -21,13 +22,29 @@ namespace MarsRomantik.Game.View
 
         private static readonly Vector3[] Corners = BuildCorners();
 
+        /// <summary>Düzenli şeklin yönelim sayısı (90°'lik dönüşler; gezegende hücre şekilleri kendi köşelerinden gelir).</summary>
+        public const int Orientations = 4;
+
+        // Düzlemsel Kahire beşgeni (kar kare duali): açılar 120, 120, 90, 120, 90; alanı köşe yarıçapı 1 olan altıgeninki.
+        // Saat yönünde: taban sağ ucu, taban sol ucu, sol 90° köşe, tepe, sağ 90° köşe; merkez köşelerin ortalaması.
         private static Vector3[] BuildCorners()
         {
+            double b = (Math.Sqrt(3.0) - 1.0) / 2.0, c = Math.Sqrt(3.0) / 2.0, h = c + 0.5;
+            double[] x = { b, -b, -c, 0.0, c };
+            double[] z = { 0.0, 0.0, c, h, c };
+            double area = 0.0, cx = 0.0, cz = 0.0;
+            for (int i = 0; i < SliceCount; i++)
+            {
+                int n = (i + 1) % SliceCount;
+                area += x[i] * z[n] - x[n] * z[i];
+                cx += x[i] / SliceCount;
+                cz += z[i] / SliceCount;
+            }
+            double scale = Math.Sqrt(3.0 * Math.Sqrt(3.0) / 2.0 / (Math.Abs(area) / 2.0));
             var corners = new Vector3[SliceCount];
             for (int i = 0; i < SliceCount; i++)
             {
-                WorldPoint p = CellLayout.LocalCorner(0, i);
-                corners[i] = new Vector3((float)p.X, 0f, (float)p.Z);
+                corners[i] = new Vector3((float)((x[i] - cx) * scale), 0f, (float)((z[i] - cz) * scale));
             }
             return corners;
         }

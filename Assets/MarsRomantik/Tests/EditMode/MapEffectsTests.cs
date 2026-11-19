@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Grid;
+﻿using MarsRomantik.Core.Grid;
 using MarsRomantik.Game.Play;
 using NUnit.Framework;
 using UnityEngine;
@@ -49,8 +49,9 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(1, MapEffects.Distance(CellCoord.Origin, neighbor), neighbor.ToString());
             }
             Assert.AreEqual(2, MapEffects.Distance(CellCoord.Origin, CellCoord.Origin.Neighbor(CellEdge.LowerRight).Neighbor(CellEdge.LowerLeft)));
-            Assert.Greater(MapEffects.Distance(CellCoord.Origin, new CellCoord(3, 3, 0)), 8);
-            Assert.AreEqual(MapEffects.Distance(new CellCoord(1, 2, 3), CellCoord.Origin), MapEffects.Distance(CellCoord.Origin, new CellCoord(1, 2, 3)), "Simetrik.");
+            Assert.Greater(MapEffects.Distance(CellCoord.Origin, TestKit.Far), 4, "Gezegenin öbür yüzü");
+            CellCoord some = TestKit.At(2, 3, 1);
+            Assert.AreEqual(MapEffects.Distance(some, CellCoord.Origin), MapEffects.Distance(CellCoord.Origin, some), "Simetrik.");
         }
 
         [Test]

@@ -1,4 +1,4 @@
-using MarsRomantik.Game.Play;
+﻿using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using NUnit.Framework;
 using UnityEngine;
@@ -71,21 +71,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void ZoomAnchor_KeepsTheGroundPointUnderTheCursor()
-        {
-            // Ortografik kamerada imlecin altındaki noktanın merkezden farkı boyutla ölçeklenir.
-            var fromCenter = new Vector2(2f, -1f);
-            float s0 = 4f, s1 = 3f;
-            Vector2 shift = CameraMath.ZoomAnchorShift(fromCenter, s0, s1);
-            Vector2 after = shift + fromCenter * (s1 / s0); // yeni merkez + ölçeklenmiş fark
-            Assert.AreEqual(fromCenter.x, after.x, 1e-5f);
-            Assert.AreEqual(fromCenter.y, after.y, 1e-5f);
-            Assert.AreEqual(Vector2.zero, CameraMath.ZoomAnchorShift(Vector2.zero, s0, s1), "Merkezde kayma yok");
-            Assert.AreEqual(Vector2.zero, CameraMath.ZoomAnchorShift(fromCenter, 0f, s1));
-        }
-
-        [Test]
-        public void ZoomAround_MovesTheCameraTowardTheCursor()
+        public void ZoomAround_ChangesOnlyTheSize_WithinLimits()
         {
             var host = new GameObject("Kamera testi");
             try
@@ -93,16 +79,12 @@ namespace MarsRomantik.Tests.EditMode
                 Camera camera = host.AddComponent<Camera>();
                 camera.orthographic = true;
                 camera.orthographicSize = 4f;
-                camera.pixelRect = new Rect(0, 0, 640, 360);
-                host.transform.rotation = Quaternion.Euler(60f, 0f, 0f);
-                host.transform.position = -host.transform.forward * 30f;
                 var controller = host.AddComponent<CameraController>();
+                controller.SetOrbit(10f, 20f);
                 Vector3 start = host.transform.position;
-                controller.ZoomAround(new Vector2(500f, 180f), 3f); // merkezin sağında
+                controller.ZoomAround(new Vector2(500f, 180f), 3f);
                 Assert.AreEqual(3f, camera.orthographicSize, 1e-5f);
-                Assert.Greater(host.transform.position.x, start.x, "İmlecin olduğu yana kayar");
-                Assert.AreEqual(start.y, host.transform.position.y, 1e-4f, "Yükseklik değişmez");
-                controller.ZoomAround(new Vector2(320f, 180f), 2f);
+                Assert.AreEqual(start, host.transform.position, "Yörünge değişmez");
                 controller.ZoomAround(new Vector2(320f, 180f), 100f);
                 Assert.AreEqual(controller.MaxSize, camera.orthographicSize, 1e-5f, "Sınırlı");
             }
@@ -111,7 +93,6 @@ namespace MarsRomantik.Tests.EditMode
                 Object.DestroyImmediate(host);
             }
         }
-
         [Test]
         public void Hints_FitBetweenTheButtonsAndTheDeckPanel()
         {
@@ -133,20 +114,13 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void FrameSize_FitsTheMap_WithinLimits()
+        public void PlanetFrameSize_ShowsTheWholePlanet()
         {
-            const float aspect = 16f / 9f, pitch = 55f;
-            float sin = Mathf.Sin(pitch * Mathf.Deg2Rad);
-            // Geniş harita: yatay sınırlar.
-            Assert.AreEqual(6f / aspect, CameraMath.FrameSize(new Vector2(-6f, -1f), new Vector2(6f, 1f), aspect, pitch, 1f, 0.5f, 100f), 1e-5f);
-            // Derin harita: eğik bakışta derinlik sin(eğim) ile kısalır.
-            Assert.AreEqual(5f * sin, CameraMath.FrameSize(new Vector2(-1f, -5f), new Vector2(1f, 5f), aspect, pitch, 1f, 0.5f, 100f), 1e-5f);
-            Assert.AreEqual(4f, CameraMath.FrameSize(Vector2.zero, Vector2.one, aspect, pitch, 4f, 2.5f, 4.5f), "Küçük haritada başlangıç yakınlığı");
-            Assert.AreEqual(4.5f, CameraMath.FrameSize(new Vector2(-50f, -50f), new Vector2(50f, 50f), aspect, pitch, 4f, 2.5f, 4.5f), "En uzak sınır");
+            Assert.AreEqual(5f * 1.12f, CameraMath.PlanetFrameSize(5f, 16f / 9f), 1e-5f);
+            Assert.Greater(CameraMath.PlanetFrameSize(5f, 0.5f), CameraMath.PlanetFrameSize(5f, 16f / 9f), "Dar ekranda daha uzak");
         }
-
         [Test]
-        public void Home_CentersTheWholeMap()
+        public void Home_ShowsTheWholePlanet_AndBeginFacesTheStartTile()
         {
             var created = new System.Collections.Generic.List<Object>();
             try
@@ -171,7 +145,9 @@ namespace MarsRomantik.Tests.EditMode
                 controller.Configure(camera, null, 7);
                 controller.Begin(new MarsRomantik.Core.Play.FixedTileSource(
                     MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
-                Assert.IsNotNull(cameraController.MapFrame, "Denetleyici haritayı kameraya bildirir");
+                Assert.IsNotNull(cameraController.PlanetRadius, "Denetleyici gezegeni kameraya bildirir");
+                Vector3 startNormal = mapView.CellNormal(controller.Session.Map.StartCell);
+                Assert.Greater(Vector3.Dot(-cameraHost.transform.forward, startNormal), 0.999f, "Oyun başında başlangıç karosuna karşıdan bakılır");
                 var session = controller.Session;
                 // Doğuya uzanan bir zincir: her adımda dünyada en doğudaki boş komşu.
                 var cell = MarsRomantik.Core.Grid.CellCoord.Origin;
@@ -191,16 +167,12 @@ namespace MarsRomantik.Tests.EditMode
                     cell = next;
                     Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
                 }
-                Assert.IsTrue(controller.TryGetMapFrame(out Vector2 min, out Vector2 max));
-
-                cameraController.Pan(new Vector2(40f, -25f)); // harita gözden kayboldu
-                cameraController.FlyHome();                    // editörde anında
-                Ray ray = camera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-                Vector3 ground = ray.origin + ray.direction * (-ray.origin.y / ray.direction.y);
-                Vector2 middle = (min + max) * 0.5f;
-                Assert.AreEqual(middle.x, ground.x, 1e-3f, "Harita ortada (X)");
-                Assert.AreEqual(middle.y, ground.z, 1e-3f, "Harita ortada (Z)");
-                Assert.GreaterOrEqual(camera.orthographicSize, 4f - 1e-4f);
+                cameraController.Pan(new Vector2(4f, -2.5f));
+                Vector3 forwardBefore = cameraHost.transform.forward;
+                cameraController.FlyHome(); // editörde anında
+                Assert.AreEqual(CameraMath.PlanetFrameSize(mapView.PlanetRadius, camera.aspect), camera.orthographicSize, 1e-3f,
+                    "Home bütün gezegeni gösterir");
+                Assert.Greater(Vector3.Dot(forwardBefore, cameraHost.transform.forward), 0.9999f, "Home yönü değiştirmez");
                 Assert.LessOrEqual(camera.orthographicSize, cameraController.MaxSize + 1e-4f);
             }
             finally

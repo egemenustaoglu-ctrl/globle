@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -70,8 +70,7 @@ namespace MarsRomantik.Game.Play
                 _meshes.Add(mesh);
                 var marker = new GameObject("Görev kenarı " + pair.Key);
                 marker.transform.SetParent(transform, false);
-                marker.transform.localPosition = mapView.CellToLocalPosition(pair.Key);
-                marker.transform.localScale = new Vector3(size, size, size);
+                mapView.PlaceOnCell(marker.transform, pair.Key, 0f, size);
                 marker.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var meshRenderer = marker.AddComponent<MeshRenderer>();
                 meshRenderer.sharedMaterial = mapView.TileMaterial;

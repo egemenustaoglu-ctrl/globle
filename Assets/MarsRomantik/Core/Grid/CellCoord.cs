@@ -3,39 +3,49 @@ using System;
 namespace MarsRomantik.Core.Grid
 {
     /// <summary>
-    /// Kahire beşgen döşemesinde bir hücre (Ege'nin kararı, 2026-11-19; claude/Arastirma/2026-11-18-kahire-besgen.md).
-    /// Döşeme kare bir kafestir: her kafes hücresinde dört beşgen vardır. (X, Y) kafes hücresi, K (0–3) o hücredeki
-    /// beşgen ve aynı zamanda yönelimi: K numaralı beşgen, K = 0'ın 90°·K saat yönünün tersine dönmüşüdür. Değer tipidir;
-    /// sözlük anahtarı olarak kullanılabilir. Komşuluk <see cref="CellEdges"/>'teki sabit tablodan gelir.
+    /// Gezegendeki bir hücre (Ege'nin kararı, 2026-11-19: Kahire beşgenleriyle kaplı küre). Hücre, gezegenin boyu
+    /// (<see cref="Planet.Size"/>) ve gezegendeki indeksiyle tanınır. Değer tipidir; sözlük anahtarı olarak
+    /// kullanılabilir. Komşuluk <see cref="Grid.Planet"/>'in tablosundan gelir.
     /// </summary>
     public readonly struct CellCoord : IEquatable<CellCoord>, IComparable<CellCoord>
     {
-        /// <summary>Başlangıç hücresi (dünyanın orijininde).</summary>
-        public static readonly CellCoord Origin = new CellCoord(0, 0, 0);
+        /// <summary>Varsayılan gezegenin başlangıç hücresi (indeks 0).</summary>
+        public static readonly CellCoord Origin = new CellCoord(Planet.DefaultSize, 0);
 
-        /// <summary>Hücrenin yönelim sayısı (bir kafes hücresindeki beşgen sayısı).</summary>
-        public const int Orientations = 4;
+        /// <summary>Gezegenin boyu (küp yüzünün bölünmesi).</summary>
+        public readonly int PlanetSize;
 
-        public readonly int X;
-        public readonly int Y;
-        public readonly int K;
+        /// <summary>Hücrenin gezegendeki indeksi.</summary>
+        public readonly int Index;
 
-        public CellCoord(int x, int y, int k)
+        public CellCoord(int planetSize, int index)
         {
-            if (k < 0 || k >= Orientations)
+            if (!Planet.IsValidSize(planetSize))
             {
-                throw new ArgumentOutOfRangeException(nameof(k), k, "Yönelim 0 ile 3 arasında olmalı.");
+                throw new ArgumentOutOfRangeException(nameof(planetSize), planetSize, "Gezegen boyu 1 ile 6 arasında olmalı.");
             }
-            X = x;
-            Y = y;
-            K = k;
+            if (index < 0 || index >= Planet.CellCountFor(planetSize))
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), index, "Hücre indeksi gezegenin dışında.");
+            }
+            PlanetSize = planetSize;
+            Index = index;
         }
+
+        /// <summary>Hücrenin gezegeni.</summary>
+        public Planet Planet => Planet.Get(PlanetSize);
 
         /// <summary>Verilen kenarın karşısındaki komşu hücre.</summary>
         public CellCoord Neighbor(CellEdge edge)
         {
-            (int dx, int dy, int k) = CellEdges.NeighborStep(K, edge);
-            return new CellCoord(X + dx, Y + dy, k);
+            return new CellCoord(PlanetSize, Planet.Neighbor(Index, (int)edge), true);
+        }
+
+        // Doğrulamasız kurucu: gezegen tablosundan gelen indeks zaten geçerlidir.
+        private CellCoord(int planetSize, int index, bool trusted)
+        {
+            PlanetSize = planetSize;
+            Index = index;
         }
 
         /// <summary>Beş komşu, kenar indeksi sırasıyla.</summary>
@@ -49,32 +59,28 @@ namespace MarsRomantik.Core.Grid
             return result;
         }
 
-        public static bool operator ==(CellCoord a, CellCoord b) => a.X == b.X && a.Y == b.Y && a.K == b.K;
+        public static bool operator ==(CellCoord a, CellCoord b) => a.PlanetSize == b.PlanetSize && a.Index == b.Index;
         public static bool operator !=(CellCoord a, CellCoord b) => !(a == b);
 
         public bool Equals(CellCoord other) => this == other;
         public override bool Equals(object obj) => obj is CellCoord other && this == other;
 
-        /// <summary>Kararlı sıra (X, sonra Y, sonra K): sözlük dolaşma sırasına güvenilmeyen yerlerde.</summary>
+        /// <summary>Kararlı sıra (gezegen boyu, sonra indeks): sözlük dolaşma sırasına güvenilmeyen yerlerde.</summary>
         public int CompareTo(CellCoord other)
         {
-            if (X != other.X) return X.CompareTo(other.X);
-            if (Y != other.Y) return Y.CompareTo(other.Y);
-            return K.CompareTo(other.K);
+            if (PlanetSize != other.PlanetSize) return PlanetSize.CompareTo(other.PlanetSize);
+            return Index.CompareTo(other.Index);
         }
 
-        /// <summary>
-        /// Deterministik hash: süreçten sürece değişmez. Yine de HashSet/Dictionary dolaşma sırası ekleme/silme geçmişine
-        /// bağlıdır; çekirdek bu sıraya güvenmez (sıranın önemli olduğu yerde <see cref="CompareTo"/> ile sıralanır).
-        /// </summary>
+        /// <summary>Deterministik hash: süreçten sürece değişmez.</summary>
         public override int GetHashCode()
         {
             unchecked
             {
-                return (X * 486187739 + Y) * 4 + K;
+                return PlanetSize * 100003 + Index;
             }
         }
 
-        public override string ToString() => $"({X}, {Y}, {K})";
+        public override string ToString() => $"#{Index}";
     }
 }

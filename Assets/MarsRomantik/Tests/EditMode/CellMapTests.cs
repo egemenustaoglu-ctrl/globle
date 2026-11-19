@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -79,7 +79,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             var map = new CellMap();
             var frontierBefore = map.FrontierCells.ToArray();
-            foreach (var cell in new[] { At(4, 1), new CellCoord(5, 5, 1), new CellCoord(-3, 1, 2), At(4, 1, 1) })
+            foreach (var cell in new[] { At(4, 1), Far, Far.Neighbor(CellEdge.Base), At(4, 1, 1) })
             {
                 Assert.IsFalse(CellCoord.Origin.Neighbors().Contains(cell), cell + " başlangıca komşu olmamalı");
                 Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(cell, Triangle3), cell.ToString());
@@ -116,7 +116,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Frontier_UpdatesIncrementally_AndMatchesBruteForce()
         {
-            var map = new CellMap();
+            var map = new CellMap(Planet.Get(4)); // 384 hücre: 300 karo sığar
             var random = new Random(12345);
 
             for (int step = 0; step < 300; step++)
@@ -163,50 +163,13 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(CellMap.IsStartCell(CellCoord.Origin));
         }
 
-        // M5
-        [Test]
-        public void LongChains_ReachNegativeAndLargeCoordinates()
-        {
-            // Kahire'de "düz" yön yok: zincir her adımda dünyada en çok ilerleyen komşuya gider.
-            var map = new CellMap();
-            var layout = new CellLayout(1.0);
-            var directions = new[] { (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0) };
-            var ends = new List<CellCoord>();
-            foreach (var (dx, dz) in directions)
-            {
-                var cell = CellCoord.Origin;
-                for (int i = 0; i < 1500; i++)
-                {
-                    cell = cell.Neighbors().Where(n => !map.IsOccupied(n)).OrderByDescending(n =>
-                    {
-                        WorldPoint p = layout.CellToWorld(n);
-                        return p.X * dx + p.Z * dz;
-                    }).First();
-                    Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, Triangle3), $"({dx}, {dz}) adım {i}");
-                }
-                ends.Add(cell);
-            }
-
-            Assert.AreEqual(1 + 3 * 1500, map.Count);
-            Assert.Greater(layout.CellToWorld(ends[0]).X, 1000.0);
-            Assert.Less(layout.CellToWorld(ends[1]).X, -1000.0);
-            Assert.Greater(layout.CellToWorld(ends[2]).Z, 1000.0);
-            foreach (var end in ends)
-            {
-                Assert.IsTrue(map.IsOccupied(end));
-                Assert.AreEqual(PlacementResult.Occupied, map.CheckPlacement(end, Triangle3));
-                Assert.IsTrue(end.Neighbors().Any(n => map.CheckPlacement(n, Triangle3) == PlacementResult.Ok));
-            }
-            Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(new CellCoord(1_000_000, -1_000_000, 2), Triangle3));
-        }
-
         [Test]
         public void Count_IncreasesOnlyOnSuccessfulPlacement()
         {
             var map = new CellMap();
             Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4), Triangle3));
             Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(At(4), Triangle3));
-            Assert.AreEqual(PlacementResult.NoNeighbor, map.TryPlace(new CellCoord(10, 10, 0), Triangle3));
+            Assert.AreEqual(PlacementResult.NoNeighbor, map.TryPlace(Far, Triangle3));
             Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4, 1), Triangle3));
             Assert.AreEqual(3, map.Count);
         }

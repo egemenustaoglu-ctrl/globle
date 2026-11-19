@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -24,9 +24,7 @@ namespace MarsRomantik.Game.Play
         private readonly List<CellCoord> _cells = new List<CellCoord>();
         private readonly HashSet<CellCoord> _blocked = new HashSet<CellCoord>();
         private Transform _container;
-        private Mesh _openMesh;
-        private Mesh _blockedMesh;
-        // Organik: hücreye özel halka mesh'leri (açık, kapalı); şekil ayarı değişince bırakılır.
+        // Hücreye özel halka mesh'leri (açık, kapalı); şekil ayarı değişince bırakılır.
         private readonly CellMeshCache _openCellMeshes = new CellMeshCache();
         private readonly CellMeshCache _blockedCellMeshes = new CellMeshCache();
         private readonly HashSet<CellCoord> _cellSet = new HashSet<CellCoord>();
@@ -70,14 +68,6 @@ namespace MarsRomantik.Game.Play
 
             _openCellMeshes.Sync(mapView.ShapeVersion);
             _blockedCellMeshes.Sync(mapView.ShapeVersion);
-            if (_openMesh == null)
-            {
-                _openMesh = OverlayMeshBuilder.BuildFrontierMarkerMesh(mapView.Palette);
-            }
-            if (_blockedMesh == null)
-            {
-                _blockedMesh = OverlayMeshBuilder.BuildBlockedMarkerMesh(mapView.Palette);
-            }
             if (_container == null)
             {
                 _container = new GameObject("Konulabilir hücreler").transform;
@@ -102,8 +92,7 @@ namespace MarsRomantik.Game.Play
 
                 GameObject marker = i < _markers.Count ? _markers[i] : CreateMarker(mapView.TileMaterial);
                 _filters[i].sharedMesh = MarkerMesh(mapView, cells[i], blocked);
-                marker.transform.localPosition = mapView.CellToLocalPosition(cells[i]);
-                marker.transform.localScale = new Vector3(size, size, size);
+                mapView.PlaceOnCell(marker.transform, cells[i], 0f, size);
                 marker.SetActive(true);
                 _cells.Add(cells[i]);
             }
@@ -140,27 +129,19 @@ namespace MarsRomantik.Game.Play
             _activeCount = 0;
             _blockedCount = 0;
 
-            ViewObjects.Destroy(_openMesh);
-            ViewObjects.Destroy(_blockedMesh);
-            _openMesh = null;
-            _blockedMesh = null;
             _openCellMeshes.Clear();
             _blockedCellMeshes.Clear();
         }
 
-        /// <summary>Hücreye özel (organik) halka mesh'i sayısı.</summary>
+        /// <summary>Hücreye özel halka mesh'i sayısı.</summary>
         public int CellMeshCount => _openCellMeshes.Count + _blockedCellMeshes.Count;
 
-        /// <summary>Hücrenin önbellekte (organik) halka mesh'i var mı.</summary>
+        /// <summary>Hücrenin önbellekte halka mesh'i var mı.</summary>
         public bool HasCellMesh(CellCoord cell) => _openCellMeshes.Contains(cell) || _blockedCellMeshes.Contains(cell);
 
-        // Organik hücrede halka hücrenin kendi şeklindedir: oyuncu karonun alacağı biçimi önceden görür.
+        // Halka hücrenin kendi şeklindedir: oyuncu karonun alacağı biçimi önceden görür.
         private Mesh MarkerMesh(MapView mapView, CellCoord cell, bool blocked)
         {
-            if (!mapView.IsOrganic)
-            {
-                return blocked ? _blockedMesh : _openMesh;
-            }
             CellMeshCache cache = blocked ? _blockedCellMeshes : _openCellMeshes;
             if (!cache.TryGet(cell, out Mesh mesh))
             {

@@ -1,0 +1,470 @@
+using System.Collections.Generic;
+using MarsRomantik.Core.Grid;
+using MarsRomantik.Core.Map;
+using MarsRomantik.Core.Play;
+using MarsRomantik.Core.Tiles;
+using MarsRomantik.Game.Play;
+using MarsRomantik.Game.View;
+using NUnit.Framework;
+using UnityEngine;
+
+using static MarsRomantik.Tests.EditMode.TestKit;
+
+namespace MarsRomantik.Tests.EditMode
+{
+    /// <summary>
+    /// Gezegenin görünümü (Ege'nin kararı, 2026-11-19): her hücrenin kendi düzlemi ve şekli, hücreye özel karo mesh'leri,
+    /// eldeki karo, seçim, kamera ve örtüler (halka, ışıldama, enerji).
+    /// </summary>
+    public class PlanetViewTests
+    {
+        private const float EnergyEdgeTolerance = 0.004f;
+
+        private static readonly Tile Mixed = new Tile(
+            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Triangle);
+
+        private readonly List<Object> _created = new List<Object>();
+        private TilePalette _palette;
+        private MapView _mapView;
+        private FrontierHighlightView _highlight;
+        private PlacementController _controller;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _palette = ScriptableObject.CreateInstance<TilePalette>();
+            _created.Add(_palette);
+
+            var host = new GameObject("Gezegen görünümü testi");
+            _created.Add(host);
+            _mapView = host.AddComponent<MapView>();
+            _mapView.Configure(_palette, null, 1f);
+            _highlight = host.AddComponent<FrontierHighlightView>();
+            _controller = host.AddComponent<PlacementController>();
+            _controller.Configure(null, _highlight, 7);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            _controller.ReleaseResources();
+            _highlight.ReleaseResources();
+            var glow = _mapView.GetComponent<EdgeGlowView>();
+            if (glow != null) glow.ReleaseResources();
+            var energy = _mapView.GetComponent<EnergyView>();
+            if (energy != null) energy.ReleaseResources();
+            _mapView.ReleaseResources();
+            foreach (Object item in _created)
+            {
+                if (item != null)
+                {
+                    Object.DestroyImmediate(item);
+                }
+            }
+            _created.Clear();
+        }
+
+        [Test]
+        public void RegularOverlays_AreDeterministic()
+        {
+            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
+            var some = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.Open };
+            AssertSameTwice(() => OverlayMeshBuilder.BuildFrontierMarkerMesh(_palette));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEdgeGlowMesh(_palette, all, 0.3f));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEdgeGlowMesh(_palette, some, 0.3f));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEnergyMesh(_palette, 31));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEnergyMesh(_palette, 5));
+        }
+
+        // ---------- Harita ve el ----------
+
+        [Test]
+        public void TileSitsOnItsCell_FacingOutward()
+        {
+            CellCoord cell = At(4, 1);
+            _mapView.SetTile(cell, Mixed);
+            Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
+            Transform t = tileObject.transform;
+            Assert.AreEqual(0f, (t.localPosition - _mapView.CellToLocalPosition(cell)).magnitude, 1e-4f);
+            Assert.Greater(Vector3.Dot(t.up, _mapView.CellNormal(cell)), 0.9999f, "Karonun yukarısı hücrenin dışa bakan normali");
+            // Karonun köşeleri hücrenin gerçek köşelerinin üstünde.
+            CellShape shape = _mapView.ShapeOf(cell);
+            var layout = _mapView.Layout;
+            for (int c = 0; c < 5; c++)
+            {
+                Vector3 world = _mapView.CellLocalToMap(cell, shape.CornerBefore(c));
+                Vec3 corner = layout.Corner(cell, c);
+                var expected = new Vector3((float)corner.X, (float)corner.Y, (float)corner.Z);
+                // Köşe hücre düzlemine izdüşer: kürenin eğriliği kadar (birkaç yüzde) aşağıda kalabilir.
+                Assert.Less((world - expected).magnitude, 0.08f, $"köşe {c}");
+            }
+        }
+
+        [Test]
+        public void TileMeshIsCellShaped_AndReleasedWithTheTile()
+        {
+            CellCoord cell = At(2, 3);
+            _mapView.SetTile(cell, Mixed);
+            Assert.AreEqual(1, _mapView.OwnedMeshCount);
+            Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
+            Mesh mesh = tileObject.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreNotSame(_mapView.GetTileMesh(Mixed), mesh, "Gezegende karo paylaşılan düzenli mesh'i kullanmamalı");
+
+            CellShape body = _mapView.ShapeOf(cell).Inset(_palette.Gap);
+            foreach (Vector3 v in mesh.vertices)
+            {
+                Assert.LessOrEqual(Outside(body, v), 1e-4f, $"{v} gövde dışında");
+            }
+
+            Assert.IsTrue(_mapView.RemoveTile(cell));
+            Assert.AreEqual(0, _mapView.OwnedMeshCount);
+            Assert.IsTrue(mesh == null, "Karo kalkınca mesh'i de bırakılmalı");
+        }
+
+        [Test]
+        public void HandCache_ReusesMeshes_StaysBounded_AndHandsMeshToPlacedTile()
+        {
+            var cell = At(4);
+            Mesh first = _mapView.GetTileMesh(Mixed, cell);
+            Assert.AreSame(first, _mapView.GetTileMesh(Mixed, cell), "Aynı hücre ve dizilişte yeniden üretilmemeli");
+            Assert.AreNotSame(first, _mapView.GetTileMesh(Mixed.RotatedClockwise(1), cell), "Dönüş ayrı mesh");
+
+            for (int q = 0; q < 10; q++)
+            {
+                _mapView.GetTileMesh(Mixed, new CellCoord(Planet.DefaultSize, 10 + q));
+            }
+            Assert.LessOrEqual(_mapView.HandCacheCount, MapView.HandCacheCapacity);
+
+            Mesh hand = _mapView.GetTileMesh(Mixed, cell);
+            int cached = _mapView.HandCacheCount;
+            _mapView.SetTile(cell, Mixed);
+            Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
+            Assert.AreSame(hand, tileObject.GetComponent<MeshFilter>().sharedMesh, "Konan karo eldeki mesh'i devralmalı");
+            Assert.AreEqual(cached - 1, _mapView.HandCacheCount);
+        }
+
+        [Test]
+        public void Rebuild_SwitchesPlanet_AndBumpsShapeVersion()
+        {
+            int version = _mapView.ShapeVersion;
+            var big = new CellMap(Planet.Get(4));
+            _mapView.Rebuild(big);
+            Assert.AreEqual(4, _mapView.Planet.Size);
+            Assert.Greater(_mapView.ShapeVersion, version);
+            Assert.Greater(_mapView.PlanetRadius, new CellLayout(Planet.Get(2), 1.0).Radius);
+            Assert.AreEqual(1, _mapView.TileViewCount);
+        }
+
+        [Test]
+        public void Controller_HandTakesHoveredCellShape_AndPlacedTileKeepsIt()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+            Assert.IsTrue(_controller.HasHover);
+            Assert.AreEqual(target, _controller.HoverCell);
+            Mesh hand = _controller.HandObject.GetComponent<MeshFilter>().sharedMesh;
+            Assert.AreSame(_mapView.GetTileMesh(_controller.Session.Hand, target), hand);
+            Assert.Greater(Vector3.Dot(_controller.HandObject.transform.up, _mapView.CellNormal(target)), 0.9999f);
+
+            Assert.IsTrue(_controller.PlaceAtHover());
+            Assert.IsTrue(_mapView.TryGetTileObject(target, out GameObject tileObject));
+            Assert.AreSame(hand, tileObject.GetComponent<MeshFilter>().sharedMesh);
+        }
+
+        [Test]
+        public void Controller_BeginsOnTheChosenPlanet()
+        {
+            _controller.Begin(new FixedTileSource(Mixed), planet: Planet.Get(3));
+            Assert.AreEqual(216, _controller.Session.Map.Planet.CellCount);
+            Assert.AreEqual(3, _mapView.Planet.Size);
+        }
+
+        // ---------- Örtüler ----------
+
+        [Test]
+        public void EveryCellShape_IsValid_AndOverlaysStayInside()
+        {
+            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
+            foreach (int size in new[] { 2, 3 })
+            {
+                var layout = new CellLayout(Planet.Get(size), 1.0);
+                for (int index = 0; index < Planet.CellCountFor(size); index += size == 2 ? 1 : 3)
+                {
+                    var cell = new CellCoord(size, index);
+                    CellShape shape = CellShape.FromCell(layout, cell);
+                    CellShape body = shape.Inset(_palette.Gap);
+                    foreach (float radius in new[] { 0.9f * 0.8f, 0.9f * 0.84f, 0.925f, 1.075f })
+                    {
+                        Assert.DoesNotThrow(() => shape.WithRadius(radius), $"{cell} r={radius}");
+                    }
+
+                    foreach (Mesh ring in new[] { OverlayMeshBuilder.BuildFrontierMarkerMesh(_palette, shape),
+                                 OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette, shape) })
+                    {
+                        foreach (Vector3 v in ring.vertices)
+                        {
+                            Assert.LessOrEqual(Outside(body, v), 1e-4f, $"{cell} halka {v}");
+                        }
+                        Object.DestroyImmediate(ring);
+                    }
+
+                    Mesh energy = OverlayMeshBuilder.BuildEnergyMesh(_palette, 31, shape);
+                    foreach (Vector3 v in energy.vertices)
+                    {
+                        Assert.LessOrEqual(Outside(body, v), EnergyEdgeTolerance, $"{cell} enerji {v}");
+                    }
+                    Object.DestroyImmediate(energy);
+
+                    // Işıldama ortak kenar çizgisinin iki yanında; köşedeki gönye ucu yarı genişliğin en çok 2 katı.
+                    Mesh glow = OverlayMeshBuilder.BuildEdgeGlowMesh(_palette, all, 0.3f, shape);
+                    foreach (Vector3 v in glow.vertices)
+                    {
+                        Assert.LessOrEqual(Mathf.Abs(Outside(shape, v)), 0.075f * TileGeometry.MeanApothem * 2.4f + 1e-4f, $"{cell} ışıldama {v}");
+                    }
+                    Object.DestroyImmediate(glow);
+                }
+            }
+        }
+
+        [Test]
+        public void FrontierHighlight_RingsArePerCell_AndPruned()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            Assert.AreEqual(_highlight.MarkerCount, _highlight.CellMeshCount, "Her sınır hücresinin kendi (tek) halkası");
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            Assert.IsTrue(_highlight.HasCellMesh(target));
+            _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+            Assert.IsTrue(_controller.PlaceAtHover());
+            Assert.IsFalse(_highlight.HasCellMesh(target), "Dolan hücrenin halkası bırakılmalı");
+            Assert.AreEqual(_highlight.MarkerCount, _highlight.CellMeshCount);
+        }
+
+        [Test]
+        public void EnergyView_MarksArePerCell()
+        {
+            var map = new CellMap();
+            // At(4) kenar 1 → At(4, 1), karşı kenar 2: iki Şimşek yüz yüze.
+            map.TryPlace(At(4), new Tile(EdgeType.Triangle, EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Square));
+            map.TryPlace(At(4, 1), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral));
+            var energy = _mapView.gameObject.AddComponent<EnergyView>();
+            energy.Refresh(map);
+            Assert.Greater(energy.MarkedEdges, 0);
+            Transform marker = _mapView.transform.Find("Enerji " + At(4));
+            Assert.IsNotNull(marker);
+            Assert.Greater(Vector3.Dot(marker.up, _mapView.CellNormal(At(4))), 0.9999f);
+            Mesh mesh = marker.GetComponent<MeshFilter>().sharedMesh;
+            CellShape body = _mapView.ShapeOf(At(4)).Inset(_palette.Gap);
+            foreach (Vector3 v in mesh.vertices)
+            {
+                Assert.LessOrEqual(Outside(body, v), EnergyEdgeTolerance, $"enerji {v}");
+            }
+        }
+
+        // ---------- Yaşam döngüsü ----------
+
+        [Test]
+        public void Begin_HidesThePreviousHand()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+            Assert.IsTrue(_controller.HandObject.activeSelf);
+            _controller.Begin(new FixedTileSource(Mixed));
+            Assert.IsFalse(_controller.HandObject.activeSelf, "Yeni oyunda önceki el açık kalmamalı");
+            Assert.IsFalse(_mapView.GetComponent<EdgeGlowView>().IsShowing);
+        }
+
+        [Test]
+        public void PlaceUndoHover_NeverShowsADestroyedMesh_AndLeaksNothing()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            for (int round = 0; round < 5; round++)
+            {
+                CellCoord target = _controller.Session.Map.GetFrontierSorted()[round % 3];
+                _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+                Assert.IsTrue(_controller.PlaceAtHover());
+                Assert.IsTrue(_controller.Undo());
+                _controller.HoverAt(_mapView.Layout.CellToWorld(target));
+                Mesh hand = _controller.HandObject.GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsTrue(hand != null, "Geri almadan sonra el yok edilmiş mesh göstermemeli");
+                Assert.AreEqual(_mapView.TileViewCount, _mapView.OwnedMeshCount, "Karo başına bir mesh, sızıntı yok");
+            }
+        }
+
+        [Test]
+        public void HoverBackAndForth_ReusesMeshesAndShapes()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            CellCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
+            CellCoord a = frontier[0], b = frontier[1];
+            _controller.HoverAt(_mapView.Layout.CellToWorld(a));
+            Mesh first = _controller.HandObject.GetComponent<MeshFilter>().sharedMesh;
+            int shapes = _mapView.ShapeCacheCount;
+            for (int k = 0; k < 50; k++)
+            {
+                _controller.HoverAt(_mapView.Layout.CellToWorld(k % 2 == 0 ? b : a));
+            }
+            _controller.HoverAt(_mapView.Layout.CellToWorld(a));
+            Assert.AreSame(first, _controller.HandObject.GetComponent<MeshFilter>().sharedMesh, "Aynı hücreye dönünce aynı mesh");
+            Assert.LessOrEqual(_mapView.HandCacheCount, 2);
+            Assert.LessOrEqual(_mapView.ShapeCacheCount, shapes + 1, "Şekil hücre başına bir kez hesaplanır");
+        }
+
+        [Test]
+        public void PointerRay_PicksTheFrontierCellUnderTheCursor()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            CellLayout layout = _mapView.Layout;
+            foreach (CellCoord cell in _controller.Session.Map.GetFrontierSorted())
+            {
+                Vec3 n = layout.Normal(cell);
+                var normal = new Vector3((float)n.X, (float)n.Y, (float)n.Z);
+                var ray = new Ray(normal * 40f, -normal);
+                Assert.IsTrue(PointerProjection.TryRayToMapPoint(ray, _mapView.transform, layout, out Vec3 point));
+                _controller.HoverAt(point);
+                Assert.IsTrue(_controller.HasHover);
+                Assert.AreEqual(cell, _controller.HoverCell);
+            }
+            Assert.IsFalse(PointerProjection.TryRayToMapPoint(new Ray(new Vector3(0f, 30f, -40f), Vector3.forward),
+                _mapView.transform, layout, out _), "Gezegeni ıskalayan ışın");
+        }
+
+        [Test]
+        public void BlockedMarker_IsSolidPaper_NoDither()
+        {
+            Mesh mesh = OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette);
+            try
+            {
+                foreach (Color32 color in mesh.colors32)
+                {
+                    Assert.AreEqual(MeshBuffer.Encode(InkSurface.Paper), color);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
+        // ---------- Kamera ----------
+
+        [Test]
+        public void Camera_FacesACell_AndOrbitsAroundThePlanet()
+        {
+            var cameraObject = new GameObject("Kamera");
+            _created.Add(cameraObject);
+            var camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = 4f;
+            var controller = cameraObject.AddComponent<CameraController>();
+            controller.PlanetRadius = () => _mapView.PlanetRadius;
+            CellCoord cell = At(3, 3);
+            Vector3 normal = _mapView.CellNormal(cell);
+            controller.Face(normal);
+            Assert.Greater(Vector3.Dot(-cameraObject.transform.forward, normal), 0.999f, "Kamera hücreye karşıdan bakar");
+            Assert.Less(Vector3.Cross(cameraObject.transform.forward, -cameraObject.transform.position.normalized).magnitude, 1e-4f,
+                "Kamera gezegenin merkezine bakar");
+
+            controller.RememberHome();
+            controller.Pan(new Vector2(3f, -2f));
+            Assert.Greater(Vector3.Angle(-cameraObject.transform.forward, normal), 10f, "Çevirme yörüngede döndürür");
+            controller.ZoomBy(1000f);
+            Assert.AreEqual(controller.MinSize, camera.orthographicSize, 1e-5f);
+            controller.ZoomBy(-1000f);
+            Assert.AreEqual(controller.MaxSize, camera.orthographicSize, 1e-5f);
+            Assert.GreaterOrEqual(controller.MaxSize, _mapView.PlanetRadius, "En uzakta bütün gezegen görünür");
+            controller.ResetView();
+            Assert.Greater(Vector3.Dot(-cameraObject.transform.forward, normal), 0.999f);
+            Assert.AreEqual(4f, camera.orthographicSize, 1e-5f);
+
+            controller.SetOrbit(0f, 200f);
+            Assert.AreEqual(CameraController.MaxPitch, controller.Pitch, 1e-4f, "Kutupta takla atmaz");
+        }
+
+        // ---------- Ayarlar ve rekorlar ----------
+
+        [Test]
+        public void Settings_PlanetSizeCycles_AndPersists()
+        {
+            var store = new MemorySettingsStore();
+            var settings = new GameSettings(store);
+            Assert.AreEqual(Planet.DefaultSize, settings.PlanetSize);
+            StringAssert.Contains("96", settings.PlanetLabel);
+            settings.CyclePlanetSize();
+            Assert.AreEqual(3, settings.PlanetSize);
+            settings.CyclePlanetSize();
+            Assert.AreEqual(4, settings.PlanetSize);
+            StringAssert.Contains("384", settings.PlanetLabel);
+            Assert.AreEqual(4, new GameSettings(store).PlanetSize, "Saklanır");
+            settings.CyclePlanetSize();
+            Assert.AreEqual(2, settings.PlanetSize, "Başa döner");
+            store.Set("MarsRomantik.Settings.PlanetSize", 9);
+            Assert.AreEqual(Planet.DefaultSize, new GameSettings(store).PlanetSize, "Geçersiz değer varsayılana döner");
+        }
+
+        [Test]
+        public void HighScores_AreKeptPerPlanetSize()
+        {
+            var small = new PlayerPrefsHighScoreStore(2);
+            var big = new PlayerPrefsHighScoreStore(4);
+            Assert.AreNotEqual(small.TableKey, big.TableKey);
+            Assert.AreNotEqual(small.ScoreKey, big.ScoreKey);
+            StringAssert.Contains(".v" + GameConfig.RulesVersion, small.TableKey);
+        }
+
+        [Test]
+        public void PlanetGrid_DrawsOnlyEdgesNextToEmptyCells()
+        {
+            var map = new CellMap(Planet.Get(1));
+            var grid = _mapView.gameObject.AddComponent<PlanetGridView>();
+            grid.Refresh(map);
+            Assert.AreEqual(60, grid.EdgeCount, "Boş gezegende 24 hücrenin 60 kenarı");
+            while (map.FrontierCells.Count > 0)
+            {
+                map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(EdgeType.Circle));
+            }
+            grid.Refresh(map);
+            Assert.AreEqual(0, grid.EdgeCount, "Dolu gezegende çizgi yok");
+            grid.ReleaseResources();
+        }
+
+        // ---------- Yardımcılar ----------
+
+        // Noktanın (XZ) şeklin sınırına işaretli uzaklığı: içerideyse ≤ 0.
+        private static float Outside(CellShape shape, Vector3 p)
+        {
+            var q = new Vector2(p.x, p.z);
+            float nearest = float.PositiveInfinity;
+            bool inside = false;
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 a3 = shape.CornerBefore(i), b3 = shape.CornerAfter(i);
+                Vector2 a = new Vector2(a3.x, a3.z), b = new Vector2(b3.x, b3.z), ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / Vector2.Dot(ab, ab));
+                nearest = Mathf.Min(nearest, (q - (a + ab * t)).magnitude);
+                if ((a.y > q.y) != (b.y > q.y) && q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x)
+                {
+                    inside = !inside;
+                }
+            }
+            return inside ? -nearest : nearest;
+        }
+
+        private static void AssertSameTwice(System.Func<Mesh> build)
+        {
+            Mesh a = build(), b = build();
+            try
+            {
+                Assert.Greater(a.vertexCount, 0, a.name + " boş");
+                Assert.AreEqual(Fingerprint(a), Fingerprint(b), a.name);
+            }
+            finally
+            {
+                Object.DestroyImmediate(a);
+                Object.DestroyImmediate(b);
+            }
+        }
+    }
+}

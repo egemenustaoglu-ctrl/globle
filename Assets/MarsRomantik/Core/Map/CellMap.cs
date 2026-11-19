@@ -25,16 +25,18 @@ namespace MarsRomantik.Core.Map
     }
 
     /// <summary>
-    /// Sonsuz harita: koordinat → karo sözlüğü, sabit boyutu yok (GDD bölüm 3 ve 5).
+    /// Gezegenin haritası: hücre → karo sözlüğü (GDD bölüm 3 ve 5). Hücre sayısı gezegenle sınırlıdır; bütün hücreler
+    /// dolunca harita doludur (<see cref="IsFull"/>).
     /// <para>
-    /// Harita, (0, 0) hücresinde beş kenarı Nötr olan başlangıç karosuyla başlar. Başlangıç karosu
-    /// kenarlarından değil koordinatından tanınır. Boş hücre yalnızca <see cref="TryGetTile"/> ve
+    /// Harita, gezegenin 0 numaralı hücresinde beş kenarı Nötr olan başlangıç karosuyla başlar. Başlangıç karosu
+    /// kenarlarından değil hücresinden tanınır. Boş hücre yalnızca <see cref="TryGetTile"/> ve
     /// <see cref="IsOccupied"/> ile sorulur; boş hücre için varsayılan bir karo döndürülmez.
     /// </para>
     /// <para>
     /// Yerleştirme üç koşulla reddedilir (GDD bölüm 5): hücre doluysa, dolu komşusu yoksa ya da hat kısıtı
     /// bozuluyorsa (hat kenarının karşısına yalnızca hat kenarı gelebilir; boş hücreye bakan hat serbesttir).
-    /// Beş element ve Nötr için uyumsuzluk yerleştirmeyi engellemez.
+    /// Delik kuralı (Ege'nin kararı, 2026-11-19): beş komşusu da dolu bir hücrede hat kısıtı aranmaz; yoksa son
+    /// delikler çoğu zaman hiç dolmaz. Beş element ve Nötr için uyumsuzluk yerleştirmeyi engellemez.
     /// </para>
     /// <para>
     /// Dışarı açılan koleksiyonlar salt okunurdur ve canlıdır: üzerlerinde dolaşırken TryPlace
@@ -43,9 +45,6 @@ namespace MarsRomantik.Core.Map
     /// </summary>
     public sealed class CellMap
     {
-        /// <summary>Başlangıç karosunun hücresi.</summary>
-        public static readonly CellCoord StartCell = CellCoord.Origin;
-
         /// <summary>Başlangıç karosu: beş kenarı Nötr.</summary>
         public static readonly Tile StartTile = Tile.Uniform(EdgeType.Neutral);
 
@@ -55,13 +54,45 @@ namespace MarsRomantik.Core.Map
         private readonly List<CellCoord> _placed = new List<CellCoord>();
         private readonly ReadOnlySetView _frontierView;
 
-        /// <summary>Başlangıç karosuyla başlayan yeni harita.</summary>
-        public CellMap()
+        /// <summary>Varsayılan gezegende (96 hücre) başlangıç karosuyla başlayan yeni harita.</summary>
+        public CellMap() : this(Planet.Get(Planet.DefaultSize))
         {
+        }
+
+        /// <summary>Verilen gezegende başlangıç karosuyla başlayan yeni harita.</summary>
+        public CellMap(Planet planet)
+        {
+            Planet = planet ?? throw new System.ArgumentNullException(nameof(planet));
+            StartCell = new CellCoord(planet.Size, 0);
             _frontierView = new ReadOnlySetView(_frontier);
             Groups = new ElementGroups();
-            Tracks = new TrackNetwork();
+            Tracks = new TrackNetwork(IsOccupied);
             AddTile(StartCell, StartTile);
+        }
+
+        /// <summary>Haritanın gezegeni.</summary>
+        public Planet Planet { get; }
+
+        /// <summary>Başlangıç karosunun hücresi (gezegenin 0 numaralı hücresi).</summary>
+        public CellCoord StartCell { get; }
+
+        /// <summary>Gezegenin bütün hücreleri dolu mu.</summary>
+        public bool IsFull => _tiles.Count == Planet.CellCount;
+
+        /// <summary>Gezegendeki boş hücre sayısı.</summary>
+        public int EmptyCount => Planet.CellCount - _tiles.Count;
+
+        /// <summary>Hücrenin beş komşusu da dolu mu (delik: hat kısıtı aranmaz).</summary>
+        public bool IsHole(CellCoord cell)
+        {
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (!_tiles.ContainsKey(cell.Neighbor((CellEdge)i)))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /// <summary>Element blokları ve grupları (Backlog M2-1); her yerleştirmede artımlı güncellenir.</summary>
@@ -99,8 +130,8 @@ namespace MarsRomantik.Core.Map
             return a.CompareTo(b);
         }
 
-        /// <summary>Hücre başlangıç karosunun hücresi mi.</summary>
-        public static bool IsStartCell(CellCoord cell) => cell == StartCell;
+        /// <summary>Hücre başlangıç karosunun hücresi mi (gezegenin 0 numaralı hücresi).</summary>
+        public static bool IsStartCell(CellCoord cell) => cell.Index == 0;
 
         /// <summary>Hücrede karo var mı.</summary>
         public bool IsOccupied(CellCoord cell) => _tiles.ContainsKey(cell);
@@ -208,7 +239,8 @@ namespace MarsRomantik.Core.Map
             {
                 return EdgeFit.Match;
             }
-            return mine == EdgeType.Track || theirs == EdgeType.Track ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;
+            bool track = mine == EdgeType.Track || theirs == EdgeType.Track;
+            return track && !IsHole(cell) ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;
         }
 
         /// <summary>

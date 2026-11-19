@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
@@ -32,6 +32,7 @@ namespace MarsRomantik.Game.Play
         ToggleHints = 16,
         ToggleFitLine = 17,
         ClearScores = 18,
+        CyclePlanet = 19,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -307,6 +308,7 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.CyclePlanet, settings.PlanetLabel, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
@@ -635,6 +637,10 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.ToggleFitLine:
                     GameSettings.Current.Toggle(GameSetting.FitLine);
+                    Refresh();
+                    return true;
+                case HudButton.CyclePlanet:
+                    GameSettings.Current.CyclePlanetSize(); // bir sonraki yeni oyunda geçerli
                     Refresh();
                     return true;
                 case HudButton.ClearScores:
@@ -1325,6 +1331,28 @@ namespace MarsRomantik.Game.Play
             return Mathf.RoundToInt(screenHeight * (1f - MapEffects.EaseOutBounce(Mathf.Max(0f, u))));
         }
 
+        /// <summary>
+        /// Gezegen satırı: kaplanan hücre sayısı; gezegen tamamen kaplandıysa bonusla birlikte ("Planet complete! Score x1.5").
+        /// </summary>
+        public static string PlanetLine(PlacementSession session)
+        {
+            Core.Map.CellMap map = session.Map;
+            if (map.IsFull)
+            {
+                int percent = session.PlanetBonusPercent;
+                string factor = percent % 100 == 0 ? (percent / 100).ToString()
+                    : (percent / 100) + "." + (percent % 100 % 10 == 0 ? (percent % 100 / 10).ToString() : (percent % 100).ToString("00"));
+                return "Planet complete! Score x" + factor;
+            }
+            return "Planet " + map.Count + "/" + map.Planet.CellCount;
+        }
+
+        /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Planet 31/96".</summary>
+        public static string PlanetCounter(PlacementSession session)
+        {
+            return "Planet " + session.Map.Count + "/" + session.Map.Planet.CellCount;
+        }
+
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
         public static string CounterText(PlacementSession session)
         {
@@ -1378,6 +1406,14 @@ namespace MarsRomantik.Game.Play
                 PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 34, 3, InkSurface.Paper);
                 PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
             }
+            if (pulse < 0f)
+            {
+                // Gezegen sayacı (Ege'nin kararı, 2026-11-19): kaç hücre kaplandı; deste kutusunun hemen üstünde.
+                string planet = PlanetCounter(_session);
+                int planetWidth = PixelFont.Measure(planet);
+                PixelUi.AddRect(buffer, new RectInt(rect.x, rect.yMax + 2, planetWidth + 8, PixelFont.LineHeight + 4), InkSurface.Ink);
+                PixelUi.AddText(buffer, planet, new Vector2Int(rect.x + 4, rect.yMax + 4 + PixelFont.Below), 1, InkSurface.Paper);
+            }
 
             MapView mapView = controller != null ? controller.MapView : null;
             if (mapView == null)
@@ -1403,7 +1439,8 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static Quaternion UpcomingRotation(Camera viewCamera)
         {
-            return viewCamera != null ? Quaternion.Inverse(viewCamera.transform.rotation) : Quaternion.Euler(-90f, 0f, 0f);
+            // Gezegende kamera yüzeye hep karşıdan bakar: önizleme karosu da üstten, güney yan yüzü az görünecek eğimle.
+            return Quaternion.Euler(-70f, 0f, 0f);
         }
 
         private Camera ViewCamera()
@@ -1491,6 +1528,7 @@ namespace MarsRomantik.Game.Play
                 lines.Add("Score " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
                 lines.Add(NeedLine(session));
                 lines.Add(HudText.BottleneckLine(session));
+                lines.Add(PlanetLine(session));
                 lines.Add("Tiles placed " + session.PlacedCount + (session.Quests != null ? "   Quests " + session.Quests.CompletedCount : ""));
                 lines.Add(HudText.EarnedLine(session));
                 if (hasHighScore)

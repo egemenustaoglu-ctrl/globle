@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -194,12 +194,12 @@ namespace MarsRomantik.Tests.EditMode
             var a = new Mesh();
             var b = new Mesh();
             var c = new Mesh();
-            var cell = new Core.Grid.CellCoord(1, 2, 0);
+            var cell = new Core.Grid.CellCoord(2, 45);
             cache.Sync(1);
             cache.Set(cell, a);
             cache.Set(cell, b);
             Assert.IsTrue(a == null, "Değiştirilen mesh yok edilir.");
-            cache.Set(new Core.Grid.CellCoord(0, 0, 0), c);
+            cache.Set(new Core.Grid.CellCoord(2, 0), c);
             cache.PruneExcept(new HashSet<Core.Grid.CellCoord> { cell });
             Assert.IsTrue(c == null, "Budanan mesh yok edilir.");
             Assert.AreEqual(1, cache.Count);

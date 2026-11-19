@@ -18,12 +18,6 @@ namespace MarsRomantik.Game.View
         [Tooltip("Karolar arasında kalan boşluk (köşe yarıçapından düşülür).")]
         [SerializeField, Range(0f, 0.1f)] private float gap = 0.05f;
 
-        [Header("Organik beşgen")]
-        [Tooltip("Izgara köşelerinin en büyük kayması (hücre boyutuna oran). 0 = düzenli altıgen. Önerilen 0,08–0,16.")]
-        [SerializeField, Range(0f, 0.2f)] private float organicJitter;
-        [Tooltip("Kenar ortalarının en büyük kıvrımı (hücre boyutuna oran); komşular aynı kıvrımı paylaşır. 0 = düz kenar. Önerilen 0,03–0,08.")]
-        [SerializeField, Range(0f, 0.1f)] private float organicBend;
-
         [Header("Semboller")]
         [Tooltip("Sembollerin ölçeği. 1,1'e kadar semboller dilimin içinde kalır.")]
         [SerializeField, Range(0.9f, 1.1f)] private float symbolScale = 1f; // beşgenin küçük taban diliminde 0,85 en uzakta 8 pikselin altına iniyordu
@@ -47,32 +41,6 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Karolar arası boşluk (hücre boyutu 1 iken köşe yarıçapından düşülen pay).</summary>
         public float Gap => gap;
-
-        /// <summary>Organik beşgen titremesi (0 = düzenli; Organik-Altigen-Arastirma.md).</summary>
-        public float OrganicJitter => organicJitter;
-
-        /// <summary>Titremeyi ayarlar (sahne kurulumu, QA ve testler için).</summary>
-        public void SetOrganicJitter(float jitter)
-        {
-            if (float.IsNaN(jitter) || jitter < 0f || jitter > (float)Core.Grid.OrganicField.MaxJitter)
-            {
-                throw new ArgumentOutOfRangeException(nameof(jitter), jitter, "Titreme 0 ile 0,2 arasında olmalı.");
-            }
-            organicJitter = jitter;
-        }
-
-        /// <summary>Organik kenar kıvrımı (0 = düz kenar).</summary>
-        public float OrganicBend => organicBend;
-
-        /// <summary>Kenar kıvrımını ayarlar (sahne kurulumu, QA ve testler için).</summary>
-        public void SetOrganicBend(float bend)
-        {
-            if (float.IsNaN(bend) || bend < 0f || bend > (float)Core.Grid.OrganicField.MaxBend)
-            {
-                throw new ArgumentOutOfRangeException(nameof(bend), bend, "Kıvrım 0 ile 0,1 arasında olmalı.");
-            }
-            organicBend = bend;
-        }
 
         public float SymbolScale => symbolScale;
         public float SymbolHeight => symbolHeight;

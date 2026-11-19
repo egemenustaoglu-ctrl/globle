@@ -22,59 +22,51 @@ namespace MarsRomantik.Game.Play
             return Mathf.Clamp(result, min, max);
         }
 
-        /// <summary>Ekrandaki bir piksel kaymasının zemin düzlemindeki (X, Z) karşılığı.</summary>
-        public static Vector2 ScreenDeltaToGround(Vector2 pixels, float orthographicSize, float screenHeight, float pitchDegrees)
+        /// <summary>
+        /// Ekrandaki bir piksel kaymasının gezegen yüzeyindeki (ekranın sağı, ekranın yukarısı) karşılığı, dünya biriminde.
+        /// Ortografik kamerada yüzeyin kameraya bakan noktası için.
+        /// </summary>
+        public static Vector2 ScreenDeltaToSurface(Vector2 pixels, float orthographicSize, float screenHeight)
         {
             if (screenHeight <= 0f)
             {
                 return Vector2.zero;
             }
             float unitsPerPixel = 2f * orthographicSize / screenHeight;
-            float sin = Mathf.Max(0.1f, Mathf.Sin(pitchDegrees * Mathf.Deg2Rad));
-            return new Vector2(pixels.x * unitsPerPixel, pixels.y * unitsPerPixel / sin);
+            return pixels * unitsPerPixel;
+        }
+
+        /// <summary>Gezegenin tamamını gösteren ortografik boyut: yarıçap ve küçük bir pay.</summary>
+        public static float PlanetFrameSize(float radius, float aspect)
+        {
+            float need = radius * 1.12f;
+            return aspect < 1f ? need / Mathf.Max(0.1f, aspect) : need;
         }
 
         /// <summary>
-        /// İmlece doğru yakınlaştırma (UX turu): ortografik kamerada imlecin altındaki zemin noktasının merkezden farkı
-        /// boyutla doğrusal ölçeklenir. Boyut s0'dan s1'e değişirken o noktanın yerinde kalması için kameranın zeminde
-        /// kayması gereken miktar: fark · (1 − s1/s0).
+        /// Yörünge açılarından kameranın yönü: <paramref name="yaw"/> dünya Y çevresinde, <paramref name="pitch"/> aşağı bakış
+        /// (derece). Kamera gezegenin merkezine bakar.
         /// </summary>
-        public static Vector2 ZoomAnchorShift(Vector2 cursorFromCenter, float fromSize, float toSize)
+        public static Quaternion OrbitRotation(float yaw, float pitch)
         {
-            if (!(fromSize > 0f) || float.IsNaN(toSize))
-            {
-                return Vector2.zero;
-            }
-            return cursorFromCenter * (1f - toSize / fromSize);
+            return Quaternion.Euler(pitch, yaw, 0f);
         }
 
-        /// <summary>
-        /// Zeminde (X, Z) [min, max] dikdörtgenini görüntüye sığdıran ortografik boyut (UX turu, Home). Eğik bakışta
-        /// ekranın dikeyi zeminde 2·boyut/sin(eğim) derinliği kapsar. Sonuç en az <paramref name="floor"/> (küçük
-        /// haritada başlangıç yakınlığı korunur) ve [minSize, maxSize] aralığındadır.
-        /// </summary>
-        public static float FrameSize(Vector2 min, Vector2 max, float aspect, float pitchDegrees, float floor,
-            float minSize, float maxSize)
+        /// <summary>Kameranın yüzeydeki bir noktaya (merkezden yön) tam karşıdan bakması için yörünge açıları.</summary>
+        public static Vector2 FacePoint(Vector3 direction)
         {
-            float halfX = Mathf.Abs(max.x - min.x) * 0.5f;
-            float halfZ = Mathf.Abs(max.y - min.y) * 0.5f;
-            float sin = Mathf.Max(0.1f, Mathf.Sin(pitchDegrees * Mathf.Deg2Rad));
-            float need = Mathf.Max(halfX / Mathf.Max(0.1f, aspect), halfZ * sin);
-            if (float.IsNaN(need))
-            {
-                need = floor;
-            }
-            return Mathf.Clamp(Mathf.Max(need, floor), minSize, maxSize);
+            Vector3 d = direction.sqrMagnitude > 0f ? direction.normalized : Vector3.back;
+            float pitch = Mathf.Asin(Mathf.Clamp(d.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float yaw = Mathf.Atan2(-d.x, -d.z) * Mathf.Rad2Deg;
+            return new Vector2(yaw, pitch);
         }
     }
 
-    /// <summary>Haritanın zemindeki (X, Z) kapladığı dikdörtgen; harita yoksa false.</summary>
-    public delegate bool MapFrameSource(out Vector2 min, out Vector2 max);
-
     /// <summary>
-    /// Kamerayı kaydırır ve yakınlaştırır (Backlog M0-6). Kaydırma: W A S D ya da ok tuşları ve orta
-    /// fare tuşuyla sürükleme. Yakınlaştırma: fare tekerleği, sınırlı, imlece doğru ve yumuşak (UX turu; Shift + tekerlek eldeki karoyu döndürür). Home tuşu başlangıç görünümüne
-    /// döndürür. Oyun durumuna dokunmaz.
+    /// Gezegenin çevresinde dönen kamera (Ege'nin kararı, 2026-11-19: gezegen). Kamera hep gezegenin merkezine bakar
+    /// (ortografik). Çevirme: W A S D ya da ok tuşları ve orta fare tuşuyla sürükleme (yüzey imleçle birlikte gelir).
+    /// Yakınlaştırma: fare tekerleği, sınırlı ve yumuşak (Shift + tekerlek eldeki karoyu döndürür). Home bütün gezegeni
+    /// gösterir. Oyun durumuna dokunmaz.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [DisallowMultipleComponent]
@@ -82,47 +74,63 @@ namespace MarsRomantik.Game.Play
     {
         [Tooltip("En yakın görünüm (ortografik boyut).")]
         [SerializeField, Min(0.5f)] private float minSize = DefaultMinSize;
-        [Tooltip("En uzak görünüm (ortografik boyut). 1-bit ekranda sembollerin okunduğu sınır.")]
+        [Tooltip("Yakın oyun görünümünün üst sınırı (ortografik boyut); gezegenin tamamı bundan büyükse uzaklaşma gezegene kadar sürer.")]
         [SerializeField, Min(0.5f)] private float maxSize = DefaultMaxSize;
         [Tooltip("Tekerleğin bir çentiğinde boyutun küçülme oranı.")]
         [SerializeField, Range(0.02f, 0.5f)] private float zoomStep = 0.12f;
-        [Tooltip("Tuşlarla kaydırma hızı: saniyede kaç ekran yüksekliği.")]
+        [Tooltip("Tuşlarla çevirme hızı: saniyede kaç ekran yüksekliği.")]
         [SerializeField, Min(0.1f)] private float keyPanSpeed = 0.5f;
         [Tooltip("Kamera düşük çözünürlüklü piksel ekrana çiziyorsa o ekran; sürükleme ekran boyuna göre ölçülür.")]
         [SerializeField] private PixelDisplay display;
+        [Tooltip("Kameranın gezegenin merkezine uzaklığı (ortografik; yalnızca kırpma için).")]
+        [SerializeField, Min(5f)] private float distance = 40f;
 
         /// <summary>Varsayılan en yakın görünüm.</summary>
         public const float DefaultMinSize = 2.5f;
 
-        /// <summary>
-        /// Varsayılan en uzak görünüm. 360 piksellik 1-bit ekranda bu boyutta bir sembolün kısa kenarı (eğik bakışla) en az 8 piksel
-        /// kalır; daha uzakta semboller ve desenler seçilemez (Backlog M0-7).
-        /// </summary>
+        /// <summary>Varsayılan yakın görünüm sınırı (sembollerin 1-bit ekranda okunduğu sınır).</summary>
         public const float DefaultMaxSize = 4.5f;
+
+        /// <summary>Yörüngenin dikey sınırı (derece): kutupta takla atmasın.</summary>
+        public const float MaxPitch = 85f;
 
         private const float MaxFrameSeconds = 0.1f;
         private const float MaxNotchesPerFrame = 3f;
+        private const float ZoomSharpness = 18f;
+        private const float HomeSeconds = 0.3f;
 
         private Camera _camera;
         private bool _hasHome;
-        private Vector3 _homePosition;
-        private float _homeSize;
-
-        // UX turu: tekerlek hedef boyutu değiştirir, kamera ona yumuşakça yaklaşır; imlecin altındaki nokta yerinde kalır.
-        // Home başlangıç görünümüne kısa bir geçişle döner. Kaydırma ve tekerlek geçişi keser.
-        private const float ZoomSharpness = 18f;
-        private const float HomeSeconds = 0.3f;
+        private float _homeYaw, _homePitch, _homeSize;
+        private float _yaw, _pitch;
         private bool _zooming;
         private float _targetSize;
         private bool _flying;
         private float _flyStart;
-        private Vector3 _flyFromPosition;
-        private float _flyFromSize;
-        private Vector3 _flyToPosition;
-        private float _flyToSize;
+        private float _flySeconds = HomeSeconds;
+        private Vector3 _flyFrom, _flyTo; // (yaw, pitch, boyut)
+
+        /// <summary>Gezegenin dünya yarıçapı (yerleştirme denetleyicisi ayarlar); yoksa 0.</summary>
+        public System.Func<float> PlanetRadius { get; set; }
+
+        /// <summary>True döndürürse kamera girdisi yok sayılır (menü açıkken; arayüz ayarlar).</summary>
+        public System.Func<bool> InputBlocked { get; set; }
 
         public float MinSize => minSize;
-        public float MaxSize => Mathf.Max(minSize, maxSize);
+
+        /// <summary>En uzak görünüm: yakın oyun sınırı ya da bütün gezegen, hangisi büyükse.</summary>
+        public float MaxSize
+        {
+            get
+            {
+                float planet = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) : 0f;
+                return Mathf.Max(minSize, maxSize, planet);
+            }
+        }
+
+        /// <summary>Yörünge açıları (derece).</summary>
+        public float Yaw => _yaw;
+        public float Pitch => _pitch;
 
         private Camera TargetCamera
         {
@@ -136,9 +144,19 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        private void Awake()
+        {
+            ReadOrbitFromTransform();
+        }
+
         private void Start()
         {
-            RememberHome();
+            // Yerleştirme denetleyicisi oyun başında başlangıç karosuna bakıp kaydetmiş olabilir (açılış süzülüşü sürerken
+            // buradaki konum başlangıç görünümü sayılmasın).
+            if (!_hasHome)
+            {
+                RememberHome();
+            }
         }
 
         /// <summary>Kameranın çizdiği piksel ekranı ayarlar (sahne kurulumu için).</summary>
@@ -147,15 +165,48 @@ namespace MarsRomantik.Game.Play
             display = newDisplay;
         }
 
-        /// <summary>Şimdiki konumu ve yakınlığı başlangıç görünümü olarak kaydeder.</summary>
+        // Sahnedeki kameranın yönünden yörünge açıları.
+        private void ReadOrbitFromTransform()
+        {
+            Vector2 angles = CameraMath.FacePoint(-transform.forward);
+            _yaw = angles.x;
+            _pitch = Mathf.Clamp(angles.y, -MaxPitch, MaxPitch);
+        }
+
+        /// <summary>Kamerayı yörünge açılarına göre yerleştirir (gezegenin merkezi dünyanın orijinidir).</summary>
+        public void ApplyOrbit()
+        {
+            _pitch = Mathf.Clamp(_pitch, -MaxPitch, MaxPitch);
+            transform.rotation = CameraMath.OrbitRotation(_yaw, _pitch);
+            transform.position = -transform.forward * distance;
+        }
+
+        /// <summary>Yörüngeyi verilen açılara getirir (anında).</summary>
+        public void SetOrbit(float yaw, float pitch)
+        {
+            _flying = false;
+            _yaw = yaw;
+            _pitch = pitch;
+            ApplyOrbit();
+        }
+
+        /// <summary>Kamerayı yüzeydeki noktaya (merkezden yön) tam karşıdan baktırır (anında).</summary>
+        public void Face(Vector3 direction)
+        {
+            Vector2 angles = CameraMath.FacePoint(direction);
+            SetOrbit(angles.x, angles.y);
+        }
+
+        /// <summary>Şimdiki yönü ve yakınlığı başlangıç görünümü olarak kaydeder.</summary>
         public void RememberHome()
         {
-            _homePosition = transform.position;
+            _homeYaw = _yaw;
+            _homePitch = _pitch;
             _homeSize = TargetCamera.orthographicSize;
             _hasHome = true;
         }
 
-        /// <summary>Kamerayı başlangıç görünümüne döndürür (Home tuşu); harita kaybolursa geri getirir.</summary>
+        /// <summary>Kamerayı başlangıç görünümüne döndürür.</summary>
         public void ResetView()
         {
             if (!_hasHome)
@@ -164,8 +215,10 @@ namespace MarsRomantik.Game.Play
             }
             _flying = false;
             _zooming = false;
-            transform.position = _homePosition;
+            _yaw = _homeYaw;
+            _pitch = _homePitch;
             TargetCamera.orthographicSize = _homeSize;
+            ApplyOrbit();
         }
 
         /// <summary>
@@ -180,15 +233,6 @@ namespace MarsRomantik.Game.Play
             }
             return Mathf.Clamp(scroll, -MaxNotchesPerFrame, MaxNotchesPerFrame);
         }
-
-        /// <summary>
-        /// Haritanın kapladığı alan (yerleştirme denetleyicisi ayarlar). Varsa Home bütün haritayı çerçeveler; yoksa
-        /// başlangıç görünümüne döner.
-        /// </summary>
-        public MapFrameSource MapFrame { get; set; }
-
-        /// <summary>True döndürürse kamera girdisi yok sayılır (menü açıkken; arayüz ayarlar).</summary>
-        public System.Func<bool> InputBlocked { get; set; }
 
         private void Update()
         {
@@ -213,8 +257,8 @@ namespace MarsRomantik.Game.Play
                 if (direction != Vector2.zero)
                 {
                     _flying = false;
-                    float distance = keyPanSpeed * 2f * TargetCamera.orthographicSize * seconds;
-                    Pan(direction.normalized * distance);
+                    float step = keyPanSpeed * 2f * TargetCamera.orthographicSize * seconds;
+                    Pan(direction.normalized * step);
                 }
             }
             UpdateFlight();
@@ -228,11 +272,9 @@ namespace MarsRomantik.Game.Play
             if (mouse.middleButton.isPressed)
             {
                 _flying = false;
-                // Fare kayması ekran pikselidir; kamera piksel ekrana çiziyorsa görüntünün ekrandaki boyu kullanılır.
                 float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
-                Vector2 ground = CameraMath.ScreenDeltaToGround(mouse.delta.ReadValue(),
-                    TargetCamera.orthographicSize, viewHeight, transform.eulerAngles.x);
-                Pan(-ground); // zemin imleçle birlikte sürüklenir
+                Vector2 surface = CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, viewHeight);
+                Pan(-surface); // yüzey imleçle birlikte sürüklenir
             }
 
             // Shift basılıyken tekerlek eldeki karoyu döndürür (RotationInput), yakınlaştırmaz.
@@ -251,69 +293,20 @@ namespace MarsRomantik.Game.Play
                 float next = GameSettings.Current.Animations
                     ? ViewEasing.Approach(size, _targetSize, ZoomSharpness, seconds, 0.002f)
                     : _targetSize; // Ayarlar → Animasyonlar kapalı: anında
-                ZoomAround(mouse.position.ReadValue(), next);
+                TargetCamera.orthographicSize = Mathf.Clamp(next, MinSize, MaxSize);
                 _zooming = next != _targetSize;
             }
         }
 
-        /// <summary>
-        /// Boyutu verilen değere getirir; ekran noktasının (piksel) altındaki zemin noktası yerinde kalır. Nokta görüntünün
-        /// dışındaysa merkeze göre yakınlaştırır.
-        /// </summary>
+        /// <summary>Boyutu verilen değere getirir (sınırlı). Ekran noktası gezegende yön değiştirmez.</summary>
         public void ZoomAround(Vector2 screen, float newSize)
         {
-            Camera target = TargetCamera;
-            float size = target.orthographicSize;
-            newSize = Mathf.Clamp(newSize, MinSize, MaxSize);
-            Vector2 offset = Vector2.zero;
-            if (TryGroundOffsetFromCenter(screen, out Vector2 fromCenter))
-            {
-                offset = CameraMath.ZoomAnchorShift(fromCenter, size, newSize);
-            }
-            target.orthographicSize = newSize;
-            Pan(offset);
-        }
-
-        // İmlecin altındaki zemin (y = 0) noktasının, görüntü merkezinin altındaki noktaya göre farkı (X, Z).
-        private bool TryGroundOffsetFromCenter(Vector2 screen, out Vector2 offset)
-        {
-            offset = Vector2.zero;
-            Camera target = TargetCamera;
-            Vector2 pixel = screen;
-            if (display != null && display.IsActive && !display.TryScreenToTarget(screen, out pixel))
-            {
-                return false;
-            }
-            if (!target.pixelRect.Contains(pixel)
-                || !TryGround(target.ScreenPointToRay(pixel), out Vector3 under)
-                || !TryGround(target.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)), out Vector3 center))
-            {
-                return false;
-            }
-            offset = new Vector2(under.x - center.x, under.z - center.z);
-            return true;
-        }
-
-        private static bool TryGround(Ray ray, out Vector3 point)
-        {
-            point = default;
-            if (Mathf.Abs(ray.direction.y) < 1e-4f)
-            {
-                return false;
-            }
-            float distance = -ray.origin.y / ray.direction.y;
-            if (distance <= 0f)
-            {
-                return false;
-            }
-            point = ray.origin + ray.direction * distance;
-            return true;
+            TargetCamera.orthographicSize = Mathf.Clamp(newSize, MinSize, MaxSize);
         }
 
         /// <summary>
-        /// Home: harita biliniyorsa bütün haritayı ortalayıp sığdırır (en az başlangıç yakınlığında, en uzak sınırda
-        /// büyük harita ortalanır), bilinmiyorsa başlangıç görünümüne döner. Oyun çalışırken kısa, yavaşlayarak biten
-        /// bir geçişle; editörde anında.
+        /// Home: bütün gezegeni gösterecek kadar uzaklaşır (yön değişmez). Oyun çalışırken kısa, yavaşlayarak biten bir
+        /// geçişle; editörde anında.
         /// </summary>
         public void FlyHome()
         {
@@ -321,30 +314,37 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            Vector3 position = _homePosition;
-            float size = _homeSize;
-            if (MapFrame != null && MapFrame(out Vector2 min, out Vector2 max)
-                && TryGround(TargetCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f)), out Vector3 center))
-            {
-                Vector2 middle = (min + max) * 0.5f;
-                position = transform.position + new Vector3(middle.x - center.x, 0f, middle.y - center.z);
-                size = CameraMath.FrameSize(min, max, TargetCamera.aspect, transform.eulerAngles.x, _homeSize, MinSize, MaxSize);
-            }
+            float size = PlanetRadius != null ? Mathf.Clamp(CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect), MinSize, MaxSize) : _homeSize;
+            FlyTo(_yaw, _pitch, size, HomeSeconds);
+        }
+
+        /// <summary>Kamerayı yüzeydeki noktaya (merkezden yön) kısa bir geçişle çevirir; yakınlık değişmez.</summary>
+        public void FlyToFace(Vector3 direction, float seconds = HomeSeconds)
+        {
+            Vector2 angles = CameraMath.FacePoint(direction);
+            FlyTo(angles.x, angles.y, TargetCamera.orthographicSize, seconds);
+        }
+
+        private void FlyTo(float yaw, float pitch, float size, float seconds)
+        {
             _zooming = false;
-            if (!Application.isPlaying || !GameSettings.Current.Animations)
+            // En kısa yoldan dönsün.
+            float fromYaw = _yaw;
+            yaw = fromYaw + Mathf.DeltaAngle(fromYaw, yaw);
+            if (!Application.isPlaying || !GameSettings.Current.Animations || seconds <= 0f)
             {
                 _flying = false;
-                transform.position = position;
+                _yaw = yaw;
+                _pitch = pitch;
                 TargetCamera.orthographicSize = size;
+                ApplyOrbit();
                 return;
             }
             _flying = true;
-            _flySeconds = HomeSeconds;
+            _flySeconds = seconds;
             _flyStart = Time.unscaledTime;
-            _flyFromPosition = transform.position;
-            _flyFromSize = TargetCamera.orthographicSize;
-            _flyToPosition = position;
-            _flyToSize = size;
+            _flyFrom = new Vector3(_yaw, _pitch, TargetCamera.orthographicSize);
+            _flyTo = new Vector3(yaw, pitch, size);
         }
 
         private void UpdateFlight()
@@ -354,19 +354,20 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, _flySeconds);
-            transform.position = Vector3.Lerp(_flyFromPosition, _flyToPosition, done);
-            TargetCamera.orthographicSize = Mathf.Lerp(_flyFromSize, _flyToSize, done);
+            Vector3 now = Vector3.Lerp(_flyFrom, _flyTo, done);
+            _yaw = now.x;
+            _pitch = now.y;
+            TargetCamera.orthographicSize = now.z;
+            ApplyOrbit();
             _flying = done < 1f;
         }
 
         /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
         public const float IntroSeconds = 1.1f;
 
-        private float _flySeconds = HomeSeconds;
-
         /// <summary>
-        /// Oyun başı (Ege, 2026-11-18): kamera başlangıç görünümünün çok uzağından ve biraz kuzeyinden yavaşlayarak süzülür.
-        /// Animasyonlar kapalıysa ya da başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
+        /// Oyun başı (Ege, 2026-11-18; gezegende): kamera bütün gezegeni gösteren uzaklıktan ve başka bir açıdan başlangıç
+        /// görünümüne yavaşlayarak süzülür. Animasyonlar kapalıysa ya da başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
         /// </summary>
         public float PlayIntro()
         {
@@ -374,23 +375,30 @@ namespace MarsRomantik.Game.Play
             {
                 return 0f;
             }
+            float far = PlanetRadius != null ? Mathf.Max(_homeSize, CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) * 1.3f) : _homeSize * 2.6f;
+            _yaw = _homeYaw - 70f;
+            _pitch = Mathf.Clamp(_homePitch + 25f, -MaxPitch, MaxPitch);
+            TargetCamera.orthographicSize = far;
+            ApplyOrbit();
             _zooming = false;
             _flying = true;
             _flySeconds = IntroSeconds;
             _flyStart = Time.unscaledTime;
-            _flyToPosition = _homePosition;
-            _flyToSize = _homeSize;
-            _flyFromSize = Mathf.Min(MaxSize, _homeSize * 2.6f);
-            _flyFromPosition = _homePosition + new Vector3(0f, 0f, 2.5f * _homeSize);
-            transform.position = _flyFromPosition;
-            TargetCamera.orthographicSize = _flyFromSize;
+            _flyFrom = new Vector3(_yaw, _pitch, far);
+            _flyTo = new Vector3(_homeYaw, _homePitch, _homeSize);
             return IntroSeconds;
         }
 
-        /// <summary>Kamerayı zemin düzleminde (X, Z) kaydırır; yüksekliği ve açısı değişmez.</summary>
-        public void Pan(Vector2 groundDelta)
+        /// <summary>
+        /// Kamerayı yüzey boyunca çevirir: <paramref name="surfaceDelta"/> ekranın sağı ve yukarısı yönünde, gezegenin
+        /// yüzeyinde dünya birimi. Gezegen bilinmiyorsa birim yarıçap varsayılır.
+        /// </summary>
+        public void Pan(Vector2 surfaceDelta)
         {
-            transform.position += new Vector3(groundDelta.x, 0f, groundDelta.y);
+            float radius = PlanetRadius != null ? Mathf.Max(0.5f, PlanetRadius()) : 5f;
+            _yaw -= surfaceDelta.x / radius * Mathf.Rad2Deg;
+            _pitch += surfaceDelta.y / radius * Mathf.Rad2Deg;
+            ApplyOrbit();
         }
 
         /// <summary>Çentik kadar yakınlaştırır (pozitif) ya da uzaklaştırır (negatif); sınırlıdır.</summary>

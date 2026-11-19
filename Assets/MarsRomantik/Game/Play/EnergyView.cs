@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
@@ -20,8 +20,7 @@ namespace MarsRomantik.Game.Play
     {
         private readonly Dictionary<CellCoord, GameObject> _objects = new Dictionary<CellCoord, GameObject>();
         private readonly Dictionary<CellCoord, int> _masks = new Dictionary<CellCoord, int>();
-        private readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
-        private readonly CellMeshCache _cellMeshes = new CellMeshCache(); // organik: hücreye özel
+        private readonly CellMeshCache _cellMeshes = new CellMeshCache(); // hücreye özel
         private readonly HashSet<CellCoord> _stale = new HashSet<CellCoord>();
         private int _shapeVersion = int.MinValue;
 
@@ -78,18 +77,9 @@ namespace MarsRomantik.Game.Play
 
         private void Show(MapView mapView, CellCoord cell, int mask)
         {
-            Mesh mesh;
-            if (mapView.IsOrganic)
-            {
-                // Zikzak hücrenin kendi kenarlarını izler: mesh hücreye özeldir, maske değişince yenilenir.
-                mesh = OverlayMeshBuilder.BuildEnergyMesh(mapView.Palette, mask, mapView.ShapeOf(cell));
-                _cellMeshes.Set(cell, mesh); // eski mesh'i yok eder
-            }
-            else if (!_meshes.TryGetValue(mask, out mesh))
-            {
-                mesh = OverlayMeshBuilder.BuildEnergyMesh(mapView.Palette, mask);
-                _meshes.Add(mask, mesh);
-            }
+            // Zikzak hücrenin kendi kenarlarını izler: mesh hücreye özeldir, maske değişince yenilenir.
+            Mesh mesh = OverlayMeshBuilder.BuildEnergyMesh(mapView.Palette, mask, mapView.ShapeOf(cell));
+            _cellMeshes.Set(cell, mesh); // eski mesh'i yok eder
             if (!_objects.TryGetValue(cell, out GameObject marker))
             {
                 marker = new GameObject("Enerji " + cell);
@@ -103,8 +93,7 @@ namespace MarsRomantik.Game.Play
             }
             marker.GetComponent<MeshFilter>().sharedMesh = mesh;
             float size = mapView.HexSize;
-            marker.transform.localPosition = mapView.CellToLocalPosition(cell);
-            marker.transform.localScale = new Vector3(size, size, size);
+            mapView.PlaceOnCell(marker.transform, cell, 0f, size);
             _masks[cell] = mask;
         }
 
@@ -115,14 +104,9 @@ namespace MarsRomantik.Game.Play
             {
                 ViewObjects.Destroy(marker);
             }
-            foreach (Mesh mesh in _meshes.Values)
-            {
-                ViewObjects.Destroy(mesh);
-            }
             _cellMeshes.Clear();
             _objects.Clear();
             _masks.Clear();
-            _meshes.Clear();
             MarkedEdges = 0;
         }
 

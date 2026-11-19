@@ -5,10 +5,10 @@ using UnityEngine;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Bir hücrenin görünümdeki çokgeni (Organik-Altigen-Arastirma.md §3.2; Kahire beşgeni). Karo yerel uzayında, hücre
-    /// boyutu 1 için, merkez orijinde; köşe i kenar i'nin başıdır (<see cref="TileGeometry.CornerBefore"/> sözleşmesi).
-    /// Düzenli şekil hücrenin yönelimindeki (K) düzenli beşgendir (<see cref="TileGeometry"/>); organik şekil
-    /// <see cref="OrganicField"/>'ten gelir.
+    /// Bir hücrenin görünümdeki çokgeni (Kahire beşgeni). Karo yerel uzayında, hücre boyutu 1 için, merkez orijinde; köşe i
+    /// kenar i'nin başıdır (<see cref="TileGeometry.CornerBefore"/> sözleşmesi). Gezegendeki hücrenin şekli kendi
+    /// köşelerinden gelir (<see cref="FromCell"/>); düzenli şekil düzlemsel Kahire beşgenidir (<see cref="TileGeometry"/>).
+    /// Kıvrımlı kenarlı şekil (<see cref="FromOutline"/>) eski organik görünümden kaldı; gezegende kullanılmıyor.
     /// <para>
     /// Kenar kapısı (port) kenarın hat ve komşulukla buluştuğu noktadır: kenarın orta noktası. Karolar arası boşluk
     /// <see cref="Inset"/> ile açılır: düzenli şekilde merkeze ölçekleme (bugünkü görünüm), organik şekilde kenar
@@ -50,7 +50,7 @@ namespace MarsRomantik.Game.View
         /// <summary>K yönelimli hücrenin düzenli beşgeni (boyut 1).</summary>
         public static CellShape RegularFor(int k)
         {
-            if (k < 0 || k >= CellCoord.Orientations)
+            if (k < 0 || k >= TileGeometry.Orientations)
             {
                 throw new ArgumentOutOfRangeException(nameof(k), k, "Yönelim 0 ile 3 arasında olmalı.");
             }
@@ -62,36 +62,18 @@ namespace MarsRomantik.Game.View
 
 
         /// <summary>
-        /// Organik alandaki hücrenin şekli, karo yerel uzayında ve boyut 1'e ölçekli. Alan organik değilse (titreme ve kıvrım 0) hücrenin düzenli şekli döner.
+        /// Gezegendeki hücrenin şekli: köşeleri hücrenin kendi düzleminde (<see cref="CellLayout.LocalCorner"/>), karo yerel
+        /// uzayında ve boyut 1'e ölçekli.
         /// </summary>
-        public static CellShape FromField(OrganicField field, CellCoord cell)
+        public static CellShape FromCell(CellLayout layout, CellCoord cell)
         {
-            if (!field.IsOrganic)
-            {
-                return RegularFor(cell.K);
-            }
-            WorldPoint center = field.Layout.CellToWorld(cell);
-            double inverse = 1.0 / field.Layout.Size;
             var corners = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
-                corners[i] = Local(field.Corner(cell, i), center, inverse);
+                var (x, z) = layout.LocalCorner(cell, i);
+                corners[i] = new Vector3((float)x, 0f, (float)z);
             }
-            if (field.Bend == 0.0)
-            {
-                return FromCorners(corners);
-            }
-            var mids = new Vector3[N];
-            for (int i = 0; i < N; i++)
-            {
-                mids[i] = Local(field.EdgeMid(cell, i), center, inverse);
-            }
-            return FromOutline(corners, mids);
-        }
-
-        private static Vector3 Local(WorldPoint point, WorldPoint center, double inverse)
-        {
-            return new Vector3((float)((point.X - center.X) * inverse), 0f, (float)((point.Z - center.Z) * inverse));
+            return FromCorners(corners);
         }
 
         /// <summary>

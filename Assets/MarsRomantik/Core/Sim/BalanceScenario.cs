@@ -61,6 +61,8 @@ namespace MarsRomantik.Core.Sim
         public static readonly IReadOnlyDictionary<string, string> Known = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "deste", "Başlangıç destesi (karo)" },
+            { "gezegen", "Gezegen boyu: 2 (96 hücre), 3 (216), 4 (384)" },
+            { "gezegenBonus", "Gezegen tamamen kaplanınca skor çarpanı (%)" },
             { "tipSayisiAgirlik", "0,1,2,3,4+ tipli karo ağırlıkları (5 sayı)" },
             { "tipAgirlik", "Nötr,Daire,Üçgen,Kare,Artı,Şimşek,Hat ağırlıkları (7 sayı, Nötr 0)" },
             { "bolunme", "Element yayının bölünme olasılığı (%)" },
@@ -103,6 +105,7 @@ namespace MarsRomantik.Core.Sim
             int reward = baseConfig.QuestReward, trackBase = baseConfig.TrackQuestBase, trackStep = baseConfig.TrackQuestBaseStep;
             int energyQuest = baseConfig.EnergyQuestPercent, flag = baseConfig.FlagPercent;
             int deckBalance = baseConfig.DeckBalancePercent;
+            int planet = baseConfig.PlanetSize, planetBonus = baseConfig.PlanetBonusPercent;
             QuestVariant v = baseConfig.QuestVariant;
             int energyReward = v.EnergyReward, flagReward = v.FlagReward, decayStep = v.RewardDecayStep, rewardMin = v.RewardMin;
             int softEnergy = v.SoftEnergy ? 1 : 0;
@@ -113,6 +116,8 @@ namespace MarsRomantik.Core.Sim
                 switch (pair.Key)
                 {
                     case "deste": deck = Int(pair.Value, where); break;
+                    case "gezegen": planet = Int(pair.Value, where); break;
+                    case "gezegenBonus": planetBonus = Int(pair.Value, where); break;
                     case "tipSayisiAgirlik": typeCount = Ints(pair.Value, GameConfig.TypeCountBuckets, where); break;
                     case "tipAgirlik": typeWeights = Ints(pair.Value, Tiles.EdgeTypes.Count, where); break;
                     case "bolunme": split = Int(pair.Value, where); break;
@@ -149,7 +154,7 @@ namespace MarsRomantik.Core.Sim
             {
                 return new GameConfig(deck, typeCount, typeWeights, split, trackMin, trackMax, sends, energy, chance, decay,
                     growBase, growStep, reward, trackBase, trackStep, energyQuest, flag, deckBalance,
-                    new QuestVariant(energyReward, flagReward, decayStep, rewardMin, softEnergy == 1));
+                    new QuestVariant(energyReward, flagReward, decayStep, rewardMin, softEnergy == 1), planet, planetBonus);
             }
             catch (ArgumentException exception)
             {

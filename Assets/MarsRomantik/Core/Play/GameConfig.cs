@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
@@ -37,8 +37,18 @@ namespace MarsRomantik.Core.Play
             int growBaseStep = DefaultGrowBaseStep, int questReward = DefaultQuestReward,
             int trackQuestBase = DefaultTrackQuestBase, int trackQuestBaseStep = DefaultTrackQuestBaseStep,
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
-            int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null)
+            int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null,
+            int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent)
         {
+            if (!Grid.Planet.IsValidSize(planetSize))
+            {
+                throw new ArgumentOutOfRangeException(nameof(planetSize), planetSize, "Gezegen boyu 1 ile 6 arasında olmalı.");
+            }
+            if (planetBonusPercent < 100 || planetBonusPercent > MaxEnergyPercent)
+            {
+                throw new ArgumentOutOfRangeException(nameof(planetBonusPercent), planetBonusPercent,
+                    $"Gezegen bonusu yüzde 100 ile {MaxEnergyPercent} arasında olmalı.");
+            }
             if (deckBalancePercent < 0 || deckBalancePercent > 100)
             {
                 throw new ArgumentOutOfRangeException(nameof(deckBalancePercent), deckBalancePercent, "Deste dengesi 0 ile 100 arasında olmalı.");
@@ -87,7 +97,55 @@ namespace MarsRomantik.Core.Play
             FlagPercent = flagPercent;
             DeckBalancePercent = deckBalancePercent;
             QuestVariant = questVariant ?? QuestVariant.None;
+            PlanetSize = planetSize;
+            PlanetBonusPercent = planetBonusPercent;
         }
+
+        /// <summary>Gezegen boyu (küp yüzünün bölünmesi): 2 → 96, 3 → 216, 4 → 384 hücre.</summary>
+        public int PlanetSize { get; }
+
+        /// <summary>Gezegen tamamen kaplanınca skorun çarpanı, yüzde (Ege'nin kararı: büyük bonus, ×1,5).</summary>
+        public int PlanetBonusPercent { get; }
+
+        /// <summary>Gezegen bonusunun başlangıç değeri (yüzde 150 = ×1,5).</summary>
+        public const int DefaultPlanetBonusPercent = 150;
+
+        /// <summary>
+        /// Aynı ayarlar, başka gezegen boyu ve destesiyle. Deste verilmezse boyun varsayılan destesi
+        /// (<see cref="DefaultDeckFor"/>) kullanılır.
+        /// </summary>
+        public GameConfig WithPlanet(int planetSize, int deck = 0)
+        {
+            return new GameConfig(deck > 0 ? deck : DefaultDeckFor(planetSize), (int[])_typeCountWeights.Clone(),
+                (int[])_typeWeights.Clone(), ArcSplitPercent, TrackEdgesMin, TrackEdgesMax, FreeSends, EnergyPercent,
+                QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep, QuestReward, TrackQuestBase,
+                TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent, QuestVariant, planetSize,
+                PlanetBonusPercent);
+        }
+
+        /// <summary>Gezegen boyunun başlangıç destesi (denge laboratuvarıyla ayarlandı; claude/Denge/Denge-Raporu.md).</summary>
+        public static int DefaultDeckFor(int planetSize)
+        {
+            switch (planetSize)
+            {
+                case 2: return DefaultDeck96;
+                case 3: return DefaultDeck216;
+                case 4: return DefaultDeck384;
+                default: return Math.Max(1, DefaultDeck96 * Grid.Planet.CellCountFor(planetSize) / 96);
+            }
+        }
+
+        // Denge laboratuvarı (2026-11-19, Planlayıcı bot): deste, güçlü oyuncunun oyunlarının yaklaşık üçte birinde gezegeni
+        // tamamen kaplayacak kadar. 96'da deste 55 → %21, 65 → %43; 216'da 130 → %22, 160 → %53; 384'te 230 → %26, 280 → %69.
+
+        /// <summary>96 hücrelik gezegenin destesi.</summary>
+        public const int DefaultDeck96 = 60;
+
+        /// <summary>216 hücrelik gezegenin destesi.</summary>
+        public const int DefaultDeck216 = 140;
+
+        /// <summary>384 hücrelik gezegenin destesi.</summary>
+        public const int DefaultDeck384 = 240;
 
         /// <summary>Deste dengesinin başlangıç değeri (Paket G: %50). 0 kapalıdır (tipler yalnızca ağırlıkla seçilir).</summary>
         public const int DefaultDeckBalancePercent = 50; // Paket G: tek oyunda dört ihtiyacın kenar farkı %67 → %35
@@ -130,8 +188,9 @@ namespace MarsRomantik.Core.Play
         /// 5: kural paketi 1 (Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2).
         /// 6: eğri paketi (Hat görevi tabanı her 80, Büyütme tabanı her 40 karoda +1).
         /// 7: Kahire beşgeni (beş kenarlı karo, beş komşu; skor ölçeği değişti, ayarlar aynı).
+        /// 8: gezegen (sınırlı hücre; dolunca oyun biter ve skor ×1,5; delik kuralı; boy başına deste).
         /// </summary>
-        public const int RulesVersion = 7;
+        public const int RulesVersion = 8;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
@@ -182,7 +241,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>GDD bölüm 9'daki başlangıç değerleri.</summary>
         public static GameConfig Default { get; } = new GameConfig(
-            startingDeckSize: 45, // Paket G: ödül 4 ile kısalan oyunu geri uzatır
+            startingDeckSize: DefaultDeck96, // gezegen 96 hücre (boy başına deste: DefaultDeckFor)
             typeCountWeights: new[] { 10, 50, 27, 10, 3 },
             typeWeights: new[] { 0, 21, 21, 21, 21, 10, 6 },
             arcSplitPercent: 10,

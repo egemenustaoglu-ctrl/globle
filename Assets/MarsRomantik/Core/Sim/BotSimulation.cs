@@ -40,6 +40,8 @@ namespace MarsRomantik.Core.Sim
 
         public int Seed;
         public int Score;
+        public bool PlanetFull;        // gezegen tamamen kaplandı (skor bonuslu)
+        public int EmptyCells;         // oyun sonunda boş kalan hücre
         public int Placed;
         public int Perfect;
         public int QuestsCompleted;
@@ -343,9 +345,9 @@ namespace MarsRomantik.Core.Sim
             ref bool evaluating)
         {
             (CellCoord, int) best = (ranked[0].cell, ranked[0].rotation);
-            if (session.DeckRemaining == 0)
+            if (session.DeckRemaining == 0 || session.Map.EmptyCount <= 1)
             {
-                return best;
+                return best; // son karo ya da son hücre: deneme oyunu bitirir, geri alınamaz
             }
             long bestValue = long.MinValue;
             int tries = Math.Min(PlannerLookahead, ranked.Count);
@@ -473,6 +475,8 @@ namespace MarsRomantik.Core.Sim
             result.Score = session.Score;
             result.Placed = session.PlacedCount;
             result.Perfect = session.PerfectCount;
+            result.PlanetFull = session.Map.IsFull;
+            result.EmptyCells = session.Map.EmptyCount;
             int[] values = session.NeedValues();
             int min = ScoreRules.Min(values);
             result.MinNeedValue = min;

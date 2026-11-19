@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -24,9 +24,9 @@ namespace MarsRomantik.Tests.EditMode
         /// <summary>Başlangıç hücresinden en çok <paramref name="radius"/> komşu adımındaki hücreler (genişleyen sırayla).</summary>
         public static IEnumerable<CellCoord> Area(int radius)
         {
-            var seen = new HashSet<CellCoord> { CellMap.StartCell };
-            var ring = new List<CellCoord> { CellMap.StartCell };
-            var all = new List<CellCoord> { CellMap.StartCell };
+            var seen = new HashSet<CellCoord> { CellCoord.Origin };
+            var ring = new List<CellCoord> { CellCoord.Origin };
+            var all = new List<CellCoord> { CellCoord.Origin };
             for (int step = 0; step < radius; step++)
             {
                 var next = new List<CellCoord>();
@@ -49,12 +49,35 @@ namespace MarsRomantik.Tests.EditMode
         /// <summary>Başlangıç hücresinden verilen kenarlardan sırayla geçilerek varılan hücre: <c>At(4, 3)</c>.</summary>
         public static CellCoord At(params int[] edges)
         {
-            CellCoord cell = CellMap.StartCell;
+            CellCoord cell = CellCoord.Origin;
             foreach (int edge in edges)
             {
                 cell = cell.Neighbor((CellEdge)edge);
             }
             return cell;
+        }
+
+        /// <summary>Varsayılan gezegende başlangıç hücresinin tam karşısındaki (en uzak) hücre.</summary>
+        public static CellCoord Far
+        {
+            get
+            {
+                var layout = new CellLayout(Planet.Get(Planet.DefaultSize), 1.0);
+                Vec3 start = layout.Normal(CellCoord.Origin);
+                CellCoord best = CellCoord.Origin;
+                double bestDot = double.PositiveInfinity;
+                for (int i = 0; i < Planet.CellCountFor(Planet.DefaultSize); i++)
+                {
+                    var cell = new CellCoord(Planet.DefaultSize, i);
+                    double dot = Vec3.Dot(layout.Normal(cell), start);
+                    if (dot < bestDot)
+                    {
+                        bestDot = dot;
+                        best = cell;
+                    }
+                }
+                return best;
+            }
         }
 
         /// <summary>Komşunun bu kenara bakan kenarı (karşı kenar).</summary>

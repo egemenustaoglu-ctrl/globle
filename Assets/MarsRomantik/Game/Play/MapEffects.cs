@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -126,13 +126,52 @@ namespace MarsRomantik.Game.Play
         /// <summary>Komşu iki hücre merkezi arası ortalama uzaklık (boyut 1); dalga halkası buna göre sayılır.</summary>
         public const float RingSpacing = 1.3f;
 
-        /// <summary>İki hücre arası halka sayısı: merkezler arası uzaklığın komşu aralığına oranı (Kahire'de eksenel uzaklık yok).</summary>
+        // Son birkaç kaynağın komşuluk adımı uzaklıkları (dalga her karede her karo için sorar).
+        private static readonly Dictionary<CellCoord, int[]> RingCache = new Dictionary<CellCoord, int[]>();
+
+        /// <summary>İki hücre arası halka sayısı: gezegende en kısa komşuluk adımı (komşular 1, komşunun komşuları 2).</summary>
         public static int Distance(CellCoord a, CellCoord b)
         {
-            var layout = new CellLayout(1.0);
-            WorldPoint pa = layout.CellToWorld(a), pb = layout.CellToWorld(b);
-            double dx = pa.X - pb.X, dz = pa.Z - pb.Z;
-            return (int)Math.Round(Math.Sqrt(dx * dx + dz * dz) / RingSpacing);
+            if (a.PlanetSize != b.PlanetSize)
+            {
+                throw new ArgumentException("Hücreler aynı gezegende olmalı.");
+            }
+            if (!RingCache.TryGetValue(a, out int[] rings))
+            {
+                if (RingCache.Count >= 8)
+                {
+                    RingCache.Clear();
+                }
+                rings = Rings(a);
+                RingCache.Add(a, rings);
+            }
+            return rings[b.Index];
+        }
+
+        private static int[] Rings(CellCoord origin)
+        {
+            var rings = new int[origin.Planet.CellCount];
+            for (int i = 0; i < rings.Length; i++)
+            {
+                rings[i] = -1;
+            }
+            var queue = new Queue<CellCoord>();
+            rings[origin.Index] = 0;
+            queue.Enqueue(origin);
+            while (queue.Count > 0)
+            {
+                CellCoord cell = queue.Dequeue();
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    CellCoord next = cell.Neighbor((CellEdge)e);
+                    if (rings[next.Index] < 0)
+                    {
+                        rings[next.Index] = rings[cell.Index] + 1;
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+            return rings;
         }
 
         /// <summary>Dalga kıpraşması (0..1 ilerleme → karo boyutuna oranla yükseklik): yukarı, az aşağı, sönerek durur.</summary>
@@ -231,7 +270,7 @@ namespace MarsRomantik.Game.Play
                     _moved.Remove(cell);
                     continue;
                 }
-                tile.transform.localPosition = _mapView.CellToLocalPosition(cell) + new Vector3(0f, offset * size, 0f);
+                tile.transform.localPosition = _mapView.CellPoint(cell, offset * size);
                 if (offset == 0f)
                 {
                     _moved.Remove(cell);

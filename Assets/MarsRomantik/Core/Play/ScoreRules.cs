@@ -90,6 +90,15 @@ namespace MarsRomantik.Core.Play
             return Min(NeedValues(map, energyPercent));
         }
 
+        /// <summary>
+        /// Gezegen bonusu (Ege'nin kararı, 2026-11-19): gezegen tamamen kaplandıysa skor yüzde
+        /// <paramref name="bonusPercent"/> ile çarpılır, aşağı yuvarlanır; değilse aynen döner.
+        /// </summary>
+        public static int WithPlanetBonus(int score, CellMap map, int bonusPercent)
+        {
+            return map.IsFull ? (int)((long)score * bonusPercent / 100) : score;
+        }
+
         /// <summary>Dizinin en küçüğü.</summary>
         public static int Min(int[] values)
         {

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -369,7 +369,8 @@ namespace MarsRomantik.Tests.EditMode
             int stalledAtMove = 0;
             for (int seed = 1; seed <= games; seed++)
             {
-                var session = new PlacementSession(new TileDeck(seed, config));
+                // Büyük gezegen (384 hücre): ölçüm sınırın kirlenmesini ölçer, gezegenin dolmasını değil.
+                var session = new PlacementSession(new TileDeck(seed, config), planet: Core.Grid.Planet.Get(4));
                 var player = new SeededRandom(seed * 7919);
                 int moves = 0;
                 while (session.HasHand)

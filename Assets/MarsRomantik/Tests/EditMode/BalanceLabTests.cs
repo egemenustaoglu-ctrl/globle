@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -84,10 +84,13 @@ botlar = Uyumcu
                 { "gorevOdul", "3" }, { "hatGorevTaban", "4" }, { "hatGorevAdim", "17" }, { "enerjiGorev", "35" },
                 { "bayrak", "60" }, { "desteDengesi", "80" }, { "enerjiOdul", "8" }, { "bayrakOdul", "2" },
                 { "odulAzalmaAdim", "30" }, { "odulEnAz", "1" }, { "enerjiKosul", "1" },
+                { "gezegen", "3" }, { "gezegenBonus", "200" },
             };
             CollectionAssert.AreEquivalent(BalanceConfigKeys.Known.Keys, values.Keys, "Her anahtar test edilmeli");
             GameConfig c = BalanceConfigKeys.Apply(GameConfig.Default, values, "deneme");
             Assert.AreEqual(33, c.StartingDeckSize);
+            Assert.AreEqual(3, c.PlanetSize);
+            Assert.AreEqual(200, c.PlanetBonusPercent);
             Assert.AreEqual(4, c.TypeCountWeight(3));
             Assert.AreEqual(6, c.TypeWeight(EdgeType.Track));
             Assert.AreEqual(11, c.ArcSplitPercent);

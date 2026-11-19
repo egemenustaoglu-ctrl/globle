@@ -9,14 +9,13 @@ using UnityEngine.Rendering;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Haritayı sahnede çizer: dolu her hücre için bir karo nesnesi. Yalnızca gösterir; yerleştirme
-    /// ya da başka bir kural kararı vermez. Karolar bu nesnenin çocuklarıdır ve yerel konumları
-    /// CellLayout'tan gelir (harita XZ düzleminde).
+    /// Haritayı sahnede çizer: dolu her hücre için bir karo nesnesi. Yalnızca gösterir; yerleştirme ya da başka bir kural
+    /// kararı vermez. Karolar bu nesnenin çocuklarıdır; gezegenin merkezi bu nesnenin orijinidir.
     /// <para>
-    /// Organik beşgen (paletin titremesi &gt; 0): her hücrenin görünümdeki şekli <see cref="Field"/>'ten gelir; karo
-    /// mesh'i hücreye özeldir ve karo nesnesine aittir. Eldeki karonun hücreye biçimlenmiş mesh'leri küçük bir
-    /// önbellekte tutulur (fare hücreler arasında gidip gelirken yeniden üretilmesin); konan karo, önbellekteki
-    /// mesh'i devralır. Titreme 0 iken bugünkü paylaşılan mesh'ler kullanılır.
+    /// Gezegen (Ege'nin kararı, 2026-11-19): her hücrenin kendi düzlemi vardır (<see cref="CellRotation"/>; yerel +Y dışa
+    /// bakar) ve şekli kendi köşelerinden gelir (<see cref="ShapeOf"/>). Bu yüzden karo mesh'i hücreye özeldir ve karo
+    /// nesnesine aittir. Eldeki karonun hücreye biçimlenmiş mesh'leri küçük bir önbellekte tutulur (fare hücreler arasında
+    /// gidip gelirken yeniden üretilmesin); konan karo, önbellekteki mesh'i devralır.
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -24,20 +23,18 @@ namespace MarsRomantik.Game.View
     {
         [SerializeField] private TilePalette palette;
         [SerializeField] private Material tileMaterial;
-        [Tooltip("Hücre boyutu: 1'de beşgenin alanı köşe yarıçapı 1 olan altıgeninkine eşittir.")]
+        [Tooltip("Hücre boyutu: 1'de hücrelerin ortalama alanı köşe yarıçapı 1 olan altıgeninkine eşittir.")]
         [SerializeField, Min(0.01f)] private float hexSize = 1f;
 
         /// <summary>Eldeki karonun biçimlenmiş mesh önbelleğinin büyüklüğü.</summary>
         public const int HandCacheCapacity = 6;
 
         private readonly Dictionary<CellCoord, GameObject> _tileObjects = new Dictionary<CellCoord, GameObject>();
-        private readonly CellMeshCache _ownedMeshes = new CellMeshCache(); // organik karolar: hücreye özel mesh
+        private readonly CellMeshCache _ownedMeshes = new CellMeshCache(); // hücreye özel mesh
         private readonly Dictionary<CellCoord, CellShape> _shapes = new Dictionary<CellCoord, CellShape>();
         private readonly List<(CellCoord cell, int key, Mesh mesh)> _handCache = new List<(CellCoord, int, Mesh)>();
         private TileMeshLibrary _library;
-        private uint _shapeSeed;
-        private float _activeJitter; // paletten Configure/ReleaseResources'ta alınır: tek doğruluk kaynağı
-        private float _activeBend;   // kenar kıvrımı; titremeyle aynı anda alınır
+        private int _planetSize = Planet.DefaultSize;
 
         /// <summary>Sahnedeki karo nesnesi sayısı.</summary>
         public int TileViewCount => _tileObjects.Count;
@@ -48,54 +45,45 @@ namespace MarsRomantik.Game.View
 
         public Material TileMaterial => tileMaterial;
 
+        /// <summary>Çizilen gezegen (son <see cref="Rebuild"/> ya da <see cref="SetPlanet"/>).</summary>
+        public Planet Planet => Planet.Get(_planetSize);
+
         /// <summary>Hücre ↔ konum dönüşümü; görünüm ve girdi aynı düzeni kullanır.</summary>
-        public CellLayout Layout => new CellLayout(hexSize);
+        public CellLayout Layout => new CellLayout(Planet, hexSize);
 
-        /// <summary>
-        /// Hücreler organik mi. Titreme paletten <see cref="Configure"/> ve <see cref="ReleaseResources"/> (dolayısıyla
-        /// <see cref="Rebuild"/>, yeni oyun) anında alınır; paletteki değişiklik bir sonraki yeniden çizimde geçerli olur.
-        /// Böylece seçim, görünen şekiller ve örtüler hep aynı titremeyi kullanır (konsey incelemesi).
-        /// </summary>
-        public bool IsOrganic => _activeJitter > 0f || _activeBend > 0f;
-
-        /// <summary>Organik beşgen alanı: görünen hücre şekilleri ve fare seçimi bundan gelir.</summary>
-        public OrganicField Field =>
-            new OrganicField(Layout, _shapeSeed, Math.Min(_activeJitter, OrganicField.MaxJitter), // 0,2f double'da 0,2'yi az aşar
-                Math.Min(_activeBend, OrganicField.MaxBend));
+        /// <summary>Gezegenin bu nesneye göre yarıçapı.</summary>
+        public float PlanetRadius => (float)Layout.Radius;
 
         /// <summary>Önbellekteki hücre şekli sayısı (testler için).</summary>
         public int ShapeCacheCount => _shapes.Count;
 
-        /// <summary>Şekil tohumu; değişince hücre şekilleri değişir (karo nesneleri yeniden çizilmelidir).</summary>
-        public uint ShapeSeed => _shapeSeed;
-
         /// <summary>Şekil ayarı her değiştiğinde artar; örtüler hücreye özel mesh'lerini buna göre yeniler.</summary>
         public int ShapeVersion { get; private set; }
 
-        /// <summary>Şekil tohumunu ayarlar (oyun tohumundan türetilir); mevcut karo nesnelerini temizler.</summary>
-        public void SetShapeSeed(uint seed)
+        /// <summary>Gezegeni değiştirir (boy farklıysa karo nesneleri ve şekiller temizlenir).</summary>
+        public void SetPlanet(Planet planet)
         {
-            if (seed == _shapeSeed)
+            if (planet == null)
+            {
+                throw new ArgumentNullException(nameof(planet));
+            }
+            if (planet.Size == _planetSize)
             {
                 return;
             }
             Clear();
             DisposeHandCache();
             _shapes.Clear();
-            _shapeSeed = seed;
+            _planetSize = planet.Size;
             ShapeVersion++;
         }
 
-        /// <summary>Hücrenin görünümdeki şekli (boyut 1, boşluksuz); titreme 0 iken hücrenin yönelimindeki düzenli beşgen.</summary>
+        /// <summary>Hücrenin görünümdeki şekli (boyut 1, boşluksuz): hücrenin kendi düzlemindeki köşeleri.</summary>
         public CellShape ShapeOf(CellCoord cell)
         {
-            if (!IsOrganic)
-            {
-                return CellShape.RegularFor(cell.K);
-            }
             if (!_shapes.TryGetValue(cell, out CellShape shape))
             {
-                shape = CellShape.FromField(Field, cell);
+                shape = CellShape.FromCell(Layout, cell);
                 _shapes.Add(cell, shape);
             }
             return shape;
@@ -120,19 +108,51 @@ namespace MarsRomantik.Game.View
             palette = newPalette;
             tileMaterial = newMaterial;
             hexSize = newHexSize;
-            _activeJitter = newPalette.OrganicJitter;
-            _activeBend = newPalette.OrganicBend;
             ShapeVersion++;
         }
 
-        /// <summary>Hücre merkezinin bu nesneye göre yerel konumu.</summary>
+        /// <summary>Hücre merkezinin bu nesneye göre yerel konumu (gezegenin yüzeyinde).</summary>
         public Vector3 CellToLocalPosition(CellCoord cell)
         {
-            WorldPoint point = Layout.CellToWorld(cell);
-            return new Vector3((float)point.X, 0f, (float)point.Z);
+            return ToVector(Layout.CellToWorld(cell));
         }
 
-        /// <summary>Bütün karo nesnelerini silip haritayı baştan çizer.</summary>
+        /// <summary>Hücrenin dışa bakan birim normali (bu nesneye göre).</summary>
+        public Vector3 CellNormal(CellCoord cell)
+        {
+            return ToVector(Layout.Normal(cell));
+        }
+
+        /// <summary>Hücrenin düzleminin dönüşü: yerel +Y dışa, yerel +Z tabandan tepeye.</summary>
+        public Quaternion CellRotation(CellCoord cell)
+        {
+            CellLayout layout = Layout;
+            return Quaternion.LookRotation(ToVector(layout.Forward(cell)), ToVector(layout.Normal(cell)));
+        }
+
+        /// <summary>Hücrenin üstünde, normal boyunca <paramref name="lift"/> yükseklikteki yerel konum.</summary>
+        public Vector3 CellPoint(CellCoord cell, float lift)
+        {
+            return CellToLocalPosition(cell) + CellNormal(cell) * lift;
+        }
+
+        /// <summary>Nesneyi hücrenin düzlemine oturtur (bu nesnenin çocuğu olmalı): konum, dönüş ve ölçek.</summary>
+        public void PlaceOnCell(Transform target, CellCoord cell, float lift, float scale)
+        {
+            target.localPosition = CellPoint(cell, lift);
+            target.localRotation = CellRotation(cell);
+            target.localScale = new Vector3(scale, scale, scale);
+        }
+
+        /// <summary>Hücrenin yerel uzayındaki noktanın (karo yerel uzayı, boyut 1) bu nesneye göre konumu.</summary>
+        public Vector3 CellLocalToMap(CellCoord cell, Vector3 local)
+        {
+            return CellToLocalPosition(cell) + CellRotation(cell) * (local * hexSize);
+        }
+
+        private static Vector3 ToVector(Vec3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
+
+        /// <summary>Bütün karo nesnelerini silip haritayı baştan çizer (haritanın gezegenine geçer).</summary>
         public void Rebuild(CellMap map)
         {
             if (map == null)
@@ -142,10 +162,11 @@ namespace MarsRomantik.Game.View
 
             // Mesh'ler de bırakılır: palet değiştiyse yeni renklerle baştan üretilir.
             ReleaseResources();
+            SetPlanet(map.Planet);
 
             // Sözlük sırasına güvenilmez: hücreler sıralanır, hiyerarşi her seferinde aynı olur.
             var cells = new List<CellCoord>(map.OccupiedCells);
-            cells.Sort(CompareCells);
+            cells.Sort((a, b) => a.CompareTo(b));
             foreach (CellCoord cell in cells)
             {
                 if (map.TryGetTile(cell, out Tile tile))
@@ -155,25 +176,21 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Hücredeki karoyu çizer; hücrede zaten bir karo nesnesi varsa yenisiyle değiştirir.</summary>
         /// <summary>Son <see cref="SetTile"/> eldeki karonun mesh'ini devraldı mı (el o mesh'i artık göstermemeli).</summary>
         public bool LastSetTookHandMesh { get; private set; }
 
+        /// <summary>Hücredeki karoyu çizer; hücrede zaten bir karo nesnesi varsa yenisiyle değiştirir.</summary>
         public void SetTile(CellCoord cell, Tile tile)
         {
             LastSetTookHandMesh = false;
-            Mesh mesh = IsOrganic ? TakeOwnedMesh(cell, tile) : Library().Get(tile, cell.K);
+            Mesh mesh = TakeOwnedMesh(cell, tile);
             RemoveTile(cell);
-            if (IsOrganic)
-            {
-                _ownedMeshes.Set(cell, mesh);
-            }
+            _ownedMeshes.Set(cell, mesh);
 
             var tileObject = new GameObject("Karo " + cell);
             Transform tileTransform = tileObject.transform;
             tileTransform.SetParent(transform, false);
-            tileTransform.localPosition = CellToLocalPosition(cell);
-            tileTransform.localScale = new Vector3(hexSize, hexSize, hexSize);
+            PlaceOnCell(tileTransform, cell, 0f, hexSize);
 
             tileObject.AddComponent<MeshFilter>().sharedMesh = mesh;
             var meshRenderer = tileObject.AddComponent<MeshRenderer>();
@@ -185,7 +202,7 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Karonun yönelim 0'daki mesh'ini verir (deste önizlemesi için). Mesh görünüme aittir; çağıran yok etmez.
+        /// Karonun düzenli (düzlemsel) mesh'ini verir (deste önizlemesi için). Mesh görünüme aittir; çağıran yok etmez.
         /// </summary>
         public Mesh GetTileMesh(Tile tile)
         {
@@ -194,28 +211,20 @@ namespace MarsRomantik.Game.View
 
         private TileMeshLibrary Library()
         {
-            if (palette == null)
-            {
-                throw new InvalidOperationException("MapView'a palet atanmamış.");
-            }
             if (_library == null)
             {
-                _library = new TileMeshLibrary(palette);
+                _library = new TileMeshLibrary(RequirePalette());
             }
             return _library;
         }
 
         /// <summary>
-        /// Karonun hücreye biçimlenmiş mesh'i (eldeki karo için). Düzenli beşgende paylaşılan mesh; organikte küçük
-        /// önbellekten. Mesh görünüme aittir; çağıran yok etmez ve saklamaz: önbellekten düştüğünde ya da yeniden
-        /// çizimde yok edilir; yalnızca bir sonraki çağrıya kadar geçerli sayılmalıdır.
+        /// Karonun hücreye biçimlenmiş mesh'i (eldeki karo için), küçük önbellekten. Mesh görünüme aittir; çağıran yok
+        /// etmez ve saklamaz: önbellekten düştüğünde ya da yeniden çizimde yok edilir; yalnızca bir sonraki çağrıya kadar
+        /// geçerli sayılmalıdır.
         /// </summary>
         public Mesh GetTileMesh(Tile tile, CellCoord cell)
         {
-            if (!IsOrganic)
-            {
-                return Library().Get(tile, cell.K);
-            }
             int key = tile.PackedKey;
             int index = IndexOfHand(cell, key);
             if (index >= 0)
@@ -238,7 +247,7 @@ namespace MarsRomantik.Game.View
         /// <summary>Eldeki karo önbelleğindeki mesh sayısı (testler için).</summary>
         public int HandCacheCount => _handCache.Count;
 
-        /// <summary>Hücreye özel (organik) karo mesh'i sayısı.</summary>
+        /// <summary>Hücreye özel karo mesh'i sayısı.</summary>
         public int OwnedMeshCount => _ownedMeshes.Count;
 
         // Konan karonun mesh'i: el önbelleğinde aynı hücre ve dizilişte varsa devralınır, yoksa üretilir.
@@ -312,9 +321,7 @@ namespace MarsRomantik.Game.View
             Clear();
             DisposeLibrary();
             DisposeHandCache();
-            _shapes.Clear(); // palet titremesi değişmiş olabilir
-            _activeJitter = palette != null ? palette.OrganicJitter : 0f;
-            _activeBend = palette != null ? palette.OrganicBend : 0f;
+            _shapes.Clear();
             ShapeVersion++;
         }
 
@@ -339,11 +346,6 @@ namespace MarsRomantik.Game.View
                 _library.Dispose();
                 _library = null;
             }
-        }
-
-        private static int CompareCells(CellCoord a, CellCoord b)
-        {
-            return a.CompareTo(b);
         }
     }
 }

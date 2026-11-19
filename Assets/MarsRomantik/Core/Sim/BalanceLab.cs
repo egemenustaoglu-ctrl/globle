@@ -17,6 +17,8 @@ namespace MarsRomantik.Core.Sim
         public int MedianScore, P10Score, P90Score, MinScore, MaxScore;
         public double MeanLength;
         public int P99Length, MaxLength;
+        public double PlanetFullRate;       // gezegeni tamamen kaplayan oyun oranı
+        public double MeanEmptyCells;       // oyun sonunda boş kalan hücre, ortalama
         public double PerfectRate;          // kusursuz hücre / konan karo
         public double TilesFromPerfect;     // oyun başına
         public double TilesFromQuests;      // oyun başına
@@ -102,6 +104,8 @@ namespace MarsRomantik.Core.Sim
                 MeanLength = lengths.Average(),
                 P99Length = Quantile(lengths, 0.99),
                 MaxLength = lengths[lengths.Count - 1],
+                PlanetFullRate = games.Count(g => g.PlanetFull) / (double)games.Count,
+                MeanEmptyCells = games.Average(g => g.EmptyCells),
                 PerfectRate = placed > 0 ? games.Sum(g => (double)g.Perfect) / placed : 0,
                 TilesFromPerfect = games.Average(g => g.TilesFromPerfect),
                 TilesFromQuests = games.Average(g => g.TilesFromQuests),
@@ -454,8 +458,8 @@ namespace MarsRomantik.Core.Sim
             ScenarioResult reference = results.FirstOrDefault(r => r.Scenario.Name == baseline) ?? results[0];
             md.AppendLine("## Özet");
             md.AppendLine();
-            md.AppendLine("| Senaryo | Değişiklik | Skor (ana) | Δ taban | Rastgele | Beceri × | Şans r² | Uzunluk | Görev başarısı B/H/E/Bay | Darboğaz en az–en çok | Geçti/Uyarı/Kaldı |");
-            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+            md.AppendLine("| Senaryo | Değişiklik | Skor (ana) | Δ taban | Rastgele | Beceri × | Şans r² | Uzunluk | Gezegen kaplandı | Görev başarısı B/H/E/Bay | Darboğaz en az–en çok | Geçti/Uyarı/Kaldı |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
             foreach (ScenarioResult r in results)
             {
                 LabBotSummary s = r.Summaries[r.MainBot];
@@ -467,7 +471,7 @@ namespace MarsRomantik.Core.Sim
                 string quests = string.Join("/", Enumerable.Range(0, GameResult.QuestKinds)
                     .Select(k => s.Resolved(k) > 0 ? (s.SuccessRate(k) * 100).ToString("0", C) : "—"));
                 md.AppendLine($"| {r.Scenario.Name} | {Changes(r.Scenario)} | {F1(s.MeanScore)} | {delta} | {random} | " +
-                              $"{F2(r.SkillRatio)} | {F2(r.SeedLuckR2)} | {F1(s.MeanLength)} | {quests} | " +
+                              $"{F2(r.SkillRatio)} | {F2(r.SeedLuckR2)} | {F1(s.MeanLength)} | {P(s.PlanetFullRate)} | {quests} | " +
                               $"{P(s.Bottlenecks.Min())}–{P(s.Bottlenecks.Max())} | {r.Count(CheckStatus.Pass)}/{r.Count(CheckStatus.Warn)}/{r.Count(CheckStatus.Fail)} |");
             }
             md.AppendLine();
@@ -514,6 +518,7 @@ namespace MarsRomantik.Core.Sim
             Row(md, "Skor %10 / ortanca / %90", bots, b => $"{b.P10Score} / {b.MedianScore} / {b.P90Score}");
             Row(md, "Skor en düşük–en yüksek", bots, b => $"{b.MinScore}–{b.MaxScore}");
             Row(md, "Uzunluk ort. (%99 / en çok)", bots, b => $"{F1(b.MeanLength)} ({b.P99Length} / {b.MaxLength})");
+            Row(md, "Gezegen kaplandı (oyun) · sonda boş hücre", bots, b => $"{P(b.PlanetFullRate)} · {F1(b.MeanEmptyCells)}");
             Row(md, "Kusursuz oranı", bots, b => P(b.PerfectRate));
             Row(md, "Oyun başına kazanılan karo: kusursuz / görev", bots, b => $"{F1(b.TilesFromPerfect)} / {F1(b.TilesFromQuests)}");
             Row(md, "10 karoda doğan görev", bots, b => F2(b.QuestsPer10Tiles));

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -39,7 +39,8 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_Default_MatchesTheGdd()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(45, config.StartingDeckSize); // denge Paket G (GDD: 40)
+            Assert.AreEqual(60, config.StartingDeckSize); // gezegen 96 hücre (denge laboratuvarı, 2026-11-19)
+            Assert.AreEqual(Core.Grid.Planet.DefaultSize, config.PlanetSize);
             Assert.AreEqual(50, config.DeckBalancePercent); // Paket G
             CollectionAssert.AreEqual(new[] { 10, 50, 27, 10, 3 },
                 new[] { config.TypeCountWeight(0), config.TypeCountWeight(1), config.TypeCountWeight(2), config.TypeCountWeight(3), config.TypeCountWeight(4) });

@@ -54,22 +54,22 @@ namespace MarsRomantik.Game.Samples
         public static CellMap CreateShowcase()
         {
             var map = new CellMap();
-            var layout = new CellLayout(1.0);
+            var layout = new CellLayout(map.Planet, 1.0);
             int next = 0;
             while (next < ShowcaseTiles.Length)
             {
                 var frontier = new List<CellCoord>(map.GetFrontierSorted());
-                frontier.Sort((a, b) => Distance(layout, a).CompareTo(Distance(layout, b)));
+                frontier.Sort((a, b) => Distance(layout, map.StartCell, a).CompareTo(Distance(layout, map.StartCell, b)));
                 Place(map, frontier[0], ShowcaseTiles[next]);
                 next++;
             }
             return map;
         }
 
-        private static double Distance(CellLayout layout, CellCoord cell)
+        // Başlangıç hücresine yüzeydeki (yön) yakınlık; eşitlikte indeks sırası kararlıdır.
+        private static double Distance(CellLayout layout, CellCoord start, CellCoord cell)
         {
-            WorldPoint p = layout.CellToWorld(cell);
-            return Math.Round(p.X * p.X + p.Z * p.Z, 6) + cell.K * 1e-9; // eşitlikte kararlı sıra
+            return Math.Round(1.0 - Vec3.Dot(layout.Normal(start), layout.Normal(cell)), 6) + cell.Index * 1e-9;
         }
 
         private static void Place(CellMap map, CellCoord cell, Tile tile)

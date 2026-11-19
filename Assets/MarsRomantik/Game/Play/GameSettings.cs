@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace MarsRomantik.Game.Play
@@ -121,6 +121,56 @@ namespace MarsRomantik.Game.Play
         public bool Hints => Get(GameSetting.Hints);
         public bool FitLine => Get(GameSetting.FitLine);
         public bool Fullscreen => Get(GameSetting.Fullscreen);
+
+        private const string PlanetKey = Prefix + "PlanetSize";
+        private int _planetSize = -1;
+
+        /// <summary>
+        /// Gezegen boyu (Ege'nin kararı, 2026-11-19: Ayarlar'dan seçilir): 2 → 96, 3 → 216, 4 → 384 hücre. Değişiklik bir
+        /// sonraki yeni oyunda geçerlidir.
+        /// </summary>
+        public int PlanetSize
+        {
+            get
+            {
+                if (_planetSize < 0)
+                {
+                    _planetSize = _store.TryGet(PlanetKey, out int value) && IsPlanetSize(value) ? value : Core.Grid.Planet.DefaultSize;
+                }
+                return _planetSize;
+            }
+        }
+
+        private static bool IsPlanetSize(int size)
+        {
+            foreach (int known in Core.Grid.Planet.Sizes)
+            {
+                if (known == size)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Gezegen boyunu sıradakine geçirir (96 → 216 → 384 → 96) ve saklar.</summary>
+        public void CyclePlanetSize()
+        {
+            var sizes = Core.Grid.Planet.Sizes;
+            int index = 0;
+            for (int i = 0; i < sizes.Count; i++)
+            {
+                if (sizes[i] == PlanetSize)
+                {
+                    index = i;
+                }
+            }
+            _planetSize = sizes[(index + 1) % sizes.Count];
+            _store.Set(PlanetKey, _planetSize);
+        }
+
+        /// <summary>Ayarlar ekranındaki etiket: "Planet: 96 cells".</summary>
+        public string PlanetLabel => "Planet: " + Core.Grid.Planet.CellCountFor(PlanetSize) + " cells";
 
         /// <summary>Ayarlar ekranındaki etiket: "Tam ekran: Açık".</summary>
         public string Label(GameSetting setting)

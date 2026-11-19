@@ -1,206 +1,200 @@
 using System;
-using System.Globalization;
 
 namespace MarsRomantik.Core.Grid
 {
-    /// <summary>Harita düzlemindeki (XZ) bir nokta. Çekirdek Unity tiplerine bağlı kalmasın diye ayrı tiptir.</summary>
-    public readonly struct WorldPoint
-    {
-        public readonly double X;
-        public readonly double Z;
-
-        public WorldPoint(double x, double z)
-        {
-            X = x;
-            Z = z;
-        }
-
-        public bool IsFinite => !double.IsNaN(X) && !double.IsInfinity(X) && !double.IsNaN(Z) && !double.IsInfinity(Z);
-
-        public override string ToString() =>
-            string.Format(CultureInfo.InvariantCulture, "({0:0.###}, {1:0.###})", X, Z);
-    }
-
     /// <summary>
-    /// Hücre ↔ dünya konumu (Kahire beşgeni, kar kare duali biçimi: açılar 120°, 120°, 90°, 120°, 90°; dört uzun kenar ve
-    /// √3−1 oranında kısa taban). Harita XZ düzleminde, ekranın yukarısı +Z. Boyut 1'de beşgenin alanı köşe yarıçapı 1 olan
-    /// düzgün altıgeninkine eşittir (karolar eski altıgenle aynı büyüklükte). Kafes vektörleri a1 = (L, −L), a2 = (L, L);
-    /// hücre merkezi X·a1 + Y·a2 + yönelimin ofseti.
+    /// Hücre ↔ dünya konumu, gezegen üzerinde. Gezegenin merkezi dünyanın orijinidir. Hücre boyutu 1'de hücrelerin
+    /// ortalama alanı köşe yarıçapı 1 olan düzgün altıgeninkine eşittir (karolar eski haritadakiyle aynı büyüklükte);
+    /// gezegenin yarıçapı buna göre hücre sayısıyla büyür.
+    /// <para>
+    /// Her hücrenin kendi düzlemi vardır: yukarısı (yerel +Y) dışa bakan normal, yerel +Z hücrenin tabanından tepesine,
+    /// yerel +X = Y × Z. Karo mesh'leri bu düzlemde kurulur (köşeler <see cref="LocalCorner"/>).
+    /// </para>
     /// </summary>
     public readonly struct CellLayout
     {
-        /// <summary>Dönüştürülebilecek en büyük koordinat büyüklüğü; ötesi int taşması riskidir.</summary>
-        private const double MaxCoordinate = 1_000_000_000.0;
-
-        /// <summary>Boyut 1'de kafes yarı köşegeni (L).</summary>
-        public const double LatticeStep = 2.279507056954778;
-
-        // Boyut 1'de her yönelimin merkez ofseti (Lattice.cs).
-        private static readonly double[] OffsetX = { 0.0, 1.4640475385730953, 2.279507056954778, 3.094966575336461 };
-        private static readonly double[] OffsetZ = { 0.0, -0.8154595183816826, 0.6485880201914128, -0.8154595183816826 };
-
-        // Boyut 1'de K = 0 beşgeninin köşeleri, merkezine göre, köşe i = kenar i'nin başı (saat yönünde).
-        private static readonly double[] CornerX;
-        private static readonly double[] CornerZ;
-
-        static CellLayout()
-        {
-            double b = (Math.Sqrt(3.0) - 1.0) / 2.0, c = Math.Sqrt(3.0) / 2.0, h = c + 0.5;
-            // Saat yönünde: taban sağ ucu, taban sol ucu, sol 90° köşe, tepe, sağ 90° köşe.
-            double[] x = { b, -b, -c, 0.0, c };
-            double[] z = { 0.0, 0.0, c, h, c };
-            double area = 0.0;
-            for (int i = 0; i < 5; i++)
-            {
-                int n = (i + 1) % 5;
-                area += x[i] * z[n] - x[n] * z[i];
-            }
-            area = Math.Abs(area) / 2.0;
-            double scale = Math.Sqrt(3.0 * Math.Sqrt(3.0) / 2.0 / area);
-            double cx = 0.0, cz = 0.0;
-            for (int i = 0; i < 5; i++)
-            {
-                cx += x[i] / 5.0;
-                cz += z[i] / 5.0;
-            }
-            CornerX = new double[5];
-            CornerZ = new double[5];
-            for (int i = 0; i < 5; i++)
-            {
-                CornerX[i] = (x[i] - cx) * scale;
-                CornerZ[i] = (z[i] - cz) * scale;
-            }
-        }
+        // Boyut 1'de altıgen alanı: 3√3/2.
+        private static readonly double CellArea = 3.0 * Math.Sqrt(3.0) / 2.0;
 
         public readonly double Size;
+        private readonly int _planetSize;
 
-        public CellLayout(double size)
+        public CellLayout(Planet planet, double size)
         {
+            if (planet == null)
+            {
+                throw new ArgumentNullException(nameof(planet));
+            }
             if (!(size > 0.0) || double.IsInfinity(size))
             {
                 throw new ArgumentOutOfRangeException(nameof(size), size, "Hücre boyutu pozitif ve sonlu olmalı.");
             }
             Size = size;
+            _planetSize = planet.Size;
         }
 
-        /// <summary>Hücrenin merkezinin (köşelerin ortalaması) dünya konumu.</summary>
-        public WorldPoint CellToWorld(CellCoord cell)
+        /// <summary>Gezegen.</summary>
+        public Planet Planet
         {
-            EnsureValid();
-            double x = (cell.X + cell.Y) * LatticeStep + OffsetX[cell.K];
-            double z = (cell.Y - cell.X) * LatticeStep + OffsetZ[cell.K];
-            return new WorldPoint(x * Size, z * Size);
-        }
-
-        /// <summary>K yönelimli hücrenin i. köşesinin merkezine göre konumu (boyut 1). Köşe i, kenar i'nin başıdır.</summary>
-        public static WorldPoint LocalCorner(int k, int cornerIndex)
-        {
-            if (cornerIndex < 0 || cornerIndex >= CellEdges.Count)
+            get
             {
-                throw new ArgumentOutOfRangeException(nameof(cornerIndex), cornerIndex, "Köşe indeksi 0 ile 4 arasında olmalı.");
-            }
-            double x = CornerX[cornerIndex], z = CornerZ[cornerIndex];
-            switch (k)
-            {
-                case 0: return new WorldPoint(x, z);
-                case 1: return new WorldPoint(-z, x);
-                case 2: return new WorldPoint(-x, -z);
-                case 3: return new WorldPoint(z, -x);
-                default: throw new ArgumentOutOfRangeException(nameof(k), k, "Yönelim 0 ile 3 arasında olmalı.");
-            }
-        }
-
-        /// <summary>Hücrenin i. köşesinin dünya konumu (düzenli, titretilmemiş).</summary>
-        public WorldPoint Corner(CellCoord cell, int cornerIndex)
-        {
-            WorldPoint center = CellToWorld(cell);
-            WorldPoint local = LocalCorner(cell.K, cornerIndex);
-            return new WorldPoint(center.X + local.X * Size, center.Z + local.Z * Size);
-        }
-
-        /// <summary>
-        /// Dünya noktasını içeren hücre. Nokta sonlu değilse ya da dönüştürülemeyecek kadar uzaktaysa ArgumentException
-        /// fırlatır; fare girdisi için TryWorldToCell kullanılmalı.
-        /// </summary>
-        public CellCoord WorldToCell(WorldPoint point)
-        {
-            if (!TryWorldToCell(point, out var cell))
-            {
-                throw new ArgumentException($"Dünya noktası hücreye çevrilemez: {point}", nameof(point));
-            }
-            return cell;
-        }
-
-        /// <summary>
-        /// Dünya noktasını içeren hücreyi bulur: noktanın kafes hücresi ve çevresindeki adaylar arasında noktayı içeren beşgen;
-        /// hiçbiri içermezse (yuvarlama, tam kenar) sınırına en yakın aday. Kenar üstündeki nokta her çağrıda aynı hücreye
-        /// düşer. Nokta NaN ya da sonsuzsa veya koordinat aralığı dışındaysa false döner.
-        /// </summary>
-        public bool TryWorldToCell(WorldPoint point, out CellCoord cell)
-        {
-            EnsureValid();
-            cell = default;
-            if (!point.IsFinite)
-            {
-                return false;
-            }
-            double px = point.X / Size, pz = point.Z / Size;
-            // Kafes koordinatı: x = (X+Y)·L, z = (Y−X)·L → X = (x − z)/(2L), Y = (x + z)/(2L).
-            double fx = (px - pz) / (2.0 * LatticeStep);
-            double fy = (px + pz) / (2.0 * LatticeStep);
-            if (Math.Abs(fx) > MaxCoordinate || Math.Abs(fy) > MaxCoordinate)
-            {
-                return false;
-            }
-            int bx = (int)Math.Floor(fx), by = (int)Math.Floor(fy);
-            double best = double.PositiveInfinity;
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                for (int dy = -1; dy <= 1; dy++)
+                if (_planetSize == 0)
                 {
-                    for (int k = 0; k < CellCoord.Orientations; k++)
-                    {
-                        var candidate = new CellCoord(bx + dx, by + dy, k);
-                        double outside = OutsideDistance(candidate, point);
-                        if (outside < best)
-                        {
-                            best = outside;
-                            cell = candidate;
-                        }
-                    }
+                    throw new InvalidOperationException("CellLayout kurucuyla oluşturulmalı (default kullanılamaz).");
+                }
+                return Planet.Get(_planetSize);
+            }
+        }
+
+        /// <summary>Gezegenin dünya yarıçapı (köşeler bu küre üzerindedir).</summary>
+        public double Radius => Math.Sqrt(Planet.CellCount * CellArea / (4.0 * Math.PI)) * Size;
+
+        /// <summary>Hücre merkezinin (köşelerin ortalaması) dünya konumu.</summary>
+        public Vec3 CellToWorld(CellCoord cell) => Planet.Center(cell.Index) * Radius;
+
+        /// <summary>Hücrenin dışa bakan birim normali (yerel +Y).</summary>
+        public Vec3 Normal(CellCoord cell) => Planet.Normal(cell.Index);
+
+        /// <summary>Hücrenin yerel +Z yönü: tabandan tepeye, hücre düzleminde birim vektör.</summary>
+        public Vec3 Forward(CellCoord cell)
+        {
+            Planet planet = Planet;
+            Vec3 n = planet.Normal(cell.Index);
+            Vec3 baseMid = (planet.Corner(cell.Index, 0) + planet.Corner(cell.Index, 1)) * 0.5;
+            Vec3 d = baseMid - planet.Center(cell.Index);
+            d = d - n * Vec3.Dot(d, n);
+            return (d * -1.0).Normalized;
+        }
+
+        /// <summary>Hücrenin yerel +X yönü (Y × Z).</summary>
+        public Vec3 Right(CellCoord cell) => Vec3.Cross(Normal(cell), Forward(cell));
+
+        /// <summary>Hücrenin i. köşesinin hücre düzlemindeki konumu (x, z), boyut 1'e ölçekli. Köşe i, kenar i'nin başı.</summary>
+        public (double x, double z) LocalCorner(CellCoord cell, int corner)
+        {
+            if (corner < 0 || corner >= CellEdges.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(corner), corner, "Köşe indeksi 0 ile 4 arasında olmalı.");
+            }
+            return ToLocal(cell, Planet.Corner(cell.Index, corner) * Radius, Size);
+        }
+
+        /// <summary>Hücrenin i. köşesinin dünya konumu.</summary>
+        public Vec3 Corner(CellCoord cell, int corner) => Planet.Corner(cell.Index, corner) * Radius;
+
+        /// <summary>Dünya noktasının hücre düzlemindeki yerel konumu (x, z), verilen ölçeğe bölünmüş.</summary>
+        public (double x, double z) ToLocal(CellCoord cell, Vec3 world, double scale = 1.0)
+        {
+            Vec3 r = world - CellToWorld(cell);
+            return (Vec3.Dot(r, Right(cell)) / scale, Vec3.Dot(r, Forward(cell)) / scale);
+        }
+
+        /// <summary>
+        /// Işının gezegene ilk çarptığı yerdeki hücre. Işın gezegeni ıskalarsa, yön sonlu değilse false.
+        /// </summary>
+        public bool TryRayToCell(Vec3 origin, Vec3 direction, out CellCoord cell, out Vec3 hit)
+        {
+            cell = default;
+            hit = default;
+            if (!TryRaySphere(origin, direction, out hit))
+            {
+                return false;
+            }
+            return TryWorldToCell(hit, out cell);
+        }
+
+        /// <summary>Işının gezegen küresine ilk çarptığı nokta; ıskalarsa false.</summary>
+        public bool TryRaySphere(Vec3 origin, Vec3 direction, out Vec3 hit)
+        {
+            hit = default;
+            if (!origin.IsFinite || !direction.IsFinite || direction.Length == 0.0)
+            {
+                return false;
+            }
+            Vec3 d = direction.Normalized;
+            double r = Radius;
+            double b = Vec3.Dot(origin, d);
+            double c = Vec3.Dot(origin, origin) - r * r;
+            double disc = b * b - c;
+            if (disc < 0.0)
+            {
+                return false;
+            }
+            double t = -b - Math.Sqrt(disc);
+            if (t < 0.0)
+            {
+                t = -b + Math.Sqrt(disc);
+                if (t < 0.0)
+                {
+                    return false;
+                }
+            }
+            hit = origin + d * t;
+            return true;
+        }
+
+        /// <summary>
+        /// Gezegenin yüzeyindeki (ya da yakınındaki) noktayı içeren hücre: yönü en yakın hücre ve komşuları arasında noktayı
+        /// içeren beşgen; hiçbiri içermezse sınırına en yakını. Nokta sonlu değilse ya da merkezdeyse false.
+        /// </summary>
+        public bool TryWorldToCell(Vec3 point, out CellCoord cell)
+        {
+            cell = default;
+            if (!point.IsFinite || point.Length == 0.0)
+            {
+                return false;
+            }
+            Planet planet = Planet;
+            Vec3 dir = point.Normalized;
+            int best = 0;
+            double bestDot = double.NegativeInfinity;
+            for (int i = 0; i < planet.CellCount; i++)
+            {
+                double d = Vec3.Dot(planet.Normal(i), dir);
+                if (d > bestDot)
+                {
+                    bestDot = d;
+                    best = i;
+                }
+            }
+            var nearest = new CellCoord(planet.Size, best);
+            Vec3 onSurface = dir * Radius;
+            cell = nearest;
+            double bestOutside = OutsideDistance(nearest, onSurface);
+            for (int e = 0; e < CellEdges.Count; e++)
+            {
+                CellCoord candidate = nearest.Neighbor((CellEdge)e);
+                double outside = OutsideDistance(candidate, onSurface);
+                if (outside < bestOutside || (outside == bestOutside && candidate.CompareTo(cell) < 0))
+                {
+                    bestOutside = outside;
+                    cell = candidate;
                 }
             }
             return true;
         }
 
         /// <summary>
-        /// Noktanın düzenli hücre çokgenine göre konumu: içerideyse ≤ 0 (en yakın kenara uzaklığın eksisi), dışarıdaysa en
-        /// çok aşılan kenara olan dik uzaklık.
+        /// Noktanın hücre çokgenine göre konumu (hücre düzlemine izdüşümüyle, dünya biriminde): içerideyse ≤ 0, dışarıdaysa
+        /// en çok aşılan kenara dik uzaklık.
         /// </summary>
-        public double OutsideDistance(CellCoord cell, WorldPoint point)
+        public double OutsideDistance(CellCoord cell, Vec3 point)
         {
+            var p = ToLocal(cell, point);
             double worst = double.NegativeInfinity;
-            WorldPoint first = Corner(cell, 0);
-            WorldPoint previous = first;
+            var first = ToLocal(cell, Corner(cell, 0));
+            var previous = first;
             for (int i = 1; i <= CellEdges.Count; i++)
             {
-                WorldPoint next = i == CellEdges.Count ? first : Corner(cell, i);
+                var next = i == CellEdges.Count ? first : ToLocal(cell, Corner(cell, i));
                 // Köşeler saat yönünde: iç taraf her kenarın sağındadır (çapraz çarpım ≤ 0).
-                double ex = next.X - previous.X;
-                double ez = next.Z - previous.Z;
-                double cross = ex * (point.Z - previous.Z) - ez * (point.X - previous.X);
+                double ex = next.x - previous.x;
+                double ez = next.z - previous.z;
+                double cross = ex * (p.z - previous.z) - ez * (p.x - previous.x);
                 worst = Math.Max(worst, cross / Math.Sqrt(ex * ex + ez * ez));
                 previous = next;
             }
             return worst;
-        }
-
-        private void EnsureValid()
-        {
-            if (!(Size > 0.0))
-            {
-                throw new InvalidOperationException("CellLayout kurucuyla, pozitif bir boyutla oluşturulmalı (default kullanılamaz).");
-            }
         }
     }
 }

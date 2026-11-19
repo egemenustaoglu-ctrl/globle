@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -117,9 +117,9 @@ namespace MarsRomantik.Tests.EditMode
         {
             var sources = new List<(int, CellCoord, Vector2Int, string)>
             {
-                (1, new CellCoord(0, 0, 0), new Vector2Int(10, 20), "Büyüt 3/7"),
-                (2, new CellCoord(0, 0, 0), new Vector2Int(10, 20), "Bayrak 4"),
-                (3, new CellCoord(1, 0, 0), new Vector2Int(150, 20), "Hat 2/5"), // çakışmayacak kadar uzak
+                (1, new CellCoord(2, 0), new Vector2Int(10, 20), "Büyüt 3/7"),
+                (2, new CellCoord(2, 0), new Vector2Int(10, 20), "Bayrak 4"),
+                (3, new CellCoord(2, 31), new Vector2Int(150, 20), "Hat 2/5"), // çakışmayacak kadar uzak
             };
             var tags = new List<QuestTag>();
             QuestTags.Layout(sources, tags);
@@ -140,9 +140,9 @@ namespace MarsRomantik.Tests.EditMode
         {
             var sources = new List<(int, CellCoord, Vector2Int, string)>
             {
-                (1, new CellCoord(0, 0, 0), new Vector2Int(0, 0), "Büyüt Üçgen 3/7"),
-                (2, new CellCoord(1, 0, 0), new Vector2Int(20, 0), "Büyüt Artı 1/5"), // komşu: üst üste binerdi
-                (3, new CellCoord(5, 0, 0), new Vector2Int(-300, 150), "Enerji Kare"),   // panelin altında
+                (1, new CellCoord(2, 0), new Vector2Int(0, 0), "Büyüt Üçgen 3/7"),
+                (2, new CellCoord(2, 31), new Vector2Int(20, 0), "Büyüt Artı 1/5"), // komşu: üst üste binerdi
+                (3, new CellCoord(2, 59), new Vector2Int(-300, 150), "Enerji Kare"),   // panelin altında
             };
             var panel = new List<RectInt> { new RectInt(-320, 100, 120, 80) };
             var tags = new List<QuestTag>();

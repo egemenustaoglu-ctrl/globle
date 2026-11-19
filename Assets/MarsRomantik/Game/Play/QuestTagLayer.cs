@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
@@ -84,9 +84,9 @@ namespace MarsRomantik.Game.Play
                 for (int i = 0; i < open.Count; i++)
                 {
                     Quest quest = open[i];
-                    if (!quest.IsOnMap)
+                    if (!quest.IsOnMap || !FacesCamera(viewCamera, mapView, quest.Cell))
                     {
-                        continue;
+                        continue; // gezegenin arka yüzündeki görevin etiketi gösterilmez
                     }
                     Vector2Int anchor = AnchorOf(viewCamera, mapView, quest.Cell);
                     _tagStateNow.Add((quest.Id, (int)quest.Kind * 16 + (int)quest.Type, _session.Quests.ProgressNow(_session.Map, quest),
@@ -238,13 +238,26 @@ namespace MarsRomantik.Game.Play
             viewCamera.transform.position = _anchorCameraPosition;
         }
 
-        // Hücrenin (karonun üst yüzünün kuzey ucu) oyun kamerasındaki yeri, arayüz pikselinde (merkez 0). Oyun kamerası piksel ekranın
-        // hedef dokusuna çizer; arayüz de aynı boyuttadır.
+        /// <summary>Hücre gezegenin kameraya bakan yüzünde mi (ufka çok yakın hücreler de sayılmaz).</summary>
+        public static bool FacesCamera(Camera viewCamera, MapView mapView, CellCoord cell)
+        {
+            Vector3 normal = mapView.transform.TransformDirection(mapView.CellNormal(cell));
+            return Vector3.Dot(normal, -viewCamera.transform.forward) > 0.2f;
+        }
+
+        // Ekranda "yukarı" yönün harita nesnesindeki karşılığı (gezegende kuzey yok; etiket karonun ekranda üstünde durur).
+        private static Vector3 ScreenUp(Camera viewCamera, MapView mapView)
+        {
+            return mapView.transform.InverseTransformDirection(viewCamera.transform.up);
+        }
+
+        // Hücrenin (karonun üst yüzünün ekranda üst ucu) oyun kamerasındaki yeri, arayüz pikselinde (merkez 0). Oyun kamerası
+        // piksel ekranın hedef dokusuna çizer; arayüz de aynı boyuttadır.
         private static Vector2Int AnchorOf(Camera viewCamera, MapView mapView, CellCoord cell)
         {
-            // Karonun üst (kuzey) köşesinin biraz içi: etiket karonun üst kenarında durur, ortadaki sembolleri örtmez.
-            Vector3 local = mapView.CellToLocalPosition(cell)
-                + new Vector3(0f, mapView.Palette.Thickness * mapView.HexSize, 0.75f * mapView.HexSize);
+            // Karonun ekranda üst ucunun biraz içi: etiket karonun üst kenarında durur, ortadaki sembolleri örtmez.
+            Vector3 local = mapView.CellPoint(cell, mapView.Palette.Thickness * mapView.HexSize)
+                + ScreenUp(viewCamera, mapView) * (0.75f * mapView.HexSize);
             Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
             return new Vector2Int(Mathf.RoundToInt(screen.x) - viewCamera.pixelWidth / 2,
                 Mathf.RoundToInt(screen.y) - viewCamera.pixelHeight / 2);
@@ -278,8 +291,8 @@ namespace MarsRomantik.Game.Play
             }
             MapView mapView = _controller.MapView;
             BeginAnchors(viewCamera);
-            Vector3 local = mapView.CellToLocalPosition(_controller.HoverCell)
-                + new Vector3(0f, mapView.Palette.Thickness * mapView.HexSize, -0.95f * mapView.HexSize);
+            Vector3 local = mapView.CellPoint(_controller.HoverCell, mapView.Palette.Thickness * mapView.HexSize)
+                - ScreenUp(viewCamera, mapView) * (0.95f * mapView.HexSize);
             Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
             EndAnchors(viewCamera);
             int bob = Application.isPlaying && GameSettings.Current.Animations

@@ -194,12 +194,16 @@ namespace MarsRomantik.Core.Play
                 throw new ArgumentNullException(nameof(config));
             }
             return new PlacementSession(new TileDeck(seed, config), config.FreeSends, config.EnergyPercent,
-                QuestRules.From(config, seed));
+                QuestRules.From(config, seed), Planet.Get(config.PlanetSize), config.PlanetBonusPercent);
         }
 
+        /// <param name="planet">Gezegen; null ise varsayılan (96 hücre).</param>
+        /// <param name="planetBonusPercent">Gezegen tamamen kaplanınca skor çarpanı, yüzde (150 = ×1,5).</param>
         public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
-            int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null)
+            int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null, Planet planet = null,
+            int planetBonusPercent = GameConfig.DefaultPlanetBonusPercent)
         {
+            PlanetBonusPercent = planetBonusPercent;
             if (source == null)
             {
                 throw new ArgumentNullException(nameof(source));
@@ -213,7 +217,7 @@ namespace MarsRomantik.Core.Play
             _source = source;
             FreeSendsLeft = freeSends;
             Quests = quests == null ? null : new QuestBook(quests);
-            Map = new CellMap();
+            Map = new CellMap(planet ?? Planet.Get(Planet.DefaultSize));
             Draw();
             if (!HasHand)
             {
@@ -281,8 +285,17 @@ namespace MarsRomantik.Core.Play
         /// <summary>Kusursuz yerleştirmelerle kazanılan toplam karo.</summary>
         public int TilesGained { get; private set; }
 
-        /// <summary>Şimdiki skor: dört ihtiyacın en düşüğü (<see cref="ScoreRules"/>).</summary>
-        public int Score => ScoreRules.Min(NeedValues());
+        /// <summary>
+        /// Şimdiki skor: dört ihtiyacın en düşüğü (<see cref="ScoreRules"/>); gezegen tamamen kaplandıysa
+        /// <see cref="PlanetBonusPercent"/> ile çarpılır (aşağı yuvarlanır).
+        /// </summary>
+        public int Score => ScoreRules.WithPlanetBonus(ScoreRules.Min(NeedValues()), Map, PlanetBonusPercent);
+
+        /// <summary>Gezegen bonusu öncesi skor: dört ihtiyacın en düşüğü.</summary>
+        public int BaseScore => ScoreRules.Min(NeedValues());
+
+        /// <summary>Gezegen tamamen kaplanınca skor çarpanı, yüzde.</summary>
+        public int PlanetBonusPercent { get; }
 
         /// <summary>Enerjili grubun üretim çarpanı, yüzde (200 = ×2).</summary>
         public int EnergyPercent { get; }
@@ -505,7 +518,14 @@ namespace MarsRomantik.Core.Play
                     }
                 }
 
-                Draw();
+                if (Map.IsFull)
+                {
+                    HasHand = false; // gezegen doldu: oyun biter (destede kalan karolar oynanmaz)
+                }
+                else
+                {
+                    Draw();
+                }
             }
             catch
             {

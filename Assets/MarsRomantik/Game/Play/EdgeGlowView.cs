@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Game.View;
@@ -57,8 +57,8 @@ namespace MarsRomantik.Game.Play
             }
 
             var mapView = GetComponent<MapView>();
-            // Organik hücrede ışık hücrenin kendi kenarındadır: mesh hücreye de bağlıdır.
-            bool shapeChanged = mapView.ShapeVersion != _shapeVersion || (mapView.IsOrganic && cell != _cell);
+            // Işık hücrenin kendi kenarındadır: mesh hücreye de bağlıdır (gezegende her hücrenin şekli ayrı).
+            bool shapeChanged = mapView.ShapeVersion != _shapeVersion || cell != _cell;
             if (_mesh == null || key != _key || height != _height || shapeChanged)
             {
                 ViewObjects.Destroy(_mesh);
@@ -81,8 +81,7 @@ namespace MarsRomantik.Game.Play
             }
             _filter.sharedMesh = _mesh;
             float size = mapView.HexSize;
-            _object.transform.localPosition = mapView.CellToLocalPosition(cell);
-            _object.transform.localScale = new Vector3(size, size, size);
+            mapView.PlaceOnCell(_object.transform, cell, 0f, size);
             _object.SetActive(true);
         }
 

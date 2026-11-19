@@ -1,6 +1,8 @@
-# MarsRomantik — Oyun Tasarım Dokümanı (v1.1)
+# MarsRomantik — Oyun Tasarım Dokümanı (v1.2)
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
+
+**v1.2 değişikliği (Ege'nin kararı, 2026-11-19):** Harita artık sonsuz değil: Kahire beşgenleri bir **gezegeni** (küreyi) kaplar. Hücre sayısı sınırlıdır: 96, 216 ya da 384 (Ayarlar'dan seçilir; varsayılan 96). Kural takımı "deste ve gezegen birlikte": deste ekonomisi aynen sürer, gezegen tamamen kaplanırsa oyun biter ve skor ×1,5 olur. Delik kuralı: beş komşusu da dolu bir hücrede hat kısıtı aranmaz. Deste gezegenin boyuna göredir (96: 60, 216: 140, 384: 240). Organik titreme kalktı (gezegende hücreler zaten eşit değil). Kamera gezegenin çevresinde döner. Ar-Ge: `claude/Arastirma/2026-11-19-kure-prototip.md`; teslim notu: `claude/Teslim/Gezegen.md`.
 
 **v1.1 değişikliği (Ege'nin kararı, 2026-11-19):** Altıgen ızgara tamamen kalktı; oyun **Kahire beşgen döşemesinde** oynanır (kar kare duali, kısa tabanlı biçim; ayna yok; organik kıvrım beşgene uyarlandı). Karo beş kenarlıdır, her hücrenin beş komşusu vardır. Kurallar aynıdır; yalnızca kenar sayısına bağlı sayılar değişti (bölüm 4, 5, 6, 9). Ar-Ge: `claude/Arastirma/2026-11-18-kahire-besgen.md` ve `2026-11-19-kahire-prototip.md`; teslim notu: `claude/Teslim/Kahire.md`. Aşağıdaki eski sürüm notları altıgen dönemine aittir.
 
@@ -24,7 +26,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 - Dorfromantik benzeri, tek oyunculu, beşgen (Kahire döşemesi) karo yerleştirme oyunu. Tema yok: oyun soyut ve minimalisttir; kenarlar sembollerle ayrılır.
 - Platform: PC. Motor: Unity.
-- Harita sonsuz. Amaç highscore.
+- Harita bir gezegendir: Kahire beşgenleriyle kaplı sınırlı bir küre (96, 216 ya da 384 hücre). Amaç highscore; gezegeni tamamen kaplamak skoru ×1,5 yapar.
 - Ton: cozy, rahatlatıcı ama strateji gerektiren.
 - Görsel: Minit gibi 1-bit; yalnızca iki renk (siyah ve beyaz), gri ton yok. Kamera düşük çözünürlükte (640×360) çizer, görüntü keskin piksellerle büyütülür. Karolar kalınlığı olan beşgen prizmalardır. Renk yerine piksel deseni kullanılır: her kenar dilimi tipinin desenini taşır (grubu uzaktan bir bölge olarak gösterir) ve üstünde tipinin sembolü durur (tipi yakından doğrular). Semboller karoyla dönmez. Hat, merkezde birleşen siyah şerittir. Dış model ve doku dosyası yok; her şey kodla üretilir.
 
@@ -42,8 +44,8 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 **Kurulum**
 
-- Harita, başlangıç hücresinde beş kenarı da Nötr olan başlangıç karosuyla başlar.
-- Deste 45 karodur (denge Paket G, 2026-11-17; önceden 40). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
+- Harita, gezegenin başlangıç hücresinde beş kenarı da Nötr olan başlangıç karosuyla başlar.
+- Deste gezegenin boyuna göredir: 96 hücrede 60, 216 hücrede 140, 384 hücrede 240 karo (v1.2; denge laboratuvarında güçlü oyuncu gezegeni oyunların üçte birinde tamamen kaplar). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
 
 **Tur**
 
@@ -51,7 +53,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 2. Oyuncu karoyu döndürür: her sağ tık kenar içeriğini saat yönünde bir kenar kaydırır (beş durum). Beşgenin dönme simetrisi olmadığından şekil yerinde kalır, semboller kenarlar boyunca kayar.
 3. Oyuncu karoyu sol tıkla, bölüm 5'teki kurala uyan boş bir hücreye yerleştirir. İsterse yerleştirmek yerine karoyu alta gönderir.
 4. Kenar uyumları, gruplar, üretim, skor ve görevler yeniden hesaplanır.
-5. Deste 0 olduğunda ve elde karo kalmadığında oyun biter; skor gösterilir.
+5. Deste 0 olduğunda ve elde karo kalmadığında oyun biter; skor gösterilir. Gezegenin son hücresi dolduğunda da oyun biter (destede kalan karolar oynanmaz) ve skor ×1,5 olur (v1.2).
 
 **Geri alma:** Oyuncu son eylemini (yerleştirme ya da alta gönderme) geri alabilir. Geri alma oyun durumunu eylemden önceki haline tam olarak döndürür: harita, deste sırası ve sayısı, kazanılan karolar, görevler, kalan alta gönderme hakkı. Sıradaki karolar değişmez. Geri alma tek adımdır: geri aldıktan sonra yeni bir eylem yapılmadan tekrar geri alınamaz.
 
@@ -91,6 +93,8 @@ Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip
 - Herhangi bir karışım olabilir.
 - Tek istisna: **beş kenarı da hat olan karo üretilmez** (bkz. bölüm 9).
 
+**Gezegen (v1.2):** Hücreler, yüzleri N×N kareye bölünmüş bir küpün "gyro" dönüşümüyle küreye döşenir (snub küp ailesinin duali; 24·N² hücre). Her hücrenin beş komşusu vardır, kenarı olmayan hücre yoktur; karşı kenar tablosu düzlemdekiyle aynıdır. Hücrelerin biçimi küre üzerinde gevşetilir: tümü Kahire beşgenine yakındır, küpün 8 köşesinde üç hücre buluşur. Her karo kendi hücresinin düzlemine oturur.
+
 **Izgara (v1.1):** Kahire beşgeni dört yönelimde döşenir (90°'lik dönüşler); karo hücreden hücreye geçerken yönelimi değişir. Kenar 0 kısa tabandır, diğer dördü uzundur; kenarlar hücrenin kendi çerçevesinde saat yönünde numaralanır. Karşılıklı kenarlar her yönelimde aynıdır: taban tabana (0 ↔ 0), sol alt sol üste (1 ↔ 2), sağ üst sağ alta (3 ↔ 4). Karşı kenar olmadığından düz hat yoktur; hatlar kıvrılarak ilerler.
 
 ## 5. Yerleştirme ve uyum
@@ -99,6 +103,7 @@ Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip
 
 - Karo, en az bir dolu komşusu olan boş bir hücreye konur.
 - **Hat kısıtı:** bir hat kenarının karşısına yalnızca hat kenarı gelebilir. Yani yeni karonun hat kenarı, dolu bir komşunun hat olmayan kenarına bakamaz; yeni karonun hat olmayan kenarı da komşunun hat kenarına bakamaz. Boş hücreye bakan hat kenarı serbesttir (açık uç).
+- **Delik kuralı (v1.2):** beş komşusu da dolu bir hücrede (delik) hat kısıtı aranmaz; hat ile hat olmayan kenar karşılaşırsa uyumsuzdur ama karo konabilir, dolu karoya bakan hat ucu kapanmış sayılır. Bu kural olmadan son delikler çoğu zaman hiç dolmuyordu (küre prototipi: tam kaplama %21 → %84).
 - Beş element ve Nötr için kısıt yoktur; uyuşmayan kenarların yanına konabilirler.
 - Hat kısıtı yüzünden bazı hücreler belirli bir karo ya da dönüş için geçersiz olur. Arayüz, eldeki karonun mevcut dönüşüyle konabileceği tüm sınır hücrelerini vurgular ve hat yüzünden kapalı olanları çarpıyla işaretler; karo her döndürüldüğünde vurgu yenilenir.
 

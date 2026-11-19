@@ -3,49 +3,25 @@ using UnityEngine;
 
 namespace MarsRomantik.Game.Play
 {
-    /// <summary>İmleç ışınını harita düzlemine indirir.</summary>
+    /// <summary>İmleç ışınını gezegenin yüzeyine indirir.</summary>
     public static class PointerProjection
     {
-        private const float MinVerticalSlope = 1e-6f;
-
         /// <summary>
-        /// Işının y = planeY yatay düzlemini kestiği nokta. Işın düzleme paralelse ya da düzlem
-        /// ışının arkasındaysa false döner.
+        /// Işının gezegen küresine (harita nesnesinin yerel uzayında, merkez orijinde) ilk çarptığı nokta. Konulabilir
+        /// hücreler boş olduğu için karoların üst yüzü değil küre (hücre köşelerinin küresi) kullanılır. Işın gezegeni
+        /// ıskalarsa false.
         /// </summary>
-        public static bool TryRayToHorizontalPlane(Ray ray, float planeY, out Vector3 point)
+        public static bool TryRayToMapPoint(Ray ray, Transform map, CellLayout layout, out Vec3 point)
         {
             point = default;
-            if (Mathf.Abs(ray.direction.y) < MinVerticalSlope)
+            if (map == null)
             {
                 return false;
             }
-
-            float distance = (planeY - ray.origin.y) / ray.direction.y;
-            if (distance < 0f || float.IsNaN(distance) || float.IsInfinity(distance))
-            {
-                return false;
-            }
-
-            point = ray.GetPoint(distance);
-            return true;
-        }
-
-        /// <summary>
-        /// Işının harita nesnesinin zemin düzlemini kestiği noktayı haritanın yerel (X, Z)
-        /// koordinatlarında verir. Konulabilir hücreler boş olduğu için karoların üst yüzü değil
-        /// zemin (halkaların düzlemi) kullanılır. Harita nesnesinin döndürülmediği varsayılır.
-        /// </summary>
-        public static bool TryRayToMapPoint(Ray ray, Transform map, out WorldPoint point)
-        {
-            point = default;
-            if (map == null || !TryRayToHorizontalPlane(ray, map.position.y, out Vector3 world))
-            {
-                return false;
-            }
-
-            Vector3 local = map.InverseTransformPoint(world);
-            point = new WorldPoint(local.x, local.z);
-            return point.IsFinite;
+            Vector3 origin = map.InverseTransformPoint(ray.origin);
+            Vector3 direction = map.InverseTransformDirection(ray.direction);
+            return layout.TryRaySphere(new Vec3(origin.x, origin.y, origin.z), new Vec3(direction.x, direction.y, direction.z), out point)
+                && point.IsFinite;
         }
     }
 }

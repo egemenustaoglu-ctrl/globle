@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
@@ -76,6 +76,8 @@ namespace MarsRomantik.EditorTools
             // Eldeki karo gibi havada duran bir karo ve konulabilir hücre halkaları.
             var highlight = mapObject.AddComponent<Game.Play.FrontierHighlightView>();
             highlight.Show(map);
+            var grid = mapObject.AddComponent<Game.Play.PlanetGridView>();
+            grid.Refresh(map);
 
             var cameraObject = new GameObject("QA kamerası");
             var camera = cameraObject.AddComponent<Camera>();
@@ -86,30 +88,7 @@ namespace MarsRomantik.EditorTools
             camera.farClipPlane = 100f;
             camera.allowHDR = false;
             camera.allowMSAA = false;
-            cameraObject.transform.rotation = Quaternion.Euler(MainSceneSetup.CameraPitch, 0f, 0f);
-            cameraObject.transform.position = -cameraObject.transform.forward * 30f;
-
-            // Organik beşgen: karşılaştırma için aynı harita düzenli altıgenle (titreme 0). Varlık kaydedilmez.
-            float jitter = palette.OrganicJitter;
-            float bend = palette.OrganicBend;
-            if (jitter > 0f || bend > 0f)
-            {
-                try
-                {
-                    palette.SetOrganicJitter(0f);
-                    palette.SetOrganicBend(0f);
-                    view.Rebuild(map);
-                    highlight.Show(map);
-                    Capture(camera, MainSceneSetup.CameraOrthographicSize, "0-duzenli");
-                }
-                finally
-                {
-                    palette.SetOrganicJitter(jitter); // paylaşılan varlık 0'da kalıp diske yazılmasın
-                    palette.SetOrganicBend(bend);
-                }
-                view.Rebuild(map);
-                highlight.Show(map);
-            }
+            Face(camera, view, map.StartCell);
 
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "2-varsayilan");
@@ -117,29 +96,51 @@ namespace MarsRomantik.EditorTools
             // 16:9 dışı pencere oranı (hafıza notu: 16:9 çekimler oran hatalarını gizler).
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "12-oran-4-3", width: PixelDisplay.DefaultHeight * 4 / 3);
 
-            // Her tipin tek tipli karosu yakından: sembol ve desen okunuyor mu.
+            // Gezegenin genel görüntüsü: neredeyse dolu 96 ve 216 hücrelik gezegen (uyum arayan basit oyuncu, büyük deste).
+            CellMap halfMap = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default, Game.Play.PlacementController.DefaultSeed, 40);
+            view.Rebuild(halfMap);
+            highlight.Show(halfMap);
+            grid.Refresh(halfMap);
+            Face(camera, view, halfMap.StartCell);
+            Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "18-gezegen-96-yarim");
+            foreach (int size in new[] { 2, 3 })
+            {
+                CellMap planetMap = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(size, 400),
+                    Game.Play.PlacementController.DefaultSeed, Core.Grid.Planet.CellCountFor(size) - 8);
+                view.Rebuild(planetMap);
+                highlight.Show(planetMap);
+                grid.Refresh(planetMap);
+                Face(camera, view, planetMap.StartCell);
+                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "18-gezegen-" + Core.Grid.Planet.CellCountFor(size));
+            }
+            view.Rebuild(map);
+            grid.Refresh(map);
+
+            // Her tipin tek tipli karosu yakından: sembol ve desen okunuyor mu (başlangıç hücresi ve çevresi).
             view.Clear();
+            CellCoord typesCenter = map.StartCell;
+            var typeCells = new[] { typesCenter, typesCenter.Neighbor(CellEdge.Base), typesCenter.Neighbor(CellEdge.LowerLeft),
+                typesCenter.Neighbor(CellEdge.UpperLeft), typesCenter.Neighbor(CellEdge.UpperRight), typesCenter.Neighbor(CellEdge.LowerRight),
+                typesCenter.Neighbor(CellEdge.UpperRight).Neighbor(CellEdge.UpperLeft) };
             int column = 0;
             foreach (EdgeType type in new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square,
                          EdgeType.Cross, EdgeType.Bolt, EdgeType.Track })
             {
-                // Yan yana sıra: çift sütunda K = 0, tek sütunda K = 2 beşgeni (merkezler yaklaşık aynı yükseklikte).
-                int c = column - 3;
-                int half = (int)System.Math.Floor(c / 2.0);
-                var rowCell = c % 2 == 0 ? new CellCoord(half, half, 0) : new CellCoord(half, half, 2);
-                view.SetTile(rowCell, type == EdgeType.Track
+                view.SetTile(typeCells[column], type == EdgeType.Track
                     ? new Tile(EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral)
                     : Tile.Uniform(type));
                 column++;
             }
+            Face(camera, view, typesCenter);
             highlight.ReleaseResources();
+            grid.ReleaseResources();
             Capture(camera, 4f, "4-tipler");
 
             // Hat kısıtı: elde Batı'ya hat bakan karo; hattın hat olmayan kenara baktığı hücreler kapalı (⊘).
             view.Clear();
             var trackWest = new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral);
             var session = new Core.Play.PlacementSession(new Core.Play.FixedTileSource(trackWest));
-            session.Map.TryPlace(CellMap.StartCell.Neighbor(CellEdge.LowerLeft), Tile.Uniform(EdgeType.Circle));
+            session.Map.TryPlace(session.Map.StartCell.Neighbor(CellEdge.LowerLeft), Tile.Uniform(EdgeType.Circle));
             view.Rebuild(session.Map);
             highlight.Show(session.Map, session);
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "5-hat-kisiti");
@@ -149,13 +150,15 @@ namespace MarsRomantik.EditorTools
             // Nötr, sol altı Daire: iki kenar da uyumlu yanar.
             view.Clear();
             var glowMap = new CellMap();
-            CellCoord glowCell = CellMap.StartCell.Neighbor(CellEdge.Base); // = sağ alt komşunun sol üst komşusu
-            glowMap.TryPlace(CellMap.StartCell.Neighbor(CellEdge.LowerRight), Tile.Uniform(EdgeType.Circle));
+            CellCoord glowCell = glowMap.StartCell.Neighbor(CellEdge.Base);
+            // Daire karosu, el hücresinin sol alt komşusu (kenar 1); karşı kenarı 2.
+            glowMap.TryPlace(glowCell.Neighbor(CellEdge.LowerLeft), Tile.Uniform(EdgeType.Circle));
             view.Rebuild(glowMap);
             var hand = new Tile(EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Triangle, EdgeType.Triangle);
             var handObject = new GameObject("QA eldeki karo", typeof(MeshFilter), typeof(MeshRenderer));
             handObject.transform.SetParent(mapObject.transform, false);
-            handObject.transform.localPosition = view.CellToLocalPosition(glowCell) + new Vector3(0f, 0.18f, 0f);
+            view.PlaceOnCell(handObject.transform, glowCell, 0.18f, 1f);
+            Face(camera, view, glowCell);
             handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, glowCell); // hücreye biçimlenmiş
             handObject.GetComponent<MeshRenderer>().sharedMaterial = material;
             var glow = mapObject.AddComponent<Game.Play.EdgeGlowView>();
@@ -168,15 +171,16 @@ namespace MarsRomantik.EditorTools
             // Şimşek grubu skora girmediği için işaretsiz; D'deki Artı grubu enerjisiz, işaretsiz.
             view.Clear();
             var energyMap = new CellMap();
-            CellCoord energyA = CellMap.StartCell.Neighbor(CellEdge.UpperRight);
+            CellCoord energyA = energyMap.StartCell.Neighbor(CellEdge.UpperRight);
             energyMap.TryPlace(energyA, new Tile(EdgeType.Square, EdgeType.Neutral, EdgeType.Triangle, EdgeType.Bolt, EdgeType.Neutral));
             energyMap.TryPlace(energyA.Neighbor(CellEdge.UpperRight), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
                 EdgeType.Neutral, EdgeType.Bolt));
             energyMap.TryPlace(energyA.Neighbor(CellEdge.UpperLeft), new Tile(EdgeType.Neutral, EdgeType.Triangle, EdgeType.Neutral,
                 EdgeType.Neutral, EdgeType.Neutral));
-            energyMap.TryPlace(CellMap.StartCell.Neighbor(CellEdge.UpperLeft), new Tile(EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral,
+            energyMap.TryPlace(energyMap.StartCell.Neighbor(CellEdge.UpperLeft), new Tile(EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral,
                 EdgeType.Cross, EdgeType.Cross));
             view.Rebuild(energyMap);
+            Face(camera, view, energyA);
             var energy = mapObject.AddComponent<Game.Play.EnergyView>();
             energy.Refresh(energyMap);
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "11-enerji");
@@ -279,6 +283,7 @@ namespace MarsRomantik.EditorTools
             }
             playController.MapView.Rebuild(questSession.Map);
             hud.Bind(); // harita yeniden kuruldu: arayüz önizleme karolarını yeni mesh'lerden alsın
+            Face(camera, playController.MapView, questSession.Map.StartCell);
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
 
             // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
@@ -318,6 +323,7 @@ namespace MarsRomantik.EditorTools
             {
                 playController.MapView.Rebuild(questSession.Map);
                 hud.Bind();
+                Face(camera, playController.MapView, finisherCell);
                 playController.HoverAt(playController.MapView.Layout.CellToWorld(finisherCell));
                 hud.SyncHover();
                 CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "17-quest-finisher");
@@ -338,6 +344,14 @@ namespace MarsRomantik.EditorTools
             Object.DestroyImmediate(cameraObject);
             Debug.Log("QA ekran görüntüleri kaydedildi: " + Path.GetFullPath(OutputFolder));
             return true;
+        }
+
+        // QA kamerası hücreye gezegenin dışından tam karşıdan bakar (oyundaki yörünge kamerası gibi).
+        private static void Face(Camera camera, MapView view, CellCoord cell)
+        {
+            Vector2 angles = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(cell)));
+            camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(angles.x, angles.y);
+            camera.transform.position = -camera.transform.forward * 40f;
         }
 
         // Oyun kamerası ve arayüz kamerası aynı dokuya: haritanın üstünde arayüz (görev etiketleri) birlikte görünür.

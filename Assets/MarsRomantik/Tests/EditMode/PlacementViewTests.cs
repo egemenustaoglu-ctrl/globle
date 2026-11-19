@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -6,6 +6,7 @@ using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using NUnit.Framework;
+using static MarsRomantik.Tests.EditMode.TestKit;
 using UnityEngine;
 
 namespace MarsRomantik.Tests.EditMode
@@ -71,7 +72,7 @@ namespace MarsRomantik.Tests.EditMode
             return max;
         }
 
-        private WorldPoint CenterOf(CellCoord cell)
+        private Vec3 CenterOf(CellCoord cell)
         {
             return _mapView.Layout.CellToWorld(cell);
         }
@@ -79,46 +80,26 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- İmleç izdüşümü ----------
 
         [Test]
-        public void PointerProjection_TiltedRay_HitsGroundPlane()
-        {
-            var direction = new Vector3(0f, -1f, 1f).normalized;
-            var ray = new Ray(new Vector3(2f, 10f, -3f), direction);
-
-            Assert.IsTrue(PointerProjection.TryRayToHorizontalPlane(ray, 0f, out Vector3 point));
-            Assert.AreEqual(2f, point.x, Tolerance);
-            Assert.AreEqual(0f, point.y, Tolerance);
-            Assert.AreEqual(7f, point.z, Tolerance);
-        }
-
-        [Test]
-        public void PointerProjection_ParallelOrBackwardRay_Misses()
-        {
-            Assert.IsFalse(PointerProjection.TryRayToHorizontalPlane(new Ray(Vector3.up, Vector3.right), 0f, out _));
-            Assert.IsFalse(PointerProjection.TryRayToHorizontalPlane(new Ray(Vector3.up, Vector3.up), 0f, out _));
-        }
-
-        [Test]
         public void PointerProjection_TiltedCameraRay_LandsOnTheCellItPointsAt()
         {
-            // Sahnedeki kamera gibi: 55° eğik, yaw 0. Harita nesnesi kaydırılmış.
+            // Harita nesnesi (gezegenin merkezi) kaydırılmış; ışın hücreye 20° eğik gelir.
             _mapView.transform.position = new Vector3(5f, 0f, 3f);
-            Vector3 forward = Quaternion.Euler(55f, 0f, 0f) * Vector3.forward;
-
-            foreach (CellCoord cell in new[] { E, new CellCoord(-2, 3, 1), new CellCoord(0, -4, 2) })
+            foreach (CellCoord cell in new[] { E, At(2, 3, 4), Far })
             {
+                Vector3 normal = _mapView.CellNormal(cell);
+                Vector3 side = Vector3.Cross(normal, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.Cross(normal, Vector3.up).normalized : Vector3.right;
+                Vector3 forward = Quaternion.AngleAxis(20f, side) * -normal;
                 Vector3 target = _mapView.transform.TransformPoint(_mapView.CellToLocalPosition(cell));
                 var ray = new Ray(target - forward * 30f, forward);
 
-                Assert.IsTrue(PointerProjection.TryRayToMapPoint(ray, _mapView.transform, out WorldPoint point));
-                Assert.AreEqual(cell, _mapView.Layout.WorldToCell(point));
+                Assert.IsTrue(PointerProjection.TryRayToMapPoint(ray, _mapView.transform, _mapView.Layout, out Vec3 point));
+                Assert.IsTrue(_mapView.Layout.TryWorldToCell(point, out CellCoord hit));
+                Assert.AreEqual(cell, hit);
             }
 
-            Assert.IsFalse(PointerProjection.TryRayToMapPoint(new Ray(Vector3.up, Vector3.up), _mapView.transform, out _));
-            Assert.IsFalse(PointerProjection.TryRayToMapPoint(new Ray(Vector3.up, Vector3.down), null, out _));
+            Assert.IsFalse(PointerProjection.TryRayToMapPoint(new Ray(new Vector3(5f, 50f, 3f), Vector3.up), _mapView.transform, _mapView.Layout, out _));
+            Assert.IsFalse(PointerProjection.TryRayToMapPoint(new Ray(Vector3.up, Vector3.down), null, _mapView.Layout, out _));
         }
-
-        // ---------- Girdi kuralları ----------
-
         [Test]
         public void PointerRules_RightRotates_LeftPlaces()
         {
@@ -241,11 +222,10 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_controller.HasHover);
             Assert.AreEqual(cell, _controller.HoverCell);
             Assert.IsTrue(_controller.HandObject.activeSelf);
-            Vector3 expected = _mapView.CellToLocalPosition(cell);
-            Vector3 actual = _controller.HandObject.transform.localPosition;
-            Assert.AreEqual(expected.x, actual.x, Tolerance);
-            Assert.AreEqual(expected.z, actual.z, Tolerance);
-            Assert.Greater(actual.y, 0f, "Eldeki karo hücrenin üstünde durmalı.");
+            Vector3 offset = _controller.HandObject.transform.localPosition - _mapView.CellToLocalPosition(cell);
+            Vector3 normal = _mapView.CellNormal(cell);
+            Assert.Greater(Vector3.Dot(offset, normal), 0f, "Eldeki karo hücrenin üstünde durmalı.");
+            Assert.Less(Vector3.Cross(offset, normal).magnitude, Tolerance, "El hücrenin normali boyunca kalkar.");
             Assert.AreSame(_mapView.GetTileMesh(Mixed, cell), _controller.HandObject.GetComponent<MeshFilter>().sharedMesh,
                 "El hücrenin yönelimindeki beşgen mesh'ini kullanır.");
         }
@@ -257,12 +237,12 @@ namespace MarsRomantik.Tests.EditMode
             _controller.HoverAt(CenterOf(E));
             Assert.IsTrue(_controller.HasHover);
 
-            _controller.HoverAt(new WorldPoint(40.0, 40.0));
+            _controller.HoverAt(CenterOf(Far));
             Assert.IsFalse(_controller.HasHover);
             Assert.IsFalse(_controller.HandObject.activeSelf);
             Assert.IsFalse(_controller.PlaceAtHover());
 
-            _controller.HoverAt(CenterOf(CellMap.StartCell));
+            _controller.HoverAt(CenterOf(CellCoord.Origin));
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin ortasında el bir komşuya atlamamalı.");
             Assert.AreEqual(1, _controller.Session.Map.Count);
         }
@@ -312,7 +292,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Mixed.RotatedClockwise(1), placed);
             Assert.AreEqual(2, _mapView.TileViewCount);
             Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
-            Assert.AreSame(_mapView.GetTileMesh(placed, cell), tileObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.IsNotNull(tileObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreEqual(2, _mapView.OwnedMeshCount, "Karo başına hücreye biçimlenmiş bir mesh");
             Assert.AreEqual(session.Map.FrontierCells.Count, _highlight.MarkerCount);
             Assert.AreEqual(second, session.Hand);
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin üstünde el kalmamalı.");
@@ -402,17 +383,24 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void CameraMath_ScreenDeltaToGround_ScalesWithZoomAndPitch()
+        public void CameraMath_ScreenDeltaToSurface_ScalesWithZoom()
         {
-            Vector2 top = CameraMath.ScreenDeltaToGround(new Vector2(100f, 100f), 5f, 1000f, 90f);
-            Assert.AreEqual(1f, top.x, Tolerance);
-            Assert.AreEqual(1f, top.y, Tolerance);
+            Vector2 delta = CameraMath.ScreenDeltaToSurface(new Vector2(100f, 100f), 5f, 1000f);
+            Assert.AreEqual(1f, delta.x, Tolerance);
+            Assert.AreEqual(1f, delta.y, Tolerance);
+            Assert.AreEqual(2f, CameraMath.ScreenDeltaToSurface(new Vector2(100f, 0f), 10f, 1000f).x, Tolerance);
+            Assert.AreEqual(Vector2.zero, CameraMath.ScreenDeltaToSurface(Vector2.one, 5f, 0f));
+        }
 
-            Vector2 tilted = CameraMath.ScreenDeltaToGround(new Vector2(100f, 100f), 5f, 1000f, 30f);
-            Assert.AreEqual(1f, tilted.x, Tolerance);
-            Assert.AreEqual(2f, tilted.y, Tolerance, "Eğik kamerada dikey kayma zeminde daha uzundur.");
-
-            Assert.AreEqual(Vector2.zero, CameraMath.ScreenDeltaToGround(Vector2.one, 5f, 0f, 55f));
+        [Test]
+        public void CameraMath_FacePoint_RoundTrips()
+        {
+            foreach (Vector3 direction in new[] { Vector3.back, Vector3.right, new Vector3(0.3f, 0.6f, -0.2f), new Vector3(-0.5f, -0.4f, 0.7f) })
+            {
+                Vector2 angles = CameraMath.FacePoint(direction);
+                Vector3 forward = CameraMath.OrbitRotation(angles.x, angles.y) * Vector3.forward;
+                Assert.Greater(Vector3.Dot(-forward, direction.normalized), 0.9999f, direction.ToString());
+            }
         }
 
         [Test]
@@ -435,15 +423,18 @@ namespace MarsRomantik.Tests.EditMode
             camera.orthographic = true;
             camera.orthographicSize = 5f;
             var controller = cameraObject.AddComponent<CameraController>();
-            cameraObject.transform.position = new Vector3(1f, 20f, -10f);
+            controller.SetOrbit(30f, 20f);
+            Vector3 home = cameraObject.transform.position;
 
             controller.ResetView(); // başlangıç kaydedilmeden hiçbir şey yapmaz
+            Assert.AreEqual(home, cameraObject.transform.position);
             controller.RememberHome();
-            controller.Pan(new Vector2(50f, 70f));
+            controller.Pan(new Vector2(5f, 7f));
             controller.ZoomBy(-5f);
+            Assert.AreNotEqual(home, cameraObject.transform.position);
             controller.ResetView();
 
-            Assert.AreEqual(new Vector3(1f, 20f, -10f), cameraObject.transform.position);
+            Assert.Less((home - cameraObject.transform.position).magnitude, 1e-3f);
             Assert.AreEqual(5f, camera.orthographicSize, Tolerance);
         }
 
@@ -456,11 +447,14 @@ namespace MarsRomantik.Tests.EditMode
             camera.orthographic = true;
             camera.orthographicSize = 5f;
             var controller = cameraObject.AddComponent<CameraController>();
-            cameraObject.transform.position = new Vector3(0f, 20f, -10f);
+            controller.SetOrbit(0f, 30f);
+            Vector3 before = cameraObject.transform.position;
 
             _controller.Begin(new FixedTileSource(Mixed));
             controller.Pan(new Vector2(3f, -2f));
-            Assert.AreEqual(new Vector3(3f, 20f, -12f), cameraObject.transform.position);
+            Assert.AreNotEqual(before, cameraObject.transform.position);
+            Assert.AreEqual(before.magnitude, cameraObject.transform.position.magnitude, 1e-3f, "Kamera yörüngede kalır");
+            Assert.Less(controller.Pitch, 30f, "Aşağı çevirme kamerayı güneye indirir");
 
             controller.ZoomBy(1f);
             Assert.Less(camera.orthographicSize, 5f);

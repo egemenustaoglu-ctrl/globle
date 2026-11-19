@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -134,19 +134,16 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Geometry_EdgeMid_IsSharedWithTheNeighborCell()
         {
-            // Beşgende komşunun merkezi kenarın dikmesi üzerinde değildir; sözleşme kenar ortasının ortak olmasıdır.
-            var layout = new CellLayout(1.0);
-            foreach (CellCoord cell in new[] { CellCoord.Origin, new CellCoord(0, 0, 1), new CellCoord(1, -1, 2), new CellCoord(-2, 1, 3) })
+            // Gezegende kenarın iki köşesi komşuyla ortaktır: kenar i, komşunun karşı kenarıdır (ters yönde).
+            var layout = new CellLayout(Planet.Get(Planet.DefaultSize), 1.0);
+            foreach (CellCoord cell in new[] { CellCoord.Origin, TestKit.At(0), TestKit.At(1, 2), TestKit.Far })
             {
-                WorldPoint center = layout.CellToWorld(cell);
                 for (int i = 0; i < CellEdges.Count; i++)
                 {
                     CellCoord neighbor = cell.Neighbor((CellEdge)i);
-                    WorldPoint other = layout.CellToWorld(neighbor);
-                    Vector3 mine = new Vector3((float)center.X, 0f, (float)center.Z) + TileGeometry.Rotate(TileGeometry.EdgeMid(i, 1f), cell.K);
                     int back = (int)CellEdges.Opposite((CellEdge)i);
-                    Vector3 theirs = new Vector3((float)other.X, 0f, (float)other.Z) + TileGeometry.Rotate(TileGeometry.EdgeMid(back, 1f), neighbor.K);
-                    Assert.Less(Vector3.Distance(mine, theirs), Tolerance, cell + " kenar " + i + " ortası komşununkiyle aynı değil.");
+                    Assert.Less((layout.Corner(cell, i) - layout.Corner(neighbor, (back + 1) % 5)).Length, 1e-9, cell + " kenar " + i);
+                    Assert.Less((layout.Corner(cell, (i + 1) % 5) - layout.Corner(neighbor, back)).Length, 1e-9, cell + " kenar " + i);
                     Assert.Less(Vector3.Distance(TileGeometry.EdgeMid(i, 1f).normalized, TileGeometry.EdgeDirection(i)), Tolerance);
                 }
             }
@@ -793,17 +790,17 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(map.Count, view.TileViewCount);
             Assert.AreEqual(map.Count, view.transform.childCount);
 
-            var layout = new CellLayout(2.0);
+            var layout = new CellLayout(map.Planet, 2.0);
             foreach (CellCoord cell in map.OccupiedCells)
             {
                 Assert.IsTrue(view.TryGetTileObject(cell, out GameObject tileObject), cell + " için karo nesnesi yok.");
-                WorldPoint expected = layout.CellToWorld(cell);
+                Vec3 expected = layout.CellToWorld(cell);
                 Vector3 position = tileObject.transform.localPosition;
                 Assert.AreEqual((float)expected.X, position.x, Tolerance);
-                Assert.AreEqual(0f, position.y, Tolerance);
+                Assert.AreEqual((float)expected.Y, position.y, Tolerance);
                 Assert.AreEqual((float)expected.Z, position.z, Tolerance);
                 Assert.AreEqual(2f, tileObject.transform.localScale.x, Tolerance);
-                Assert.AreEqual(Quaternion.identity, tileObject.transform.localRotation, "Karo nesnesi döndürülmez.");
+                Assert.Less(Quaternion.Angle(view.CellRotation(cell), tileObject.transform.localRotation), 0.01f, "Karo hücrenin düzlemine oturur.");
                 Assert.IsNotNull(tileObject.GetComponent<MeshFilter>().sharedMesh);
             }
         }
@@ -825,7 +822,7 @@ namespace MarsRomantik.Tests.EditMode
         public void MapView_SetTile_ReplacesExistingObject_AndRemoveTileDeletesIt()
         {
             MapView view = NewMapView(1f);
-            var cell = new CellCoord(3, -1, 2);
+            var cell = TestKit.At(1, 2);
 
             view.SetTile(cell, Tile.Uniform(EdgeType.Triangle));
             view.SetTile(cell, Tile.Uniform(EdgeType.Cross));
@@ -839,26 +836,29 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void MapView_StartCell_UsesTheSameMeshAsAnyNeutralTile()
+        public void MapView_EachTileOwnsItsCellShapedMesh()
         {
             MapView view = NewMapView(1f);
-            view.SetTile(CellMap.StartCell, CellMap.StartTile);
-            view.SetTile(new CellCoord(1, 0, 0), CellMap.StartTile); // aynı yönelim (K = 0) aynı mesh
+            view.SetTile(CellCoord.Origin, CellMap.StartTile);
+            view.SetTile(TestKit.At(1), CellMap.StartTile); // aynı karo, başka hücre: başka şekil
 
-            view.TryGetTileObject(CellMap.StartCell, out GameObject start);
-            view.TryGetTileObject(new CellCoord(1, 0, 0), out GameObject plain);
-            Assert.AreSame(start.GetComponent<MeshFilter>().sharedMesh, plain.GetComponent<MeshFilter>().sharedMesh);
+            view.TryGetTileObject(CellCoord.Origin, out GameObject start);
+            view.TryGetTileObject(TestKit.At(1), out GameObject plain);
+            Assert.AreNotSame(start.GetComponent<MeshFilter>().sharedMesh, plain.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreEqual(2, view.OwnedMeshCount);
         }
 
         [Test]
         public void MapView_GetTileMesh_ReturnsTheMeshUsedOnTheMap()
         {
             MapView view = NewMapView(1f);
-            var cell = new CellCoord(1, 0, 0); // GetTileMesh(tile) K = 0 yönelimidir
+            var cell = TestKit.At(1); // eldeki karonun hücreye biçimlenmiş mesh'i konan karoya geçer
+            Mesh hand = view.GetTileMesh(FiveDifferent, cell);
             view.SetTile(cell, FiveDifferent);
 
             view.TryGetTileObject(cell, out GameObject tileObject);
-            Assert.AreSame(tileObject.GetComponent<MeshFilter>().sharedMesh, view.GetTileMesh(FiveDifferent));
+            Assert.AreSame(hand, tileObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreNotSame(hand, view.GetTileMesh(FiveDifferent), "Düzenli mesh (deste önizlemesi) ayrıdır");
         }
 
         [Test]

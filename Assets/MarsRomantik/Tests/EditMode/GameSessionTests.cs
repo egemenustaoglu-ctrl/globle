@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -1129,24 +1129,21 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void UpcomingRotation_ShowsTheTileAtTheFieldCameraAngle()
+        public void UpcomingRotation_ShowsTheTileFromAbove_WithItsSouthSide()
         {
             var cameraObject = new GameObject("Oyun kamerası");
             try
             {
-                cameraObject.transform.rotation = Quaternion.Euler(55f, 0f, 0f);
+                // Gezegende kamera yüzeye hep karşıdan bakar: önizleme kameradan bağımsız, üstten ve hafif eğik.
                 Quaternion rotation = HudView.UpcomingRotation(cameraObject.AddComponent<Camera>());
+                Assert.AreEqual(rotation, HudView.UpcomingRotation(null));
                 // Arayüz kamerası +Z'ye bakar: ekranda x sağ, y yukarı.
                 Vector3 north = rotation * Vector3.forward;
                 Vector3 up = rotation * Vector3.up;
-                Assert.AreEqual(Mathf.Sin(55f * Mathf.Deg2Rad), north.y, 1e-4f, "Kuzey–güney, sahadaki gibi sin(55°) kısalmalı.");
+                Assert.Greater(north.y, 0.9f, "Kuzey ekranın yukarısı, az kısalır.");
                 Assert.AreEqual(0f, north.x, 1e-4f);
-                Assert.AreEqual(Mathf.Cos(55f * Mathf.Deg2Rad), up.y, 1e-4f, "Karonun kalınlığı (güney yan yüzü) görünmeli.");
-                Assert.Greater(north.z, 0f, "Kuzey kenar kameradan uzakta olmalı.");
+                Assert.Greater(up.y, 0.1f, "Karonun kalınlığı (güney yan yüzü) az görünmeli.");
                 Assert.AreEqual(1f, (rotation * Vector3.right).x, 1e-4f, "Doğu–batı kısalmaz.");
-
-                Vector3 topDown = HudView.UpcomingRotation(null) * Vector3.forward;
-                Assert.AreEqual(1f, topDown.y, 1e-4f, "Kamera yoksa tam tepeden bakılır.");
             }
             finally
             {

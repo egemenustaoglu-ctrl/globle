@@ -44,6 +44,16 @@ namespace MarsRomantik.Core.Map
         private readonly Dictionary<CellCoord, int> _nodeOf = new Dictionary<CellCoord, int>();
         private readonly Dictionary<CellCoord, int> _trackMask = new Dictionary<CellCoord, int>();
         private readonly List<CellCoord> _frames = new List<CellCoord>();
+        private readonly Func<CellCoord, bool> _isOccupied;
+
+        /// <param name="isOccupied">
+        /// Hücre dolu mu (harita verir). Delik kuralında (beş komşusu dolu delikte hat kısıtı aranmaz) bir hat kenarı dolu
+        /// ama hatsız bir karoya bakabilir: o uç kapanmıştır, açık sayılmaz.
+        /// </param>
+        public TrackNetwork(Func<CellCoord, bool> isOccupied = null)
+        {
+            _isOccupied = isOccupied ?? (_ => false);
+        }
 
         /// <summary>Haritadaki hat sayısı.</summary>
         public int LineCount => _forest.RootCount;
@@ -99,7 +109,7 @@ namespace MarsRomantik.Core.Map
                 int mask = _trackMask[cell];
                 for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((CellEdge)i)))
+                    if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((CellEdge)i)) && !_isOccupied(cell.Neighbor((CellEdge)i)))
                     {
                         into.Add((cell, (CellEdge)i));
                     }
@@ -162,9 +172,9 @@ namespace MarsRomantik.Core.Map
                 {
                     _forest.Union(node, _nodeOf[neighborCell]);
                 }
-                else
+                else if (!_isOccupied(neighborCell))
                 {
-                    // Hat kısıtı gereği komşu hücre boştur: açık uç.
+                    // Komşu hücre boş: açık uç. (Dolu ama hatsız komşu yalnızca delik kuralında olur: uç kapanmıştır.)
                     _forest.AddOpen(_forest.Find(node), 1);
                 }
             }

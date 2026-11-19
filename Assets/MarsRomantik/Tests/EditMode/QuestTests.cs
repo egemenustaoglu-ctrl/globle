@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -390,8 +390,8 @@ namespace MarsRomantik.Tests.EditMode
         {
             var session = new PlacementSession(Source("HNNNN", "NNNNN"));
             var preview = new int[4];
-            Assert.IsFalse(session.TryPreviewNeeds(new CellCoord(5, 5, 0), preview), "Komşusuz hücre.");
-            Assert.IsFalse(session.TryPreviewNeeds(CellMap.StartCell, preview), "Dolu hücre.");
+            Assert.IsFalse(session.TryPreviewNeeds(TestKit.Far, preview), "Komşusuz hücre.");
+            Assert.IsFalse(session.TryPreviewNeeds(CellCoord.Origin, preview), "Dolu hücre.");
             Assert.IsFalse(session.TryPreviewNeeds(X, preview), "Hat (kenar 0), başlangıç karosunun Nötr kenarına bakar.");
         }
 
