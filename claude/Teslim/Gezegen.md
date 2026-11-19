@@ -192,8 +192,12 @@ Ege'nin isteği: internetten telif ücreti olmayan kaliteli sesler bulup gerekli
 
 - **Müzik:** ana menüde "Space Echo", oyunda "Ambient Relaxing Loop". Döngüde çalar, geçişlerde 1,6 sn'de yumuşakça birbirine karışır.
   - Müzik dosyaları akışla (streaming) yüklenir, bellekte açılmaz.
-- **Ayarlar:** "Sound: On/Off" ve "Music: On/Off".
-- **Ses düzeyleri:** efektler 0,55, müzik 0,32. Aynı ses 40 ms içinde üst üste çalmaz.
+- **Ses düzeyi (beşinci tur):** Ayarlar'da açma/kapama yerine iki kaydırma çubuğu var: "Sound" (varsayılan 80) ve "Music" (varsayılan 60).
+  - Fareyle sürüklenir ya da tıklanan yere atlar; klavyede seçip sol/sağ okla 10'ar değişir. 0 sessizdir.
+  - Efekt çubuğu bırakınca yeni düzeyde örnek bir karo sesi çalar; müzik düzeyi sürüklerken anında değişir.
+  - Çubuklar Ayarlar'ın açıldığı her yerde: ana menü, duraklatma menüsü ve oyun sonu kutusu (oyun sonuna Settings düğmesi eklendi). Değerler saklanır.
+- **Temel ses düzeyleri:** efektler 0,55, müzik 0,32 (çubuk bunlarla çarpılır). Aynı ses 40 ms içinde üst üste çalmaz.
+- **Ses kontrolü (testle):** ana menüde menü müziği, oyuna geçince oyun müziği; düğme, döndürme, koyma, geri alma, duraklatma, kusursuz ve oyun sonu sesleri doğru olayda isteniyor (`AudioTests`).
 - Editör testlerinde ses çalınmaz. Test: her sesin ve müziğin dosyası yükleniyor mu.
 
 Ege nasıl dener:
@@ -205,11 +209,11 @@ Ege nasıl dener:
 ## Bilinen sınırlar
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.
-- Play'de denenmedi; EditMode testleri (396/396) ve QA görüntüleri var.
+- Play'de denenmedi; EditMode testleri (401/401) ve QA görüntüleri var.
 
 ## Testler
 
-EditMode 396/396.
+EditMode 401/401.
 - **Yeni `PlanetTests`:** hücre sayısı, komşuluk ve karşı kenar tablosu, Euler ve köşe dereceleri, başlangıç hücresi, alan, yerel çerçeve, ışınla seçim, delik kuralı, gezegen dolunca oyun sonu ve bonus, ayarlar.
 - **Yeni `PlanetViewTests`:** karonun hücre düzlemine oturması, hücreye özel mesh'ler, el, örtüler, kamera, rekor anahtarları, ızgara.
 - Kahire düzlemine ve organik titremeye bağlı testler (`CellCoordTests`, `OrganicCairoTests`, `OrganicViewTests`) kaldırıldı; diğerleri gezegene uyarlandı.

@@ -51,12 +51,6 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Elin altında "Uyum m/n" satırı (kusursuz önizlemesi her zaman gösterilir).</summary>
         FitLine = 4,
-
-        /// <summary>Efekt sesleri.</summary>
-        Sound = 5,
-
-        /// <summary>Müzik.</summary>
-        Music = 6,
     }
 
     /// <summary>
@@ -66,7 +60,7 @@ namespace MarsRomantik.Game.Play
     /// </summary>
     public sealed class GameSettings
     {
-        public const int Count = 7;
+        public const int Count = 5;
         private const string Prefix = "MarsRomantik.Settings.";
 
         private static GameSettings _current;
@@ -128,6 +122,58 @@ namespace MarsRomantik.Game.Play
         public bool FitLine => Get(GameSetting.FitLine);
         public bool Fullscreen => Get(GameSetting.Fullscreen);
 
+        /// <summary>Ses düzeylerinin başlangıç değerleri (Ege'nin isteği, 2026-11-19: kaydırma çubuğuyla ayarlanır).</summary>
+        public const int DefaultSoundVolume = 80;
+        public const int DefaultMusicVolume = 60;
+
+        /// <summary>Kaydırma çubuğunun adımı (klavyede sol/sağ ok; fareyle bu adıma oturur).</summary>
+        public const int VolumeStep = 5;
+
+        private int _soundVolume = -1, _musicVolume = -1;
+
+        /// <summary>Efektlerin ses düzeyi, 0–100 (0 sessiz).</summary>
+        public int SoundVolume => _soundVolume >= 0 ? _soundVolume : (_soundVolume = ReadVolume("SoundVolume", DefaultSoundVolume));
+
+        /// <summary>Müziğin ses düzeyi, 0–100 (0 sessiz).</summary>
+        public int MusicVolume => _musicVolume >= 0 ? _musicVolume : (_musicVolume = ReadVolume("MusicVolume", DefaultMusicVolume));
+
+        /// <summary>Bir ses düzeyi değişti.</summary>
+        public event Action VolumeChanged;
+
+        private int ReadVolume(string key, int fallback)
+        {
+            return _store.TryGet(Prefix + key, out int value) ? Mathf.Clamp(value, 0, 100) : fallback;
+        }
+
+        /// <summary>Efektlerin ses düzeyini ayarlar (0–100 arasına sınırlanır) ve saklar.</summary>
+        public void SetSoundVolume(int value)
+        {
+            value = Mathf.Clamp(value, 0, 100);
+            if (value == SoundVolume)
+            {
+                return;
+            }
+            _soundVolume = value;
+            _store.Set(Prefix + "SoundVolume", value);
+            VolumeChanged?.Invoke();
+        }
+
+        /// <summary>Müziğin ses düzeyini ayarlar (0–100 arasına sınırlanır) ve saklar.</summary>
+        public void SetMusicVolume(int value)
+        {
+            value = Mathf.Clamp(value, 0, 100);
+            if (value == MusicVolume)
+            {
+                return;
+            }
+            _musicVolume = value;
+            _store.Set(Prefix + "MusicVolume", value);
+            VolumeChanged?.Invoke();
+        }
+
+        /// <summary>Kaydırma çubuğunun yazısı: "Sound 80", sıfırsa "Sound off" (piksel yazıda yüzde işareti yok).</summary>
+        public static string VolumeLabel(string name, int value) => name + (value <= 0 ? " off" : " " + value);
+
         /// <summary>Ayarlar ekranındaki etiket: "Tam ekran: Açık".</summary>
         public string Label(GameSetting setting)
         {
@@ -139,8 +185,6 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
                 case GameSetting.Hints: return "Hints: " + (on ? "On" : "Off");
                 case GameSetting.FitLine: return "Match line: " + (on ? "On" : "Off");
-                case GameSetting.Sound: return "Sound: " + (on ? "On" : "Off");
-                case GameSetting.Music: return "Music: " + (on ? "On" : "Off");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }
         }

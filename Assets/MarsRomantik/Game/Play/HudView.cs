@@ -33,8 +33,8 @@ namespace MarsRomantik.Game.Play
         ToggleFitLine = 17,
         ClearScores = 18,
         CycleLevel = 19,
-        ToggleSound = 20,
-        ToggleMusic = 21,
+        SoundVolume = 20,
+        MusicVolume = 21,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -49,13 +49,25 @@ namespace MarsRomantik.Game.Play
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
     public readonly struct HudButtonSlot
     {
-        public HudButtonSlot(HudButton id, string label, bool enabled, RectInt rect)
+        public HudButtonSlot(HudButton id, string label, bool enabled, RectInt rect) : this(id, label, enabled, rect, -1)
+        {
+        }
+
+        /// <param name="value">Kaydırma çubuğunun değeri (0..100); düğmede −1.</param>
+        public HudButtonSlot(HudButton id, string label, bool enabled, RectInt rect, int value)
         {
             Id = id;
             Label = label;
             Enabled = enabled;
             Rect = rect;
+            Value = value;
         }
+
+        /// <summary>Kaydırma çubuğunun değeri (0..100); düğmede −1.</summary>
+        public int Value { get; }
+
+        /// <summary>Kaydırma çubuğu mu (ses düzeyi).</summary>
+        public bool IsSlider => Value >= 0;
 
         public HudButton Id { get; }
         public string Label { get; }
@@ -66,7 +78,7 @@ namespace MarsRomantik.Game.Play
 
         public HudButtonSlot WithRect(RectInt rect)
         {
-            return new HudButtonSlot(Id, Label, Enabled, rect);
+            return new HudButtonSlot(Id, Label, Enabled, rect, Value);
         }
     }
     /// <summary>
@@ -313,13 +325,17 @@ namespace MarsRomantik.Game.Play
                 case MenuScreen.Settings:
                     lines.Add("Settings");
                     lines.Add("Shift + wheel does the other job");
+                    lines.Add("Volume: drag the bar or use left / right");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleSound, settings.Label(GameSetting.Sound), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleMusic, settings.Label(GameSetting.Music), true, default));
+                    // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
+                    buttons.Add(new HudButtonSlot(HudButton.SoundVolume, GameSettings.VolumeLabel("Sound", settings.SoundVolume), true, default,
+                        settings.SoundVolume));
+                    buttons.Add(new HudButtonSlot(HudButton.MusicVolume, GameSettings.VolumeLabel("Music", settings.MusicVolume), true, default,
+                        settings.MusicVolume));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
@@ -584,8 +600,9 @@ namespace MarsRomantik.Game.Play
                 case HudButton.ToggleAnimations:
                 case HudButton.ToggleHints:
                 case HudButton.ToggleFitLine:
-                case HudButton.ToggleSound:
-                case HudButton.ToggleMusic:
+                case HudButton.SoundVolume:
+                case HudButton.MusicVolume:
+                    break; // çubuk sesini bırakınca çalar
                 case HudButton.CycleLevel:
                     GameAudio.Play(Sound.Toggle);
                     break;
@@ -674,15 +691,9 @@ namespace MarsRomantik.Game.Play
                     GameSettings.Current.Toggle(GameSetting.FitLine);
                     Refresh();
                     return true;
-                case HudButton.ToggleSound:
-                    GameSettings.Current.Toggle(GameSetting.Sound);
-                    Refresh();
-                    return true;
-                case HudButton.ToggleMusic:
-                    GameSettings.Current.Toggle(GameSetting.Music);
-                    GameAudio.RefreshSettings();
-                    Refresh();
-                    return true;
+                case HudButton.SoundVolume:
+                case HudButton.MusicVolume:
+                    return true; // Enter: değeri değiştirmez (sol/sağ ok ve fare değiştirir)
                 case HudButton.CycleLevel:
                     LevelProgress.Current.CycleSelected();
                     if (controller != null && (_session == null || _session.PlacedCount == 0 || _session.IsOver))
@@ -835,7 +846,26 @@ namespace MarsRomantik.Game.Play
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && hovered != HudButton.None)
             {
                 _clickFrame = Time.frameCount;
-                Press(hovered);
+                if (TryGetButton(hovered, out HudButtonSlot pressed) && pressed.IsSlider)
+                {
+                    _draggingSlider = hovered; // çubuk: basınca değer imlece gelir, basılı tutunca izler
+                }
+                else
+                {
+                    Press(hovered);
+                }
+            }
+            if (_draggingSlider != HudButton.None && mouse != null)
+            {
+                if (TryScreenToUi(mouse.position.ReadValue(), out Vector2Int dragPointer) && TryGetButton(_draggingSlider, out HudButtonSlot dragged))
+                {
+                    SetSlider(_draggingSlider, SliderValueAt(dragged.Rect, dragPointer.x), false);
+                }
+                if (!mouse.leftButton.isPressed)
+                {
+                    PreviewSlider(_draggingSlider);
+                    _draggingSlider = HudButton.None;
+                }
             }
 
             // Menülerde klavye (menü cilası): ok tuşları ve Tab seçer, Enter ya da Boşluk basar.
@@ -843,10 +873,15 @@ namespace MarsRomantik.Game.Play
             {
                 int delta = keyboard.downArrowKey.wasPressedThisFrame || (keyboard.tabKey.wasPressedThisFrame && !keyboard.shiftKey.isPressed) ? 1
                     : keyboard.upArrowKey.wasPressedThisFrame || (keyboard.tabKey.wasPressedThisFrame && keyboard.shiftKey.isPressed) ? -1 : 0;
+                int side = keyboard.rightArrowKey.wasPressedThisFrame ? 1 : keyboard.leftArrowKey.wasPressedThisFrame ? -1 : 0;
                 if (delta != 0)
                 {
                     _keySelected = NextSelection(_slots, _keySelected, delta);
                     Refresh();
+                }
+                else if (side != 0 && TryGetButton(_keySelected, out HudButtonSlot slider) && slider.IsSlider)
+                {
+                    SetSlider(_keySelected, slider.Value + side * GameSettings.VolumeStep * 2, true);
                 }
                 else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame
                     || keyboard.spaceKey.wasPressedThisFrame)
@@ -1216,6 +1251,7 @@ namespace MarsRomantik.Game.Play
             {
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "New game", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default)); // ses düzeyi oyun sonunda da
                 buttons.Add(new HudButtonSlot(HudButton.MainMenu, "Main menu", true, default));
             }
             else if (paused)
@@ -1286,7 +1322,7 @@ namespace MarsRomantik.Game.Play
             int buttonWidth = 0;
             foreach (HudButtonSlot button in buttons)
             {
-                buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16);
+                buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16 + (button.IsSlider ? SliderTrackWidth + 8 : 0));
             }
             int buttonHeight = PixelUi.ButtonHeight(1);
             int width = buttonWidth;
@@ -1328,11 +1364,105 @@ namespace MarsRomantik.Game.Play
             {
                 top -= buttonHeight;
                 var rect = new RectInt(-(buttonWidth / 2), top, buttonWidth, buttonHeight);
-                PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, hovered));
+                if (button.IsSlider)
+                {
+                    AddSlider(buffer, rect, button.Label, button.Value, StateOf(button, hovered));
+                }
+                else
+                {
+                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, hovered));
+                }
                 slots?.Add(button.WithRect(rect));
                 top -= ButtonGap;
             }
             return panel;
+        }
+
+        private HudButton _draggingSlider = HudButton.None;
+
+        /// <summary>
+        /// Ses düzeyi çubuğunun değerini ayarlar (0..100). <paramref name="preview"/> ise yeni düzeyde örnek ses çalar
+        /// (klavye); fareyle sürüklerken örnek bırakınca çalar.
+        /// </summary>
+        public void SetSlider(HudButton id, int value, bool preview)
+        {
+            GameSettings settings = GameSettings.Current;
+            int before = id == HudButton.SoundVolume ? settings.SoundVolume : settings.MusicVolume;
+            if (id == HudButton.SoundVolume)
+            {
+                settings.SetSoundVolume(value);
+            }
+            else if (id == HudButton.MusicVolume)
+            {
+                settings.SetMusicVolume(value);
+            }
+            else
+            {
+                return;
+            }
+            int after = id == HudButton.SoundVolume ? settings.SoundVolume : settings.MusicVolume;
+            if (after != before)
+            {
+                Refresh();
+                if (preview)
+                {
+                    PreviewSlider(id);
+                }
+            }
+        }
+
+        // Yeni ses düzeyini duyur: efekt çubuğunda karo sesi (müzik zaten o düzeyde çalıyor).
+        private static void PreviewSlider(HudButton id)
+        {
+            if (id == HudButton.SoundVolume)
+            {
+                GameAudio.Play(Sound.Place);
+            }
+        }
+
+        /// <summary>Kaydırma çubuğunun izinin genişliği (arayüz pikseli).</summary>
+        public const int SliderTrackWidth = 64;
+
+        /// <summary>Kaydırma çubuğu kutusunda izin yeri: sağda, dikeyde ortada.</summary>
+        public static RectInt SliderTrack(RectInt rect)
+        {
+            int height = 5;
+            return new RectInt(rect.xMax - 8 - SliderTrackWidth, rect.y + 1 + (rect.height - 1 - height) / 2, SliderTrackWidth, height);
+        }
+
+        /// <summary>Ekran noktasının (arayüz pikseli) çubukta karşılık geldiği değer: 0..100, adıma yuvarlanır.</summary>
+        public static int SliderValueAt(RectInt rect, int x)
+        {
+            RectInt track = SliderTrack(rect);
+            float u = Mathf.Clamp01((x - track.x) / (float)Mathf.Max(1, track.width - 1));
+            int step = GameSettings.VolumeStep;
+            return Mathf.Clamp(Mathf.RoundToInt(u * 100f / step) * step, 0, 100);
+        }
+
+        /// <summary>
+        /// 1-bit kaydırma çubuğu: düğme gibi kutu (üstüne gelince renkler döner), solda yazı, sağda iz. İzin dolu kısmı değere
+        /// göredir; ucunda iki piksel geniş, izden yüksek bir tutamak durur.
+        /// </summary>
+        public static void AddSlider(MeshBuffer buffer, RectInt rect, string label, int value, ButtonState state)
+        {
+            bool hover = state == ButtonState.Hover;
+            PixelUi.AddRect(buffer, rect, InkSurface.Paper);
+            if (!hover)
+            {
+                PixelUi.AddRect(buffer, new RectInt(rect.x + 1, rect.y + 2, rect.width - 2, rect.height - 3), InkSurface.Ink);
+            }
+            InkSurface ink = hover ? InkSurface.Ink : InkSurface.Paper;
+            InkSurface back = hover ? InkSurface.Paper : InkSurface.Ink;
+            int baseline = rect.y + 1 + PixelUi.ButtonPadding + PixelFont.Below;
+            PixelUi.AddText(buffer, label, new Vector2Int(rect.x + 8, baseline), 1, ink);
+            RectInt track = SliderTrack(rect);
+            // İz: ince çerçeve, içi boş; dolu kısım değere göre.
+            PixelUi.AddPanel(buffer, track, 1, back, ink);
+            int fill = Mathf.RoundToInt((track.width - 2) * Mathf.Clamp01(value / 100f));
+            PixelUi.AddRect(buffer, new RectInt(track.x + 1, track.y + 1, fill, track.height - 2), ink);
+            int knobX = Mathf.Clamp(track.x + 1 + fill - 1, track.x, track.xMax - 2);
+            PixelUi.AddRect(buffer, new RectInt(knobX - 1, track.y - 2, 3, track.height + 4), back);
+            PixelUi.AddRect(buffer, new RectInt(knobX, track.y - 2, 1, track.height + 4), ink);
         }
 
         // Animasyon kareleri (Ege, 2026-11-18). Animasyonlar kapalıysa hepsi durgun.

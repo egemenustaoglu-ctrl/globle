@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace MarsRomantik.Game.Play
@@ -112,10 +112,26 @@ namespace MarsRomantik.Game.Play
             }
         }
 
-        /// <summary>Efekti çalar (Ayarlar → Sound kapalıysa ya da editör testinde çalmaz).</summary>
+        /// <summary>
+        /// Her efekt isteğinde (çalınsa da çalınmasa da) çağrılır: testler hangi olayın hangi sesi istediğini buradan
+        /// doğrular (editör testlerinde ses çalınmaz).
+        /// </summary>
+        public static event System.Action<Sound> Requested;
+
+        /// <summary>Her müzik isteğinde çağrılır (testler için).</summary>
+        public static event System.Action<Music> MusicRequested;
+
+        /// <summary>Efektlerin şimdiki ses düzeyi çarpanı (Ayarlar'daki kaydırma çubuğu, 0..1).</summary>
+        public static float SoundLevel => GameSettings.Current.SoundVolume / 100f;
+
+        /// <summary>Müziğin şimdiki ses düzeyi çarpanı (0..1).</summary>
+        public static float MusicLevel => GameSettings.Current.MusicVolume / 100f;
+
+        /// <summary>Efekti çalar (Ayarlar'da efekt sesi 0 ise ya da editör testinde çalmaz).</summary>
         public static void Play(Sound sound, float volume = 1f)
         {
-            if (!Active || !GameSettings.Current.Get(GameSetting.Sound))
+            Requested?.Invoke(sound);
+            if (!Active || SoundLevel <= 0f)
             {
                 return;
             }
@@ -125,38 +141,28 @@ namespace MarsRomantik.Game.Play
         /// <summary>Efekti <paramref name="delay"/> saniye sonra çalar.</summary>
         public static void PlayDelayed(Sound sound, float delay)
         {
-            if (!Active || !GameSettings.Current.Get(GameSetting.Sound))
-            {
-                return;
-            }
             if (delay <= 0f)
             {
                 Play(sound);
                 return;
             }
+            Requested?.Invoke(sound);
+            if (!Active || SoundLevel <= 0f)
+            {
+                return;
+            }
             Instance._delayed.Add((sound, Time.unscaledTime + delay));
         }
 
-        /// <summary>Müziği değiştirir (aynıysa bir şey yapmaz); Ayarlar → Music kapalıysa susturur.</summary>
+        /// <summary>Müziği değiştirir (aynıysa bir şey yapmaz). Ses düzeyi Ayarlar'daki müzik çubuğundan gelir.</summary>
         public static void PlayMusic(Music music)
         {
+            MusicRequested?.Invoke(music);
             if (!Active)
             {
                 return;
             }
             Instance.SwitchMusic(music);
-        }
-
-        /// <summary>Ayar değişince çağrılır: müzik açılır ya da susar.</summary>
-        public static void RefreshSettings()
-        {
-            if (!Active || _instance == null)
-            {
-                return;
-            }
-            Music current = _instance._music;
-            _instance._music = Music.None;
-            _instance.SwitchMusic(current);
         }
 
         private void Awake()
@@ -198,17 +204,13 @@ namespace MarsRomantik.Game.Play
             AudioSource voice = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Length;
             voice.pitch = sound == Sound.Place || sound == Sound.Rotate ? Random.Range(0.94f, 1.06f) : 1f;
-            voice.volume = EffectsVolume * Mathf.Clamp01(volume);
+            voice.volume = EffectsVolume * SoundLevel * Mathf.Clamp01(volume);
             voice.clip = clip;
             voice.Play();
         }
 
         private void SwitchMusic(Music music)
         {
-            if (!GameSettings.Current.Get(GameSetting.Music))
-            {
-                music = Music.None;
-            }
             if (music == _music)
             {
                 return;
@@ -241,22 +243,21 @@ namespace MarsRomantik.Game.Play
                 {
                     Sound sound = _delayed[i].sound;
                     _delayed.RemoveAt(i);
-                    if (GameSettings.Current.Get(GameSetting.Sound))
+                    if (SoundLevel > 0f)
                     {
                         PlayNow(sound, 1f);
                     }
                 }
             }
-            if (_fadeStart >= 0f)
+            // Müzik: geçiş sürerken eski parça söner, yenisi yükselir; ses düzeyi her karede çubuktan okunur (sürüklerken anında).
+            float level = MusicVolume * MusicLevel;
+            float u = _fadeStart >= 0f ? Mathf.Clamp01((now - _fadeStart) / MusicFadeSeconds) : 1f;
+            _musicA.volume = _musicA.clip != null ? level * u : 0f;
+            _musicB.volume = _musicB.isPlaying ? level * (1f - u) : 0f;
+            if (_fadeStart >= 0f && u >= 1f)
             {
-                float u = Mathf.Clamp01((now - _fadeStart) / MusicFadeSeconds);
-                _musicA.volume = _musicA.clip != null ? MusicVolume * u : 0f;
-                _musicB.volume = MusicVolume * (1f - u) * (_musicB.isPlaying ? 1f : 0f);
-                if (u >= 1f)
-                {
-                    _musicB.Stop();
-                    _fadeStart = -1f;
-                }
+                _musicB.Stop();
+                _fadeStart = -1f;
             }
         }
 

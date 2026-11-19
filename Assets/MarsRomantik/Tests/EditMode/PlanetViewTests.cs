@@ -497,12 +497,6 @@ namespace MarsRomantik.Tests.EditMode
             }
             Assert.IsNull(GameAudio.MusicName(Music.None));
 
-            var settings = new GameSettings(new MemorySettingsStore());
-            Assert.IsTrue(settings.Get(GameSetting.Sound));
-            Assert.IsTrue(settings.Get(GameSetting.Music));
-            settings.Toggle(GameSetting.Music);
-            Assert.AreEqual("Music: Off", settings.Label(GameSetting.Music));
-            Assert.AreEqual("Sound: On", settings.Label(GameSetting.Sound));
             GameAudio.Play(Sound.Place); // editör testinde ses yok, hata da yok
             GameAudio.PlayMusic(Music.Game);
         }
