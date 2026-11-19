@@ -39,28 +39,74 @@ namespace MarsRomantik.Core.Play
         /// <summary>Görev hedefinin her birimi için ek puan (büyük hedef, zor görev, çok puan).</summary>
         public const int QuestPointsPerTarget = 5;
 
-        /// <summary>Karonun yerleştirme puanı: taban puan ve değen kenarların puanları (uyan <see cref="MatchPoints"/>, uymayan <see cref="TouchPoints"/>).</summary>
-        public static int PlacementPoints(EdgeFit[] fits)
+        /// <summary>Enerjili gruba bağlanan uyan kenarın puan çarpanı (Ege'nin kararı, 2026-11-19: enerji puanı ikiye katlar).</summary>
+        public const int EnergizedMatchMultiplier = 2;
+
+        /// <summary>Hat taşıyan karo konunca, hattın o anki uzunluğunun (karo) her birimi için puan.</summary>
+        public const int RailPointsPerTile = 2;
+
+        /// <summary>
+        /// Karonun yerleştirme puanı (karo haritaya konduktan sonra çağrılır; <paramref name="fits"/> konmadan önceki kenar
+        /// uyumlarıdır):
+        /// <list type="bullet">
+        /// <item>taban <see cref="TilePoints"/>;</item>
+        /// <item>uyan element ya da hat kenarı <see cref="MatchPoints"/>; kenarın grubu enerjiliyse ×<see cref="EnergizedMatchMultiplier"/>;</item>
+        /// <item>uyan Nötr–Nötr kenarı ve uymayan değen kenar <see cref="TouchPoints"/>;</item>
+        /// <item>karo hat taşıyorsa hattın uzunluğu × <see cref="RailPointsPerTile"/>.</item>
+        /// </list>
+        /// </summary>
+        public static int PlacementPoints(CellMap map, CellCoord cell, Tile tile, EdgeFit[] fits)
         {
             int points = TilePoints;
-            foreach (EdgeFit fit in fits)
+            for (int i = 0; i < fits.Length; i++)
             {
-                if (fit == EdgeFit.Match)
+                EdgeFit fit = fits[i];
+                if (fit == EdgeFit.Open)
                 {
-                    points += MatchPoints;
+                    continue;
                 }
-                else if (fit != EdgeFit.Open)
+                EdgeType type = tile[(CellEdge)i];
+                if (fit != EdgeFit.Match || type == EdgeType.Neutral)
                 {
                     points += TouchPoints;
+                    continue;
                 }
+                bool energized = map.Groups.TryGetGroup(cell, (CellEdge)i, out ElementGroup group) && group.IsEnergized;
+                points += energized ? MatchPoints * EnergizedMatchMultiplier : MatchPoints;
+            }
+            if (map.Tracks.TryGetLine(cell, out TrackLine line))
+            {
+                points += line.Length * RailPointsPerTile;
             }
             return points;
         }
 
-        /// <summary>Uyan ve değen kenar sayısından yerleştirme puanı (önizleme için).</summary>
-        public static int PlacementPoints(int matches, int neighbors)
+        /// <summary>Haritadaki en uzun hattın uzunluğu (karo); hat yoksa 0. Sol üst paneldeki "Rail" satırı.</summary>
+        public static int LongestRail(CellMap map)
         {
-            return TilePoints + matches * MatchPoints + (neighbors - matches) * TouchPoints;
+            int longest = 0;
+            foreach (TrackLine line in map.Tracks.GetLines())
+            {
+                longest = System.Math.Max(longest, line.Length);
+            }
+            return longest;
+        }
+
+        /// <summary>Enerjili element grubu sayısı. Sol üst paneldeki "Power" satırı.</summary>
+        public static int EnergizedGroups(CellMap map)
+        {
+            List<ElementGroup> groups = _groupBuffer ?? (_groupBuffer = new List<ElementGroup>());
+            groups.Clear();
+            map.Groups.GetGroups(groups);
+            int count = 0;
+            foreach (ElementGroup group in groups)
+            {
+                if (group.IsEnergized)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         /// <summary>Tamamlanan görevin puanı: taban ve hedefin her birimi için ek puan.</summary>

@@ -1751,7 +1751,8 @@ namespace MarsRomantik.Game.Play
                 lines.Add("Game over");
                 lines.Add("Score " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
                 lines.Add(NeedLine(session));
-                lines.Add(HudText.BottleneckLine(session));
+                // Kural sürümü 11: skor ihtiyaçlardan gelmez; darboğaz yerine ray ve enerji.
+                lines.Add("Longest rail " + ScoreRules.LongestRail(session.Map) + "   Powered groups " + ScoreRules.EnergizedGroups(session.Map));
                 lines.Add(PlanetLine(session));
                 lines.Add("Tiles placed " + session.PlacedCount + (session.Quests != null ? "   Quests " + session.Quests.CompletedCount : ""));
                 lines.Add(HudText.EarnedLine(session));

@@ -402,7 +402,9 @@ namespace MarsRomantik.Tests.EditMode
             List<(string text, bool bottleneck)> rows = HudText.NeedsPanel(session, null);
             Assert.AreEqual("Score 0", rows[0].text);
             Assert.AreEqual(("Circle 0", false), rows[1]);
-            Assert.AreEqual(5, rows.Count, "Görevler artık sağ üstteki ayrı panelde.");
+            Assert.AreEqual(7, rows.Count, "Skor, dört ihtiyaç, Rail ve Power; görevler sağ üstteki ayrı panelde.");
+            Assert.AreEqual("Rail 0", rows[5].text);
+            Assert.AreEqual("Power 0", rows[6].text);
             Assert.IsTrue(HudText.QuestsPanel(session).Any(r => r.text.StartsWith("Hand: Grow ")), "Eldeki görev görünür.");
 
             var preview = new int[4];

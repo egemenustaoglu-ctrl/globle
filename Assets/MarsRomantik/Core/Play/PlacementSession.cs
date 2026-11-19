@@ -376,26 +376,32 @@ namespace MarsRomantik.Core.Play
                     perfect++;
                 }
             }
-            PreviewQuests(cell, hand, finished, out int questsDone, out int questTiles, out int questPoints);
-            int points = ScoreRules.PlacementPoints(matches, neighbors) + perfect * ScoreRules.PerfectPoints + questPoints;
+            PreviewMove(cell, hand, fits, finished, out int questsDone, out int questTiles, out int movePoints);
+            int points = movePoints + perfect * ScoreRules.PerfectPoints;
             preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles, points);
             return true;
         }
 
-        // Görev önizlemesi: karo haritaya konur, görevler değerlendirilir, sonra hepsi geri sarılır (geri almadaki gibi).
-        private void PreviewQuests(CellCoord cell, Tile hand, List<int> finished, out int count, out int tiles, out int points)
+        // Hamle önizlemesi: karo haritaya konur, yerleştirme puanı (enerji ve hat haritaya bağlı) ve görevler değerlendirilir,
+        // sonra hepsi geri sarılır (geri almadaki gibi). points: yerleştirme ve görev puanı (kusursuz hariç).
+        private void PreviewMove(CellCoord cell, Tile hand, EdgeFit[] fits, List<int> finished, out int count, out int tiles, out int points)
         {
             count = 0;
             tiles = 0;
             points = 0;
-            if (Quests == null || Map.TryPlace(cell, hand) != PlacementResult.Ok)
+            if (Map.TryPlace(cell, hand) != PlacementResult.Ok)
             {
                 return;
             }
-            QuestBook.State saved = Quests.Save();
-            var completed = new List<Quest>();
+            QuestBook.State saved = Quests?.Save();
             try
             {
+                points = ScoreRules.PlacementPoints(Map, cell, hand, fits);
+                if (Quests == null)
+                {
+                    return;
+                }
+                var completed = new List<Quest>();
                 Quests.OnPlaced(Map, cell, _rotation, PlacedCount);
                 Quests.Settle(Map, completed, new List<Quest>());
                 foreach (Quest quest in completed)
@@ -408,7 +414,10 @@ namespace MarsRomantik.Core.Play
             }
             finally
             {
-                Quests.Restore(saved);
+                if (Quests != null)
+                {
+                    Quests.Restore(saved);
+                }
                 Map.TryRemove(cell);
             }
         }
@@ -512,7 +521,7 @@ namespace MarsRomantik.Core.Play
             try
             {
                 PlacedCount++;
-                pointsGained = ScoreRules.PlacementPoints(_fits);
+                pointsGained = ScoreRules.PlacementPoints(Map, cell, placed, _fits);
                 CheckPerfect(cell, perfect);
                 for (int i = 0; i < CellEdges.Count; i++)
                 {

@@ -164,15 +164,17 @@ Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip
 | Kaynak | Puan |
 |---|---|
 | Konan her karo | 10 |
-| Komşusuyla uyan (aynı tipte) her kenar | 5 |
-| Komşusuna değen ama uymayan her kenar | 2 |
+| Komşusuyla uyan her element ya da hat kenarı | 5; kenarın grubu enerjiliyse 10 |
+| Nötr–Nötr uyumu ve komşusuna değen ama uymayan her kenar | 2 |
+| Hat taşıyan karo konunca | hattın o anki uzunluğu (karo) × 2 |
 | Kusursuz olan her hücre (yeni karo ya da komşusu, bir kez) | 25 (ayrıca desteye +1 karo, bölüm 9) |
 | Tamamlanan görev | 50 + hedefin her birimi için 5 (ayrıca karo ödülü, bölüm 10) |
 | Gezegen tamamen kaplanırsa | toplam ×1,5 |
 
 - Kenar puanı yalnızca yeni konan karonun kenarlarına verilir; komşunun aynı kenarı ikinci kez sayılmaz.
 - Geri alma, hamlenin puanını da geri alır.
-- Dört ihtiyaç (Daire, Üçgen, Kare, Artı) gösterge olarak kalır: sol üst panelde skorun altında küçük yazılır; Büyüt ve Enerji görevleri onları kullanır. Enerji yalnızca ihtiyaç göstergesini büyütür, puana girmez.
+- Dört ihtiyaç (Daire, Üçgen, Kare, Artı) gösterge olarak kalır: sol üst panelde skorun altında küçük yazılır; Büyüt ve Enerji görevleri onları kullanır. Altında "Rail" (en uzun hat, karo) ve "Power" (enerjili grup sayısı) satırları vardır.
+- Enerji: enerjili gruba bağlanan uyan kenar iki kat puan verir; ihtiyaç göstergesini de ×2 büyütür.
 - Arayüz: skor sol üstte büyük yazılır; eldeki karo bir hücrenin üstündeyken skorun yanında kazanılacak puan görünür ("+17").
 - Highscore tablosu oyun sonundaki skoru kaydeder; kural sürümü 11'in tablosu eskilerden ayrıdır.
 - Eski kural (kural sürümü 10'a kadar): skor = min(Daire, Üçgen, Kare, Artı).

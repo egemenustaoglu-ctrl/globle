@@ -63,7 +63,8 @@ namespace MarsRomantik.Tests.EditMode
             session.TryPlaceHand(MarsRomantik.Core.Grid.CellCoord.Origin.Neighbor(MarsRomantik.Core.Grid.CellEdge.LowerRight));
             session.EndGame();
             string text = string.Join("\n", HudView.Lines(session, false, 0));
-            StringAssert.Contains("Bottleneck: Triangle, Square and Plus", text);
+            StringAssert.DoesNotContain("Bottleneck", text, "Kural sürümü 11: skor ihtiyaçlardan gelmez");
+            StringAssert.Contains("Longest rail 0   Powered groups 0", text);
             StringAssert.Contains("Tiles earned +0 (perfect)", text, "Görevsiz oyunda görev yazmaz.");
             foreach (char c in text)
             {

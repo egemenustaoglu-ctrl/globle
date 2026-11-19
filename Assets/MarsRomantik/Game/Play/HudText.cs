@@ -32,6 +32,9 @@ namespace MarsRomantik.Game.Play
                 rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
                     false));
             }
+            // Ray ve enerji (Ege, 2026-11-19): en uzun hat ve enerjili grup sayısı; ikisi de puanı büyütür.
+            rows.Add(("Rail " + ScoreRules.LongestRail(session.Map), false));
+            rows.Add(("Power " + ScoreRules.EnergizedGroups(session.Map), false));
             return rows;
         }
 
