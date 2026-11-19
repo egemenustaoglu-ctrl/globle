@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -194,14 +194,14 @@ namespace MarsRomantik.Core.Play
                 throw new ArgumentNullException(nameof(config));
             }
             return new PlacementSession(new TileDeck(seed, config), config.FreeSends, config.EnergyPercent,
-                QuestRules.From(config, seed), Planet.Get(config.PlanetSize), config.PlanetBonusPercent);
+                QuestRules.From(config, seed), Planet.Get(config.PlanetSize), config.PlanetBonusPercent, config.HoleNeighbors);
         }
 
         /// <param name="planet">Gezegen; null ise varsayılan (96 hücre).</param>
         /// <param name="planetBonusPercent">Gezegen tamamen kaplanınca skor çarpanı, yüzde (150 = ×1,5).</param>
         public PlacementSession(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
             int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null, Planet planet = null,
-            int planetBonusPercent = GameConfig.DefaultPlanetBonusPercent)
+            int planetBonusPercent = GameConfig.DefaultPlanetBonusPercent, int holeNeighbors = CellMap.DefaultHoleNeighbors)
         {
             PlanetBonusPercent = planetBonusPercent;
             if (source == null)
@@ -217,7 +217,7 @@ namespace MarsRomantik.Core.Play
             _source = source;
             FreeSendsLeft = freeSends;
             Quests = quests == null ? null : new QuestBook(quests);
-            Map = new CellMap(planet ?? Planet.Get(Planet.DefaultSize));
+            Map = new CellMap(planet ?? Planet.Get(Planet.DefaultSize), holeNeighbors);
             Draw();
             if (!HasHand)
             {

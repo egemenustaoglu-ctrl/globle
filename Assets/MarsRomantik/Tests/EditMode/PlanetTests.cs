@@ -237,7 +237,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void HoleRule_TrackIsFreeOnlyWhenAllFiveNeighborsAreFilled()
         {
-            var map = new CellMap();
+            var map = new CellMap(Planet.Get(Planet.DefaultSize), 5);
             CellCoord hole = At(0);
             Tile track = T(Only('H', 0));
             // Tek dolu komşu (başlangıç): hat Nötr kenara bakıyor, konamaz.
@@ -253,6 +253,19 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(PlacementResult.Ok, map.TryPlace(hole, track));
             Assert.IsTrue(map.Tracks.TryGetLine(hole, out TrackLine line));
             Assert.AreEqual(0, line.OpenEnds, "Dolu karoya bakan hat ucu açık değildir");
+        }
+
+        [Test]
+        public void HoleRule_ThresholdIsConfigurable()
+        {
+            var map = new CellMap(Planet.Get(2), 1);
+            CellCoord cell = At(0);
+            Assert.AreEqual(1, map.HoleNeighbors);
+            Assert.IsTrue(map.IsHole(cell), "Eşik 1: tek dolu komşu yeter");
+            Assert.AreEqual(PlacementResult.Ok, map.CheckPlacement(cell, T(Only('H', 0))));
+            Assert.IsFalse(new CellMap(Planet.Get(2), 6).IsHole(cell), "Eşik 6: hiç delik yok");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CellMap(Planet.Get(2), 0));
+            Assert.AreEqual(GameConfig.Default.HoleNeighbors, PlacementSession.ForGame(GameConfig.Default, 1).Map.HoleNeighbors);
         }
 
         // Hücreyi, haritaya bağlanana dek başlangıçtan yol açarak doldurur (Nötr karolar).
@@ -297,7 +310,9 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Config_PlanetSizeAndDeck()
         {
-            Assert.AreEqual(8, GameConfig.RulesVersion);
+            Assert.AreEqual(9, GameConfig.RulesVersion);
+            Assert.AreEqual(4, GameConfig.Default.HoleNeighbors);
+            Assert.AreEqual(0, GameConfig.Default.FlagPercent, "Gezegende bayrak görevi yok");
             Assert.AreEqual(Planet.DefaultSize, GameConfig.Default.PlanetSize);
             Assert.AreEqual(GameConfig.DefaultPlanetBonusPercent, GameConfig.Default.PlanetBonusPercent);
             GameConfig big = GameConfig.Default.WithPlanet(4);

@@ -20,11 +20,12 @@ Dal: `kahire`. Main'e henüz birleşmedi; Kahire beşgeni işinin üstüne geldi
   - Gezegen dolarsa skor ×1,5 olur.
   - Gezegeni dolduran hamle geri alınamaz.
   - Oyun sonu kutusunda "Planet complete! Score x1.5" yazar; dolmadıysa "Planet 64/96".
-- **Delik kuralı:** beş komşusu dolu hücrede hat kısıtı aranmaz. Dolu bir karoya bakan hat ucu kapanmış sayılır, açık uç değildir.
+- **Delik kuralı:** en az dört komşusu dolu hücrede hat kısıtı aranmaz (kural 9; önce beş). Dolu bir karoya bakan hat ucu kapanmış sayılır, açık uç değildir.
 - **Gezegen boyu:** Ayarlar → "Planet: 96 cells" düğmesi 96 → 216 → 384 arasında döner.
   - Bir sonraki yeni oyunda geçerli olur.
-  - Her boyun kendi destesi var (96: 60, 216: 140, 384: 240) ve kendi rekor tablosu.
-- **Kural sürümü 8:** rekorlar yeni tabloda.
+  - Her boyun kendi destesi var (96: 52, 216: 118, 384: 215) ve kendi rekor tablosu.
+  - Ayarlar ekranı "Planet size applies to the next game" der; ana menünün arkasındaki örnek koloni seçili boyda çizilir.
+- **Kural sürümü 9:** rekorlar yeni tabloda. Gezegende bayrak (Kapatma) görevi doğmaz.
 - **Kamera** gezegenin çevresinde döner:
   - orta tuşla sürükle ya da WASD / oklar;
   - tekerlek yakınlaştırır;
@@ -43,49 +44,55 @@ Dal: `kahire`. Main'e henüz birleşmedi; Kahire beşgeni işinin üstüne geldi
 
 ## Denge
 
-Denge laboratuvarı, senaryo başına 500 oyun, 12 senaryo (`claude/Denge/Denge-Raporu.md`). Tam liste 50 senaryoda yaklaşık 90 dakika sürüyor, bu yüzden yalnızca gezegen, deste ve görev senaryoları koşturuldu.
+### Gezegen denge paketi (kural sürümü 9)
 
-| | Kahire düzlem (kural 7) | Gezegen 96 (kural 8) |
+İlk entegrasyonda (kural 8) iki denetim kalıyordu:
+- bayrak görevi %98 başarılıydı (D4.4);
+- oyun sonunda karoların %3,2'si hiçbir yere konamıyordu (D6).
+
+Deneylerden sonra paket uygulandı:
+- **Delik eşiği 4:** en az dört komşusu dolu hücrede hat kısıtı aranmaz. Konamayan karo %3,2 → %0,07; hat yüzünden kapalı sınır hücresi %17 → %13.
+- **Gezegende bayrak görevi yok:** gezegen dolarken her grup kendiliğinden kapanıyordu; bayrak bedava karoydu.
+- **Desteler yeniden ayarlandı:** delik kuralı gezegeni kolaylaştırdığı için 96: 60 → 52, 216: 140 → 118, 384: 240 → 215.
+
+Tam rapor: 60 senaryo, bot başına 400 oyun (`claude/Denge/Denge-Raporu.md`).
+
+| | Kahire düzlem (kural 7) | Gezegen kural 8 | Gezegen kural 9 |
+|---|---|---|---|
+| Deste (96 hücre) | 45 | 60 | 52 |
+| Skor (Planlayıcı) | 58,0 | 77,0 | 72,9 |
+| Oyun uzunluğu | 80,8 | 90,6 | 85,6 |
+| Gezegen tamamen kaplandı (Planlayıcı / Uyumcu / Rastgele) | — | %34 / %16 / %0 | %32 / %10 / %0 |
+| Beceri farkı | ×2,24 | ×2,14 | ×2,38 |
+| Denetimler | 14/1/0 | 11/2/2 | 13/1/0 |
+
+Kalan tek uyarı D12: geç oyunda doğan Büyütme görevi başarısı %34,8 (sınır %35).
+
+Diğer boylar, kendi desteleriyle:
+
+| Gezegen | Deste | Kaplandı (Planlayıcı) | Skor | Denetimler |
+|---|---|---|---|---|
+| 216 | 118 | %36 | 192,2 | 14/0/0 |
+| 384 | 215 | %34 | 375,2 | 14/0/0 |
+
+Seçenekler (96 hücre):
+
+| Senaryo | Skor | Gezegen kaplandı (Planlayıcı) |
 |---|---|---|
-| Deste | 45 | 60 |
-| Skor (Planlayıcı) | 58,0 | 77,0 |
-| Oyun uzunluğu | 80,8 | 90,6 |
-| Gezegen tamamen kaplandı | — | Planlayıcı %34, Uyumcu %16, Rastgele %0 |
-| Beceri farkı | ×2,24 | ×2,14 |
-| Denetimler | 14/1/0 | 11/2/2 |
-
-Deste seçimi: güçlü oyuncunun (Planlayıcı) oyunlarının yaklaşık üçte birinde gezegen dolsun. Böylece "bitirebilecek miyim?" sorusu oyun boyunca açık kalır.
-
-| Gezegen | Deste | Kaplandı (Planlayıcı) |
-|---|---|---|
-| 96 | 50 | %13 |
-| 96 | **60** | **%34** |
-| 96 | 70 | %53 |
-| 216 | **140** | **%40** |
-| 384 | **240** | **%35** |
-
-Bonus olmasa skor 65,4 olurdu. Bonus ×2 olursa skor 88,7 olur.
-
-**Kalan iki denetim** (sonlu gezegenin oyun sonundan geliyor):
-- **D4.4 Bayrak görevi %98 başarılı.** Gezegen dolarken her grup bir gün kapanıyor. Bayrak ödülü küçük (2), ama görev kolay kaldı.
-- **D6 Hiçbir yere konamayan karo %3,2** (sınır %0,5). Son boş hücreler azaldıkça hatlı karo konacak yer bulamıyor; oyuncu alta gönderiyor.
-
-Uyarılar:
-- **D11:** hat yüzünden kapalı sınır hücresi %17.
-- **D12:** geç oyunda Büyütme görevi başarısı %32.
-
-Bunlar ileride bakılacak denge işleri. Seçenekler:
-- delik kuralını "dört komşusu dolu" hücreye genişletmek;
-- oyun sonuna doğru hat ağırlığını azaltmak;
-- bayrağın gezegende daha seyrek gelmesi.
-
+| Deste 45 | 58,9 | %13 |
+| Deste 60 | 88,2 | %63 |
+| Delik eşiği 5 (kural 8) | 65,3 | %15 |
+| Delik eşiği 3 | 74,6 | %35 |
+| Bayrak geri (%25) | 74,5 | %38 (bayrak başarısı yine %100) |
+| Bonus yok | 61,7 | %32 |
+| Bonus ×2 | 84,2 | %32 |
 ## Ege nasıl dener
 
 1. `kahire` dalında Unity'de Play (Ayarlar'da gezegen 96).
 2. Gezegeni çevirmek (orta tuş / WASD) ve yakınlaştırmak rahat mı? Arka yüze geçmek oyunu bölüyor mu?
 3. "Planet 31/96" sayacı ve ince ızgara gezegenin bitebileceğini hissettiriyor mu?
-4. Son deliklerde delik kuralı (hat serbest) anlaşılıyor mu? Karo konamayınca "Skip tile" yeterli mi?
-5. Gezegeni bitirmek (×1,5) ulaşılabilir ama zor mu? 60'lık deste uygun mu?
+4. Son deliklerde delik kuralı (dört komşusu dolu hücrede hat serbest) anlaşılıyor mu? Karo konamayınca "Skip tile" yeterli mi?
+5. Gezegeni bitirmek (×1,5) ulaşılabilir ama zor mu? 52'lik deste uygun mu? Bayrak görevlerinin kalkması eksik hissettiriyor mu?
 6. Ayarlar'dan 216 ve 384'ü dene: uzun oyunlar nasıl? Kamera büyük gezegende yeterli mi?
 7. Görev etiketleri gezegen dönerken düzgün mü (arka yüzde gizleniyor)?
 
@@ -93,13 +100,11 @@ Bunlar ileride bakılacak denge işleri. Seçenekler:
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.
 - Kamera sol tuşla çevrilmiyor (sol tık karo koyar); orta tuş ya da tuşlar gerekli.
-- Ana menünün arkasındaki örnek koloni her zaman 96 hücrelik gezegende.
-- Ayarlar ekranındaki "Changes apply immediately" yazısı gezegen boyu için doğru değil; boy yeni oyunda geçerli olur.
-- Play'de denenmedi; EditMode testleri (390/390) ve QA görüntüleri var.
+- Play'de denenmedi; EditMode testleri (391/391) ve QA görüntüleri var.
 
 ## Testler
 
-EditMode 390/390.
+EditMode 391/391.
 - **Yeni `PlanetTests`:** hücre sayısı, komşuluk ve karşı kenar tablosu, Euler ve köşe dereceleri, başlangıç hücresi, alan, yerel çerçeve, ışınla seçim, delik kuralı, gezegen dolunca oyun sonu ve bonus, ayarlar.
 - **Yeni `PlanetViewTests`:** karonun hücre düzlemine oturması, hücreye özel mesh'ler, el, örtüler, kamera, rekor anahtarları, ızgara.
 - Kahire düzlemine ve organik titremeye bağlı testler (`CellCoordTests`, `OrganicCairoTests`, `OrganicViewTests`) kaldırıldı; diğerleri gezegene uyarlandı.

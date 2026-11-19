@@ -201,7 +201,7 @@ namespace MarsRomantik.Game.Play
             gameConfig = gameConfig.WithPlanet(GameSettings.Current.PlanetSize,
                 GameSettings.Current.PlanetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize : 0);
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
-                Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent);
+                Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
             PlayIntro();
             LogDeck();
@@ -210,7 +210,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer (gezegen verilmezse 96 hücre).</summary>
         public void Begin(ITileSource source, int freeSends = GameConfig.DefaultFreeSends,
             int energyPercent = GameConfig.DefaultEnergyPercent, QuestRules quests = null, Planet planet = null,
-            int planetBonusPercent = GameConfig.DefaultPlanetBonusPercent)
+            int planetBonusPercent = GameConfig.DefaultPlanetBonusPercent, int holeNeighbors = CellMap.DefaultHoleNeighbors)
         {
             _mapView = GetComponent<MapView>();
             IsShowingDemo = false;
@@ -252,7 +252,7 @@ namespace MarsRomantik.Game.Play
                 _session.MoveCompleted -= OnMoveCompleted;
                 _session.HandSentToBottom -= OnHandSent;
             }
-            _session = new PlacementSession(source, freeSends, energyPercent, quests, planet, planetBonusPercent);
+            _session = new PlacementSession(source, freeSends, energyPercent, quests, planet, planetBonusPercent, holeNeighbors);
             _lastPlacedCell = _session.Map.StartCell;
             _session.GameEnded += OnGameEnded;
             // Haritanın görünümü yerleştirmeyi kim yaparsa yapsın olaydan yenilenir (gözden geçirme D3; geri alma gibi).
@@ -322,7 +322,10 @@ namespace MarsRomantik.Game.Play
             {
                 _mapView = GetComponent<MapView>();
             }
-            CellMap map = BuildDemoMap(GameConfig.Default, DemoSeed, DemoTiles);
+            // Ayarlardaki gezegen boyunda; büyük gezegende karo sayısı hücreyle orantılı (koloni aynı oranda kaplasın).
+            int size = GameSettings.Current.PlanetSize;
+            int tiles = DemoTiles * Planet.CellCountFor(size) / Planet.CellCountFor(Planet.DefaultSize);
+            CellMap map = BuildDemoMap(GameConfig.Default.WithPlanet(size, tiles + 20), DemoSeed, tiles);
             _mapView.Rebuild(map);
             if (_energy != null)
             {

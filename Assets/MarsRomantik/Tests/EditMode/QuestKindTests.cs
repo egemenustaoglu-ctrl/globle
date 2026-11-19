@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -47,7 +47,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(2, config.TrackQuestBase); // M4-2 denge ayarı (GDD 3 idi)
             Assert.AreEqual(80, config.TrackQuestBaseStep); // eğri paketi (GDD: 40)
             Assert.AreEqual(20, config.EnergyQuestPercent);
-            Assert.AreEqual(25, config.FlagPercent); // denge Paket G (GDD: 50)
+            Assert.AreEqual(0, config.FlagPercent); // gezegen: bayrak yok (önce Paket G %25, GDD %50)
             var rules = QuestRules.From(config, 1);
             Assert.AreEqual(2, rules.TrackBaseAt(79));
             Assert.AreEqual(3, rules.TrackBaseAt(80), "Hat tabanı her 80 karoda 1 artar.");
@@ -351,11 +351,11 @@ namespace MarsRomantik.Tests.EditMode
             for (int seed = 0; seed < runs; seed++)
             {
                 var session = new PlacementSession(Source("NTNNN", "NNNNN"), quests: new QuestRules(seed, chancePercent: 100,
-                    growBase: 0, energyPercent: 0));
+                    growBase: 0, energyPercent: 0, flagPercent: 25));
                 Place(session, P); // 1'lik grup ≥ 1: Büyütme tamam
                 flags += session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close);
             }
-            Assert.AreEqual(GameConfig.DefaultFlagPercent / 100.0, flags / (double)runs, 0.05);
+            Assert.AreEqual(0.25, flags / (double)runs, 0.05); // gezegende varsayılan 0; kural yine çalışmalı
         }
         [Test]
         public void Panel_NamesEveryQuestKind()

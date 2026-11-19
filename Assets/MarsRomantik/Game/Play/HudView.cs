@@ -301,7 +301,7 @@ namespace MarsRomantik.Game.Play
                     break;
                 case MenuScreen.Settings:
                     lines.Add("Settings");
-                    lines.Add("Changes apply immediately");
+                    lines.Add("Planet size applies to the next game");
                     lines.Add("Shift + wheel does the other job");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));

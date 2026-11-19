@@ -39,7 +39,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_Default_MatchesTheGdd()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(60, config.StartingDeckSize); // gezegen 96 hücre (denge laboratuvarı, 2026-11-19)
+            Assert.AreEqual(52, config.StartingDeckSize); // gezegen 96 hücre (denge laboratuvarı, 2026-11-19)
             Assert.AreEqual(Core.Grid.Planet.DefaultSize, config.PlanetSize);
             Assert.AreEqual(50, config.DeckBalancePercent); // Paket G
             CollectionAssert.AreEqual(new[] { 10, 50, 27, 10, 3 },

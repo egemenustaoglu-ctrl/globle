@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
@@ -60,9 +60,17 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Verilen gezegende başlangıç karosuyla başlayan yeni harita.</summary>
-        public CellMap(Planet planet)
+        /// <param name="holeNeighbors">
+        /// Delik kuralı: en az bu kadar komşusu dolu hücrede hat kısıtı aranmaz (5: yalnızca tamamen çevrili hücre; 6: hiç).
+        /// </param>
+        public CellMap(Planet planet, int holeNeighbors = DefaultHoleNeighbors)
         {
             Planet = planet ?? throw new System.ArgumentNullException(nameof(planet));
+            if (holeNeighbors < 1 || holeNeighbors > CellEdges.Count + 1)
+            {
+                throw new System.ArgumentOutOfRangeException(nameof(holeNeighbors), holeNeighbors, "Delik eşiği 1 ile 6 arasında olmalı.");
+            }
+            HoleNeighbors = holeNeighbors;
             StartCell = new CellCoord(planet.Size, 0);
             _frontierView = new ReadOnlySetView(_frontier);
             Groups = new ElementGroups();
@@ -82,17 +90,27 @@ namespace MarsRomantik.Core.Map
         /// <summary>Gezegendeki boş hücre sayısı.</summary>
         public int EmptyCount => Planet.CellCount - _tiles.Count;
 
-        /// <summary>Hücrenin beş komşusu da dolu mu (delik: hat kısıtı aranmaz).</summary>
+        /// <summary>
+        /// Delik kuralının varsayılan eşiği: dört komşusu dolu hücre (denge laboratuvarı, 2026-11-19: beşte oyun sonunda
+        /// karoların %3,2'si hiçbir yere konamıyordu, dörtte %0,07).
+        /// </summary>
+        public const int DefaultHoleNeighbors = 4;
+
+        /// <summary>Delik eşiği: en az bu kadar komşusu dolu hücrede hat kısıtı aranmaz.</summary>
+        public int HoleNeighbors { get; }
+
+        /// <summary>Hücre delik mi: en az <see cref="HoleNeighbors"/> komşusu dolu (hat kısıtı aranmaz).</summary>
         public bool IsHole(CellCoord cell)
         {
+            int filled = 0;
             for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (!_tiles.ContainsKey(cell.Neighbor((CellEdge)i)))
+                if (_tiles.ContainsKey(cell.Neighbor((CellEdge)i)))
                 {
-                    return false;
+                    filled++;
                 }
             }
-            return true;
+            return filled >= HoleNeighbors;
         }
 
         /// <summary>Element blokları ve grupları (Backlog M2-1); her yerleştirmede artımlı güncellenir.</summary>

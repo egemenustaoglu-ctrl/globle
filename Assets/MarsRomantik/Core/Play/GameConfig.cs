@@ -38,8 +38,14 @@ namespace MarsRomantik.Core.Play
             int trackQuestBase = DefaultTrackQuestBase, int trackQuestBaseStep = DefaultTrackQuestBaseStep,
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
             int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null,
-            int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent)
+            int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent,
+            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors)
         {
+            if (holeNeighbors < 1 || holeNeighbors > 6)
+            {
+                throw new ArgumentOutOfRangeException(nameof(holeNeighbors), holeNeighbors, "Delik eşiği 1 ile 6 arasında olmalı.");
+            }
+            HoleNeighbors = holeNeighbors;
             if (!Grid.Planet.IsValidSize(planetSize))
             {
                 throw new ArgumentOutOfRangeException(nameof(planetSize), planetSize, "Gezegen boyu 1 ile 6 arasında olmalı.");
@@ -107,6 +113,9 @@ namespace MarsRomantik.Core.Play
         /// <summary>Gezegen tamamen kaplanınca skorun çarpanı, yüzde (Ege'nin kararı: büyük bonus, ×1,5).</summary>
         public int PlanetBonusPercent { get; }
 
+        /// <summary>Delik kuralının eşiği: en az bu kadar komşusu dolu hücrede hat kısıtı aranmaz.</summary>
+        public int HoleNeighbors { get; }
+
         /// <summary>Gezegen bonusunun başlangıç değeri (yüzde 150 = ×1,5).</summary>
         public const int DefaultPlanetBonusPercent = 150;
 
@@ -120,7 +129,7 @@ namespace MarsRomantik.Core.Play
                 (int[])_typeWeights.Clone(), ArcSplitPercent, TrackEdgesMin, TrackEdgesMax, FreeSends, EnergyPercent,
                 QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep, QuestReward, TrackQuestBase,
                 TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent, QuestVariant, planetSize,
-                PlanetBonusPercent);
+                PlanetBonusPercent, HoleNeighbors);
         }
 
         /// <summary>Gezegen boyunun başlangıç destesi (denge laboratuvarıyla ayarlandı; claude/Denge/Denge-Raporu.md).</summary>
@@ -135,17 +144,18 @@ namespace MarsRomantik.Core.Play
             }
         }
 
-        // Denge laboratuvarı (2026-11-19, Planlayıcı bot): deste, güçlü oyuncunun oyunlarının yaklaşık üçte birinde gezegeni
-        // tamamen kaplayacak kadar. 96'da deste 55 → %21, 65 → %43; 216'da 130 → %22, 160 → %53; 384'te 230 → %26, 280 → %69.
+        // Denge laboratuvarı (2026-11-19, Planlayıcı bot, delik eşiği 4, bayrak yok): deste, güçlü oyuncunun oyunlarının yaklaşık
+        // üçte birinde gezegeni tamamen kaplayacak kadar. 96'da deste 50 → %24, 52 → %32; 216'da 115 → %27, 125 → %55; 384'te
+        // 195 → %5, 215 → %34.
 
         /// <summary>96 hücrelik gezegenin destesi.</summary>
-        public const int DefaultDeck96 = 60;
+        public const int DefaultDeck96 = 52;
 
         /// <summary>216 hücrelik gezegenin destesi.</summary>
-        public const int DefaultDeck216 = 140;
+        public const int DefaultDeck216 = 118;
 
         /// <summary>384 hücrelik gezegenin destesi.</summary>
-        public const int DefaultDeck384 = 240;
+        public const int DefaultDeck384 = 215;
 
         /// <summary>Deste dengesinin başlangıç değeri (Paket G: %50). 0 kapalıdır (tipler yalnızca ağırlıkla seçilir).</summary>
         public const int DefaultDeckBalancePercent = 50; // Paket G: tek oyunda dört ihtiyacın kenar farkı %67 → %35
@@ -164,7 +174,7 @@ namespace MarsRomantik.Core.Play
         public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)
         public const int DefaultTrackQuestBaseStep = 80; // eğri paketi (Ege onayladı, 2026-11-17): geç oyunda Hat görevi %21 → %52
         public const int DefaultEnergyQuestPercent = 20;
-        public const int DefaultFlagPercent = 25; // denge laboratuvarı, Paket G (Ege onayladı, 2026-11-17): bayrak %92 başarıyla kolay, kartopunu büyütüyordu
+        public const int DefaultFlagPercent = 0; // gezegen (2026-11-19): gezegen dolarken her grup kendiliğinden kapanıyor, bayrak %98 başarıyla bedava karoydu
 
         /// <summary>Hat, Enerji ve Kapatma görevi sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
         public static void ValidateQuestKinds(int trackBase, int trackBaseStep, int energyPercent, int flagPercent)
@@ -190,7 +200,8 @@ namespace MarsRomantik.Core.Play
         /// 7: Kahire beşgeni (beş kenarlı karo, beş komşu; skor ölçeği değişti, ayarlar aynı).
         /// 8: gezegen (sınırlı hücre; dolunca oyun biter ve skor ×1,5; delik kuralı; boy başına deste).
         /// </summary>
-        public const int RulesVersion = 8;
+        /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
+        public const int RulesVersion = 9;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

@@ -2,7 +2,7 @@
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
 
-**v1.2 değişikliği (Ege'nin kararı, 2026-11-19):** Harita artık sonsuz değil: Kahire beşgenleri bir **gezegeni** (küreyi) kaplar. Hücre sayısı sınırlıdır: 96, 216 ya da 384 (Ayarlar'dan seçilir; varsayılan 96). Kural takımı "deste ve gezegen birlikte": deste ekonomisi aynen sürer, gezegen tamamen kaplanırsa oyun biter ve skor ×1,5 olur. Delik kuralı: beş komşusu da dolu bir hücrede hat kısıtı aranmaz. Deste gezegenin boyuna göredir (96: 60, 216: 140, 384: 240). Organik titreme kalktı (gezegende hücreler zaten eşit değil). Kamera gezegenin çevresinde döner. Ar-Ge: `claude/Arastirma/2026-11-19-kure-prototip.md`; teslim notu: `claude/Teslim/Gezegen.md`.
+**v1.2 değişikliği (Ege'nin kararı, 2026-11-19):** Harita artık sonsuz değil: Kahire beşgenleri bir **gezegeni** (küreyi) kaplar. Hücre sayısı sınırlıdır: 96, 216 ya da 384 (Ayarlar'dan seçilir; varsayılan 96). Kural takımı "deste ve gezegen birlikte": deste ekonomisi aynen sürer, gezegen tamamen kaplanırsa oyun biter ve skor ×1,5 olur. Delik kuralı: en az dört komşusu dolu bir hücrede hat kısıtı aranmaz. Gezegende bayrak (Kapatma) görevi doğmaz. Deste gezegenin boyuna göredir (96: 52, 216: 118, 384: 215). Kural sürümü 9. Organik titreme kalktı (gezegende hücreler zaten eşit değil). Kamera gezegenin çevresinde döner. Ar-Ge: `claude/Arastirma/2026-11-19-kure-prototip.md`; teslim notu: `claude/Teslim/Gezegen.md`.
 
 **v1.1 değişikliği (Ege'nin kararı, 2026-11-19):** Altıgen ızgara tamamen kalktı; oyun **Kahire beşgen döşemesinde** oynanır (kar kare duali, kısa tabanlı biçim; ayna yok; organik kıvrım beşgene uyarlandı). Karo beş kenarlıdır, her hücrenin beş komşusu vardır. Kurallar aynıdır; yalnızca kenar sayısına bağlı sayılar değişti (bölüm 4, 5, 6, 9). Ar-Ge: `claude/Arastirma/2026-11-18-kahire-besgen.md` ve `2026-11-19-kahire-prototip.md`; teslim notu: `claude/Teslim/Kahire.md`. Aşağıdaki eski sürüm notları altıgen dönemine aittir.
 
@@ -45,7 +45,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 **Kurulum**
 
 - Harita, gezegenin başlangıç hücresinde beş kenarı da Nötr olan başlangıç karosuyla başlar.
-- Deste gezegenin boyuna göredir: 96 hücrede 60, 216 hücrede 140, 384 hücrede 240 karo (v1.2; denge laboratuvarında güçlü oyuncu gezegeni oyunların üçte birinde tamamen kaplar). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
+- Deste gezegenin boyuna göredir: 96 hücrede 52, 216 hücrede 118, 384 hücrede 215 karo (v1.2; denge laboratuvarında güçlü oyuncu gezegeni oyunların üçte birinde tamamen kaplar). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
 
 **Tur**
 
@@ -103,7 +103,7 @@ Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip
 
 - Karo, en az bir dolu komşusu olan boş bir hücreye konur.
 - **Hat kısıtı:** bir hat kenarının karşısına yalnızca hat kenarı gelebilir. Yani yeni karonun hat kenarı, dolu bir komşunun hat olmayan kenarına bakamaz; yeni karonun hat olmayan kenarı da komşunun hat kenarına bakamaz. Boş hücreye bakan hat kenarı serbesttir (açık uç).
-- **Delik kuralı (v1.2):** beş komşusu da dolu bir hücrede (delik) hat kısıtı aranmaz; hat ile hat olmayan kenar karşılaşırsa uyumsuzdur ama karo konabilir, dolu karoya bakan hat ucu kapanmış sayılır. Bu kural olmadan son delikler çoğu zaman hiç dolmuyordu (küre prototipi: tam kaplama %21 → %84).
+- **Delik kuralı (v1.2):** en az dört komşusu dolu bir hücrede (delik) hat kısıtı aranmaz (önce beş; beşte oyun sonunda karoların %3,2'si hiçbir yere konamıyordu, dörtte %0,07); hat ile hat olmayan kenar karşılaşırsa uyumsuzdur ama karo konabilir, dolu karoya bakan hat ucu kapanmış sayılır. Bu kural olmadan son delikler çoğu zaman hiç dolmuyordu (küre prototipi: tam kaplama %21 → %84).
 - Beş element ve Nötr için kısıt yoktur; uyuşmayan kenarların yanına konabilirler.
 - Hat kısıtı yüzünden bazı hücreler belirli bir karo ya da dönüş için geçersiz olur. Arayüz, eldeki karonun mevcut dönüşüyle konabileceği tüm sınır hücrelerini vurgular ve hat yüzünden kapalı olanları çarpıyla işaretler; karo her döndürüldüğünde vurgu yenilenir.
 
@@ -215,7 +215,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 - Hedefi aşmak görevi bozmaz. "Tam N" görevi ilk sürümde yoktur (konsey kararı).
 - Grubu hedefe ulaşmadan kapanan Büyütme görevi ceza olmadan düşer ve yeni görev olasılığını düşürmeye devam etmez (Ege'nin kararı, 2026-11-16). Aynısı hattı hedefe ulaşmadan kapanan Hat görevine ve grubu kapanmış, gruptaki karolarda boşa bakan Şimşek kenarı kalmamış (artık enerjilenemeyen) Enerji görevine uygulanır.
 - Bayraklar da açık görev sayılır; yeni görev olasılığını düşürür (Ege'nin kararı, 2026-11-16).
-- Büyütme ya da Hat görevi tamamlanınca %25 olasılıkla (Paket G; önceden %50) aynı grup ya da hat için bir Kapatma görevi (bayrak) doğar.
+- Büyütme ya da Hat görevi tamamlanınca %25 olasılıkla (Paket G; önceden %50) aynı grup ya da hat için bir Kapatma görevi (bayrak) doğar. **Gezegende (v1.2) bayrak doğmaz (%0):** gezegen dolarken her grup kendiliğinden kapanır; bayrak %98 başarıyla bedava karoya dönmüştü.
 - Aynı grupta birden çok bayrak birikebilir; grup kapandığında hepsi birden ödenir.
 - Bayrağın süresi yoktur; ne zaman kapatılacağına oyuncu karar verir.
 - Görev işaretinin üzerine gelindiğinde grubun açık kenarları ya da hattın açık uçları vurgulanır.
