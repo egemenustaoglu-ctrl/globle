@@ -167,14 +167,49 @@ Ege nasıl dener:
 3. Seviye 1'i görevleri kovalayarak bitirmek ulaşılabilir mi? 43 karoyla başlamak sıkışık mı?
 4. Gezegeni bitirince kutlama, kameranın uzaklaşması ve "Level 2 unlocked!" yeterince ödüllendirici mi?
 
+## Ses (2026-11-19, dördüncü tur)
+
+Ege'nin isteği: internetten telif ücreti olmayan kaliteli sesler bulup gerekli yerlere koymak. Bütün dosyalar CC0'dur (kamu malı; ticari kullanım serbest, isim vermek zorunlu değil). İndirmeden önce Ege onayladı. Kaynaklar: `Assets/MarsRomantik/Resources/Audio/KAYNAKLAR.md`.
+
+- **Efektler:** Kenney "Interface Sounds" (GitHub kopyası: Calinou/kenney-interface-sounds). 100 sesten 18'i seçildi.
+- **Oyun müziği:** isaiah658, "Ambient Relaxing Loop" (OpenGameArt).
+- **Ana menü müziği:** Centurion_of_war, "Space Echo" (OpenGameArt).
+
+| Olay | Ses |
+|---|---|
+| Karo konur | `drop_001–003`'ten biri, her seferinde hafif farklı perdeyle (tekdüze olmasın) |
+| Karo döner | `tick_002` (hafif perde farkı) |
+| Kusursuz | `confirmation_001` |
+| Görev tamamlandı | `maximize_006` |
+| Yeni karo görev getiriyor | `pluck_001` |
+| Karo oraya konamaz (hat) | `error_008` |
+| Alta gönderme / geri alma | `minimize_006` / `back_002` |
+| Arayüz düğmesi / ayar | `click_001` / `toggle_002` |
+| Duraklatma açılır / kapanır | `open_001` / `close_001` |
+| Deste bitti | `minimize_005` |
+| Gezegen tamamlandı, seviye açıldı | `confirmation_004`, ardından `maximize_009` |
+| Açılışta başlangıç karosu iner | `drop_004` (karo yere değdiği an) |
+
+- **Müzik:** ana menüde "Space Echo", oyunda "Ambient Relaxing Loop". Döngüde çalar, geçişlerde 1,6 sn'de yumuşakça birbirine karışır.
+  - Müzik dosyaları akışla (streaming) yüklenir, bellekte açılmaz.
+- **Ayarlar:** "Sound: On/Off" ve "Music: On/Off".
+- **Ses düzeyleri:** efektler 0,55, müzik 0,32. Aynı ses 40 ms içinde üst üste çalmaz.
+- Editör testlerinde ses çalınmaz. Test: her sesin ve müziğin dosyası yükleniyor mu.
+
+Ege nasıl dener:
+1. Ses düzeyleri dengeli mi? Müzik efektleri bastırıyor mu?
+2. Karo koyma ve döndürme sesleri sık tekrarda yorucu mu?
+3. Gezegen tamamlanınca ses yeterince "kutlama" mı?
+4. Beğenmediğin sesi söyle: başka bir Kenney sesiyle değiştirmek tek satır (`GameAudio.ClipNames`).
+
 ## Bilinen sınırlar
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.
-- Play'de denenmedi; EditMode testleri (395/395) ve QA görüntüleri var.
+- Play'de denenmedi; EditMode testleri (396/396) ve QA görüntüleri var.
 
 ## Testler
 
-EditMode 395/395.
+EditMode 396/396.
 - **Yeni `PlanetTests`:** hücre sayısı, komşuluk ve karşı kenar tablosu, Euler ve köşe dereceleri, başlangıç hücresi, alan, yerel çerçeve, ışınla seçim, delik kuralı, gezegen dolunca oyun sonu ve bonus, ayarlar.
 - **Yeni `PlanetViewTests`:** karonun hücre düzlemine oturması, hücreye özel mesh'ler, el, örtüler, kamera, rekor anahtarları, ızgara.
 - Kahire düzlemine ve organik titremeye bağlı testler (`CellCoordTests`, `OrganicCairoTests`, `OrganicViewTests`) kaldırıldı; diğerleri gezegene uyarlandı.

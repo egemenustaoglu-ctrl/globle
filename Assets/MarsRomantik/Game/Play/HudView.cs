@@ -33,6 +33,8 @@ namespace MarsRomantik.Game.Play
         ToggleFitLine = 17,
         ClearScores = 18,
         CycleLevel = 19,
+        ToggleSound = 20,
+        ToggleMusic = 21,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -220,6 +222,7 @@ namespace MarsRomantik.Game.Play
             _returnScreen = MenuScreen.Main;
             ClearConfirms();
             _keySelected = HudButton.Play; // Enter hemen oynatır
+            GameAudio.PlayMusic(Music.Menu);
             if ((Application.isPlaying || _menuDemo) && controller != null)
             {
                 controller.ShowMenuDemo(); // arkada örnek koloni (menü cilası)
@@ -315,6 +318,8 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleSound, settings.Label(GameSetting.Sound), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleMusic, settings.Label(GameSetting.Music), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
@@ -479,6 +484,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             IsPaused = !IsPaused;
+            GameAudio.Play(IsPaused ? Sound.PauseOpen : Sound.PauseClose);
             ClearConfirms();
             _keySelected = HudButton.None;
             SetInput();
@@ -565,6 +571,28 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
+            // Ses: duraklatma kendi sesini çalar, geri alma ve alta gönderme denetleyicinin olayından; ayarlar "toggle", gerisi tık.
+            switch (id)
+            {
+                case HudButton.Menu:
+                case HudButton.Resume:
+                case HudButton.Undo:
+                case HudButton.SendToBottom:
+                    break;
+                case HudButton.ToggleFullscreen:
+                case HudButton.ToggleWheel:
+                case HudButton.ToggleAnimations:
+                case HudButton.ToggleHints:
+                case HudButton.ToggleFitLine:
+                case HudButton.ToggleSound:
+                case HudButton.ToggleMusic:
+                case HudButton.CycleLevel:
+                    GameAudio.Play(Sound.Toggle);
+                    break;
+                default:
+                    GameAudio.Play(Sound.Click);
+                    break;
+            }
             switch (id)
             {
                 case HudButton.Menu:
@@ -589,6 +617,7 @@ namespace MarsRomantik.Game.Play
                         controller.Begin();
                     }
                     _screen = MenuScreen.None;
+                    GameAudio.PlayMusic(Music.Game);
                     ClearConfirms();
                     SetInput();
                     Refresh();
@@ -643,6 +672,15 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.ToggleFitLine:
                     GameSettings.Current.Toggle(GameSetting.FitLine);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleSound:
+                    GameSettings.Current.Toggle(GameSetting.Sound);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleMusic:
+                    GameSettings.Current.Toggle(GameSetting.Music);
+                    GameAudio.RefreshSettings();
                     Refresh();
                     return true;
                 case HudButton.CycleLevel:

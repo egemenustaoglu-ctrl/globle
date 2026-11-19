@@ -1,0 +1,273 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MarsRomantik.Game.Play
+{
+    /// <summary>Oyundaki sesler (Ege'nin isteği, 2026-11-19). Dosyalar: Resources/Audio (CC0, KAYNAKLAR.md).</summary>
+    public enum Sound
+    {
+        Place,          // karo konur (üç düşme sesinden biri, hafif perde farkıyla)
+        Rotate,         // eldeki karo döner
+        Perfect,        // kusursuz: desteye karo
+        Quest,          // görev tamamlandı
+        NewQuest,       // yeni görev geldi
+        Blocked,        // karo oraya konamaz (hat)
+        Skip,           // karo alta gönderildi
+        Undo,           // geri alındı
+        Click,          // arayüz düğmesi
+        Toggle,         // ayar değişti
+        PauseOpen,
+        PauseClose,
+        GameOver,       // deste bitti
+        PlanetComplete, // gezegen tamamen kaplandı
+        LevelUnlocked,  // sıradaki seviye açıldı
+        IntroLand,      // oyun başında başlangıç karosu iner
+    }
+
+    /// <summary>Müzik parçaları.</summary>
+    public enum Music
+    {
+        None,
+        Menu,
+        Game,
+    }
+
+    /// <summary>
+    /// Ses çalar: efektler ve müzik. Yalnızca oyun çalışırken ses verir (editör testlerinde hiçbir şey yapmaz). Kendi gizli
+    /// nesnesini ilk kullanımda kurar; sahne kurulumu gerektirmez. Ayarlar → Sound ve Music kapatılabilir. Müzik parçaları
+    /// arasında yumuşak geçiş yapar ve döngüde çalar.
+    /// </summary>
+    public sealed class GameAudio : MonoBehaviour
+    {
+        /// <summary>Efektlerin ve müziğin ses düzeyi (0..1).</summary>
+        public const float EffectsVolume = 0.55f;
+        public const float MusicVolume = 0.32f;
+
+        /// <summary>Müzik geçişinin süresi (saniye).</summary>
+        public const float MusicFadeSeconds = 1.6f;
+
+        private const int EffectVoices = 6;
+
+        private static GameAudio _instance;
+        private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
+
+        private readonly AudioSource[] _voices = new AudioSource[EffectVoices];
+        private int _nextVoice;
+        private AudioSource _musicA, _musicB;
+        private Music _music = Music.None;
+        private float _fadeStart = -1f;
+        private readonly List<(Sound sound, float at)> _delayed = new List<(Sound, float)>();
+        private readonly Dictionary<Sound, float> _lastPlayed = new Dictionary<Sound, float>();
+
+        /// <summary>Efektin dosya adları (birden çok ise rastgele biri).</summary>
+        public static string[] ClipNames(Sound sound)
+        {
+            switch (sound)
+            {
+                case Sound.Place: return new[] { "drop_001", "drop_002", "drop_003" };
+                case Sound.Rotate: return new[] { "tick_002" };
+                case Sound.Perfect: return new[] { "confirmation_001" };
+                case Sound.Quest: return new[] { "maximize_006" };
+                case Sound.NewQuest: return new[] { "pluck_001" };
+                case Sound.Blocked: return new[] { "error_008" };
+                case Sound.Skip: return new[] { "minimize_006" };
+                case Sound.Undo: return new[] { "back_002" };
+                case Sound.Click: return new[] { "click_001" };
+                case Sound.Toggle: return new[] { "toggle_002" };
+                case Sound.PauseOpen: return new[] { "open_001" };
+                case Sound.PauseClose: return new[] { "close_001" };
+                case Sound.GameOver: return new[] { "minimize_005" };
+                case Sound.PlanetComplete: return new[] { "confirmation_004" };
+                case Sound.LevelUnlocked: return new[] { "maximize_009" };
+                case Sound.IntroLand: return new[] { "drop_004" };
+                default: return new string[0];
+            }
+        }
+
+        /// <summary>Müzik parçasının dosya adı.</summary>
+        public static string MusicName(Music music)
+        {
+            switch (music)
+            {
+                case Music.Menu: return "music_menu";
+                case Music.Game: return "music_game";
+                default: return null;
+            }
+        }
+
+        /// <summary>Ses çalabilir mi (oyun çalışıyor).</summary>
+        private static bool Active => Application.isPlaying;
+
+        private static GameAudio Instance
+        {
+            get
+            {
+                if (_instance == null)
+                {
+                    var host = new GameObject("Sesler");
+                    DontDestroyOnLoad(host);
+                    _instance = host.AddComponent<GameAudio>();
+                }
+                return _instance;
+            }
+        }
+
+        /// <summary>Efekti çalar (Ayarlar → Sound kapalıysa ya da editör testinde çalmaz).</summary>
+        public static void Play(Sound sound, float volume = 1f)
+        {
+            if (!Active || !GameSettings.Current.Get(GameSetting.Sound))
+            {
+                return;
+            }
+            Instance.PlayNow(sound, volume);
+        }
+
+        /// <summary>Efekti <paramref name="delay"/> saniye sonra çalar.</summary>
+        public static void PlayDelayed(Sound sound, float delay)
+        {
+            if (!Active || !GameSettings.Current.Get(GameSetting.Sound))
+            {
+                return;
+            }
+            if (delay <= 0f)
+            {
+                Play(sound);
+                return;
+            }
+            Instance._delayed.Add((sound, Time.unscaledTime + delay));
+        }
+
+        /// <summary>Müziği değiştirir (aynıysa bir şey yapmaz); Ayarlar → Music kapalıysa susturur.</summary>
+        public static void PlayMusic(Music music)
+        {
+            if (!Active)
+            {
+                return;
+            }
+            Instance.SwitchMusic(music);
+        }
+
+        /// <summary>Ayar değişince çağrılır: müzik açılır ya da susar.</summary>
+        public static void RefreshSettings()
+        {
+            if (!Active || _instance == null)
+            {
+                return;
+            }
+            Music current = _instance._music;
+            _instance._music = Music.None;
+            _instance.SwitchMusic(current);
+        }
+
+        private void Awake()
+        {
+            for (int i = 0; i < _voices.Length; i++)
+            {
+                _voices[i] = gameObject.AddComponent<AudioSource>();
+                _voices[i].playOnAwake = false;
+            }
+            _musicA = gameObject.AddComponent<AudioSource>();
+            _musicB = gameObject.AddComponent<AudioSource>();
+            foreach (AudioSource music in new[] { _musicA, _musicB })
+            {
+                music.playOnAwake = false;
+                music.loop = true;
+                music.volume = 0f;
+            }
+        }
+
+        private void PlayNow(Sound sound, float volume)
+        {
+            // Aynı ses aynı anda üst üste binmesin (ör. görev ve kusursuz aynı hamlede): 40 ms içinde tekrar çalmaz.
+            float now = Time.unscaledTime;
+            if (_lastPlayed.TryGetValue(sound, out float last) && now - last < 0.04f)
+            {
+                return;
+            }
+            string[] names = ClipNames(sound);
+            if (names.Length == 0)
+            {
+                return;
+            }
+            AudioClip clip = Load(names[Random.Range(0, names.Length)]);
+            if (clip == null)
+            {
+                return;
+            }
+            _lastPlayed[sound] = now;
+            AudioSource voice = _voices[_nextVoice];
+            _nextVoice = (_nextVoice + 1) % _voices.Length;
+            voice.pitch = sound == Sound.Place || sound == Sound.Rotate ? Random.Range(0.94f, 1.06f) : 1f;
+            voice.volume = EffectsVolume * Mathf.Clamp01(volume);
+            voice.clip = clip;
+            voice.Play();
+        }
+
+        private void SwitchMusic(Music music)
+        {
+            if (!GameSettings.Current.Get(GameSetting.Music))
+            {
+                music = Music.None;
+            }
+            if (music == _music)
+            {
+                return;
+            }
+            _music = music;
+            // Eski parça B'ye geçer ve söner; yenisi A'da başlar ve yükselir.
+            (_musicA, _musicB) = (_musicB, _musicA);
+            string name = MusicName(music);
+            AudioClip clip = name != null ? Load(name) : null;
+            if (clip != null)
+            {
+                _musicA.clip = clip;
+                _musicA.volume = 0f;
+                _musicA.Play();
+            }
+            else
+            {
+                _musicA.Stop();
+                _musicA.clip = null;
+            }
+            _fadeStart = Time.unscaledTime;
+        }
+
+        private void Update()
+        {
+            float now = Time.unscaledTime;
+            for (int i = _delayed.Count - 1; i >= 0; i--)
+            {
+                if (now >= _delayed[i].at)
+                {
+                    Sound sound = _delayed[i].sound;
+                    _delayed.RemoveAt(i);
+                    if (GameSettings.Current.Get(GameSetting.Sound))
+                    {
+                        PlayNow(sound, 1f);
+                    }
+                }
+            }
+            if (_fadeStart >= 0f)
+            {
+                float u = Mathf.Clamp01((now - _fadeStart) / MusicFadeSeconds);
+                _musicA.volume = _musicA.clip != null ? MusicVolume * u : 0f;
+                _musicB.volume = MusicVolume * (1f - u) * (_musicB.isPlaying ? 1f : 0f);
+                if (u >= 1f)
+                {
+                    _musicB.Stop();
+                    _fadeStart = -1f;
+                }
+            }
+        }
+
+        private static AudioClip Load(string name)
+        {
+            if (!Clips.TryGetValue(name, out AudioClip clip) || clip == null)
+            {
+                clip = Resources.Load<AudioClip>("Audio/" + name);
+                Clips[name] = clip;
+            }
+            return clip;
+        }
+    }
+}

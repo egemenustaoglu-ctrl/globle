@@ -475,6 +475,38 @@ namespace MarsRomantik.Tests.EditMode
             stars.ReleaseResources();
         }
 
+        // ---------- Ses ----------
+
+        [Test]
+        public void Audio_EveryClipLoads_AndSettingsCanMuteIt()
+        {
+            foreach (Sound sound in System.Enum.GetValues(typeof(Sound)))
+            {
+                string[] names = GameAudio.ClipNames(sound);
+                Assert.Greater(names.Length, 0, sound.ToString());
+                foreach (string name in names)
+                {
+                    Assert.IsNotNull(Resources.Load<AudioClip>("Audio/" + name), sound + ": " + name);
+                }
+            }
+            foreach (Music music in new[] { Music.Menu, Music.Game })
+            {
+                AudioClip clip = Resources.Load<AudioClip>("Audio/" + GameAudio.MusicName(music));
+                Assert.IsNotNull(clip, music.ToString());
+                Assert.Greater(clip.length, 10f, "Müzik döngüsü");
+            }
+            Assert.IsNull(GameAudio.MusicName(Music.None));
+
+            var settings = new GameSettings(new MemorySettingsStore());
+            Assert.IsTrue(settings.Get(GameSetting.Sound));
+            Assert.IsTrue(settings.Get(GameSetting.Music));
+            settings.Toggle(GameSetting.Music);
+            Assert.AreEqual("Music: Off", settings.Label(GameSetting.Music));
+            Assert.AreEqual("Sound: On", settings.Label(GameSetting.Sound));
+            GameAudio.Play(Sound.Place); // editör testinde ses yok, hata da yok
+            GameAudio.PlayMusic(Music.Game);
+        }
+
         // ---------- Ayarlar ve rekorlar ----------
 
         [Test]

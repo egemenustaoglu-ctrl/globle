@@ -207,6 +207,7 @@ namespace MarsRomantik.Game.Play
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
+            GameAudio.PlayMusic(Music.Game);
             PlayIntro();
             LogDeck();
         }
@@ -314,6 +315,7 @@ namespace MarsRomantik.Game.Play
             // Gezegen dönüp başlangıç noktasında yavaşlarken başlangıç karosu iner; indiği an halka ve dalga yayılır.
             float dropDelay = Mathf.Max(IntroDropDelay, swoop - MapEffects.IntroDropSeconds * 0.55f);
             float landed = _effects.PlayDrop(_session.Map.StartCell, dropDelay);
+            GameAudio.PlayDelayed(Sound.IntroLand, dropDelay + MapEffects.IntroDropSeconds * MapEffects.FirstBounceAt);
             _effects.PlayPlace(_session.Map.StartCell, dropDelay + MapEffects.IntroDropSeconds * MapEffects.FirstBounceAt,
                 MapEffects.IntroBurstScale);
             LastIntroSeconds = Mathf.Max(swoop, landed);
@@ -490,6 +492,11 @@ namespace MarsRomantik.Game.Play
             {
                 // Seviye (Ege'nin kararı, 2026-11-19): gezegeni tamamen kaplamak sıradaki seviyenin kilidini açar.
                 LastUnlockedLevel = LevelProgress.Current.Complete(LevelProgress.LevelOf(_session.Map.Planet.Size));
+            }
+            GameAudio.PlayDelayed(full ? Sound.PlanetComplete : Sound.GameOver, DropSeconds + 0.1f);
+            if (LastUnlockedLevel > 0)
+            {
+                GameAudio.PlayDelayed(Sound.LevelUnlocked, DropSeconds + 1.3f);
             }
             IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore ? new PlayerPrefsHighScoreStore(_session.Map.Planet.Size) : null);
             if (store != null)
@@ -683,6 +690,7 @@ namespace MarsRomantik.Game.Play
                     _session.RotateHandCounterClockwise();
                 }
             }
+            GameAudio.Play(Sound.Rotate);
             if (Application.isPlaying && GameSettings.Current.Animations)
             {
                 // Kahire beşgeni dönmez (dönme simetrisi yok): semboller kenar boyunca yeni yerlerine kayar (Ege'nin
@@ -799,6 +807,10 @@ namespace MarsRomantik.Game.Play
             PlacementResult result = _session.TryPlaceHand(cell);
             if (result != PlacementResult.Ok || !_session.Map.TryGetTile(cell, out Tile placed))
             {
+                if (result == PlacementResult.TrackMismatch)
+                {
+                    GameAudio.Play(Sound.Blocked);
+                }
                 if (Application.isPlaying && result == PlacementResult.TrackMismatch)
                 {
                     Debug.Log("Buraya konamaz: bir hat kenarı hat olmayan bir kenara bakıyor. Karoyu döndür.", this);
@@ -840,6 +852,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnHandSent(SendReport report)
         {
+            GameAudio.Play(Sound.Skip);
             EndSlide();
             _hasHover = false; // yeni karo bir sonraki karede imlecin altına yeniden yerleşir
             _armed = true;
@@ -861,6 +874,20 @@ namespace MarsRomantik.Game.Play
             StartDrop(report.Cell);
             // Her karo (Ege, 2026-11-19): indiği an hücreden halka yayılır, komşular hafifçe zıplar.
             _effects.PlayPlace(report.Cell, DropSeconds);
+            // Ses: karo iner; kusursuz ve görev ardından (oyun sonu sesini OnGameEnded çalar).
+            GameAudio.PlayDelayed(Sound.Place, DropSeconds * 0.6f);
+            if (report.TilesGained > 0)
+            {
+                GameAudio.PlayDelayed(Sound.Perfect, DropSeconds + 0.08f);
+            }
+            if (report.CompletedQuests.Count > 0 && !report.EndedGame)
+            {
+                GameAudio.PlayDelayed(Sound.Quest, DropSeconds + 0.2f);
+            }
+            else if (_session.Quests != null && _session.HasHand && _session.Quests.TryGetHandQuest(out _))
+            {
+                GameAudio.PlayDelayed(Sound.NewQuest, DropSeconds + 0.25f); // yeni gelen karo görev getiriyor
+            }
             _lastPlacedCell = report.Cell;
             // Görev tamamlandı (Ege, 2026-11-18): karo indikten sonra bütün karolardan dalga geçer.
             LastWaveSeconds = report.CompletedQuests.Count > 0 && !report.EndedGame ? _effects.PlayWave(report.Cell, DropSeconds) : 0f;
@@ -874,6 +901,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnMoveUndone(UndoReport report)
         {
+            GameAudio.Play(Sound.Undo);
             FinishDrop(); // geri alınan karo inerken kalkabilir
             EndSlide();
             _effects.StopAll();

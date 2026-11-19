@@ -51,6 +51,12 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Elin altında "Uyum m/n" satırı (kusursuz önizlemesi her zaman gösterilir).</summary>
         FitLine = 4,
+
+        /// <summary>Efekt sesleri.</summary>
+        Sound = 5,
+
+        /// <summary>Müzik.</summary>
+        Music = 6,
     }
 
     /// <summary>
@@ -60,7 +66,7 @@ namespace MarsRomantik.Game.Play
     /// </summary>
     public sealed class GameSettings
     {
-        public const int Count = 5;
+        public const int Count = 7;
         private const string Prefix = "MarsRomantik.Settings.";
 
         private static GameSettings _current;
@@ -133,6 +139,8 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
                 case GameSetting.Hints: return "Hints: " + (on ? "On" : "Off");
                 case GameSetting.FitLine: return "Match line: " + (on ? "On" : "Off");
+                case GameSetting.Sound: return "Sound: " + (on ? "On" : "Off");
+                case GameSetting.Music: return "Music: " + (on ? "On" : "Off");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }
         }
