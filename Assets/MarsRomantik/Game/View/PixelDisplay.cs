@@ -30,6 +30,8 @@ namespace MarsRomantik.Game.View
         [SerializeField] private Color letterbox = Color.black;
 
         private RenderTexture _target;
+        private RenderTexture _upscaled;
+        private CommandBuffer _upscaleCommands;
         private GameObject _canvasObject;
         private GameObject _screenCameraObject;
         private RawImage _image;
@@ -153,7 +155,50 @@ namespace MarsRomantik.Game.View
             {
                 _image.rectTransform.anchoredPosition = _viewRect.position;
                 _image.rectTransform.sizeDelta = _viewRect.size;
+                UpdateUpscale(PixelMath.UpscaleFactor(PixelMath.FitScale(Screen.width, Screen.height, width, height)));
             }
+        }
+
+        /// <summary>Ara büyütmenin katı (0: yok, görüntü doğrudan tam sayı katla gösterilir).</summary>
+        public int Upscale => _upscaled != null ? _upscaled.width / width : 0;
+
+        // Kesirli ölçek (ör. itch.io'nun 960x540 penceresi, 1,5 kat): görüntü önce tam sayı katla keskin büyütülür, sonra
+        // ekrana yumuşak süzgeçle küçültülür. Böylece pikseller eşit kalır, kenarlar yalnızca hafifçe yumuşar.
+        private void UpdateUpscale(int factor)
+        {
+            if (_target == null)
+            {
+                return;
+            }
+            if (factor <= 0)
+            {
+                if (_upscaled != null)
+                {
+                    _image.texture = _target;
+                    _upscaled.Release();
+                    DestroyOwned(_upscaled);
+                    _upscaled = null;
+                }
+                return;
+            }
+            if (_upscaled != null && _upscaled.width == width * factor && _upscaled.height == height * factor)
+            {
+                return;
+            }
+            if (_upscaled != null)
+            {
+                _upscaled.Release();
+                DestroyOwned(_upscaled);
+            }
+            _upscaled = new RenderTexture(width * factor, height * factor, 0, RenderTextureFormat.ARGB32)
+            {
+                name = "Piksel ekran (büyütülmüş)",
+                filterMode = FilterMode.Bilinear,
+                antiAliasing = 1,
+                useMipMap = false,
+            };
+            _upscaled.Create();
+            _image.texture = _upscaled;
         }
 
         private void Release()
@@ -168,6 +213,14 @@ namespace MarsRomantik.Game.View
             _screenCameraObject = null;
             _image = null;
             _viewRect = default;
+            if (_upscaled != null)
+            {
+                _upscaled.Release();
+                DestroyOwned(_upscaled);
+                _upscaled = null;
+            }
+            _upscaleCommands?.Release();
+            _upscaleCommands = null;
             if (_target != null)
             {
                 _target.Release();
@@ -194,6 +247,18 @@ namespace MarsRomantik.Game.View
             if (camera == sourceCamera)
             {
                 RestoreCamera();
+                if (_upscaled != null && _target != null)
+                {
+                    // Düşük çözünürlüklü görüntü (nokta süzgeci) tam sayı katla büyütülmüş hedefe kopyalanır.
+                    if (_upscaleCommands == null)
+                    {
+                        _upscaleCommands = new CommandBuffer { name = "Piksel ekran büyütme" };
+                    }
+                    _upscaleCommands.Clear();
+                    _upscaleCommands.Blit(_target, _upscaled);
+                    context.ExecuteCommandBuffer(_upscaleCommands);
+                    context.Submit();
+                }
             }
         }
 

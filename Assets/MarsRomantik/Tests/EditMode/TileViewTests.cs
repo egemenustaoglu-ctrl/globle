@@ -709,10 +709,21 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1920f, wide.width, Tolerance);
             Assert.AreEqual(320f, wide.x, Tolerance);
 
-            Rect odd = PixelMath.FitRect(1600f, 900f, 640, 360);
-            Assert.AreEqual(1280f, odd.width, Tolerance, "Tam sayı kat: 2.");
-            Assert.AreEqual(160f, odd.x, Tolerance);
-            Assert.AreEqual(90f, odd.y, Tolerance);
+            Rect odd = PixelMath.FitRect(1340f, 760f, 640, 360);
+            Assert.AreEqual(1280f, odd.width, Tolerance, "Tam sayı kat ekranı yeterince dolduruyor: 2.");
+            Assert.AreEqual(30f, odd.x, Tolerance);
+            Assert.AreEqual(20f, odd.y, Tolerance);
+            Assert.AreEqual(0, PixelMath.UpscaleFactor(PixelMath.FitScale(1340f, 760f, 640, 360)), "Ara büyütme yok");
+
+            // itch.io'nun 960x540 penceresi (Ege, 2026-11-19): 1 kat çok boş kalır; 1,5 katla doldurur, önce 2 kata büyütülür.
+            Rect itch = PixelMath.FitRect(960f, 540f, 640, 360);
+            Assert.AreEqual(new Rect(0f, 0f, 960f, 540f), itch);
+            Assert.AreEqual(2, PixelMath.UpscaleFactor(PixelMath.FitScale(960f, 540f, 640, 360)));
+            Rect laptop = PixelMath.FitRect(1600f, 900f, 640, 360);
+            Assert.AreEqual(1600f, laptop.width, Tolerance, "2,5 kat: tam sayı 2 ekranın %80'i, kesirliye geçer");
+            Assert.AreEqual(3, PixelMath.UpscaleFactor(2.5f));
+            Assert.AreEqual(0, PixelMath.UpscaleFactor(3f));
+            Assert.AreEqual(0, PixelMath.UpscaleFactor(0.5f));
 
             Rect small = PixelMath.FitRect(320f, 180f, 640, 360);
             Assert.AreEqual(320f, small.width, Tolerance, "Ekran küçükse kesirli ölçekle sığar.");
@@ -723,7 +734,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void PixelMath_ScreenToTarget_MapsCornersAndRejectsLetterbox()
         {
-            Rect view = PixelMath.FitRect(1600f, 900f, 640, 360);
+            var view = new Rect(160f, 90f, 1280f, 720f); // 1600x900 ekranda 2 kat, kenar boşluklu
 
             Assert.IsTrue(PixelMath.ScreenToTarget(view, 640, 360, new Vector2(160f, 90f), out Vector2 corner));
             Assert.AreEqual(Vector2.zero, corner);

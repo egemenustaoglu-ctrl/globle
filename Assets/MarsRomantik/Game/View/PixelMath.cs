@@ -8,18 +8,55 @@ namespace MarsRomantik.Game.View
     public static class PixelMath
     {
         /// <summary>
-        /// Düşük çözünürlüklü görüntünün ekrandaki yeri: ekrana sığan en büyük tam sayı katı, ortalanmış.
-        /// Ekran görüntüden küçükse kesirli ölçekle sığdırılır. Ekran boyutu geçersizse boş dikdörtgen döner.
+        /// Tam sayı katın, ekrana sığan kesirli ölçeğe göre en az bu oranı doldurması gerekir; yoksa kesirli ölçek
+        /// kullanılır (Ege, 2026-11-19: itch.io'nun 960x540 penceresinde oyun 1 katta, küçük ve silik kalıyordu).
         /// </summary>
-        public static Rect FitRect(float screenWidth, float screenHeight, int width, int height)
+        public const float WholeScaleMinFill = 0.9f;
+
+        /// <summary>
+        /// Görüntünün ölçeği: ekranı yeterince dolduruyorsa en büyük tam sayı katı (keskin, eşit pikseller); yoksa ekrana
+        /// sığan kesirli ölçek (görüntü <see cref="UpscaleFactor"/> ile önce tam kata büyütülüp sonra yumuşakça küçültülür).
+        /// Ekran görüntüden küçükse kesirli ölçek.
+        /// </summary>
+        public static float FitScale(float screenWidth, float screenHeight, int width, int height)
         {
             if (!(screenWidth > 0f) || !(screenHeight > 0f) || width <= 0 || height <= 0)
             {
+                return 0f;
+            }
+            float fit = Mathf.Min(screenWidth / width, screenHeight / height);
+            if (fit < 1f)
+            {
+                return fit;
+            }
+            float whole = Mathf.Floor(fit);
+            return whole / fit >= WholeScaleMinFill ? whole : fit;
+        }
+
+        /// <summary>
+        /// Kesirli ölçekte görüntünün önce büyütüleceği tam sayı kat (ölçeğin üstündeki ilk tam sayı); tam sayı ölçekte
+        /// ya da 1'den küçük ölçekte 0 (ara büyütme gerekmez).
+        /// </summary>
+        public static int UpscaleFactor(float scale)
+        {
+            if (scale <= 1f || Mathf.Abs(scale - Mathf.Round(scale)) < 0.001f)
+            {
+                return 0;
+            }
+            return Mathf.CeilToInt(scale);
+        }
+
+        /// <summary>
+        /// Düşük çözünürlüklü görüntünün ekrandaki yeri (<see cref="FitScale"/> ölçeğiyle), ortalanmış. Ekran boyutu
+        /// geçersizse boş dikdörtgen döner.
+        /// </summary>
+        public static Rect FitRect(float screenWidth, float screenHeight, int width, int height)
+        {
+            float scale = FitScale(screenWidth, screenHeight, width, height);
+            if (scale <= 0f)
+            {
                 return new Rect(0f, 0f, 0f, 0f);
             }
-
-            float fit = Mathf.Min(screenWidth / width, screenHeight / height);
-            float scale = fit >= 1f ? Mathf.Floor(fit) : fit;
             float w = width * scale;
             float h = height * scale;
             return new Rect(Mathf.Floor((screenWidth - w) * 0.5f), Mathf.Floor((screenHeight - h) * 0.5f), w, h);
