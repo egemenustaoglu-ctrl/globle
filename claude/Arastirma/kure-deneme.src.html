@@ -1,0 +1,605 @@
+<title>Kahire Gezegeni</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Düzen: üstte başlık ve kural düğmeleri, ortada siyah sahne (gezegen, köşelerde HUD), altta durum satırı ve sorular. Tek görünüm: oyunun 1-bit dünyası. */
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --dim: #8c8c8c;
+  --rule: #3a3a3a;
+  --panel: rgba(0, 0, 0, 0.72);
+  --font-ui: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { background: var(--ink); color: var(--paper); }
+[hidden] { display: none !important; }
+body { font-family: var(--font-ui); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 32px; }
+.wrap { max-width: 1200px; margin: 0 auto; display: grid; gap: 12px; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin: 0; text-wrap: balance; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-family: var(--font-mono); font-size: 13px; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group > span { color: var(--dim); margin-right: 2px; }
+button { font: inherit; background: var(--ink); color: var(--paper); border: 2px solid var(--paper); padding: 5px 9px; cursor: pointer; }
+button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+button:focus-visible { outline: 2px dashed var(--paper); outline-offset: 2px; }
+.stage { position: relative; border: 2px solid var(--paper); overflow: hidden; aspect-ratio: 16 / 10; max-width: 100%; touch-action: none; user-select: none; }
+.stage canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+.stage canvas.gl.dragging { cursor: grabbing; }
+.hud { position: absolute; background: var(--panel); border: 2px solid var(--paper); padding: 8px 10px; font-family: var(--font-mono); font-size: 12px; line-height: 1.45; pointer-events: none; }
+.hud h2 { margin: 0 0 4px; font: 600 11px var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+#needs { top: 10px; left: 10px; }
+#needs .row { display: flex; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
+#needs .need { display: flex; gap: 5px; align-items: center; }
+#needs .need.low { background: var(--paper); color: var(--ink); padding: 0 4px; }
+#needs .score { font: 600 22px var(--font-ui); margin-top: 2px; }
+#quests { top: 10px; right: 10px; min-width: 170px; max-width: 42%; }
+#quests ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+#cover { bottom: 10px; left: 10px; font-variant-numeric: tabular-nums; }
+#cover .big { font: 600 18px var(--font-ui); }
+#cover .meter { width: 150px; height: 6px; border: 1px solid var(--paper); margin-top: 4px; }
+#cover .meter i { display: block; height: 100%; background: var(--paper); width: 0; }
+#hand { bottom: 10px; right: 10px; pointer-events: auto; display: grid; gap: 6px; justify-items: center; }
+#hand canvas { width: 110px; height: 110px; display: block; }
+#hand .btns { display: flex; gap: 6px; }
+#hand button { padding: 3px 8px; font-size: 12px; }
+.sym { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; }
+#toast { position: absolute; left: 50%; top: 18%; transform: translate(-50%, 0); background: var(--paper); color: var(--ink); font: 600 20px var(--font-ui); letter-spacing: 0.08em; padding: 6px 14px; pointer-events: none; opacity: 0; transition: opacity 0.25s, transform 0.25s; }
+#toast.on { opacity: 1; transform: translate(-50%, -8px); }
+#over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
+#over .box { background: var(--ink); border: 2px solid var(--paper); padding: 18px 22px; display: grid; gap: 10px; justify-items: start; max-width: 340px; }
+#over h3 { margin: 0; font: 600 20px var(--font-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+#over p { margin: 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
+.status { font-family: var(--font-mono); font-size: 14px; min-height: 1.4em; }
+.status b { background: var(--paper); color: var(--ink); padding: 0 6px; font-weight: 600; }
+.keys { color: var(--dim); font-family: var(--font-mono); font-size: 12px; }
+.notes { color: #cfcfcf; font-size: 15px; line-height: 1.6; max-width: 72ch; display: grid; gap: 6px; }
+.notes p { margin: 0; }
+@media (max-width: 640px) {
+  .stage { aspect-ratio: 1 / 1.15; }
+  .hud { font-size: 11px; padding: 6px 7px; }
+  #quests { max-width: 48%; min-width: 0; }
+  #hand canvas { width: 80px; height: 80px; }
+  #cover .meter { width: 100px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<div class="wrap">
+  <h1>Kahire gezegeni</h1>
+  <div class="bar" role="group" aria-label="Kurallar">
+    <div class="group"><span>Gezegen</span>
+      <button id="n2" aria-pressed="true">96 hücre</button>
+      <button id="n3" aria-pressed="false">216</button>
+      <button id="n4" aria-pressed="false">384</button>
+    </div>
+    <div class="group"><span>Deste</span>
+      <button id="d45" aria-pressed="true">45</button>
+      <button id="d65" aria-pressed="false">65</button>
+      <button id="d0" aria-pressed="false">Yok (yalnızca gezegen)</button>
+    </div>
+    <div class="group">
+      <button id="holes" aria-pressed="true">Delik serbest</button>
+      <button id="reset">Yeni oyun</button>
+    </div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas class="gl" id="gl" aria-label="Kahire beşgenleriyle kaplanan gezegen"></canvas>
+    <div class="hud" id="needs"><h2>İhtiyaçlar</h2><div class="row" id="needRow"></div><div class="score" id="score">0</div></div>
+    <div class="hud" id="quests"><h2>Aktif görevler</h2><ul id="questList"></ul></div>
+    <div class="hud" id="cover"><h2>Kaplama</h2><div class="big" id="coverText">1 / 96</div><div class="meter"><i id="coverBar"></i></div><div id="deckText">Deste 45</div></div>
+    <div class="hud" id="hand"><h2>Eldeki karo</h2><canvas id="handCanvas" width="220" height="220"></canvas>
+      <div class="btns"><button id="rotL" aria-label="Sola döndür">⟲</button><button id="rotR" aria-label="Sağa döndür">⟳</button><button id="discard">At</button></div></div>
+    <div id="toast" role="status"></div>
+    <div id="over" hidden><div class="box"><h3 id="overTitle">Oyun bitti</h3><p id="overText"></p><button id="again">Yeni oyun</button></div></div>
+  </div>
+  <div class="status" id="status" aria-live="polite">Karoyu parlayan boş bir hücreye götür.</div>
+  <div class="keys">Sürükle: gezegeni çevir · Tekerlek / + −: yakınlaş · Sağ tık / E / R: döndür · Q / Shift+R: ters · Boşluk: karoyu at · Sol tık: koy</div>
+  <div class="notes">
+    <p>Gezegen Kahire beşgenleriyle kaplı; hücre sayısı sınırlı. Kurallar oyunun sade kopyası: uyan kenarlar grupları büyütür, skor dört ihtiyacın en düşüğü, Şimşek–Şimşek uyumu grubu ikiye katlar, beş komşusu dolu ve hepsi uyan hücre kusursuzdur (+1 karo). Bazı karolar görev getirir: o grubu hedef boya ulaştır, +4 karo kazan (destesiz kipte +4 puan).</p>
+    <p>Oyun deste bitince ya da gezegen tamamen kaplanınca biter. "Delik serbest" açıkken beş komşusu dolu bir delikte hat kuralı aranmaz; kapalıyken son delikler çoğu zaman dolmuyor. Destesiz kipte karo atmak 1 puana mal olur.</p>
+    <p>Bakmanı istediğim şeyler: Gezegenin bitmesi bir hedef gibi hissettiriyor mu? Hangi boy (96 / 216 / 384) ve hangi deste? Arka yüzü görmek için çevirmek yorucu mu?</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const GRIDS = /*GRIDS*/null;
+(() => {
+  // ---------- Sabitler ----------
+  const N_ = 0, C_ = 1, T_ = 2, S_ = 3, X_ = 4, B_ = 5, R_ = 6;
+  const OPP = [0, 2, 1, 4, 3];            // karşı kenar: 0↔0, 1↔2, 3↔4
+  const NEED_NAMES = ['Daire', 'Üçgen', 'Kare', 'Artı'];
+  const TYPE_COUNT_W = [10, 50, 27, 10, 3], TYPE_W = [0, 21, 21, 21, 21, 10, 6];
+  const ARC_SPLIT = 10, TRACK_MIN = 1, TRACK_MAX = 3, BALANCE = 50;
+  const QUEST_CHANCE = 20, QUEST_GROW = 5, QUEST_REWARD = 4;
+
+  // ---------- Ayarlar ve durum ----------
+  let cfg = { n: 2, deck: 45, holes: true };
+  let G, tiles, frontier, energized, rewarded, quests, needEdges, hand, left, questPoints, discards, over, groups;
+  const $ = id => document.getElementById(id);
+
+  // ---------- Yardımcı vektörler ----------
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = a => mul(a, 1 / Math.hypot(a[0], a[1], a[2]));
+
+  // ---------- Izgara hazırlığı: her hücrenin yerel düzlemi ----------
+  function prepare(raw) {
+    const cells = raw.p.map((p, t) => {
+      const v3 = p.map(i => raw.v[i]);
+      const c = mul(v3.reduce(add, [0, 0, 0]), 1 / 5);
+      const n = norm(c);
+      const mid = mul(add(v3[0], v3[1]), 0.5);
+      let d = sub(mid, c); d = norm(sub(d, mul(n, dot(d, n))));
+      const Y = mul(d, -1), X = cross(Y, n);   // X × Y = n: dışarıdan bakınca saat yönünün tersi
+      const poly = v3.map(q => { const r = sub(q, c); return [dot(r, X), dot(r, Y)]; });
+      const lift = Math.max(...v3.map(q => dot(sub(q, c), n)));
+      const size = Math.max(...poly.map(q => Math.hypot(q[0], q[1])));
+      return { v3, c, n, X, Y, poly, lift, size };
+    });
+    return { raw, cells, adj: raw.adj, count: raw.p.length };
+  }
+
+  // ---------- Karo üretimi (oyunun TileGenerator'ının beş kenarlı kopyası) ----------
+  const rnd = k => Math.floor(Math.random() * k);
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function pickW(w) { let r = rnd(w.reduce((s, x) => s + x, 0)); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; } return w.length - 1; }
+  function balancedW(type) {
+    const w = TYPE_W[type];
+    if (type < 1 || type > 4) return w * 100;
+    const total = needEdges.reduce((s, x) => s + x, 0), d = total + 24;
+    let num = 100 * d + 4 * BALANCE * (total - 4 * needEdges[type - 1]);
+    num = Math.max(5 * d, Math.min(400 * d, num));
+    return Math.max(1, Math.floor(w * 100 * num / (100 * d)));
+  }
+  function generate() {
+    let typeCount = pickW(TYPE_COUNT_W);
+    if (typeCount === 4) typeCount = 4 + rnd(2);
+    const pool = [1, 2, 3, 4, 5, 6], weights = pool.map(balancedW), types = [];
+    for (let k = 0; k < Math.min(typeCount, 6); k++) { const i = pickW(weights); types.push(pool[i]); pool.splice(i, 1); weights.splice(i, 1); }
+    const ti = types.indexOf(R_), hasTrack = ti >= 0; if (hasTrack) types.splice(ti, 1);
+    while (types.length > 5) types.pop();
+    const trackEdges = hasTrack ? Math.min(TRACK_MIN + rnd(TRACK_MAX - TRACK_MIN + 1), 5 - types.length) : 0;
+    const capacity = 5 - trackEdges, order = shuffle(types.slice());
+    let arcs = [], used = 0;
+    for (let i = 0; i < order.length; i++) {
+      const still = order.length - i - 1, max = Math.min(5, capacity - used - still), len = 1 + rnd(max); used += len;
+      if (len >= 2 && rnd(100) < ARC_SPLIT) { const f = 1 + rnd(len - 1); arcs.push([order[i], f], [order[i], len - f]); } else arcs.push([order[i], len]);
+    }
+    const edges = [0, 0, 0, 0, 0]; let free = [];
+    if (!arcs.length) free = [0, 1, 2, 3, 4];
+    else {
+      arcs = shuffle(arcs);
+      const freeCount = 5 - arcs.reduce((s, a) => s + a[1], 0);
+      const touch = i => arcs.length > 1 && arcs[i][0] === arcs[(i + 1) % arcs.length][0];
+      const touches = () => arcs.reduce((s, _, i) => s + (touch(i) ? 1 : 0), 0);
+      while (touches() > freeCount) {
+        let done = false;
+        for (let i = 0; i < arcs.length && !done; i++) for (let j = i + 1; j < arcs.length && !done; j++)
+          if (arcs[j][0] === arcs[i][0]) { arcs[i] = [arcs[i][0], arcs[i][1] + arcs[j][1]]; arcs.splice(j, 1); done = true; }
+      }
+      const gaps = arcs.map(() => 0); let req = 0;
+      arcs.forEach((_, i) => { if (touch(i)) { gaps[i] = 1; req++; } });
+      for (let i = req; i < freeCount; i++) gaps[rnd(arcs.length)]++;
+      let pos = rnd(5);
+      arcs.forEach((a, i) => { for (let k = 0; k < a[1]; k++) { edges[pos] = a[0]; pos = (pos + 1) % 5; } for (let k = 0; k < gaps[i]; k++) { free.push(pos); pos = (pos + 1) % 5; } });
+    }
+    shuffle(free);
+    for (let i = 0; i < trackEdges && i < free.length; i++) edges[free[i]] = R_;
+    edges.forEach(t => { if (t >= 1 && t <= 4) needEdges[t - 1]++; });
+    return edges;
+  }
+
+  // ---------- Kurallar ----------
+  const isHole = cell => G.adj[cell].every(nb => tiles[nb]);
+  function fit(cell, edges) {
+    let m = 0, n = 0, ok = true;
+    const hole = cfg.holes && isHole(cell);
+    for (let i = 0; i < 5; i++) {
+      const nb = G.adj[cell][i]; if (!tiles[nb]) continue;
+      n++;
+      const mine = edges[i], theirs = tiles[nb][OPP[i]];
+      if (mine === theirs) m++;
+      else if (!hole && (mine === R_ || theirs === R_)) ok = false;
+    }
+    return { m, n, ok };
+  }
+  const rotated = (e, r) => e.map((_, i) => e[(i - r + 5) % 5]);
+  function anyPlacement(e) { for (const c of frontier) for (let r = 0; r < 5; r++) if (fit(c, rotated(e, r)).ok) return true; return false; }
+
+  // Gruplar: blok = karodaki bitişik aynı tip kenarlar; uyan kenarlar blokları birleştirir.
+  function evaluate() {
+    const n = G.count, block = Array.from({ length: n }, () => [-1, -1, -1, -1, -1]), parent = [], size = [];
+    const find = x => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x; };
+    for (let c = 0; c < n; c++) {
+      const t = tiles[c]; if (!t) continue;
+      for (let i = 0; i < 5; i++) {
+        if (t[i] < 1 || t[i] > 5 || block[c][i] >= 0) continue;
+        const b = parent.length; parent.push(b); size.push(0);
+        for (let k = 0, j = i; k < 5 && t[j] === t[i] && block[c][j] < 0; k++, j = (j + 1) % 5) { block[c][j] = b; size[b]++; }
+        for (let k = 0, j = (i + 4) % 5; k < 5 && t[j] === t[i] && block[c][j] < 0; k++, j = (j + 4) % 5) { block[c][j] = b; size[b]++; }
+      }
+    }
+    for (let c = 0; c < n; c++) {
+      const t = tiles[c]; if (!t) continue;
+      for (let i = 0; i < 5; i++) {
+        const nb = G.adj[c][i], b = block[c][i];
+        if (b < 0 || !tiles[nb] || tiles[nb][OPP[i]] !== t[i]) continue;
+        let x = find(b), y = find(block[nb][OPP[i]]); if (x !== y) { parent[x] = y; size[y] += size[x]; }
+      }
+    }
+    const info = new Map();
+    for (let c = 0; c < n; c++) {
+      const t = tiles[c]; if (!t) continue;
+      for (let i = 0; i < 5; i++) { if (block[c][i] < 0) continue; const r = find(block[c][i]); const o = info.get(r) || { type: t[i], en: false }; o.en = o.en || energized.has(c); info.set(r, o); }
+    }
+    const needs = [0, 0, 0, 0];
+    for (const [r, o] of info) if (o.type >= 1 && o.type <= 4) needs[o.type - 1] += size[r] * (o.en ? 2 : 1);
+    return { needs, groupSize: (c, i) => block[c][i] < 0 ? 0 : size[find(block[c][i])] };
+  }
+  const score = () => Math.min(...groups.needs) + questPoints - discards;
+
+  // ---------- 3B sahne ----------
+  const canvas = $('gl'), stage = $('stage');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setClearColor(0x000000, 1);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1.6, 0.1, 50);
+  let camDist = 4.4;
+  camera.position.set(0, 0, camDist);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.42); sun.position.set(-1.5, 2, 4); camera.add(sun); scene.add(camera);
+  const planet = new THREE.Group(); scene.add(planet);
+  let baseMesh, baseColors, lineMesh, triCell = [], tileMeshes = [], handMesh = null, handOutline = null;
+  const sideMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+  function buildPlanet() {
+    planet.clear(); tileMeshes = []; handMesh = null;
+    const pos = [], col = []; triCell = [];
+    G.cells.forEach((cell, t) => {
+      const cc = norm(cell.c);
+      for (let i = 0; i < 5; i++) {
+        const a = cell.v3[i], b = cell.v3[(i + 1) % 5];
+        pos.push(...cc, ...a, ...b); col.push(0, 0, 0, 0, 0, 0, 0, 0, 0); triCell.push(t);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    baseColors = new THREE.Float32BufferAttribute(col, 3); geo.setAttribute('color', baseColors);
+    baseMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    planet.add(baseMesh);
+    const seen = new Set(), lp = [];
+    G.raw.p.forEach(p => { for (let i = 0; i < 5; i++) { const a = p[i], b = p[(i + 1) % 5], k = a < b ? a + ',' + b : b + ',' + a; if (seen.has(k)) continue; seen.add(k); lp.push(...mul(G.raw.v[a], 1.002), ...mul(G.raw.v[b], 1.002)); } });
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
+    lineMesh = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x4a4a4a }));
+    planet.add(lineMesh);
+  }
+  function paintBase() {
+    const a = baseColors.array;
+    for (let f = 0; f < triCell.length; f++) {
+      const t = triCell[f], v = tiles[t] ? 0 : frontier.has(t) ? 0.2 : 0.035;
+      for (let k = 0; k < 9; k++) a[f * 9 + k] = v;
+    }
+    baseColors.needsUpdate = true;
+  }
+
+  // Karo prizması: üst yüz düzlemsel (hücrenin yerel düzlemi), yanlar siyah.
+  function prismGeometry(cell, inset, height) {
+    const top = insetPoly(cell.poly, inset);
+    const R = cell.size * 1.04, P = (q, h) => add(add(cell.c, mul(cell.n, h)), add(mul(cell.X, q[0]), mul(cell.Y, q[1])));
+    const hTop = cell.lift + height, pos = [], uv = [], idx = [];
+    const ctr = [0, 0];
+    pos.push(...P(ctr, hTop)); uv.push(0.5, 0.5);
+    top.forEach(q => { pos.push(...P(q, hTop)); uv.push(0.5 + q[0] / (2 * R), 0.5 + q[1] / (2 * R)); });
+    for (let i = 0; i < 5; i++) idx.push(0, 1 + i, 1 + (i + 1) % 5);
+    const topCount = idx.length;
+    const base = pos.length / 3;
+    top.forEach(q => { pos.push(...P(q, hTop)); uv.push(0, 0); pos.push(...P(q, -0.002)); uv.push(0, 0); });
+    for (let i = 0; i < 5; i++) { const a = base + 2 * i, b = base + 2 * ((i + 1) % 5); idx.push(a, a + 1, b + 1, a, b + 1, b); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    g.addGroup(0, topCount, 0); g.addGroup(topCount, idx.length - topCount, 1);
+    return g;
+  }
+  function texSize() { return cfg.n <= 2 ? 256 : cfg.n === 3 ? 192 : 160; }
+  function makeTile(t) {
+    const cell = G.cells[t], cv = document.createElement('canvas'); cv.width = cv.height = texSize();
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+    const mat = new THREE.MeshLambertMaterial({ map: tex });
+    const mesh = new THREE.Mesh(prismGeometry(cell, cell.size * 0.06, cell.size * 0.12), [mat, sideMat]);
+    mesh.userData = { cv, tex };
+    planet.add(mesh); tileMeshes[t] = mesh; redrawTile(t);
+  }
+  function redrawTile(t) {
+    const m = tileMeshes[t]; if (!m) return;
+    const q = quests.find(q => !q.done && q.cell === t);
+    drawTile(m.userData.cv.getContext('2d'), m.userData.cv.width, G.cells[t].poly, tiles[t], { perfect: rewarded.has(t), quest: q ? q.target : null });
+    m.userData.tex.needsUpdate = true;
+  }
+
+  // ---------- 2B karo çizimi (canvas) ----------
+  const centroid = poly => poly.reduce((s, p) => [s[0] + p[0] / poly.length, s[1] + p[1] / poly.length], [0, 0]);
+  function insetPoly(poly, d) {
+    const c = centroid(poly);
+    const nrm = (a, b) => { const e = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...e); let n = [-e[1] / L, e[0] / L]; if (n[0] * (c[0] - a[0]) + n[1] * (c[1] - a[1]) < 0) n = [-n[0], -n[1]]; return n; };
+    return poly.map((at, i) => {
+      const prev = poly[(i + 4) % 5], next = poly[(i + 1) % 5], n1 = nrm(prev, at), n2 = nrm(at, next);
+      const a1 = [prev[0] + n1[0] * d, prev[1] + n1[1] * d], d1 = [at[0] - prev[0], at[1] - prev[1]];
+      const a2 = [at[0] + n2[0] * d, at[1] + n2[1] * d], d2 = [next[0] - at[0], next[1] - at[1]];
+      const s = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / (d1[0] * d2[1] - d1[1] * d2[0]);
+      return [a1[0] + d1[0] * s, a1[1] + d1[1] * s];
+    });
+  }
+  function sliceAnchor(poly, i) {
+    const c = centroid(poly), a = poly[i], b = poly[(i + 1) % 5];
+    const la = Math.hypot(b[0] - c[0], b[1] - c[1]), lb = Math.hypot(a[0] - c[0], a[1] - c[1]), lc = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const area = Math.abs((a[0] - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (a[1] - c[1])) / 2;
+    return { p: [(c[0] * lc + a[0] * la + b[0] * lb) / (la + lb + lc), (c[1] * lc + a[1] * la + b[1] * lb) / (la + lb + lc)], r: 2 * area / (la + lb + lc) };
+  }
+  function symbol(ctx, type, x, y, r) {
+    const s = r * 0.62; ctx.fillStyle = '#000'; ctx.strokeStyle = '#000';
+    ctx.beginPath();
+    switch (type) {
+      case C_: ctx.lineWidth = s * 0.34; ctx.arc(x, y, s * 0.78, 0, Math.PI * 2); ctx.stroke(); return;
+      case T_: ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.95, y + s * 0.62); ctx.lineTo(x - s * 0.95, y + s * 0.62); break;
+      case S_: ctx.rect(x - s * 0.7, y - s * 0.7, s * 1.4, s * 1.4); break;
+      case X_: ctx.rect(x - s * 0.95, y - s * 0.27, s * 1.9, s * 0.54); ctx.rect(x - s * 0.27, y - s * 0.95, s * 0.54, s * 1.9); break;
+      case B_: [[-0.1, -1], [0.45, -1], [0.05, -0.05], [0.5, -0.05], [-0.15, 1], [-0.05, 0.2], [-0.5, 0.2]].forEach(([u, v], k) => k ? ctx.lineTo(x + u * s, y + v * s) : ctx.moveTo(x + u * s, y + v * s)); break;
+      default: return;
+    }
+    ctx.fill();
+  }
+  // poly: hücrenin yerel 2B çokgeni (y yukarı). opts: from/t (kayma), perfect, quest, ghost.
+  function drawTile(ctx, W, poly, edges, opts = {}) {
+    const R = Math.max(...poly.map(q => Math.hypot(q[0], q[1]))) * 1.04, S = W / (2 * R);
+    const P = q => [W / 2 + q[0] * S, W / 2 - q[1] * S];
+    ctx.clearRect(0, 0, W, W);
+    const body = insetPoly(poly, R * 0.06), c = centroid(body);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); poly.map(P).forEach((p, k) => k ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fill();
+    // Farklı tipler arasında bölme çizgisi.
+    ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1.5, W * 0.016);
+    for (let k = 0; k < 5; k++) {
+      const before = edges[(k + 4) % 5], after = edges[k];
+      if (before === after || before === R_ || after === R_) continue;
+      const a = P([c[0] + (body[k][0] - c[0]) * 0.16, c[1] + (body[k][1] - c[1]) * 0.16]), b = P(body[k]);
+      ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+    }
+    // Hat: kenar ortasından göbeğe kalın şerit.
+    let hasTrack = false;
+    for (let i = 0; i < 5; i++) {
+      if (edges[i] !== R_) continue; hasTrack = true;
+      const m = [(poly[i][0] + poly[(i + 1) % 5][0]) / 2, (poly[i][1] + poly[(i + 1) % 5][1]) / 2];
+      ctx.lineWidth = R * S * 0.22; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(...P(m)); ctx.lineTo(...P(c)); ctx.stroke();
+      ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = R * S * 0.05; ctx.setLineDash([R * S * 0.07, R * S * 0.07]); ctx.beginPath(); ctx.moveTo(...P(m)); ctx.lineTo(...P(c)); ctx.stroke(); ctx.restore();
+    }
+    if (hasTrack) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(...P(c), R * S * 0.15, 0, Math.PI * 2); ctx.fill(); }
+    for (let i = 0; i < 5; i++) {
+      if (edges[i] === N_ || edges[i] === R_) continue;
+      let { p, r } = sliceAnchor(body, i);
+      if (opts.from && opts.from[i]) { const f = opts.from[i], u = opts.t; p = [f[0] + (p[0] - f[0]) * u, f[1] + (p[1] - f[1]) * u]; }
+      symbol(ctx, edges[i], ...P(p), r * S * 1.05);
+    }
+    if (opts.quest != null) {
+      const p = P(c), rr = R * S * 0.2;
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(...p, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `600 ${Math.round(rr * 1.15)}px "Space Grotesk", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(opts.quest), p[0], p[1] + rr * 0.05);
+    } else if (opts.perfect) {
+      const p = P(c); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(...p, R * S * 0.075, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const symbolSvg = t => {
+    const s = { 1: '<circle cx="6.5" cy="6.5" r="4.6" fill="none" stroke="currentColor" stroke-width="2.2"/>', 2: '<polygon points="6.5,1 12.5,11.5 0.5,11.5" fill="currentColor"/>', 3: '<rect x="2" y="2" width="9" height="9" fill="currentColor"/>', 4: '<path d="M0.5 5h12v3h-12zM5 0.5h3v12h-3z" fill="currentColor"/>' }[t];
+    return `<svg class="sym" viewBox="0 0 13 13" aria-hidden="true">${s}</svg>`;
+  };
+
+  // ---------- Eldeki karo ----------
+  let hover = -1, anim = null;
+  const handCanvas = $('handCanvas');
+  function refPoly() { return G.cells[hover >= 0 ? hover : 0].poly; }
+  function anchors(poly) { const b = insetPoly(poly, Math.max(...poly.map(q => Math.hypot(q[0], q[1]))) * 1.04 * 0.06); return [0, 1, 2, 3, 4].map(i => sliceAnchor(b, i).p); }
+  function animOpts() { if (!anim) return {}; const u = Math.min(1, (performance.now() - anim.start) / 160); return { from: anim.from, t: 1 - Math.pow(1 - u, 3) }; }
+  function drawHand() {
+    if (!hand) { handCanvas.getContext('2d').clearRect(0, 0, 220, 220); return; }
+    drawTile(handCanvas.getContext('2d'), 220, refPoly(), hand, animOpts());
+    if (handMesh) { drawTile(handMesh.userData.cv.getContext('2d'), handMesh.userData.cv.width, G.cells[hover].poly, hand, animOpts()); handMesh.userData.tex.needsUpdate = true; }
+  }
+  function showHandAt(t) {
+    if (handMesh) { planet.remove(handMesh); planet.remove(handOutline); handMesh.geometry.dispose(); handMesh = null; }
+    if (t < 0 || !hand) return;
+    const cell = G.cells[t], cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const tex = new THREE.CanvasTexture(cv);
+    const f = fit(t, hand);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: f.ok ? 0.97 : 0.55 });
+    handMesh = new THREE.Mesh(prismGeometry(cell, cell.size * 0.06, cell.size * 0.34), [mat, sideMat]);
+    handMesh.userData = { cv, tex };
+    const ring = insetPoly(cell.poly, cell.size * 0.03).map(q => new THREE.Vector3(...add(add(cell.c, mul(cell.n, cell.lift + cell.size * 0.35)), add(mul(cell.X, q[0]), mul(cell.Y, q[1])))));
+    handOutline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: f.ok ? 0xffffff : 0x777777 }));
+    planet.add(handMesh); planet.add(handOutline);
+    drawHand();
+  }
+  function rotateHand(step) {
+    if (!hand || over) return;
+    const a = anchors(refPoly()), old = hand.slice();
+    hand = old.map((_, i) => old[(i - step + 5) % 5]);
+    anim = { start: performance.now(), from: [0, 1, 2, 3, 4].map(i => a[(i - step + 5) % 5]) };
+    if (hover >= 0) showHandAt(hover); else drawHand();
+    report();
+  }
+
+  // ---------- Oyun akışı ----------
+  function newGame(seedTiles = 0) {
+    G = prepare(GRIDS[cfg.n]);
+    tiles = new Array(G.count).fill(null); tiles[0] = [0, 0, 0, 0, 0];
+    frontier = new Set(G.adj[0]); energized = new Set(); rewarded = new Set(); quests = [];
+    needEdges = [0, 0, 0, 0]; left = cfg.deck || Infinity; questPoints = 0; discards = 0; over = false; hover = -1; anim = null;
+    buildPlanet(); makeTile(0);
+    hand = generate();
+    groups = evaluate();
+    for (let k = 0; k < seedTiles; k++) botMove();
+    faceCell(0, true);
+    paintBase(); hud(); drawHand(); $('over').hidden = true;
+    say(seedTiles ? `Örnek açılış: ilk ${seedTiles} karoyu bot koydu. "Yeni oyun" boş başlar.` : 'Karoyu parlayan boş bir hücreye götür.');
+  }
+  function botMove() {
+    let best = null;
+    for (const c of frontier) for (let r = 0; r < 5; r++) { const e = rotated(hand, r), f = fit(c, e); if (!f.ok) continue; const v = f.m + 0.3 * f.n + Math.random() * 0.01; if (!best || v > best.v) best = { c, e, v }; }
+    if (best) { hand = best.e; place(best.c, true); }
+  }
+  function place(cell, quiet) {
+    const f = fit(cell, hand); if (!f.ok) return;
+    tiles[cell] = hand.slice(); frontier.delete(cell);
+    for (let i = 0; i < 5; i++) {
+      const nb = G.adj[cell][i];
+      if (!tiles[nb]) { frontier.add(nb); continue; }
+      if (hand[i] === B_ && tiles[nb][OPP[i]] === B_) { energized.add(cell); energized.add(nb); }
+    }
+    if (cfg.deck) left--;
+    makeTile(cell);
+    const msgs = [];
+    let perfects = 0;
+    for (const c of [cell, ...G.adj[cell]]) {
+      if (!tiles[c] || rewarded.has(c)) continue;
+      if (G.adj[c].every((nb, i) => tiles[nb] && tiles[nb][OPP[i]] === tiles[c][i])) { rewarded.add(c); perfects++; if (cfg.deck) left++; redrawTile(c); }
+    }
+    if (perfects) msgs.push(`Kusursuz${perfects > 1 ? ' ×' + perfects : ''}!${cfg.deck ? ' +' + perfects + ' karo' : ''}`);
+    groups = evaluate();
+    for (const q of quests) {
+      if (q.done || groups.groupSize(q.cell, q.edge) < q.target) continue;
+      q.done = true; redrawTile(q.cell);
+      if (cfg.deck) left += QUEST_REWARD; else questPoints += QUEST_REWARD;
+      msgs.push(`GÖREV TAMAM ${cfg.deck ? '+' + QUEST_REWARD + ' karo' : '+' + QUEST_REWARD + ' puan'}`);
+    }
+    if (rnd(100) < QUEST_CHANCE) {
+      const opts = [0, 1, 2, 3, 4].filter(i => hand[i] >= 1 && hand[i] <= 4);
+      if (opts.length) { const e = opts[rnd(opts.length)]; quests.push({ cell, edge: e, type: hand[e], target: groups.groupSize(cell, e) + QUEST_GROW, done: false }); redrawTile(cell); if (!quiet) msgs.push('Yeni görev'); }
+    }
+    hand = null; hover = -1; showHandAt(-1);
+    const full = frontier.size === 0 && tiles.every(Boolean);
+    if (full || left <= 0) { endGame(full); return; }
+    hand = generate();
+    if (!quiet) { paintBase(); hud(); drawHand(); if (msgs.length) toast(msgs[msgs.length - 1]); say(`Kondu: uyum ${f.m}/${f.n}. ${msgs.join(' · ')}`); checkStuck(); }
+  }
+  function discard() {
+    if (!hand || over) return;
+    if (cfg.deck) left--; else discards++;
+    hand = generate(); showHandAt(-1); hover = -1;
+    if (left <= 0) { endGame(false); return; }
+    hud(); drawHand(); say(cfg.deck ? 'Karo atıldı (desteden düştü).' : 'Karo atıldı (−1 puan).'); checkStuck();
+  }
+  function checkStuck() { if (hand && !anyPlacement(hand)) say('<b>Bu karo hiçbir yere uymuyor.</b> Boşlukla ya da "At" ile at.'); }
+  function endGame(full) {
+    over = true; hand = null; paintBase(); hud(); drawHand();
+    const placed = tiles.filter(Boolean).length, done = quests.filter(q => q.done).length;
+    $('overTitle').textContent = full ? 'Gezegen kaplandı!' : 'Deste bitti';
+    $('overText').innerHTML = `Skor ${score()}<br>Kaplama ${placed} / ${G.count} (%${Math.round(100 * placed / G.count)})<br>Kusursuz ${rewarded.size} · Görev ${done}`;
+    $('over').hidden = false;
+  }
+  let toastTimer;
+  function toast(text) { const el = $('toast'); el.textContent = text; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 1400); }
+  const say = html => { $('status').innerHTML = html; };
+  function report() {
+    if (hover < 0 || !hand) return;
+    const f = fit(hover, hand);
+    if (!f.ok) say('Hat uymuyor: hat yalnızca hatla buluşabilir.');
+    else say(f.n === 5 && f.m === 5 ? '<b>Kusursuz!</b> 5/5 uyuyor' : `Uyum ${f.m}/${f.n}${isHole(hover) && cfg.holes ? ' · delik: hat kuralı yok' : ''}`);
+  }
+  function hud() {
+    const low = Math.min(...groups.needs);
+    $('needRow').innerHTML = groups.needs.map((v, i) => `<span class="need${v === low ? ' low' : ''}" title="${NEED_NAMES[i]}">${symbolSvg(i + 1)}${v}</span>`).join('');
+    $('score').textContent = score() + (cfg.deck ? '' : ` (görev ${questPoints}${discards ? ', atılan −' + discards : ''})`);
+    const active = quests.filter(q => !q.done);
+    $('questList').innerHTML = active.length ? active.slice(-7).map(q => `<li>${symbolSvg(q.type)} ${groups.groupSize(q.cell, q.edge)} → ${q.target}</li>`).join('') + (active.length > 7 ? `<li style="color:var(--dim)">+${active.length - 7} daha</li>` : '') : '<li style="color:var(--dim)">Yok</li>';
+    const placed = tiles.filter(Boolean).length;
+    $('coverText').textContent = `${placed} / ${G.count}`;
+    $('coverBar').style.width = (100 * placed / G.count) + '%';
+    $('deckText').textContent = cfg.deck ? `Deste ${Math.max(0, left)}` : 'Deste yok';
+  }
+
+  // ---------- Kamera ve girdi ----------
+  function faceCell(t, instant) {
+    const d = new THREE.Vector3(...norm(G.cells[t].c));
+    planet.quaternion.setFromUnitVectors(d, new THREE.Vector3(0.25, 0.35, 1).normalize());
+  }
+  function resize() {
+    const r = stage.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage);
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+  function pick(ev) {
+    const r = canvas.getBoundingClientRect();
+    mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    scene.updateMatrixWorld();
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObject(baseMesh)[0];
+    return hit ? triCell[hit.faceIndex] : -1;
+  }
+  function spin(dx, dy) {
+    const k = 0.006 * camDist / 4.4;
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dy, dx, 0).normalize(), Math.hypot(dx, dy) * k);
+    planet.quaternion.premultiply(q);
+  }
+  let down = null;
+  canvas.addEventListener('pointerdown', ev => { if (ev.button !== 0) return; down = { x: ev.clientX, y: ev.clientY, lx: ev.clientX, ly: ev.clientY, moved: false }; canvas.setPointerCapture(ev.pointerId); });
+  canvas.addEventListener('pointermove', ev => {
+    if (down) {
+      const dx = ev.clientX - down.lx, dy = ev.clientY - down.ly;
+      if (Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5) { down.moved = true; canvas.classList.add('dragging'); }
+      if (down.moved && (dx || dy)) spin(dx, dy);
+      down.lx = ev.clientX; down.ly = ev.clientY;
+      if (down.moved) return;
+    }
+    if (over || !hand) return;
+    const t = pick(ev), h = frontier.has(t) ? t : -1;
+    if (h !== hover) { hover = h; showHandAt(h); drawHand(); report(); }
+  });
+  canvas.addEventListener('pointerup', ev => {
+    if (!down) return;
+    const wasDrag = down.moved; down = null; canvas.classList.remove('dragging');
+    if (wasDrag || over || !hand) return;
+    const t = pick(ev);
+    if (frontier.has(t)) { hover = t; if (fit(t, hand).ok) place(t); else { showHandAt(t); report(); } }
+  });
+  canvas.addEventListener('contextmenu', ev => { ev.preventDefault(); rotateHand(1); });
+  canvas.addEventListener('wheel', ev => { ev.preventDefault(); zoom(ev.deltaY > 0 ? 1.08 : 1 / 1.08); }, { passive: false });
+  function zoom(f) { camDist = Math.min(7, Math.max(2.0, camDist * f)); camera.position.set(0, 0, camDist); }
+  document.addEventListener('keydown', ev => {
+    if (ev.target.closest && ev.target.closest('button')) { if (ev.key === ' ' || ev.key === 'Enter') return; }
+    const k = ev.key.toLowerCase();
+    if (k === 'e' || (k === 'r' && !ev.shiftKey)) rotateHand(1);
+    else if (k === 'q' || (k === 'r' && ev.shiftKey)) rotateHand(-1);
+    else if (k === ' ') { ev.preventDefault(); discard(); }
+    else if (k === '+' || k === '=') zoom(1 / 1.12);
+    else if (k === '-') zoom(1.12);
+    else if (ev.key.startsWith('Arrow')) { ev.preventDefault(); const s = 18; spin(ev.key === 'ArrowLeft' ? -s : ev.key === 'ArrowRight' ? s : 0, ev.key === 'ArrowUp' ? -s : ev.key === 'ArrowDown' ? s : 0); }
+  });
+  $('rotL').addEventListener('click', () => rotateHand(-1));
+  $('rotR').addEventListener('click', () => rotateHand(1));
+  $('discard').addEventListener('click', discard);
+
+  function setPressed(ids, on) { ids.forEach(id => $(id).setAttribute('aria-pressed', String(id === on))); }
+  [['n2', 2], ['n3', 3], ['n4', 4]].forEach(([id, n]) => $(id).addEventListener('click', () => { cfg.n = n; setPressed(['n2', 'n3', 'n4'], id); newGame(); }));
+  [['d45', 45], ['d65', 65], ['d0', 0]].forEach(([id, d]) => $(id).addEventListener('click', () => { cfg.deck = d; setPressed(['d45', 'd65', 'd0'], id); newGame(); }));
+  $('holes').addEventListener('click', ev => { cfg.holes = !cfg.holes; ev.currentTarget.setAttribute('aria-pressed', String(cfg.holes)); report(); if (hand) checkStuck(); });
+  $('reset').addEventListener('click', () => newGame());
+  $('again').addEventListener('click', () => newGame());
+
+  function loop() {
+    if (anim && performance.now() - anim.start < 180) drawHand(); else if (anim) { anim = null; drawHand(); }
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+  resize();
+  newGame(10);
+  loop();
+})();
+</script>
