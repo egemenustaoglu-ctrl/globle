@@ -13,6 +13,27 @@ namespace MarsRomantik.Tests.EditMode
     public class CodeHealthTests
     {
         [Test]
+        public void EveryQualityLevel_RendersAtFullScale()
+        {
+            // Ege (2026-11-19): WebGL "Mobile" kalite seviyesini kullanıyordu; render ölçeği 0.8 olunca 640x360'lık piksel
+            // ekran 512x288 çizilip geri büyütülüyor, yazılardan piksel satırları düşüyordu. Her seviyede ölçek 1 olmalı.
+            int checkedLevels = 0;
+            for (int i = 0; i < QualitySettings.names.Length; i++)
+            {
+                UnityEngine.Rendering.RenderPipelineAsset asset = QualitySettings.GetRenderPipelineAssetAt(i);
+                if (asset == null)
+                {
+                    continue;
+                }
+                System.Reflection.PropertyInfo scale = asset.GetType().GetProperty("renderScale");
+                Assert.IsNotNull(scale, "URP varlığında renderScale yok: " + asset.name);
+                Assert.AreEqual(1f, (float)scale.GetValue(asset), 0.0001f, QualitySettings.names[i] + " (" + asset.name + ")");
+                checkedLevels++;
+            }
+            Assert.Greater(checkedLevels, 0);
+        }
+
+        [Test]
         public void ScreenBlocks_EqualScoreBlocks_ForEveryTile()
         {
             // D8: ekrandaki bloklar (TileMeshBuilder.Runs) ile skorun blokları (ElementGroups.ComputeBlocks) bütün
