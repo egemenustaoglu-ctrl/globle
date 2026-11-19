@@ -324,7 +324,7 @@ namespace MarsRomantik.Game.Play
                     break;
                 case MenuScreen.Settings:
                     lines.Add("Settings");
-                    lines.Add("Shift + wheel does the other job");
+                    lines.Add(WheelHint(settings.WheelRotates));
                     lines.Add("Volume: drag the bar or use left / right");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
@@ -1419,6 +1419,14 @@ namespace MarsRomantik.Game.Play
                 GameAudio.Play(Sound.Place);
             }
         }
+
+        /// <summary>
+        /// Ayarlar ekranında tekerleğin iki işini açıkça söyleyen satır (Ege, 2026-11-19: "Shift + wheel does the other job"
+        /// anlaşılmıyordu). Mouse wheel ayarına göre değişir.
+        /// </summary>
+        public static string WheelHint(bool wheelRotates) => wheelRotates
+            ? "Wheel: rotate tile · Shift + wheel: zoom"
+            : "Wheel: zoom · Shift + wheel: rotate tile";
 
         /// <summary>Kaydırma çubuğunun izinin genişliği (arayüz pikseli).</summary>
         public const int SliderTrackWidth = 64;

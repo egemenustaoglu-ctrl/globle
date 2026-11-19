@@ -164,6 +164,19 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(perfect, "Kusursuz sesi");
         }
 
+        [Test]
+        public void Settings_WheelHint_FollowsTheWheelSetting()
+        {
+            var settings = new GameSettings(new MemorySettingsStore());
+            var lines = new List<string>();
+            var buttons = new List<HudButtonSlot>();
+            HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
+            Assert.Contains("Wheel: zoom · Shift + wheel: rotate tile", lines);
+            settings.Toggle(GameSetting.WheelRotates);
+            HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
+            Assert.Contains("Wheel: rotate tile · Shift + wheel: zoom", lines);
+        }
+
         // ---------- Ses düzeyi ----------
 
         [Test]
