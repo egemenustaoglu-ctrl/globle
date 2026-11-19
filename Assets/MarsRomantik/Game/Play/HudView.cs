@@ -323,6 +323,9 @@ namespace MarsRomantik.Game.Play
             return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
         }
 
+        /// <summary>Oyunun görünen adı (Ege, 2026-11-19: "MarsRomantik" hiçbir yerde yazmasın, "Globle" yazsın).</summary>
+        public const string GameTitle = "GLOBLE";
+
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
             bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null)
@@ -333,12 +336,9 @@ namespace MarsRomantik.Game.Play
             switch (screen)
             {
                 case MenuScreen.Main:
-                    lines.Add("MARSROMANTIK"); // marka adı: Türkçe büyük harf "İ" üretmesin
+                    lines.Add(GameTitle);
                     lines.Add(table != null && table.Count > 0 ? "Level " + progress.Selected + " high score " + table[0].Score : "A quiet tile-laying game");
-                    if (progress.UnlockHint.Length > 0)
-                    {
-                        lines.Add(progress.UnlockHint);
-                    }
+                    // Kilit ipucu artık seviye düğmesinin açılır kutusunda (TryLevelPopupRect).
                     buttons.Add(new HudButtonSlot(HudButton.Play, "Play", true, default));
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     buttons.Add(new HudButtonSlot(HudButton.CycleLevel, LevelProgress.Label(progress.Selected)
@@ -1069,7 +1069,8 @@ namespace MarsRomantik.Game.Play
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
-                ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
+                ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null,
+                    _hoverActive && _hasPlacement ? _placement.Points : 0)
                 : new List<(string, bool)>();
             bool hovering = playing && _hoverActive && _hasPlacement;
             List<(string text, bool bottleneck)> questPanel = playing
@@ -1162,7 +1163,7 @@ namespace MarsRomantik.Game.Play
                     x += rect.width + ButtonGap;
                 }
                 AddDeckPanel(buffer, width, height);
-                if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect))
+                if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect, ScoreRowScale))
                 {
                     _needsRect = needsRect;
                     _hasNeedsRect = true;
@@ -1214,6 +1215,10 @@ namespace MarsRomantik.Game.Play
             {
                 AddMenu(buffer, lines, buttons, Highlighted, _slots, _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1,
                     highlightLine);
+                if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
+                {
+                    AddLevelPopup(buffer, LevelProgress.Current.UnlockHint, _slots, width);
+                }
             }
 
             if (buffer.TriangleCount == 0)
@@ -1815,8 +1820,57 @@ namespace MarsRomantik.Game.Play
         }
 
         // Üst köşede (sol: ihtiyaçlar, sağ: görevler) siyah kutu; işaretli satırlar ters renkte (beyaz şerit, siyah yazı).
+        /// <summary>
+        /// Seviye düğmesinin açılır kutusu (Ege, 2026-11-19): kilit ipucu ("Cover all of level 1 to unlock level 2") menüde
+        /// sürekli yazmaz; fare seviye düğmesinin üstüne gelince (ya da klavyeyle seçilince) düğmenin sağında küçük bir
+        /// kutuda görünür. Ekrandan taşacaksa düğmenin altına iner. Gösterildiyse kutunun yerini döndürür.
+        /// </summary>
+        public static bool TryLevelPopupRect(string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth, out RectInt popup)
+        {
+            popup = default;
+            if (string.IsNullOrEmpty(hint))
+            {
+                return false;
+            }
+            foreach (HudButtonSlot slot in slots)
+            {
+                if (slot.Id != HudButton.CycleLevel)
+                {
+                    continue;
+                }
+                const int padding = 4;
+                int w = PixelFont.Measure(hint) + 2 * padding;
+                int h = PixelFont.LineHeight + 2 * padding;
+                int x = slot.Rect.xMax + 6;
+                int y = slot.Rect.y + (slot.Rect.height - h) / 2;
+                if (x + w > screenWidth / 2 - CornerMargin)
+                {
+                    x = slot.Rect.x + (slot.Rect.width - w) / 2; // sağa sığmıyor: düğmenin altına
+                    y = slot.Rect.y - h - 2;
+                }
+                popup = new RectInt(x, y, w, h);
+                return true;
+            }
+            return false;
+        }
+
+        private static void AddLevelPopup(MeshBuffer buffer, string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth)
+        {
+            if (!TryLevelPopupRect(hint, slots, screenWidth, out RectInt popup))
+            {
+                return;
+            }
+            // Beyaz kutu, siyah yazı: menünün siyah kutusundan ayrı, üstte duran bir ipucu olduğu okunsun.
+            PixelUi.AddRect(buffer, new RectInt(popup.x - 1, popup.y - 1, popup.width + 2, popup.height + 2), InkSurface.Ink);
+            PixelUi.AddRect(buffer, popup, InkSurface.Paper);
+            PixelUi.AddText(buffer, hint, new Vector2Int(popup.x + 4, popup.y + 4 + PixelFont.Below), 1, InkSurface.Ink);
+        }
+
+        /// <summary>Sol üst paneldeki skor satırının yazı ölçeği (Ege, 2026-11-19: skor büyük, ihtiyaçlar küçük).</summary>
+        public const int ScoreRowScale = 2;
+
         private static bool AddCornerPanel(MeshBuffer buffer, List<(string text, bool bottleneck)> rows, int width, int height,
-            bool right, int minTextWidth, out RectInt rect)
+            bool right, int minTextWidth, out RectInt rect, int firstRowScale = 1)
         {
             rect = default;
             if (rows.Count == 0)
@@ -1824,29 +1878,38 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
             const int padding = 5;
-            const int rowGap = 3;
-            int rowHeight = PixelFont.LineHeight;
+            // Büyük ilk satırın altındaki küçük satırlar sıkışık durur: göz önce skoru, sonra ayrıntıyı okur.
+            int rowGap = firstRowScale > 1 ? 2 : 3;
             int textWidth = minTextWidth;
-            foreach ((string text, bool _) in rows)
+            int panelHeight = 2 * padding;
+            for (int i = 0; i < rows.Count; i++)
             {
-                textWidth = Mathf.Max(textWidth, PixelFont.Measure(text));
+                int scale = i == 0 ? firstRowScale : 1;
+                textWidth = Mathf.Max(textWidth, PixelFont.Measure(rows[i].text) * scale);
+                panelHeight += PixelFont.LineHeight * scale + (i > 0 ? rowGap : 0);
             }
-            int panelHeight = rows.Count * rowHeight + (rows.Count - 1) * rowGap + 2 * padding;
+            if (firstRowScale > 1 && rows.Count > 1)
+            {
+                panelHeight += 2; // skorun altında ince boşluk
+            }
             int panelWidth = textWidth + 2 * padding;
             int x = right ? width / 2 - CornerMargin - panelWidth : -width / 2 + CornerMargin;
             rect = new RectInt(x, height / 2 - CornerMargin - panelHeight, panelWidth, panelHeight);
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
             int top = rect.yMax - padding;
-            foreach ((string text, bool bottleneck) in rows)
+            for (int i = 0; i < rows.Count; i++)
             {
+                (string text, bool bottleneck) = rows[i];
+                int scale = i == 0 ? firstRowScale : 1;
+                int rowHeight = PixelFont.LineHeight * scale;
                 top -= rowHeight;
                 if (bottleneck)
                 {
                     PixelUi.AddRect(buffer, new RectInt(rect.x + 2, top - 1, rect.width - 4, rowHeight + 2), InkSurface.Paper);
                 }
-                PixelUi.AddText(buffer, text, new Vector2Int(rect.x + padding, top + PixelFont.Below),
-                    1, bottleneck ? InkSurface.Ink : InkSurface.Paper);
-                top -= rowGap;
+                PixelUi.AddText(buffer, text, new Vector2Int(rect.x + padding, top + PixelFont.Below * scale),
+                    scale, bottleneck ? InkSurface.Ink : InkSurface.Paper);
+                top -= rowGap + (i == 0 && firstRowScale > 1 ? 2 : 0);
             }
             return true;
         }

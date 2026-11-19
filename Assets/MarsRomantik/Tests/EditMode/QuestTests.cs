@@ -401,22 +401,23 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(Source("TTCNN", "NNNNN", "NNNNN"), quests: Always());
             List<(string text, bool bottleneck)> rows = HudText.NeedsPanel(session, null);
             Assert.AreEqual("Score 0", rows[0].text);
-            Assert.AreEqual(("Circle 0", false), rows[1], "Hepsi eşitken darboğaz gösterilmez (gözden geçirme B1).");
-            Assert.IsFalse(rows[2].bottleneck || rows[3].bottleneck || rows[4].bottleneck, "Hepsi 0: darboğaz yok.");
+            Assert.AreEqual(("Circle 0", false), rows[1]);
             Assert.AreEqual(5, rows.Count, "Görevler artık sağ üstteki ayrı panelde.");
             Assert.IsTrue(HudText.QuestsPanel(session).Any(r => r.text.StartsWith("Hand: Grow ")), "Eldeki görev görünür.");
 
             var preview = new int[4];
             Assert.IsTrue(session.TryPreviewNeeds(P, preview));
-            rows = HudText.NeedsPanel(session, preview);
+            Assert.IsTrue(session.TryPreviewPlacement(P, out PlacementPreview placement));
+            rows = HudText.NeedsPanel(session, preview, placement.Points);
             Assert.AreEqual("Circle 0 +1", rows[1].text, "Konarsa Daire 1 artar.");
             Assert.AreEqual("Triangle 0 +2", rows[2].text);
-            Assert.AreEqual("Score 0", rows[0].text, "Skor değişmiyorsa artı yazmaz.");
+            Assert.AreEqual("Score 0 +" + placement.Points, rows[0].text, "Konarsa kazanılacak puan (kural sürümü 11)");
+            Assert.AreEqual("Score 0", HudText.NeedsPanel(session, preview)[0].text, "Puan önizlemesi yoksa artı yazmaz.");
 
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(P));
             rows = HudText.NeedsPanel(session, null);
-            Assert.IsFalse(rows[1].bottleneck, "Daire 1 artık darboğaz değil.");
-            Assert.IsTrue(rows[3].bottleneck, "Kare 0 darboğaz.");
+            Assert.AreEqual("Score " + session.Score, rows[0].text);
+            Assert.IsFalse(rows.Any(r => r.bottleneck), "Skor ihtiyaçlardan gelmez: darboğaz işareti yok");
             List<(string text, bool bottleneck)> quests = HudText.QuestsPanel(session);
             Assert.IsTrue(quests.Any(r => r.text.StartsWith("Grow ") && r.text.Contains("/")), "Haritadaki görev ilerlemesiyle görünür.");
             foreach ((string text, bool _) in rows.Concat(quests))

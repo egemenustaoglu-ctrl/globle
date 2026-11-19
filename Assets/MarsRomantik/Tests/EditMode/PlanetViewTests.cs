@@ -546,7 +546,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(HudButton.Play, buttons[0].Id);
             Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
             Assert.IsFalse(buttons[1].Enabled, "Tek açık seviyede değiştirilemez");
-            Assert.IsTrue(lines.Exists(l => l.Contains("unlock")), "Kilit ipucu görünür");
+            Assert.IsFalse(lines.Exists(l => l.Contains("unlock")), "Kilit ipucu menüde yazmaz; seviye düğmesinin açılır kutusunda");
+            StringAssert.Contains("unlock level 2", progress.UnlockHint);
             progress.Complete(1);
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
             Assert.IsTrue(buttons[1].Enabled);

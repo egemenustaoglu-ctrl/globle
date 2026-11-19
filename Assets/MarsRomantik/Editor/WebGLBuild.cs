@@ -68,7 +68,7 @@ namespace MarsRomantik.EditorTools
         /// <summary>Tarayıcı ayarları: her sunucuda açılan sıkıştırma, pencereyi dolduran tuval.</summary>
         public static void ApplySettings()
         {
-            PlayerSettings.productName = "MarsRomantik";
+            PlayerSettings.productName = "Globle"; // görünen ad (Ege, 2026-11-19); proje içi adlar MarsRomantik kalır
             // Assets/WebGLTemplates/MarsRomantik: tuval pencereyi doldurur (Unity'nin varsayılanı sabit 960x600 kutu).
             PlayerSettings.WebGL.template = "PROJECT:MarsRomantik";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;

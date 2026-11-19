@@ -202,7 +202,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 10;
+        public const int RulesVersion = 11; // 11: skor biriken puan (karo, kenar, kusursuz, görev); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

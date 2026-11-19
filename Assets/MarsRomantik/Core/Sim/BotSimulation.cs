@@ -494,7 +494,8 @@ namespace MarsRomantik.Core.Sim
             {
                 result.BottleneckShare[i] = values[i] == min ? 1.0 / tied : 0.0;
             }
-            result.ScoreWithoutEnergy = ScoreRules.Score(session.Map, 100);
+            // Kural sürümü 11: enerji puana girmez (yalnızca ihtiyaç göstergesine); skor enerjisiz de aynıdır.
+            result.ScoreWithoutEnergy = result.Score;
             if (session.Quests != null)
             {
                 foreach (Quest quest in session.Quests.OpenQuests)

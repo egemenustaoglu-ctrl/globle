@@ -337,11 +337,31 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.InputEnabled, "Menü açıkken karo konmaz");
             Assert.IsTrue(_hud.TryGetButton(HudButton.Play, out _));
             Assert.IsTrue(_hud.TryGetButton(HudButton.Quit, out _));
-            StringAssert.Contains("MARSROMANTIK", _hud.ShownText);
+            StringAssert.Contains("GLOBLE", _hud.ShownText);
+            StringAssert.DoesNotContain("MARSROMANTIK", _hud.ShownText.ToUpperInvariant(), "Görünen ad Globle (Ege, 2026-11-19)");
+            StringAssert.DoesNotContain("unlock", _hud.ShownText, "Kilit ipucu menüde sürekli yazmaz; açılır kutuda");
             Assert.IsTrue(_hud.Press(HudButton.Play));
             Assert.AreEqual(MenuScreen.None, _hud.Screen);
             Assert.IsTrue(_controller.InputEnabled);
             Assert.AreSame(before, _controller.Session, "Boş açılış oyunu aynen oynanır");
+        }
+
+        [Test]
+        public void LevelPopup_ShowsTheUnlockHint_NextToTheLevelButton()
+        {
+            var slots = new List<HudButtonSlot>
+            {
+                new HudButtonSlot(HudButton.Play, "Play", true, default).WithRect(new RectInt(-60, 0, 120, 16)),
+                new HudButtonSlot(HudButton.CycleLevel, "Level 1: 96 cells", false, default).WithRect(new RectInt(-60, -20, 120, 16)),
+            };
+            const string hint = "Cover all of level 1 to unlock level 2";
+            Assert.IsTrue(HudView.TryLevelPopupRect(hint, slots, 640, out RectInt popup));
+            Assert.Greater(popup.x, 60, "Düğmenin sağında");
+            Assert.LessOrEqual(popup.xMax, 320, "Ekrana sığar");
+            Assert.IsTrue(popup.y < -20 + 16 && popup.yMax > -20, "Düğmeyle aynı hizada");
+            Assert.IsTrue(HudView.TryLevelPopupRect(hint, slots, 300, out RectInt below), "Dar ekranda");
+            Assert.Less(below.yMax, -20, "Sağa sığmazsa düğmenin altına iner");
+            Assert.IsFalse(HudView.TryLevelPopupRect(string.Empty, slots, 640, out _), "Hepsi açıksa kutu yok");
         }
 
         [Test]

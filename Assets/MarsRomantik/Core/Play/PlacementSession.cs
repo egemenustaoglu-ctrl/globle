@@ -10,8 +10,10 @@ namespace MarsRomantik.Core.Play
     public sealed class MoveReport
     {
         public MoveReport(CellCoord cell, Tile placed, IReadOnlyList<CellCoord> perfectCells, int tilesGained, bool endedGame,
-            IReadOnlyList<Quest> completedQuests = null, int questTilesGained = 0, IReadOnlyList<Quest> droppedQuests = null)
+            IReadOnlyList<Quest> completedQuests = null, int questTilesGained = 0, IReadOnlyList<Quest> droppedQuests = null,
+            int pointsGained = 0)
         {
+            PointsGained = pointsGained;
             Cell = cell;
             Placed = placed;
             PerfectCells = perfectCells;
@@ -21,6 +23,9 @@ namespace MarsRomantik.Core.Play
             QuestTilesGained = questTilesGained;
             DroppedQuests = droppedQuests ?? Array.Empty<Quest>();
         }
+
+        /// <summary>Bu hamlenin kazandırdığı puan (yerleştirme, kenarlar, kusursuz hücreler ve görevler).</summary>
+        public int PointsGained { get; }
 
         /// <summary>Bu hamleyle grubu hedefe ulaşmadan kapandığı için düşen görevler.</summary>
         public IReadOnlyList<Quest> DroppedQuests { get; }
@@ -120,6 +125,7 @@ namespace MarsRomantik.Core.Play
         private readonly ITileSource _source;
         private readonly HashSet<CellCoord> _rewarded = new HashSet<CellCoord>();
         private readonly EdgeFit[] _scratch = new EdgeFit[CellEdges.Count];
+        private readonly EdgeFit[] _fits = new EdgeFit[CellEdges.Count];
         private Tile _drawn;
         private int _rotation;
         private UndoRecord _undo;
@@ -141,8 +147,10 @@ namespace MarsRomantik.Core.Play
                 TilesGained = s.TilesGained;
                 QuestTilesGained = s.QuestTilesGained;
                 FreeSendsLeft = s.FreeSendsLeft;
+                Points = s.Points;
             }
 
+            public int Points { get; }
             public Tile Drawn { get; }
             public int Rotation { get; }
             public bool HasHand { get; }
@@ -167,6 +175,7 @@ namespace MarsRomantik.Core.Play
                 s.TilesGained = TilesGained;
                 s.QuestTilesGained = QuestTilesGained;
                 s.FreeSendsLeft = FreeSendsLeft;
+                s.Points = Points;
             }
         }
 
@@ -286,13 +295,22 @@ namespace MarsRomantik.Core.Play
         public int TilesGained { get; private set; }
 
         /// <summary>
-        /// Şimdiki skor: dört ihtiyacın en düşüğü (<see cref="ScoreRules"/>); gezegen tamamen kaplandıysa
-        /// <see cref="PlanetBonusPercent"/> ile çarpılır (aşağı yuvarlanır).
+        /// Şimdiki skor (Ege'nin kararı, 2026-11-19; kural sürümü 11): biriken puan (<see cref="Points"/>); gezegen
+        /// tamamen kaplandıysa <see cref="PlanetBonusPercent"/> ile çarpılır (aşağı yuvarlanır).
         /// </summary>
-        public int Score => ScoreRules.WithPlanetBonus(ScoreRules.Min(NeedValues()), Map, PlanetBonusPercent);
+        public int Score => ScoreRules.WithPlanetBonus(Points, Map, PlanetBonusPercent);
 
-        /// <summary>Gezegen bonusu öncesi skor: dört ihtiyacın en düşüğü.</summary>
-        public int BaseScore => ScoreRules.Min(NeedValues());
+        /// <summary>Gezegen bonusu öncesi skor: biriken puan.</summary>
+        public int BaseScore => Points;
+
+        /// <summary>
+        /// Biriken puan: her karo <see cref="ScoreRules.TilePoints"/>, değen kenarlar, kusursuz hücreler ve tamamlanan
+        /// görevler (<see cref="ScoreRules"/>). Geri almayla geri döner.
+        /// </summary>
+        public int Points { get; private set; }
+
+        /// <summary>Dört ihtiyacın en düşüğü (gösterge; kural sürümü 10'a kadar skor buydu).</summary>
+        public int MinNeed => ScoreRules.Min(NeedValues());
 
         /// <summary>Gezegen tamamen kaplanınca skor çarpanı, yüzde.</summary>
         public int PlanetBonusPercent { get; }
@@ -358,16 +376,18 @@ namespace MarsRomantik.Core.Play
                     perfect++;
                 }
             }
-            PreviewQuests(cell, hand, finished, out int questsDone, out int questTiles);
-            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles);
+            PreviewQuests(cell, hand, finished, out int questsDone, out int questTiles, out int questPoints);
+            int points = ScoreRules.PlacementPoints(matches, neighbors) + perfect * ScoreRules.PerfectPoints + questPoints;
+            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles, points);
             return true;
         }
 
         // Görev önizlemesi: karo haritaya konur, görevler değerlendirilir, sonra hepsi geri sarılır (geri almadaki gibi).
-        private void PreviewQuests(CellCoord cell, Tile hand, List<int> finished, out int count, out int tiles)
+        private void PreviewQuests(CellCoord cell, Tile hand, List<int> finished, out int count, out int tiles, out int points)
         {
             count = 0;
             tiles = 0;
+            points = 0;
             if (Quests == null || Map.TryPlace(cell, hand) != PlacementResult.Ok)
             {
                 return;
@@ -381,6 +401,7 @@ namespace MarsRomantik.Core.Play
                 foreach (Quest quest in completed)
                 {
                     tiles += Quests.Rules.RewardFor(quest, PlacedCount + 1);
+                    points += ScoreRules.QuestPoints(quest);
                     finished?.Add(quest.Id);
                 }
                 count = completed.Count;
@@ -475,6 +496,7 @@ namespace MarsRomantik.Core.Play
             }
             Tile placed = Hand;
             var before = new Checkpoint(this);
+            Map.GetEdgeFits(cell, placed, _fits); // puan için: konmadan önce komşulara göre kenarlar
             PlacementResult result = Map.TryPlace(cell, placed);
             if (result != PlacementResult.Ok)
             {
@@ -486,15 +508,18 @@ namespace MarsRomantik.Core.Play
             var dropped = new List<Quest>();
             int gained;
             int questGained = 0;
+            int pointsGained;
             try
             {
                 PlacedCount++;
+                pointsGained = ScoreRules.PlacementPoints(_fits);
                 CheckPerfect(cell, perfect);
                 for (int i = 0; i < CellEdges.Count; i++)
                 {
                     CheckPerfect(cell.Neighbor((CellEdge)i), perfect);
                 }
                 gained = perfect.Count * PerfectReward;
+                pointsGained += perfect.Count * ScoreRules.PerfectPoints;
                 if (gained > 0)
                 {
                     _source.AddTiles(gained);
@@ -510,6 +535,7 @@ namespace MarsRomantik.Core.Play
                     foreach (Quest quest in completed)
                     {
                         questGained += Quests.Rules.RewardFor(quest, PlacedCount);
+                        pointsGained += ScoreRules.QuestPoints(quest);
                     }
                     if (questGained > 0)
                     {
@@ -518,6 +544,7 @@ namespace MarsRomantik.Core.Play
                     }
                 }
 
+                Points += pointsGained;
                 if (Map.IsFull)
                 {
                     HasHand = false; // gezegen doldu: oyun biter (destede kalan karolar oynanmaz)
@@ -558,7 +585,7 @@ namespace MarsRomantik.Core.Play
                 IsOver = true; // durum olaylardan önce kurulur; aboneler tutarlı bir oturum görür
             }
             Version++;
-            MoveCompleted?.Invoke(new MoveReport(cell, placed, perfect, gained, ended, completed, questGained, dropped));
+            MoveCompleted?.Invoke(new MoveReport(cell, placed, perfect, gained, ended, completed, questGained, dropped, pointsGained));
             if (ended)
             {
                 RaiseGameEnded();

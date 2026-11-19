@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -112,7 +112,7 @@ namespace MarsRomantik.Tests.EditMode
             Place(map, P, "HHHNN");
             Place(map, R1, "NNHNN");
             CollectionAssert.AreEqual(new[] { 0, 0, 0, 0 }, ScoreRules.NeedValues(map, Times2));
-            Assert.AreEqual(0, ScoreRules.Score(map, Times2));
+            Assert.AreEqual(0, ScoreRules.MinNeed(map, Times2));
         }
 
         // ---------- M2-3 Şimşek çarpanı ----------
@@ -212,7 +212,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(3, Need(map, EdgeType.Triangle), "Komşusuz 3'lük grup 3 üretir.");
             Place(map, S2, "NNNBN"); // kenar 3 Şimşek uyumlu
             Assert.AreEqual(6, Need(map, EdgeType.Triangle), "Enerjili 3'lük grup 6 üretir.");
-            Assert.AreEqual(0, ScoreRules.Score(map, Times2), "Skor dört ihtiyacın en düşüğü (Daire 0).");
+            Assert.AreEqual(0, ScoreRules.MinNeed(map, Times2), "Skor dört ihtiyacın en düşüğü (Daire 0).");
         }
 
         [Test]
@@ -236,7 +236,7 @@ namespace MarsRomantik.Tests.EditMode
             Place(map, R1, "NNCBX");
             int[] needs = ScoreRules.NeedValues(map, Times2);
             CollectionAssert.AreEqual(new[] { 2, 2, 1, 2 }, needs, "Daire 2 (uyumlu), Üçgen 2, Kare 1, Artı 2.");
-            Assert.AreEqual(1, ScoreRules.Score(map, Times2));
+            Assert.AreEqual(1, ScoreRules.MinNeed(map, Times2));
         }
         [Test]
         public void Config_EnergyMultiplier_DefaultsToTimesTwo_AndCannotLowerProduction()
@@ -257,7 +257,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(3, session.NeedValues()[1], "Enerjisiz 3'lük Üçgen.");
             Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(S2));
             Assert.AreEqual(4, session.NeedValues()[1], "3 × 1,5 = 4,5 → 4 (oturumun çarpanı, varsayılan ×2 değil).");
-            Assert.AreEqual(0, session.Score);
+            Assert.AreEqual(0, session.MinNeed);
         }
 
         [Test]

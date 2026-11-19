@@ -30,23 +30,21 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void GreedyWithoutEnergy_PlaysLikeRandom_ScoreIsPlacementIndependent()
+        public void Points_DependOnPlacement_AndIgnoreEnergy()
         {
-            // Konsey bulgusu (Şüpheci): elektrik yoksa skor yerleştirmeden bağımsız; aynı destede iki botun elektriksiz
-            // skoru, oyun aynı uzunlukta bittiyse eşittir. Kural değişirse bu test bilinçli olarak güncellenmeli.
-            int compared = 0;
+            // Kural sürümü 11 (Ege, 2026-11-19): skor biriken puandır. Eski "elektriksiz skor yerleştirmeden bağımsız"
+            // bulgusu artık geçmez: uyan kenar puan verdiği için iyi yerleştiren bot aynı destede daha çok puan alır.
+            // Enerji yalnızca ihtiyaç göstergesini büyütür, puana girmez.
+            long random = 0, greedy = 0;
             for (int seed = 200; seed < 215; seed++)
             {
-                GameResult random = BotSimulation.Play(BotKind.Random, seed, GameConfig.Default);
-                GameResult noEnergy = BotSimulation.Play(BotKind.GreedyNoEnergy, seed, GameConfig.Default);
-                if (random.Placed == noEnergy.Placed && random.QuestsCompleted == 0 && noEnergy.QuestsCompleted == 0
-                    && random.Perfect == 0 && noEnergy.Perfect == 0)
-                {
-                    Assert.AreEqual(random.ScoreWithoutEnergy, noEnergy.ScoreWithoutEnergy, "tohum " + seed);
-                    compared++;
-                }
+                GameResult r = BotSimulation.Play(BotKind.Random, seed, GameConfig.Default);
+                GameResult g = BotSimulation.Play(BotKind.Greedy, seed, GameConfig.Default);
+                Assert.AreEqual(r.Score, r.ScoreWithoutEnergy, "Enerji puana girmez");
+                random += r.Score;
+                greedy += g.Score;
             }
-            Assert.Greater(compared, 0, "Test boş geçmesin");
+            Assert.Greater(greedy, random, "Uyum arayan bot rastgeleden çok puan alır");
         }
 
         [Test]

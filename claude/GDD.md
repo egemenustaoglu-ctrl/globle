@@ -1,6 +1,8 @@
-# MarsRomantik — Oyun Tasarım Dokümanı (v1.3)
+# MarsRomantik — Oyun Tasarım Dokümanı (v1.4)
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
+
+**v1.4 değişikliği (Ege'nin kararı, 2026-11-19):** Oyunun görünen adı **Globle**. Skor artık biriken puandır: karo, uyan ve değen kenarlar, kusursuzluk ve görevler puan verir (bölüm 8). İhtiyaçlar gösterge olarak kalır. Kural sürümü 11. Ana menüdeki kilit ipucu, fare seviye düğmesinin üstüne gelince açılır kutuda görünür.
 
 **v1.3 değişikliği (Ege'nin kararı, 2026-11-19):** Üç gezegen üç **seviyedir**: seviye 1 (96 hücre) baştan açıktır; bir seviyenin gezegeni tamamen kaplanınca sıradaki açılır (216, sonra 384). Seviye ana menüde Play'in altından seçilir; Ayarlar'da gezegen boyu yoktur. Başlangıç destesi gezegenin doldurulacak hücrelerinin %45'idir (43 / 97 / 172), görev ödülü 6 karodur: görevlerin çoğunu başaran oyuncu kazandığı karolarla gezegeni tamamlayabilir. Kural sürümü 10. Oyunun sesleri var: CC0 efektler (Kenney) ve iki CC0 müzik (ana menü, oyun); Ayarlar'dan kapatılabilir.
 
@@ -157,12 +159,23 @@ Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip
 
 ## 8. Skor
 
-- **Skor = min(Daire, Üçgen, Kare, Artı).** Dört ihtiyacın en düşüğüdür (masa oyunu Ingenious'taki "en düşük renk" kuralına benzer).
-- Skor yalnızca sayı olarak gösterilir; haritada ayrıca görselleştirilmez.
-- Dört ihtiyaç karşılandıkça skor kendiliğinden artar; oyuncunun ayrıca bir işlem yapması gerekmez.
-- Highscore tablosu oyun sonundaki skoru kaydeder.
-- Arayüz dört ihtiyaç değerini ve hangisinin darboğaz olduğunu gösterir.
-- Dorfromantik'teki kenar, kusursuzluk ve görev puanları yoktur.
+**v1.4 (Ege'nin kararı, 2026-11-19; kural sürümü 11): skor biriken puandır.**
+
+| Kaynak | Puan |
+|---|---|
+| Konan her karo | 10 |
+| Komşusuyla uyan (aynı tipte) her kenar | 5 |
+| Komşusuna değen ama uymayan her kenar | 2 |
+| Kusursuz olan her hücre (yeni karo ya da komşusu, bir kez) | 25 (ayrıca desteye +1 karo, bölüm 9) |
+| Tamamlanan görev | 50 + hedefin her birimi için 5 (ayrıca karo ödülü, bölüm 10) |
+| Gezegen tamamen kaplanırsa | toplam ×1,5 |
+
+- Kenar puanı yalnızca yeni konan karonun kenarlarına verilir; komşunun aynı kenarı ikinci kez sayılmaz.
+- Geri alma, hamlenin puanını da geri alır.
+- Dört ihtiyaç (Daire, Üçgen, Kare, Artı) gösterge olarak kalır: sol üst panelde skorun altında küçük yazılır; Büyüt ve Enerji görevleri onları kullanır. Enerji yalnızca ihtiyaç göstergesini büyütür, puana girmez.
+- Arayüz: skor sol üstte büyük yazılır; eldeki karo bir hücrenin üstündeyken skorun yanında kazanılacak puan görünür ("+17").
+- Highscore tablosu oyun sonundaki skoru kaydeder; kural sürümü 11'in tablosu eskilerden ayrıdır.
+- Eski kural (kural sürümü 10'a kadar): skor = min(Daire, Üçgen, Kare, Artı).
 
 ## 9. Deste ekonomisi
 

@@ -6,9 +6,10 @@ using MarsRomantik.Core.Tiles;
 namespace MarsRomantik.Core.Play
 {
     /// <summary>
-    /// Üretim ve skor (Backlog M2-3, M2-4; GDD bölüm 7–8). Her element kenarı 1 birim üretir; bir grup büyüklüğü kadar,
+    /// Üretim ve puan (Backlog M2-3, M2-4; GDD bölüm 7–8). Her element kenarı 1 birim üretir; bir grup büyüklüğü kadar,
     /// enerjiliyse büyüklüğünün çarpan katı kadar üretir. Daire, Üçgen, Kare ve Artı değeri o tipteki tüm grupların
-    /// üretimleri toplamıdır; Şimşek ve hat skora girmez. Skor dört ihtiyacın en düşüğüdür.
+    /// üretimleri toplamıdır; Şimşek ve hat sayılmaz. İhtiyaçlar gösterge ve görev hedefidir; skor (kural sürümü 11'den
+    /// beri) yerleştirme, kenar, kusursuzluk ve görev puanlarının toplamıdır (<see cref="TilePoints"/> ve ötesi).
     /// <para>
     /// Çarpan yüzde olarak verilir (200 = ×2). Tam sayı çarpanda yuvarlama yoktur; kesirli çarpanda yuvarlama tek
     /// noktada, ihtiyaç toplamında aşağı doğru yapılır. Gruplar artımlı tutulduğu için hesap grup sayısı kadardır.
@@ -16,6 +17,58 @@ namespace MarsRomantik.Core.Play
     /// </summary>
     public static class ScoreRules
     {
+        // ---------- Puan (Ege'nin kararı, 2026-11-19; kural sürümü 11) ----------
+        // Skor artık biriken puandır: her karo taban puan, her değen kenar puan (uyan kenar daha çok), kusursuz yerleştirme
+        // ve görev ek puan verir. İhtiyaçlar (Daire, Üçgen, Kare, Artı) gösterge olarak kalır; Büyüt görevleri onları kullanır.
+
+        /// <summary>Konan her karonun taban puanı.</summary>
+        public const int TilePoints = 10;
+
+        /// <summary>Komşusuyla uyan (aynı tipte) her kenarın puanı.</summary>
+        public const int MatchPoints = 5;
+
+        /// <summary>Komşusuna değen ama uymayan her kenarın puanı.</summary>
+        public const int TouchPoints = 2;
+
+        /// <summary>Kusursuz olan her hücrenin puanı (yeni karo ya da komşusu; hücre başına bir kez).</summary>
+        public const int PerfectPoints = 25;
+
+        /// <summary>Tamamlanan görevin taban puanı.</summary>
+        public const int QuestPointsBase = 50;
+
+        /// <summary>Görev hedefinin her birimi için ek puan (büyük hedef, zor görev, çok puan).</summary>
+        public const int QuestPointsPerTarget = 5;
+
+        /// <summary>Karonun yerleştirme puanı: taban puan ve değen kenarların puanları (uyan <see cref="MatchPoints"/>, uymayan <see cref="TouchPoints"/>).</summary>
+        public static int PlacementPoints(EdgeFit[] fits)
+        {
+            int points = TilePoints;
+            foreach (EdgeFit fit in fits)
+            {
+                if (fit == EdgeFit.Match)
+                {
+                    points += MatchPoints;
+                }
+                else if (fit != EdgeFit.Open)
+                {
+                    points += TouchPoints;
+                }
+            }
+            return points;
+        }
+
+        /// <summary>Uyan ve değen kenar sayısından yerleştirme puanı (önizleme için).</summary>
+        public static int PlacementPoints(int matches, int neighbors)
+        {
+            return TilePoints + matches * MatchPoints + (neighbors - matches) * TouchPoints;
+        }
+
+        /// <summary>Tamamlanan görevin puanı: taban ve hedefin her birimi için ek puan.</summary>
+        public static int QuestPoints(Quest quest)
+        {
+            return QuestPointsBase + QuestPointsPerTarget * System.Math.Max(0, quest.Target);
+        }
+
         /// <summary>Dört ihtiyaç, sırasıyla Daire, Üçgen, Kare, Artı.</summary>
         public static readonly IReadOnlyList<EdgeType> Needs =
             new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross };
@@ -84,8 +137,8 @@ namespace MarsRomantik.Core.Play
             return true;
         }
 
-        /// <summary>Skor: dört ihtiyacın en düşüğü.</summary>
-        public static int Score(CellMap map, int energyPercent)
+        /// <summary>Dört ihtiyacın en düşüğü (kural sürümü 10'a kadar skor buydu; şimdi denge ölçüsü).</summary>
+        public static int MinNeed(CellMap map, int energyPercent)
         {
             return Min(NeedValues(map, energyPercent));
         }

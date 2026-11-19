@@ -6,14 +6,19 @@ namespace MarsRomantik.Core.Play
     /// </summary>
     public readonly struct PlacementPreview
     {
-        public PlacementPreview(int matches, int neighbors, int tilesGained, int questsCompleted = 0, int questTilesGained = 0)
+        public PlacementPreview(int matches, int neighbors, int tilesGained, int questsCompleted = 0, int questTilesGained = 0,
+            int points = 0)
         {
+            Points = points;
             Matches = matches;
             Neighbors = neighbors;
             TilesGained = tilesGained;
             QuestsCompleted = questsCompleted;
             QuestTilesGained = questTilesGained;
         }
+
+        /// <summary>Hamlenin kazandıracağı puan (yerleştirme, kenarlar, kusursuz hücreler ve görevler).</summary>
+        public int Points { get; }
 
         /// <summary>Komşusuyla uyan kenar sayısı.</summary>
         public int Matches { get; }

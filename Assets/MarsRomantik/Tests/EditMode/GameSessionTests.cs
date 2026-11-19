@@ -154,8 +154,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(session.HasHand);
             Assert.IsTrue(last.EndedGame);
             Assert.AreEqual(1, calls);
-            Assert.AreEqual(2, session.Score);
-            Assert.AreEqual(2, ended);
+            Assert.GreaterOrEqual(session.Score, 2 * ScoreRules.TilePoints, "Her karo taban puan verir");
+            Assert.AreEqual(session.Score, ended);
             Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(O.Neighbor(CellEdge.Base)));
         }
 
@@ -187,7 +187,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(session.IsOver);
             Assert.IsFalse(session.HasHand);
             Assert.AreEqual(1, calls, "Oyun sonu bir kez bildirilir.");
-            Assert.AreEqual(1, ended, "O andaki skor kaydedilir.");
+            Assert.AreEqual(session.Score, ended, "O andaki skor kaydedilir.");
+            Assert.Greater(session.Score, 0);
             Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(Away));
             Assert.AreEqual(2, session.Map.Count);
         }
@@ -226,8 +227,8 @@ namespace MarsRomantik.Tests.EditMode
             map.TryPlace(E, new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross));
             map.TryPlace(Away, new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt));
             CollectionAssert.AreEqual(new[] { 3, 2, 2, 2 }, ScoreRules.NeedValues(map, GameConfig.DefaultEnergyPercent));
-            Assert.AreEqual(2, ScoreRules.Score(map, GameConfig.DefaultEnergyPercent));
-            Assert.AreEqual(0, ScoreRules.Score(new CellMap(), GameConfig.DefaultEnergyPercent), "Yalnızca başlangıç karosu varken skor 0.");
+            Assert.AreEqual(2, ScoreRules.MinNeed(map, GameConfig.DefaultEnergyPercent));
+            Assert.AreEqual(0, ScoreRules.MinNeed(new CellMap(), GameConfig.DefaultEnergyPercent), "Yalnızca başlangıç karosu varken skor 0.");
         }
 
         // ---------- Deste ödülü ----------

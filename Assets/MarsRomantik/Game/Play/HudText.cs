@@ -14,24 +14,23 @@ namespace MarsRomantik.Game.Play
         public const int MaxQuestRows = 8; // sağ üst panel deste kutusuna kadar uzanabilir
 
         /// <summary>
-        /// İhtiyaç paneli (sol üst): skor ve dört ihtiyaç (en düşük olanlar darboğaz olarak işaretli). <paramref name="preview"/> verilirse (eldeki karo bir hücrenin
-        /// üstünde) her değerin yanında konarsa ne kadar artacağı yazar ("+3").
+        /// Skor paneli (sol üst; Ege, 2026-11-19): ilk satır skor (büyük yazılır), altında dört ihtiyaç gösterge olarak.
+        /// <paramref name="preview"/> verilirse (eldeki karo bir hücrenin üstünde) her ihtiyacın yanında konarsa ne kadar
+        /// artacağı, <paramref name="pointsPreview"/> &gt; 0 ise skorun yanında kazanılacak puan yazar ("+15"). Kural sürümü
+        /// 11'den beri skor ihtiyaçlardan gelmez; darboğaz işareti yoktur.
         /// </summary>
-        public static List<(string text, bool bottleneck)> NeedsPanel(PlacementSession session, int[] preview)
+        public static List<(string text, bool bottleneck)> NeedsPanel(PlacementSession session, int[] preview, int pointsPreview = 0)
         {
             var rows = new List<(string, bool)>();
             int[] needs = session.NeedValues();
             int[] withoutEnergy = ScoreRules.NeedValues(session.Map, 100); // %100 = elektrik etkisiz
-            int score = ScoreRules.Min(needs);
-            // Hepsi eşitken (oyun başı) darboğaz yoktur; panelin tamamı ters renk olmasın (gözden geçirme B1).
-            bool allEqual = needs[0] == needs[1] && needs[1] == needs[2] && needs[2] == needs[3];
-            rows.Add(("Score " + score + Delta(score, preview == null ? score : ScoreRules.Min(preview)), false));
+            rows.Add(("Score " + session.Score + (pointsPreview > 0 ? " +" + pointsPreview : ""), false));
             for (int i = 0; i < needs.Length; i++)
             {
                 // Elektriğin payı görünür olsun (gözden geçirme B2): "Üçgen 12 (+4 enerji)".
                 string energy = needs[i] > withoutEnergy[i] ? " (+" + (needs[i] - withoutEnergy[i]) + " power)" : "";
                 rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
-                    !allEqual && needs[i] == score));
+                    false));
             }
             return rows;
         }
@@ -138,7 +137,7 @@ namespace MarsRomantik.Game.Play
             switch (session.PlacedCount)
             {
                 case 0: return "Right click: rotate · Left click: place";
-                case 1: return "Score = your lowest need";
+                case 1: return "Matching edges score more";
                 case 2: return "Esc: menu · Z: undo";
                 case 3: return "Q / E: rotate · Drag: turn planet";
                 case 4: return "Cover the whole planet: score x1.5";
