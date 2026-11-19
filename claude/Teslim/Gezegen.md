@@ -96,15 +96,33 @@ Seçenekler (96 hücre):
 6. Ayarlar'dan 216 ve 384'ü dene: uzun oyunlar nasıl? Kamera büyük gezegende yeterli mi?
 7. Görev etiketleri gezegen dönerken düzgün mü (arka yüzde gizleniyor)?
 
+## Efektler (2026-11-19, ikinci tur)
+
+Ege'nin isteği: her karoyu yerleştirince küçük bir efekt; oyunun ilk açılışında küre dönsün ve başlangıç noktasında dursun, "biraz efektli güzel bir şey".
+
+- **Karo koyma:** karo indiği an hücrenin çevresinden ince bir halka genişler. Halka siyah çerçeveli beyaz bir çizgidir, sonunda 1-bit usulü yanıp sönerek kaybolur (0,42 sn). Bir ve iki halka uzaktaki komşu karolar hafifçe zıplar.
+- **Açılış:**
+  - Gezegen bütünüyle görünürken bir buçuk tur hızla döner.
+  - Yavaşlayarak başlangıç noktasında durur; kamera dönüş yavaşlarken yaklaşır (toplam 2,6 sn).
+  - Gezegen dururken başlangıç karosu gökten sekerek iner. İlk değdiği an büyük bir halka yayılır, komşular zıplar.
+  - Arayüz ardından kayarak gelir.
+- **Yıldızlar:** gezegenin çevresinde, geniş bir küreye serpilmiş tek ya da iki piksellik beyaz noktalar. Kamera döndükçe kayarlar; açılıştaki dönüş hissini güçlendirir.
+- Ayarlar → Animasyonlar kapalıyken halka, zıplama ve açılış oynamaz. Yıldızlar sabittir, her zaman görünür.
+
+Ege nasıl dener:
+1. Yeni oyun: gezegen dönüp başlangıç noktasında güzelce duruyor mu? 2,6 saniye uzun mu?
+2. Karo koyunca halka ve zıplama hoş mu, çok mu az ya da çok mu fazla?
+3. Yıldızlar göz yoruyor mu? (Önceki "kırçıllı istemiyorum" isteğine dikkat ettim: sayıca seyrek, gezegenin üstüne binmez.)
+
 ## Bilinen sınırlar
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.
 - Kamera sol tuşla çevrilmiyor (sol tık karo koyar); orta tuş ya da tuşlar gerekli.
-- Play'de denenmedi; EditMode testleri (391/391) ve QA görüntüleri var.
+- Play'de denenmedi; EditMode testleri (394/394) ve QA görüntüleri var.
 
 ## Testler
 
-EditMode 391/391.
+EditMode 394/394.
 - **Yeni `PlanetTests`:** hücre sayısı, komşuluk ve karşı kenar tablosu, Euler ve köşe dereceleri, başlangıç hücresi, alan, yerel çerçeve, ışınla seçim, delik kuralı, gezegen dolunca oyun sonu ve bonus, ayarlar.
 - **Yeni `PlanetViewTests`:** karonun hücre düzlemine oturması, hücreye özel mesh'ler, el, örtüler, kamera, rekor anahtarları, ızgara.
 - Kahire düzlemine ve organik titremeye bağlı testler (`CellCoordTests`, `OrganicCairoTests`, `OrganicViewTests`) kaldırıldı; diğerleri gezegene uyarlandı.

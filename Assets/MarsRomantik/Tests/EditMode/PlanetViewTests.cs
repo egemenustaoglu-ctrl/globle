@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -381,6 +381,98 @@ namespace MarsRomantik.Tests.EditMode
 
             controller.SetOrbit(0f, 200f);
             Assert.AreEqual(CameraController.MaxPitch, controller.Pitch, 1e-4f, "Kutupta takla atmaz");
+        }
+
+        // ---------- Efektler ----------
+
+        [Test]
+        public void Intro_SpinsFast_SlowsDown_AndZoomsInLate()
+        {
+            var from = new Vector3(-540f, 60f, 12f);
+            var to = new Vector3(0f, 25f, 4f);
+            Assert.AreEqual(from, CameraMath.IntroPose(0f, from, to));
+            Assert.AreEqual(to, CameraMath.IntroPose(1f, from, to));
+            Vector3 early = CameraMath.IntroPose(0.2f, from, to), late = CameraMath.IntroPose(0.8f, from, to);
+            Assert.Greater(early.x - from.x, 0.5f * (to.x - from.x), "Dönüş başta hızlı");
+            Assert.Less(to.x - late.x, 1f, "Sonda neredeyse durmuş");
+            Assert.AreEqual(from.z, CameraMath.IntroPose(CameraMath.IntroZoomStart, from, to).z, 1e-4f, "Yaklaşma dönüş yavaşlarken başlar");
+            float previous = from.x;
+            for (float u = 0.05f; u <= 1f; u += 0.05f)
+            {
+                float yaw = CameraMath.IntroPose(u, from, to).x;
+                Assert.GreaterOrEqual(yaw, previous, "Geri dönmez");
+                previous = yaw;
+            }
+            Assert.AreEqual(540f, CameraController.IntroSpinDegrees);
+        }
+
+        [Test]
+        public void PlaceBurst_GrowsAndBlinksOut_AndStaysAroundTheCell()
+        {
+            var (start, visibleStart) = MapEffects.BurstAt(0f, 1f);
+            var (middle, _) = MapEffects.BurstAt(0.5f, 1f);
+            var (_, visibleEnd) = MapEffects.BurstAt(1f, 1f);
+            Assert.IsTrue(visibleStart);
+            Assert.AreEqual(1f, start, 1e-5f);
+            Assert.Greater(middle, 1.5f);
+            Assert.IsFalse(visibleEnd);
+            Assert.Greater(MapEffects.BurstAt(0.5f, MapEffects.IntroBurstScale).scale, middle, "Oyun başı halkası daha büyük");
+            bool blinked = false;
+            for (float u = 0.7f; u < 1f; u += 0.01f)
+            {
+                blinked |= !MapEffects.BurstAt(u, 1f).visible;
+            }
+            Assert.IsTrue(blinked, "1-bit sönme: sonda yanıp söner");
+
+            CellShape shape = _mapView.ShapeOf(At(1));
+            Mesh mesh = MapEffects.BuildBurstMesh(shape);
+            try
+            {
+                Assert.Greater(mesh.vertexCount, 0);
+                float outer = 0f;
+                for (int i = 0; i < 5; i++)
+                {
+                    outer = Mathf.Max(outer, shape.CornerBefore(i).magnitude);
+                }
+                foreach (Vector3 v in mesh.vertices)
+                {
+                    Assert.LessOrEqual(new Vector2(v.x, v.z).magnitude, outer * 1.1f, "Halka hücrenin çevresinde başlar");
+                    Assert.GreaterOrEqual(v.y, 0f);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+            Assert.AreEqual(0f, MapEffects.PlaceOffset(0f));
+            Assert.AreEqual(0f, MapEffects.PlaceOffset(1f));
+            Assert.Greater(MapEffects.PlaceOffset(0.3f), 0f, "Komşu karo hafifçe zıplar");
+        }
+
+        [Test]
+        public void PlaceEffect_DoesNothingInTheEditor_AndControllerShowsStars()
+        {
+            _controller.Begin(new FixedTileSource(Mixed));
+            Assert.AreEqual(0f, _controller.Effects.PlayPlace(At(1), 0f), "Editör testlerinde efekt yok");
+            Assert.AreEqual(0, _controller.Effects.BurstCount);
+            var stars = _mapView.GetComponent<StarfieldView>();
+            Assert.IsNotNull(stars);
+            Assert.IsTrue(stars.IsShowing);
+            Mesh mesh = StarfieldView.BuildMesh();
+            try
+            {
+                Assert.AreEqual(StarfieldView.StarCount * 2 * 3, mesh.vertexCount, "Yıldız başına bir kare");
+                foreach (Vector3 v in mesh.vertices)
+                {
+                    Assert.Greater(v.magnitude, StarfieldView.Radius * 0.9f, "Yıldızlar gezegenden çok uzakta");
+                    Assert.Less(v.magnitude, StarfieldView.Radius * 1.01f + 0.1f);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+            stars.ReleaseResources();
         }
 
         // ---------- Ayarlar ve rekorlar ----------

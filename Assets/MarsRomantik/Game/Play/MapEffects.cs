@@ -29,6 +29,19 @@ namespace MarsRomantik.Game.Play
         public const float IntroDropSeconds = 0.8f;
         public const float IntroDropHeight = 6f;
 
+        /// <summary>
+        /// Yerleştirme (Ege, 2026-11-19): karo indiği an hücreden genişleyen halka ve iki halkalık küçük kıpraşma.
+        /// </summary>
+        public const float PlaceRingDelay = 0.06f;
+        public const float PlaceBumpSeconds = 0.32f;
+        public const float PlaceHeight = 0.09f;
+        public const float BurstSeconds = 0.42f;
+        public const float BurstGrowth = 0.95f;   // halka hücre boyunun 1 + bu kadar katına büyür
+        public const float IntroBurstScale = 1.8f; // oyun başı halkası daha büyük
+
+        /// <summary>İnişte (EaseOutBounce) karonun yere ilk değdiği an, süreye oran.</summary>
+        public const float FirstBounceAt = 1f / 2.75f;
+
         private const float MaxSpread = 0.8f; // büyük haritada dalga bu süreden uzun yayılmaz
 
         private enum Kind
@@ -36,6 +49,130 @@ namespace MarsRomantik.Game.Play
             Wave,
             Collapse,
             Drop,
+            Place,
+        }
+
+        private sealed class Burst
+        {
+            public CellCoord Cell;
+            public float Start;
+            public float Scale;
+            public GameObject Object;
+            public Mesh Mesh;
+        }
+
+        private readonly List<Burst> _bursts = new List<Burst>();
+
+        /// <summary>Görünen ya da bekleyen yerleştirme halkası sayısı.</summary>
+        public int BurstCount => _bursts.Count;
+
+        /// <summary>
+        /// Yerleştirme efekti: <paramref name="delay"/> sonra hücreden genişleyen, sonunda titreyerek sönen ince halka
+        /// (siyah çerçeveli beyaz çizgi) ve komşu karoların iki halkalık küçük kıpraşması. Süreyi döndürür.
+        /// </summary>
+        public float PlayPlace(CellCoord cell, float delay, float scale = 1f)
+        {
+            if (!Enabled || _mapView == null || _map == null)
+            {
+                return 0f;
+            }
+            float start = Time.unscaledTime + Mathf.Max(0f, delay);
+            float end = start + 2f * PlaceRingDelay + PlaceBumpSeconds;
+            _effects.Add(new Effect { Kind = Kind.Place, Origin = cell, Start = start, RingDelay = PlaceRingDelay, End = end });
+            AddBurst(cell, start, scale);
+            return Mathf.Max(end, start + BurstSeconds) - Time.unscaledTime;
+        }
+
+        private void AddBurst(CellCoord cell, float start, float scale)
+        {
+            var burst = new Burst { Cell = cell, Start = start, Scale = scale };
+            burst.Mesh = BuildBurstMesh(_mapView.ShapeOf(cell));
+            burst.Object = new GameObject("Yerleştirme halkası");
+            burst.Object.transform.SetParent(_mapView.transform, false);
+            burst.Object.AddComponent<MeshFilter>().sharedMesh = burst.Mesh;
+            var meshRenderer = burst.Object.AddComponent<MeshRenderer>();
+            meshRenderer.sharedMaterial = _mapView.TileMaterial;
+            meshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            meshRenderer.receiveShadows = false;
+            burst.Object.SetActive(false);
+            _bursts.Add(burst);
+        }
+
+        /// <summary>Halka: hücrenin çevresi boyunca siyah bant, ortasında ince beyaz çizgi (karo yerel uzayı, boyut 1).</summary>
+        public static Mesh BuildBurstMesh(CellShape shape)
+        {
+            var buffer = new MeshBuffer();
+            var below = new Vector3(0f, -1f, 0f);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                Vector3 a = shape.CornerBefore(i), b = shape.CornerAfter(i);
+                buffer.AddQuadOutward(a * 0.98f, b * 0.98f, b * 1.09f, a * 1.09f, InkSurface.Ink, below);
+                Vector3 lift = new Vector3(0f, 0.004f, 0f);
+                buffer.AddQuadOutward(a * 1.02f + lift, b * 1.02f + lift, b * 1.05f + lift, a * 1.05f + lift, InkSurface.Paper, below);
+            }
+            return buffer.ToMesh("Yerleştirme halkası");
+        }
+
+        /// <summary>Halkanın <paramref name="u"/> (0..1) anındaki büyüklüğü (hücre boyuna oran) ve görünürlüğü.</summary>
+        public static (float scale, bool visible) BurstAt(float u, float scale)
+        {
+            if (u < 0f || u >= 1f)
+            {
+                return (1f, false);
+            }
+            float grow = 1f + BurstGrowth * scale * ViewEasing.EaseOutCubic(u);
+            // 1-bit sönme: son üçte birde halka hızla yanıp söner (gri ton yok).
+            bool visible = u < 0.66f || ((int)(u * 24f) & 1) == 0;
+            return (grow, visible);
+        }
+
+        private void UpdateBursts()
+        {
+            float now = Time.unscaledTime;
+            float size = _mapView != null ? _mapView.HexSize : 1f;
+            for (int i = _bursts.Count - 1; i >= 0; i--)
+            {
+                Burst burst = _bursts[i];
+                float u = (now - burst.Start) / BurstSeconds;
+                if (u >= 1f || burst.Object == null || _mapView == null)
+                {
+                    DestroyBurst(burst);
+                    _bursts.RemoveAt(i);
+                    continue;
+                }
+                var (grow, visible) = BurstAt(u, burst.Scale);
+                if (u < 0f)
+                {
+                    visible = false;
+                }
+                burst.Object.SetActive(visible);
+                if (visible)
+                {
+                    float lift = (_mapView.Palette != null ? _mapView.Palette.Thickness : 0.25f) * size + 0.03f * size;
+                    _mapView.PlaceOnCell(burst.Object.transform, burst.Cell, lift, size);
+                    burst.Object.transform.localScale = new Vector3(grow * size, size, grow * size);
+                }
+            }
+        }
+
+        private static void DestroyBurst(Burst burst)
+        {
+            ViewObjects.Destroy(burst.Object);
+            ViewObjects.Destroy(burst.Mesh);
+        }
+
+        private void ClearBursts()
+        {
+            foreach (Burst burst in _bursts)
+            {
+                DestroyBurst(burst);
+            }
+            _bursts.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            ClearBursts();
         }
 
         private struct Effect
@@ -59,6 +196,7 @@ namespace MarsRomantik.Game.Play
             _mapView = mapView;
             _map = map;
             _effects.Clear();
+            ClearBursts();
             _moved.Clear();
         }
 
@@ -120,6 +258,7 @@ namespace MarsRomantik.Game.Play
         public void StopAll()
         {
             _effects.Clear();
+            ClearBursts();
             RestoreMoved();
         }
 
@@ -184,6 +323,16 @@ namespace MarsRomantik.Game.Play
             return WaveHeight * Mathf.Sin(2f * Mathf.PI * u) * (1f - u) * 1.4f;
         }
 
+        /// <summary>Yerleştirme kıpraşması (0..1 → karo boyutuna oranla yükseklik): kısa bir zıplama.</summary>
+        public static float PlaceOffset(float u)
+        {
+            if (u <= 0f || u >= 1f)
+            {
+                return 0f;
+            }
+            return PlaceHeight * Mathf.Sin(Mathf.PI * u) * (1f - u);
+        }
+
         /// <summary>Çöküş: aşağı iner, hafif seker, yerine döner.</summary>
         public static float CollapseOffset(float u)
         {
@@ -220,6 +369,10 @@ namespace MarsRomantik.Game.Play
         // sonra başlar.
         private void LateUpdate()
         {
+            if (_bursts.Count > 0)
+            {
+                UpdateBursts();
+            }
             if (_effects.Count == 0)
             {
                 return;
@@ -251,6 +404,13 @@ namespace MarsRomantik.Game.Play
                             break;
                         case Kind.Collapse:
                             offset += CollapseOffset((now - effect.Start - Distance(effect.Origin, cell) * effect.RingDelay) / CollapseBumpSeconds);
+                            break;
+                        case Kind.Place:
+                            int ring = Distance(effect.Origin, cell);
+                            if (ring == 1 || ring == 2)
+                            {
+                                offset += PlaceOffset((now - effect.Start - ring * effect.RingDelay) / PlaceBumpSeconds) / ring;
+                            }
                             break;
                         case Kind.Drop:
                             if (cell == effect.Origin)

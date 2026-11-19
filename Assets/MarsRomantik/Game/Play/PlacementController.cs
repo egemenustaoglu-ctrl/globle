@@ -272,6 +272,7 @@ namespace MarsRomantik.Game.Play
             _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
             _energy.Refresh(_session.Map);
             _grid.Refresh(_session.Map);
+            ShowStars();
             RefreshHighlight();
             RefreshHand();
             // Kamera gezegeni bilsin (Home bütün gezegeni gösterir) ve başlangıç karosuna karşıdan baksın.
@@ -298,7 +299,23 @@ namespace MarsRomantik.Game.Play
             }
             CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
             float swoop = cameraController != null ? cameraController.PlayIntro() : 0f;
-            LastIntroSeconds = Mathf.Max(swoop, _effects.PlayDrop(_session.Map.StartCell, IntroDropDelay));
+            // Gezegen dönüp başlangıç noktasında yavaşlarken başlangıç karosu iner; indiği an halka ve dalga yayılır.
+            float dropDelay = Mathf.Max(IntroDropDelay, swoop - MapEffects.IntroDropSeconds * 0.55f);
+            float landed = _effects.PlayDrop(_session.Map.StartCell, dropDelay);
+            _effects.PlayPlace(_session.Map.StartCell, dropDelay + MapEffects.IntroDropSeconds * MapEffects.FirstBounceAt,
+                MapEffects.IntroBurstScale);
+            LastIntroSeconds = Mathf.Max(swoop, landed);
+        }
+
+        // Gezegenin çevresindeki yıldızlar (bir kez üretilir).
+        private void ShowStars()
+        {
+            var stars = GetComponent<StarfieldView>();
+            if (stars == null)
+            {
+                stars = gameObject.AddComponent<StarfieldView>();
+            }
+            stars.Show(_mapView.TileMaterial);
         }
 
         /// <summary>Başlangıç karosunun inişe başlamadan önce beklediği süre (kamera süzülürken).</summary>
@@ -340,6 +357,7 @@ namespace MarsRomantik.Game.Play
                 _grid = gameObject.AddComponent<PlanetGridView>();
             }
             _grid.Refresh(map);
+            ShowStars();
             if (highlight != null)
             {
                 highlight.Show(map);
@@ -782,6 +800,8 @@ namespace MarsRomantik.Game.Play
             EndSlide();
             _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
             StartDrop(report.Cell);
+            // Her karo (Ege, 2026-11-19): indiği an hücreden halka yayılır, komşular hafifçe zıplar.
+            _effects.PlayPlace(report.Cell, DropSeconds);
             _lastPlacedCell = report.Cell;
             // Görev tamamlandı (Ege, 2026-11-18): karo indikten sonra bütün karolardan dalga geçer.
             LastWaveSeconds = report.CompletedQuests.Count > 0 && !report.EndedGame ? _effects.PlayWave(report.Cell, DropSeconds) : 0f;

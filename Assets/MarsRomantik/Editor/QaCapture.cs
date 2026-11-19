@@ -78,6 +78,8 @@ namespace MarsRomantik.EditorTools
             highlight.Show(map);
             var grid = mapObject.AddComponent<Game.Play.PlanetGridView>();
             grid.Refresh(map);
+            var stars = mapObject.AddComponent<Game.Play.StarfieldView>();
+            stars.Show(material);
 
             var cameraObject = new GameObject("QA kamerası");
             var camera = cameraObject.AddComponent<Camera>();
@@ -115,6 +117,22 @@ namespace MarsRomantik.EditorTools
             }
             view.Rebuild(map);
             grid.Refresh(map);
+
+            // Yerleştirme halkası (Ege, 2026-11-19): karo indiği an hücreden genişleyen halka, yarı yolda donmuş.
+            CellCoord burstCell = map.StartCell.Neighbor(CellEdge.UpperRight);
+            Mesh burstMesh = Game.Play.MapEffects.BuildBurstMesh(view.ShapeOf(burstCell));
+            var burstObject = new GameObject("QA halka", typeof(MeshFilter), typeof(MeshRenderer));
+            burstObject.transform.SetParent(mapObject.transform, false);
+            burstObject.GetComponent<MeshFilter>().sharedMesh = burstMesh;
+            burstObject.GetComponent<MeshRenderer>().sharedMaterial = material;
+            view.PlaceOnCell(burstObject.transform, burstCell, palette.Thickness + 0.03f, 1f);
+            float burstScale = Game.Play.MapEffects.BurstAt(0.35f, 1f).scale;
+            burstObject.transform.localScale = new Vector3(burstScale, 1f, burstScale);
+            Face(camera, view, burstCell);
+            Capture(camera, MainSceneSetup.CameraOrthographicSize, "19-yerlestirme-halkasi");
+            Object.DestroyImmediate(burstObject);
+            Object.DestroyImmediate(burstMesh);
+            Face(camera, view, map.StartCell);
 
             // Her tipin tek tipli karosu yakından: sembol ve desen okunuyor mu (başlangıç hücresi ve çevresi).
             view.Clear();

@@ -1,4 +1,4 @@
-using MarsRomantik.Game.View;
+﻿using MarsRomantik.Game.View;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -51,6 +51,24 @@ namespace MarsRomantik.Game.Play
         {
             return Quaternion.Euler(pitch, yaw, 0f);
         }
+
+        /// <summary>
+        /// Oyun başı süzülüşünün <paramref name="u"/> (0..1) anındaki pozu (yaw, pitch, boyut): gezegen hızla döner ve
+        /// yavaşlayarak başlangıç noktasında durur (yaw, beşinci dereceden yavaşlama); kamera önce bütün gezegeni gösterir,
+        /// dönüş yavaşlarken başlangıç görünümüne yaklaşır.
+        /// </summary>
+        public static Vector3 IntroPose(float u, Vector3 from, Vector3 to)
+        {
+            u = Mathf.Clamp01(float.IsNaN(u) ? 1f : u);
+            float spin = 1f - Mathf.Pow(1f - u, 5f);
+            float tilt = ViewEasing.EaseOutCubic(u);
+            float zoomU = Mathf.Clamp01((u - IntroZoomStart) / (1f - IntroZoomStart));
+            float zoom = zoomU * zoomU * (3f - 2f * zoomU); // yumuşak başlayıp yumuşak biten
+            return new Vector3(Mathf.Lerp(from.x, to.x, spin), Mathf.Lerp(from.y, to.y, tilt), Mathf.Lerp(from.z, to.z, zoom));
+        }
+
+        /// <summary>Süzülüşte yaklaşmanın başladığı an (0..1).</summary>
+        public const float IntroZoomStart = 0.45f;
 
         /// <summary>Kameranın yüzeydeki bir noktaya (merkezden yön) tam karşıdan bakması için yörünge açıları.</summary>
         public static Vector2 FacePoint(Vector3 direction)
@@ -109,6 +127,7 @@ namespace MarsRomantik.Game.Play
         private float _flyStart;
         private float _flySeconds = HomeSeconds;
         private Vector3 _flyFrom, _flyTo; // (yaw, pitch, boyut)
+        private bool _intro;
 
         /// <summary>Gezegenin dünya yarıçapı (yerleştirme denetleyicisi ayarlar); yoksa 0.</summary>
         public System.Func<float> PlanetRadius { get; set; }
@@ -328,6 +347,7 @@ namespace MarsRomantik.Game.Play
         private void FlyTo(float yaw, float pitch, float size, float seconds)
         {
             _zooming = false;
+            _intro = false;
             // En kısa yoldan dönsün.
             float fromYaw = _yaw;
             yaw = fromYaw + Mathf.DeltaAngle(fromYaw, yaw);
@@ -353,21 +373,27 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            float done = 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, _flySeconds);
-            Vector3 now = Vector3.Lerp(_flyFrom, _flyTo, done);
+            float u = _flySeconds > 0f ? (Time.unscaledTime - _flyStart) / _flySeconds : 1f;
+            float done = _intro ? Mathf.Clamp01(u) : 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, _flySeconds);
+            Vector3 now = _intro ? CameraMath.IntroPose(done, _flyFrom, _flyTo) : Vector3.Lerp(_flyFrom, _flyTo, done);
             _yaw = now.x;
             _pitch = now.y;
             TargetCamera.orthographicSize = now.z;
             ApplyOrbit();
             _flying = done < 1f;
+            _intro &= _flying;
         }
 
         /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
-        public const float IntroSeconds = 1.1f;
+        public const float IntroSeconds = 2.6f;
+
+        /// <summary>Süzülüşte gezegenin döndüğü açı (derece): bir buçuk tur.</summary>
+        public const float IntroSpinDegrees = 540f;
 
         /// <summary>
-        /// Oyun başı (Ege, 2026-11-18; gezegende): kamera bütün gezegeni gösteren uzaklıktan ve başka bir açıdan başlangıç
-        /// görünümüne yavaşlayarak süzülür. Animasyonlar kapalıysa ya da başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
+        /// Oyun başı (Ege, 2026-11-19): gezegen uzaktan bütünüyle görünürken bir buçuk tur hızla döner, yavaşlayarak başlangıç
+        /// noktasında durur; kamera dönüş yavaşlarken başlangıç görünümüne yaklaşır. Animasyonlar kapalıysa ya da başlangıç
+        /// görünümü yoksa bir şey yapmaz. Süreyi döndürür.
         /// </summary>
         public float PlayIntro()
         {
@@ -375,19 +401,23 @@ namespace MarsRomantik.Game.Play
             {
                 return 0f;
             }
-            float far = PlanetRadius != null ? Mathf.Max(_homeSize, CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) * 1.3f) : _homeSize * 2.6f;
-            _yaw = _homeYaw - 70f;
-            _pitch = Mathf.Clamp(_homePitch + 25f, -MaxPitch, MaxPitch);
+            float far = PlanetRadius != null ? Mathf.Max(_homeSize, CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) * 1.25f) : _homeSize * 2.6f;
+            _yaw = _homeYaw - IntroSpinDegrees;
+            _pitch = Mathf.Clamp(_homePitch + 35f, -MaxPitch, MaxPitch);
             TargetCamera.orthographicSize = far;
             ApplyOrbit();
             _zooming = false;
             _flying = true;
+            _intro = true;
             _flySeconds = IntroSeconds;
             _flyStart = Time.unscaledTime;
             _flyFrom = new Vector3(_yaw, _pitch, far);
             _flyTo = new Vector3(_homeYaw, _homePitch, _homeSize);
             return IntroSeconds;
         }
+
+        /// <summary>Oyun başı süzülüşü sürüyor mu.</summary>
+        public bool IsPlayingIntro => _intro && _flying;
 
         /// <summary>
         /// Kamerayı yüzey boyunca çevirir: <paramref name="surfaceDelta"/> ekranın sağı ve yukarısı yönünde, gezegenin
