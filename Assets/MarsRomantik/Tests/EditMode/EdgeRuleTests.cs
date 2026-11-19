@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -7,6 +7,7 @@ using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using NUnit.Framework;
 using UnityEngine;
+using static MarsRomantik.Tests.EditMode.TestKit;
 
 namespace MarsRomantik.Tests.EditMode
 {
@@ -17,40 +18,42 @@ namespace MarsRomantik.Tests.EditMode
         private const EdgeType C = EdgeType.Circle;
         private const EdgeType T = EdgeType.Track;
 
-        private static readonly HexCoord East = new HexCoord(1, 0);
+        // Başlangıcın sağ alt (4) komşusu; bu hücrenin kenar 3'ü başlangıca bakar.
+        private static readonly CellCoord Next = At(4);
 
-        // Batı kenarı (3) hat; diğerleri Nötr.
-        private static readonly Tile TrackWest = new Tile(N, N, N, T, N, N);
+        // Kenar 3 hat; diğerleri Nötr (Next hücresinde hat başlangıca bakar).
+        private static readonly Tile TrackBack = TestKit.T("NNNHN");
 
         // ---------- Uyum ----------
 
         [Test]
         public void EdgeFits_OpenMatchMismatch_AreReportedPerEdge()
         {
-            var map = new HexMap();
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(East, Tile.Uniform(C)));
+            var map = new CellMap();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(Next, Tile.Uniform(C)));
 
-            // (1,-1) hücresi: Güneybatı (2) başlangıca, Güneydoğu (1) Doğu'daki Daire karosuna bakar.
-            var cell = new HexCoord(1, -1);
-            var tile = new Tile(N, C, N, N, N, N);
+            // At(0) hücresi: kenar 0 başlangıca, kenar 1 Next'teki Daire karosuna bakar.
+            var cell = At(0);
+            Assert.AreEqual(Next, cell.Neighbor(CellEdge.LowerLeft));
+            var tile = new Tile(N, C, N, N, N);
             EdgeFit[] fits = map.GetEdgeFits(cell, tile);
 
             Assert.AreEqual(EdgeFit.Match, fits[1], "Daire–Daire uyumlu.");
-            Assert.AreEqual(EdgeFit.Match, fits[2], "Nötr–Nötr uyumlu.");
-            foreach (int open in new[] { 0, 3, 4, 5 })
+            Assert.AreEqual(EdgeFit.Match, fits[0], "Nötr–Nötr uyumlu.");
+            foreach (int open in new[] { 2, 3, 4 })
             {
                 Assert.AreEqual(EdgeFit.Open, fits[open], "Boş hücreye bakan kenar " + open);
             }
 
             EdgeFit[] other = map.GetEdgeFits(cell, Tile.Uniform(EdgeType.Square));
             Assert.AreEqual(EdgeFit.Mismatch, other[1]);
-            Assert.AreEqual(EdgeFit.Mismatch, other[2]);
+            Assert.AreEqual(EdgeFit.Mismatch, other[0]);
 
             EdgeFit[] track = map.GetEdgeFits(cell, Tile.Uniform(T));
             Assert.AreEqual(EdgeFit.TrackBlocked, track[1], "Hat–Daire: hat kısıtı.");
-            Assert.AreEqual(EdgeFit.TrackBlocked, track[2], "Hat–Nötr: hat kısıtı.");
+            Assert.AreEqual(EdgeFit.TrackBlocked, track[0], "Hat–Nötr: hat kısıtı.");
 
-            var into = new EdgeFit[6];
+            var into = new EdgeFit[5];
             map.GetEdgeFits(cell, tile, into);
             CollectionAssert.AreEqual(fits, into, "Bellek ayırmayan biçim aynı sonucu vermeli.");
             Assert.Throws<System.ArgumentException>(() => map.GetEdgeFits(cell, tile, new EdgeFit[3]));
@@ -59,18 +62,18 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TrackFacingTrack_IsAMatch()
         {
-            var map = new HexMap();
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(East, new Tile(T, N, N, N, N, N)));
-            EdgeFit[] fits = map.GetEdgeFits(new HexCoord(2, 0), TrackWest);
-            Assert.AreEqual(EdgeFit.Match, fits[3]);
+            var map = new CellMap();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(Next, TestKit.T("NHNNN"))); // hat At(4, 1)'e bakar
+            EdgeFit[] fits = map.GetEdgeFits(At(4, 1), TestKit.T("NNHNN"));
+            Assert.AreEqual(EdgeFit.Match, fits[2]);
         }
 
         [Test]
         public void ElementMismatch_DoesNotBlockPlacement()
         {
-            var map = new HexMap();
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(East, Tile.Uniform(C)));
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(2, 0), Tile.Uniform(EdgeType.Bolt)));
+            var map = new CellMap();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(Next, Tile.Uniform(C)));
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4, 1), Tile.Uniform(EdgeType.Bolt)));
         }
 
         // ---------- Hat kısıtı ----------
@@ -78,46 +81,47 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Track_FacingANonTrackEdge_IsRejected_BothWays()
         {
-            var map = new HexMap();
-            // Doğu hücresinin Batı kenarı başlangıca (Nötr) bakar: hat → Nötr reddedilir.
-            Assert.AreEqual(PlacementResult.TrackMismatch, map.TryPlace(East, TrackWest));
+            var map = new CellMap();
+            // Next hücresinin kenar 3'ü başlangıca (Nötr) bakar: hat → Nötr reddedilir.
+            Assert.AreEqual(PlacementResult.TrackMismatch, map.TryPlace(Next, TrackBack));
             Assert.AreEqual(1, map.Count, "Reddedilen yerleştirme haritayı değiştirmemeli.");
 
             // Hat dışarı bakarsa kabul edilir (boş hücreye bakan hat serbest).
-            Tile trackOut = TrackWest.RotatedClockwise(3); // hat Doğu'ya (0) bakar
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(East, trackOut));
+            Tile trackOut = TrackBack.RotatedClockwise(3); // hat kenar 1'e (At(4, 1) yönü) döner
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(Next, trackOut));
 
             // Ters yön: komşunun hattına hat olmayan kenar bakamaz.
-            Assert.AreEqual(PlacementResult.TrackMismatch, map.TryPlace(new HexCoord(2, 0), Tile.Uniform(C)));
-            // Hat hatta bakarsa kabul edilir.
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(2, 0), TrackWest));
+            Assert.AreEqual(PlacementResult.TrackMismatch, map.TryPlace(At(4, 1), Tile.Uniform(C)));
+            // Hat hatta bakarsa kabul edilir (At(4, 1)'in kenar 2'si Next'e bakar).
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4, 1), TestKit.T("NNHNN")));
         }
 
         [Test]
         public void Track_ChecksEveryNeighbor_NotJustOne()
         {
-            var map = new HexMap();
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(East, new Tile(T, N, N, N, N, N))); // hat Doğu'ya
-            // (2,-1): Güneybatı (2) kenarı (1,0)'ın Kuzeydoğu'suna (Nötr) bakar; (2,0) boş.
+            var map = new CellMap();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(Next, TestKit.T("NHNNN"))); // hat At(4, 1)'e
+            // At(4, 0): kenar 0'ı Next'in (Nötr) taban kenarına bakar; kenar 4'ü boş At(4, 1)'e.
             // Hattı yalnızca boşluğa bakan karo kabul edilir; Nötr'e bakan hat reddedilir.
-            var cell = new HexCoord(2, -1);
-            Assert.AreEqual(PlacementResult.Ok, map.CheckPlacement(cell, new Tile(T, N, N, N, N, N)));
-            Assert.AreEqual(PlacementResult.TrackMismatch, map.CheckPlacement(cell, new Tile(N, N, T, N, N, N)));
+            var cell = At(4, 0);
+            Assert.AreEqual(At(4, 1), cell.Neighbor(CellEdge.LowerRight));
+            Assert.AreEqual(PlacementResult.Ok, map.CheckPlacement(cell, TestKit.T("NNNNH")));
+            Assert.AreEqual(PlacementResult.TrackMismatch, map.CheckPlacement(cell, TestKit.T("HNNNN")));
         }
 
         [Test]
         public void TrackTile_IsAcceptedNextToStart_OnlyWhenNoTrackFacesIt()
         {
-            var tile = new Tile(C, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, T); // hat kenar 5
-            for (int rotation = 0; rotation < 6; rotation++)
+            var tile = new Tile(C, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, T); // hat kenar 4
+            for (int rotation = 0; rotation < 5; rotation++)
             {
-                for (int side = 0; side < 6; side++)
+                for (int side = 0; side < 5; side++)
                 {
-                    var map = new HexMap();
-                    var direction = (HexDirection)side;
-                    HexCoord cell = HexCoord.Origin.Neighbor(direction);
+                    var map = new CellMap();
+                    var direction = (CellEdge)side;
+                    CellCoord cell = CellCoord.Origin.Neighbor(direction);
                     Tile rotated = tile.RotatedClockwise(rotation);
-                    bool facesStartWithTrack = rotated[HexDirections.Opposite(direction)] == T;
+                    bool facesStartWithTrack = rotated[CellEdges.Opposite(direction)] == T;
                     Assert.AreEqual(facesStartWithTrack ? PlacementResult.TrackMismatch : PlacementResult.Ok,
                         map.TryPlace(cell, rotated), $"dönüş {rotation} kenar {side}");
                 }
@@ -127,15 +131,15 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Session_CheckHand_FollowsTheRotation()
         {
-            var session = new PlacementSession(new FixedTileSource(TrackWest));
-            Assert.AreEqual(PlacementResult.TrackMismatch, session.CheckHand(East));
+            var session = new PlacementSession(new FixedTileSource(TrackBack));
+            Assert.AreEqual(PlacementResult.TrackMismatch, session.CheckHand(Next));
             for (int i = 0; i < 3; i++)
             {
                 session.RotateHandClockwise();
             }
-            Assert.AreEqual(PlacementResult.Ok, session.CheckHand(East), "Hat dışarı dönünce konabilmeli.");
-            Assert.IsNotNull(session.GetHandEdgeFits(East));
-            Assert.AreEqual(PlacementResult.TrackMismatch, new PlacementSession(new FixedTileSource(TrackWest)).TryPlaceHand(East));
+            Assert.AreEqual(PlacementResult.Ok, session.CheckHand(Next), "Hat dışarı dönünce konabilmeli.");
+            Assert.IsNotNull(session.GetHandEdgeFits(Next));
+            Assert.AreEqual(PlacementResult.TrackMismatch, new PlacementSession(new FixedTileSource(TrackBack)).TryPlaceHand(Next));
         }
 
         // ---------- Görünüm ----------
@@ -157,19 +161,19 @@ namespace MarsRomantik.Tests.EditMode
                 var controller = host.AddComponent<PlacementController>();
                 controller.Configure(null, highlight, 1);
 
-                controller.Begin(new FixedTileSource(TrackWest));
-                // Başlangıçta altı komşunun hepsi başlangıç karosuna bakar; hattın baktığı tek hücre kapalı.
-                Assert.AreEqual(6, highlight.MarkerCount);
+                controller.Begin(new FixedTileSource(TrackBack));
+                // Başlangıçta beş komşunun hepsi başlangıç karosuna bakar; hattın baktığı tek hücre kapalı.
+                Assert.AreEqual(5, highlight.MarkerCount);
                 Assert.AreEqual(1, highlight.BlockedCount);
-                Assert.IsTrue(highlight.IsBlocked(East), "Hat Batı'ya bakarken Doğu hücresi kapalı olmalı.");
+                Assert.IsTrue(highlight.IsBlocked(Next), "Hat kenar 3'teyken Next (karşı kenarı 3) kapalı olmalı.");
 
                 controller.RotateHand();
                 Assert.AreEqual(1, highlight.BlockedCount);
-                Assert.IsFalse(highlight.IsBlocked(East), "Döndürünce vurgu yenilenmeli.");
-                Assert.IsTrue(highlight.IsBlocked(new HexCoord(0, 1)), "Hat Kuzeybatı'ya dönünce Güneydoğu hücresi kapalı olmalı.");
+                Assert.IsFalse(highlight.IsBlocked(Next), "Döndürünce vurgu yenilenmeli.");
+                Assert.IsTrue(highlight.IsBlocked(At(3)), "Hat kenar 4'e dönünce karşı kenarı 4 olan At(3) kapalı olmalı.");
 
                 // Vurgu yalnızca gösterimdir: kapalı hücreye tıklamak hiçbir şeyi değiştirmez.
-                controller.HoverAt(mapView.Layout.CellToWorld(new HexCoord(0, 1)));
+                controller.HoverAt(mapView.Layout.CellToWorld(At(3)));
                 Tile handBefore = controller.Session.Hand;
                 Assert.IsFalse(controller.PlaceAtHover(), "Kapalı hücreye karo konmamalı.");
                 Assert.AreEqual(1, controller.Session.Map.Count);
@@ -193,7 +197,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void BlockedMarker_IsFlat_InsideTheHex_AndDiffersFromTheOpenRing()
+        public void BlockedMarker_IsFlat_InsideTheCell_AndDiffersFromTheOpenRing()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             Mesh open = OverlayMeshBuilder.BuildFrontierMarkerMesh(palette);
@@ -207,7 +211,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 foreach (Vector3 vertex in blocked.vertices)
                 {
-                    Assert.LessOrEqual(new Vector2(vertex.x, vertex.z).magnitude, palette.CornerRadius);
+                    Assert.LessOrEqual(new Vector2(vertex.x, vertex.z).magnitude, MaxCornerDistance() * palette.CornerRadius + 1e-4f);
                     Assert.Less(vertex.y, palette.Thickness);
                 }
             }
@@ -223,12 +227,12 @@ namespace MarsRomantik.Tests.EditMode
         public void GlowMesh_LightsOnlyMatchingEdges_OnTheEdgeLine_FacingUp()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
-            var one = new EdgeFit[6];
+            var one = new EdgeFit[5];
             one[2] = EdgeFit.Match;
             one[0] = EdgeFit.Mismatch;
             one[1] = EdgeFit.Open;
-            var three = new EdgeFit[6];
-            three[0] = three[3] = three[5] = EdgeFit.Match;
+            var three = new EdgeFit[5];
+            three[0] = three[3] = three[4] = EdgeFit.Match;
             three[1] = EdgeFit.TrackBlocked;
             Mesh single = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, one, 0.5f);
             Mesh triple = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, three, 0.5f);
@@ -241,10 +245,14 @@ namespace MarsRomantik.Tests.EditMode
                     Assert.Less(Vector3.Distance(Vector3.up, normal), 1e-4f, "Işık yukarı bakmalı.");
                 }
                 // Işık kenar çizgisinde: sembollerin bulunduğu karonun içine girmez, karonun yüksekliğinin üstündedir.
-                Vector3 edgeDirection = TileGeometry.CornerBefore(2, 1f) + TileGeometry.CornerAfter(2, 1f);
-                edgeDirection.y = 0f;
-                edgeDirection.Normalize();
-                float apothem = Mathf.Sqrt(3f) / 2f;
+                // Beşgende kenar normali merkezden kenar ortasına bakan yönle aynı değildir: normal boyunca ölçülür.
+                Vector3 a = TileGeometry.CornerBefore(2, 1f), b = TileGeometry.CornerAfter(2, 1f);
+                Vector3 edgeDirection = new Vector3(-(b - a).z, 0f, (b - a).x).normalized;
+                if (Vector3.Dot(edgeDirection, a) < 0f)
+                {
+                    edgeDirection = -edgeDirection;
+                }
+                float apothem = TileGeometry.Apothem(2, 1f);
                 foreach (Vector3 vertex in single.vertices)
                 {
                     Assert.GreaterOrEqual(vertex.y, 0.5f - 1e-4f);
@@ -278,13 +286,13 @@ namespace MarsRomantik.Tests.EditMode
                 // Bileşen elle eklenmez: eski sahnelerde de ışık yanması için denetleyici kendisi eklemeli.
                 var controller = host.AddComponent<PlacementController>();
                 controller.Configure(null, highlight, 1);
-                controller.Begin(new FixedTileSource(TrackWest));
+                controller.Begin(new FixedTileSource(TrackBack));
                 var glow = host.GetComponent<EdgeGlowView>();
                 Assert.IsNotNull(glow, "Denetleyici ışıldama bileşenini kendisi eklemeli.");
 
-                var fits = new EdgeFit[6];
+                var fits = new EdgeFit[5];
                 int litCells = 0;
-                foreach (HexCoord cell in controller.Session.Map.GetFrontierSorted())
+                foreach (CellCoord cell in controller.Session.Map.GetFrontierSorted())
                 {
                     controller.HoverAt(mapView.Layout.CellToWorld(cell));
                     controller.Session.Map.GetEdgeFits(cell, controller.Session.Hand, fits);
@@ -304,9 +312,9 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 Assert.Greater(litCells, 0, "Başlangıç karosunun yanında en az bir hücrede ışık yanmalı.");
 
-                glow.Show(East, new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.3f);
+                glow.Show(Next, new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open }, 0.3f);
                 Assert.IsTrue(glow.IsShowing);
-                glow.Show(East, new EdgeFit[6], 0.3f);
+                glow.Show(Next, new EdgeFit[5], 0.3f);
                 Assert.IsFalse(glow.IsShowing, "Uyumlu kenar yoksa ışık sönmeli.");
             }
             finally
@@ -366,10 +374,10 @@ namespace MarsRomantik.Tests.EditMode
                 int moves = 0;
                 while (session.HasHand)
                 {
-                    var options = new List<(HexCoord cell, int turns, int score)>();
-                    foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                    var options = new List<(CellCoord cell, int turns, int score)>();
+                    foreach (CellCoord cell in session.Map.GetFrontierSorted())
                     {
-                        for (int turns = 0; turns < 6; turns++)
+                        for (int turns = 0; turns < 5; turns++)
                         {
                             Tile rotated = session.Hand.RotatedClockwise(turns);
                             if (session.Map.CheckPlacement(cell, rotated) == PlacementResult.Ok)
@@ -391,7 +399,7 @@ namespace MarsRomantik.Tests.EditMode
                         best = System.Math.Max(best, option.score);
                     }
                     options.RemoveAll(option => option.score < best);
-                    (HexCoord chosen, int chosenTurns, int _) = options[player.NextInt(options.Count)];
+                    (CellCoord chosen, int chosenTurns, int _) = options[player.NextInt(options.Count)];
                     for (int t = 0; t < chosenTurns; t++)
                     {
                         session.RotateHandClockwise();
@@ -406,13 +414,23 @@ namespace MarsRomantik.Tests.EditMode
             return rate;
         }
 
+        private static float MaxCornerDistance()
+        {
+            float max = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                max = Mathf.Max(max, TileGeometry.CornerBefore(i, 1f).magnitude);
+            }
+            return max;
+        }
+
         /// <summary>Karo hücreye konsaydı boş hücreye bakan hat kenarı sayısı.</summary>
-        private static int OpenTrackEnds(HexMap map, HexCoord cell, Tile tile)
+        private static int OpenTrackEnds(CellMap map, CellCoord cell, Tile tile)
         {
             int count = 0;
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (tile.GetEdge(i) == T && !map.IsOccupied(cell.Neighbor((HexDirection)i)))
+                if (tile.GetEdge(i) == T && !map.IsOccupied(cell.Neighbor((CellEdge)i)))
                 {
                     count++;
                 }

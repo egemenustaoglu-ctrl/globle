@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -14,39 +14,46 @@ namespace MarsRomantik.Tests.EditMode
     /// <summary>M2-1 testleri: element blokları ve grupları (GDD bölüm 6).</summary>
     public class GroupTests
     {
-        // Karo yazımı: kenar 0'dan 5'e (Doğu, Güneydoğu, Güneybatı, Batı, Kuzeybatı, Kuzeydoğu) birer harf.
+        // Karo yazımı: kenar 0'dan 4'e (taban, sol alt, sol üst, sağ üst, sağ alt) birer harf.
         // N Nötr, C Daire, T Üçgen, S Kare, X Artı, B Şimşek, H Hat.
         private static int[] Blocks(string edges, out int count)
         {
-            var blocks = new int[6];
+            var blocks = new int[5];
             count = ElementGroups.ComputeBlocks(T(edges), blocks);
             return blocks;
         }
 
-        private static void Place(HexMap map, int q, int r, string edges)
+        private static void Place(CellMap map, CellCoord cell, string edges)
         {
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(q, r), T(edges)), edges);
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, T(edges)), cell + " " + edges);
         }
 
-        private static ElementGroup GroupAt(HexMap map, int q, int r, HexDirection edge)
+        private static ElementGroup GroupAt(CellMap map, CellCoord cell, int edge)
         {
-            Assert.IsTrue(map.Groups.TryGetGroup(new HexCoord(q, r), edge, out ElementGroup group), $"({q},{r}) {edge}");
+            Assert.IsTrue(map.Groups.TryGetGroup(cell, (CellEdge)edge, out ElementGroup group), cell + " " + edge);
             return group;
         }
+
+        // Halka (döngü) senaryosu için hücreler: X = At(0); X'in kenar 1'i At(4)'e, kenar 3'ü X3'e bakar.
+        private static readonly CellCoord X = At(0);
+        private static readonly CellCoord P = At(4);        // X'e kenar 2'siyle bakar
+        private static readonly CellCoord R1 = At(4, 1);    // P'nin kenar 1 komşusu
+        private static readonly CellCoord R2 = At(4, 1, 1); // R1'in kenar 1 komşusu (X'in kenar 2 komşusu)
+        private static readonly CellCoord X3 = At(0, 3);    // X'in kenar 3 komşusu
 
         // ---------- Bloklar ----------
 
         [Test]
-        public void Blocks_AdjacentEdgesOfOneType_AreOneBlock_AndEdgesFiveAndZeroAreAdjacent()
+        public void Blocks_AdjacentEdgesOfOneType_AreOneBlock_AndEdgesFourAndZeroAreAdjacent()
         {
-            int[] blocks = Blocks("CCNNNC", out int count);
-            Assert.AreEqual(1, count, "5, 0 ve 1 numaralı Daire kenarları tek blok.");
+            int[] blocks = Blocks("CCNNC", out int count);
+            Assert.AreEqual(1, count, "4, 0 ve 1 numaralı Daire kenarları tek blok.");
             Assert.AreEqual(blocks[0], blocks[1]);
-            Assert.AreEqual(blocks[0], blocks[5]);
+            Assert.AreEqual(blocks[0], blocks[4]);
             Assert.AreEqual(-1, blocks[2], "Nötr blok oluşturmaz.");
 
-            blocks = Blocks("CCTTCC", out count);
-            Assert.AreEqual(2, count, "4, 5, 0, 1 Daire (5–0 sarar) ve 2, 3 Üçgen.");
+            blocks = Blocks("CCTTC", out count);
+            Assert.AreEqual(2, count, "4, 0, 1 Daire (4–0 sarar) ve 2, 3 Üçgen.");
             Assert.AreEqual(blocks[4], blocks[1]);
             Assert.AreNotEqual(blocks[1], blocks[2]);
             Assert.AreEqual(blocks[2], blocks[3]);
@@ -55,37 +62,37 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Blocks_NonAdjacentEdgesOfOneType_AreSeparateBlocks()
         {
-            int[] blocks = Blocks("XNXNXN", out int count);
-            Assert.AreEqual(3, count, "0, 2, 4 numaralı Artı kenarları üç ayrı blok.");
-            Assert.AreEqual(3, new HashSet<int> { blocks[0], blocks[2], blocks[4] }.Count);
+            int[] blocks = Blocks("XNXNN", out int count);
+            Assert.AreEqual(2, count, "0 ve 2 numaralı Artı kenarları iki ayrı blok.");
+            Assert.AreNotEqual(blocks[0], blocks[2]);
 
-            Blocks("CTCTCT", out count);
-            Assert.AreEqual(6, count, "Sırayla değişen tipler altı ayrı blok.");
+            Blocks("CTCTX", out count);
+            Assert.AreEqual(5, count, "Sırayla değişen tipler beş ayrı blok.");
         }
 
         [Test]
-        public void Blocks_SixEdgesOfOneElement_AreOneBlockOfSix_ForAllFiveElements()
+        public void Blocks_FiveEdgesOfOneElement_AreOneBlockOfFive_ForAllFiveElements()
         {
             foreach (EdgeType type in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt })
             {
-                var blocks = new int[6];
+                var blocks = new int[5];
                 Assert.AreEqual(1, ElementGroups.ComputeBlocks(Tile.Uniform(type), blocks), type.ToString());
-                CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 0, 0 }, blocks, type.ToString());
+                CollectionAssert.AreEqual(new[] { 0, 0, 0, 0, 0 }, blocks, type.ToString());
             }
-            Blocks("NNNNNN", out int neutral);
+            Blocks("NNNNN", out int neutral);
             Assert.AreEqual(0, neutral, "Nötr karo blok oluşturmaz.");
-            int[] track = Blocks("HHNHNN", out int trackCount);
+            int[] track = Blocks("HHNHN", out int trackCount);
             Assert.AreEqual(0, trackCount, "Hat blok oluşturmaz (hatlar map.Tracks'te).");
             Assert.IsTrue(track.All(b => b == -1));
-            Blocks("CTSXBN", out int five);
+            Blocks("CTSXB", out int five);
             Assert.AreEqual(5, five, "Beş element, beş blok.");
         }
 
-        // Bağımsız blok hesabı (uygulamaya dayanmaz): altı kenar üzerinde küçük bir birleşim; i ile i+1 (5 ile 0 dahil)
+        // Bağımsız blok hesabı (uygulamaya dayanmaz): beş kenar üzerinde küçük bir birleşim; i ile i+1 (4 ile 0 dahil)
         // aynı elementse aynı blok. Sonuç kenar başına blok temsilcisi (en küçük kenar), element değilse −1.
         private static int[] OracleBlocks(Tile tile)
         {
-            var parent = new[] { 0, 1, 2, 3, 4, 5 };
+            var parent = new[] { 0, 1, 2, 3, 4 };
             int Find(int x)
             {
                 while (parent[x] != x)
@@ -94,21 +101,21 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 return x;
             }
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 5; i++)
             {
-                EdgeType a = tile[(HexDirection)i];
-                EdgeType b = tile[(HexDirection)((i + 1) % 6)];
+                EdgeType a = tile[(CellEdge)i];
+                EdgeType b = tile[(CellEdge)((i + 1) % 5)];
                 if (EdgeTypes.IsElement(a) && a == b)
                 {
                     int ra = Find(i);
-                    int rb = Find((i + 1) % 6);
+                    int rb = Find((i + 1) % 5);
                     parent[Math.Max(ra, rb)] = Math.Min(ra, rb);
                 }
             }
-            var result = new int[6];
-            for (int i = 0; i < 6; i++)
+            var result = new int[5];
+            for (int i = 0; i < 5; i++)
             {
-                result[i] = EdgeTypes.IsElement(tile[(HexDirection)i]) ? Find(i) : -1;
+                result[i] = EdgeTypes.IsElement(tile[(CellEdge)i]) ? Find(i) : -1;
             }
             return result;
         }
@@ -116,17 +123,17 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void ComputeBlocks_MatchesAnIndependentOracle_ForEveryPossibleTile()
         {
-            var types = new EdgeType[6];
-            var blocks = new int[6];
+            var types = new EdgeType[5];
+            var blocks = new int[5];
             int total = 1;
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 5; i++)
             {
                 total *= EdgeTypes.Count;
             }
             for (int code = 0; code < total; code++)
             {
                 int rest = code;
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     types[i] = (EdgeType)(rest % EdgeTypes.Count);
                     rest /= EdgeTypes.Count;
@@ -135,13 +142,13 @@ namespace MarsRomantik.Tests.EditMode
                 int count = ElementGroups.ComputeBlocks(tile, blocks);
                 int[] oracle = OracleBlocks(tile);
                 // Aynı bölümleme: iki kenar uygulamada aynı bloktaysa kâhinde de aynı blokta (ve tersi).
-                for (int a = 0; a < 6; a++)
+                for (int a = 0; a < 5; a++)
                 {
                     if ((blocks[a] < 0) != (oracle[a] < 0))
                     {
                         Assert.Fail(tile + ": kenar " + a);
                     }
-                    for (int b = a + 1; b < 6; b++)
+                    for (int b = a + 1; b < 5; b++)
                     {
                         if (blocks[a] >= 0 && blocks[b] >= 0 && (blocks[a] == blocks[b]) != (oracle[a] == oracle[b]))
                         {
@@ -162,101 +169,104 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Group_ALoneBlock_IsAGroup_SizeIsItsEdgeCount_OpenEdgesFaceEmptyCells()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             Assert.AreEqual(0, map.Groups.GroupCount, "Başlangıç karosu Nötr.");
-            Place(map, 1, 0, "TTTNNN");
+            Place(map, P, "TTTNN"); // kenar 3 başlangıca (Nötr) bakar
             Assert.AreEqual(1, map.Groups.GroupCount);
-            ElementGroup group = GroupAt(map, 1, 0, HexDirection.SouthEast);
+            ElementGroup group = GroupAt(map, P, 1);
             Assert.AreEqual(EdgeType.Triangle, group.Type);
             Assert.AreEqual(3, group.Size, "Grup büyüklüğü kenar sayısıdır.");
             Assert.AreEqual(1, group.BlockCount);
             Assert.AreEqual(3, group.OpenEdges, "Üç Üçgen kenarı da boş hücreye bakıyor.");
             Assert.IsFalse(group.IsClosed);
-            Assert.IsFalse(map.Groups.TryGetGroup(new HexCoord(1, 0), HexDirection.West, out _), "Nötr kenarın grubu yok.");
+            Assert.IsFalse(map.Groups.TryGetGroup(P, CellEdge.UpperRight, out _), "Nötr kenarın grubu yok.");
         }
 
         [Test]
         public void Group_MatchingEdgesJoinBlocks_MismatchedDoNot_NeutralNeverGroups()
         {
-            var map = new HexMap();
-            Place(map, 1, 0, "CNNNNN"); // Doğu kenarı Daire, (2,0)'a bakıyor
-            Place(map, 2, 0, "NNNCNN"); // Batı kenarı Daire, (1,0)'a bakıyor: uyumlu
+            var map = new CellMap();
+            Place(map, P, "NCNNN");  // kenar 1 Daire, R1'e bakıyor
+            Place(map, R1, "NNCNN"); // kenar 2 Daire, P'ye bakıyor: uyumlu
             Assert.AreEqual(1, map.Groups.GroupCount, "Uyumlu iki kenarın blokları aynı grupta.");
-            ElementGroup joined = GroupAt(map, 1, 0, HexDirection.East);
-            Assert.AreEqual(joined.Id, GroupAt(map, 2, 0, HexDirection.West).Id);
+            ElementGroup joined = GroupAt(map, P, 1);
+            Assert.AreEqual(joined.Id, GroupAt(map, R1, 2).Id);
             Assert.AreEqual(2, joined.Size);
             Assert.AreEqual(2, joined.BlockCount);
             Assert.AreEqual(0, joined.OpenEdges);
             Assert.IsTrue(joined.IsClosed, "Açık kenarı kalmayan grup kapalı.");
 
-            var other = new HexMap();
-            Place(other, 1, 0, "CNNNNN");
-            Place(other, 2, 0, "NNNTNN"); // Daire–Üçgen: uyumsuz
+            var other = new CellMap();
+            Place(other, P, "NCNNN");
+            Place(other, R1, "NNTNN"); // Daire–Üçgen: uyumsuz
             Assert.AreEqual(2, other.Groups.GroupCount, "Uyumsuz kenar grupları birleştirmez.");
-            Assert.AreEqual(0, GroupAt(other, 1, 0, HexDirection.East).OpenEdges, "Dolu hücreye bakan kenar açık değil.");
+            Assert.AreEqual(0, GroupAt(other, P, 1).OpenEdges, "Dolu hücreye bakan kenar açık değil.");
 
-            var neutral = new HexMap();
-            Place(neutral, 1, 0, "NNNNNN");
-            Place(neutral, 2, 0, "NNNNNN");
+            var neutral = new CellMap();
+            Place(neutral, P, "NNNNN");
+            Place(neutral, R1, "NNNNN");
             Assert.AreEqual(0, neutral.Groups.GroupCount, "Nötr–Nötr uyumludur ama grup oluşturmaz.");
         }
 
         [Test]
         public void Group_OneMoveCanJoinSeveralGroups()
         {
-            var map = new HexMap();
-            Place(map, 1, 0, "CNNNNN"); // Doğu kenarı (2,0)'a bakıyor
-            Place(map, 1, 1, "NNNNNC"); // Kuzeydoğu kenarı (2,0)'a bakıyor
+            var map = new CellMap();
+            Place(map, P, "NNCNN");     // kenar 2 X'e bakıyor
+            Place(map, At(1), "NNNCN"); // kenar 3 X'e bakıyor
+            Assert.AreEqual(X, At(1).Neighbor(CellEdge.UpperRight));
             Assert.AreEqual(2, map.Groups.GroupCount);
-            Place(map, 2, 0, "NNCCNN"); // Güneybatı ve Batı (bitişik, tek blok) iki grubu birleştirir
+            Place(map, X, "CCNNC"); // 4, 0, 1 tek blok: P (kenar 1) ve At(1) (kenar 4) gruplarını birleştirir
             Assert.AreEqual(1, map.Groups.GroupCount);
-            ElementGroup group = GroupAt(map, 2, 0, HexDirection.West);
-            Assert.AreEqual(4, group.Size);
+            ElementGroup group = GroupAt(map, X, 1);
+            Assert.AreEqual(5, group.Size);
             Assert.AreEqual(3, group.BlockCount);
-            Assert.AreEqual(0, group.OpenEdges);
-            Assert.AreEqual(group.Id, GroupAt(map, 1, 1, HexDirection.NorthEast).Id);
-            Assert.AreEqual(group.Id, GroupAt(map, 1, 0, HexDirection.East).Id);
+            Assert.AreEqual(0, group.OpenEdges, "X'in kenar 0'ı da dolu başlangıca bakar.");
+            Assert.AreEqual(group.Id, GroupAt(map, P, 2).Id);
+            Assert.AreEqual(group.Id, GroupAt(map, At(1), 3).Id);
         }
 
         [Test]
         public void Group_TwoSeparateBlocksOfOneTile_JoinedFromOutside_AreOneGroup()
         {
-            var map = new HexMap();
-            Place(map, 1, 0, "CCNNNN"); // Doğu (2,0)'a, Güneydoğu (1,1)'e bakar
-            Place(map, 1, 1, "CNNNCC"); // Kuzeybatı (1,0) ile, Doğu (2,1) ile uyumlu; Kuzeydoğu (2,0)'a bakar
-            Place(map, 2, 1, "NNNCCN"); // Batı (1,1) ile uyumlu; Kuzeybatı (2,0)'a bakar
+            // Halka: P – R1 – R2 – X3 bir grup; X'in kenar 1'i P'ye, kenar 3'ü X3'e bakar.
+            var map = new CellMap();
+            Place(map, P, "NCCNN");
+            Place(map, R1, "NCCNN");
+            Place(map, R2, "CCCNN");
+            Place(map, X3, "CNNNC");
+            Assert.AreEqual(X, R2.Neighbor(CellEdge.LowerLeft));
+            Assert.AreEqual(X, X3.Neighbor(CellEdge.LowerRight));
             Assert.AreEqual(1, map.Groups.GroupCount);
-            ElementGroup before = GroupAt(map, 1, 1, HexDirection.East);
-            Assert.AreEqual(7, before.Size);
-            Assert.AreEqual(3, before.OpenEdges, "Üçü de boş (2,0)'a bakıyor.");
+            ElementGroup before = GroupAt(map, P, 1);
+            Assert.AreEqual(9, before.Size);
+            Assert.AreEqual(3, before.OpenEdges, "Üçü de boş X'e bakıyor.");
 
-            // (2,0)'daki karonun Güneydoğu ve Batı kenarları bitişik değil: iki ayrı blok, ikisi de aynı gruba katılır.
-            Place(map, 2, 0, "NCNCNN");
+            // X'teki karonun kenar 1 ve 3'ü bitişik değil: iki ayrı blok, ikisi de aynı gruba katılır.
+            Place(map, X, "NCNCN");
             Assert.AreEqual(1, map.Groups.GroupCount);
-            Assert.AreNotEqual(map.Groups.BlockAt(new HexCoord(2, 0), HexDirection.SouthEast),
-                map.Groups.BlockAt(new HexCoord(2, 0), HexDirection.West), "Karoda iki ayrı blok.");
-            ElementGroup after = GroupAt(map, 2, 0, HexDirection.SouthEast);
-            Assert.AreEqual(after.Id, GroupAt(map, 2, 0, HexDirection.West).Id, "Dışarıdan birleşip tek grup.");
-            Assert.AreEqual(9, after.Size);
-            Assert.AreEqual(5, after.BlockCount);
-            Assert.AreEqual(0, after.OpenEdges, "Kuzeydoğudaki uyumsuz kenar da (2,0) dolunca kapandı.");
+            Assert.AreNotEqual(map.Groups.BlockAt(X, CellEdge.LowerLeft), map.Groups.BlockAt(X, CellEdge.UpperRight), "Karoda iki ayrı blok.");
+            ElementGroup after = GroupAt(map, X, 1);
+            Assert.AreEqual(after.Id, GroupAt(map, X, 3).Id, "Dışarıdan birleşip tek grup.");
+            Assert.AreEqual(11, after.Size);
+            Assert.AreEqual(6, after.BlockCount);
+            Assert.AreEqual(0, after.OpenEdges, "R2'deki uyumsuz kenar da X dolunca kapandı.");
             Assert.IsTrue(after.IsClosed);
         }
 
         [Test]
         public void Map_TryRemove_OnlyTakesBackTheLastPlacement_AndRestoresTheGroups()
         {
-            var map = new HexMap();
-            Place(map, 1, 0, "CNNNNN");
+            var map = new CellMap();
+            Place(map, P, "NCNNN");
             string oneTile = Canonical(map);
-            Place(map, 2, 0, "NNNCNN");
-            Assert.IsFalse(map.TryRemove(new HexCoord(1, 0)), "Yalnızca son konan karo kaldırılabilir.");
+            Place(map, R1, "NNCNN");
+            Assert.IsFalse(map.TryRemove(P), "Yalnızca son konan karo kaldırılabilir.");
             Assert.AreEqual(3, map.Count, "Hiçbir şey kalkmadı.");
-            Assert.IsTrue(map.TryRemove(new HexCoord(2, 0)));
+            Assert.IsTrue(map.TryRemove(R1));
             Assert.AreEqual(oneTile, Canonical(map), "Gruplar yerleştirmeden önceki haline döner.");
-            Assert.AreEqual(1, GroupAt(map, 1, 0, HexDirection.East).OpenEdges, "Kenar yeniden açık.");
+            Assert.AreEqual(1, GroupAt(map, P, 1).OpenEdges, "Kenar yeniden açık.");
         }
-
         // ---------- Artımlı güncelleme = baştan hesap ----------
 
         [Test]
@@ -270,7 +280,7 @@ namespace MarsRomantik.Tests.EditMode
                 int moves = 0;
                 while (session.HasHand && moves < 60)
                 {
-                    if (!BestFit(session, out HexCoord cell, out int rotation))
+                    if (!BestFit(session, out CellCoord cell, out int rotation))
                     {
                         if (!session.TrySendHandToBottom())
                         {
@@ -297,7 +307,7 @@ namespace MarsRomantik.Tests.EditMode
                     }
                     int newBlocks;
                     {
-                        var scratch = new int[6];
+                        var scratch = new int[5];
                         newBlocks = ElementGroups.ComputeBlocks(session.Hand, scratch);
                     }
                     Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
@@ -320,15 +330,15 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // En çok uyumlu kenar veren hücre ve dönüş (birleşmeleri çoğaltmak için).
-        internal static bool BestFit(PlacementSession session, out HexCoord best, out int bestRotation)
+        internal static bool BestFit(PlacementSession session, out CellCoord best, out int bestRotation)
         {
             best = default;
             bestRotation = 0;
             int bestScore = -1;
             Tile hand = session.Hand;
-            foreach (HexCoord cell in session.Map.GetFrontierSorted())
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
             {
-                for (int rotation = 0; rotation < 6; rotation++)
+                for (int rotation = 0; rotation < 5; rotation++)
                 {
                     Tile rotated = hand.RotatedClockwise(rotation);
                     if (session.Map.CheckPlacement(cell, rotated) != PlacementResult.Ok)
@@ -349,22 +359,22 @@ namespace MarsRomantik.Tests.EditMode
 
         // Artımlı yapının grupları, karşılaştırılabilir biçimde: her grup üyeleri (hücre:kenar), tip, büyüklük, açık kenar,
         // blok sayısı; gruplar ilk üyeye göre sıralı.
-        private static string Canonical(HexMap map)
+        private static string Canonical(CellMap map)
         {
             var members = new Dictionary<int, List<string>>();
             var info = new Dictionary<int, ElementGroup>();
-            foreach (HexCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in map.OccupiedCells)
             {
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    if (map.Groups.TryGetGroup(cell, (HexDirection)i, out ElementGroup group))
+                    if (map.Groups.TryGetGroup(cell, (CellEdge)i, out ElementGroup group))
                     {
                         if (!members.TryGetValue(group.Id, out List<string> list))
                         {
                             members[group.Id] = list = new List<string>();
                             info[group.Id] = group;
                         }
-                        list.Add(cell.Q + "," + cell.R + ":" + i);
+                        list.Add(cell + ":" + i);
                     }
                 }
             }
@@ -388,7 +398,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // Aynı grupları haritanın tamamından baştan hesaplar (yalnızca test için, artımlı değil).
-        private static string Recount(HexMap map)
+        private static string Recount(CellMap map)
         {
             var parent = new Dictionary<string, string>();
             string Find(string x)
@@ -399,29 +409,29 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 return x;
             }
-            var blocksOf = new Dictionary<HexCoord, int[]>();
-            foreach (HexCoord cell in map.OccupiedCells)
+            var blocksOf = new Dictionary<CellCoord, int[]>();
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
                 int[] blocks = OracleBlocks(tile); // uygulamanın blok hesabına dayanmaz
                 blocksOf[cell] = blocks;
                 foreach (int b in blocks.Where(b => b >= 0))
                 {
-                    parent[cell.Q + "," + cell.R + "#" + b] = cell.Q + "," + cell.R + "#" + b;
+                    parent[cell + "#" + b] = cell + "#" + b;
                 }
             }
-            foreach (HexCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    var direction = (HexDirection)i;
-                    HexCoord other = cell.Neighbor(direction);
+                    var direction = (CellEdge)i;
+                    CellCoord other = cell.Neighbor(direction);
                     if (blocksOf[cell][i] >= 0 && map.TryGetTile(other, out Tile neighbor)
-                        && neighbor[HexDirections.Opposite(direction)] == tile[direction])
+                        && neighbor[CellEdges.Opposite(direction)] == tile[direction])
                     {
-                        string a = Find(cell.Q + "," + cell.R + "#" + blocksOf[cell][i]);
-                        string b = Find(other.Q + "," + other.R + "#" + blocksOf[other][(int)HexDirections.Opposite(direction)]);
+                        string a = Find(cell + "#" + blocksOf[cell][i]);
+                        string b = Find(other + "#" + blocksOf[other][(int)CellEdges.Opposite(direction)]);
                         if (a != b)
                         {
                             parent[a] = b;
@@ -430,41 +440,41 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             // Enerjili karolar: bir Şimşek kenarı komşunun Şimşek kenarıyla uyumlu.
-            var energized = new HashSet<HexCoord>();
-            foreach (HexCoord cell in map.OccupiedCells)
+            var energized = new HashSet<CellCoord>();
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    var direction = (HexDirection)i;
+                    var direction = (CellEdge)i;
                     if (tile[direction] == EdgeType.Bolt && map.TryGetTile(cell.Neighbor(direction), out Tile neighbor)
-                        && neighbor[HexDirections.Opposite(direction)] == EdgeType.Bolt)
+                        && neighbor[CellEdges.Opposite(direction)] == EdgeType.Bolt)
                     {
                         energized.Add(cell);
                     }
                 }
             }
             var groups = new Dictionary<string, (List<string> members, EdgeType type, int open, HashSet<string> blocks, bool energized)>();
-            foreach (HexCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     int block = blocksOf[cell][i];
                     if (block < 0)
                     {
                         continue;
                     }
-                    string node = cell.Q + "," + cell.R + "#" + block;
+                    string node = cell + "#" + block;
                     string root = Find(node);
                     if (!groups.TryGetValue(root, out var group))
                     {
-                        group = (new List<string>(), tile[(HexDirection)i], 0, new HashSet<string>(), false);
+                        group = (new List<string>(), tile[(CellEdge)i], 0, new HashSet<string>(), false);
                     }
-                    group.members.Add(cell.Q + "," + cell.R + ":" + i);
+                    group.members.Add(cell + ":" + i);
                     group.blocks.Add(node);
                     group.energized |= energized.Contains(cell); // grubun kenarı enerjili karoda
-                    if (!map.IsOccupied(cell.Neighbor((HexDirection)i)))
+                    if (!map.IsOccupied(cell.Neighbor((CellEdge)i)))
                     {
                         group.open++;
                     }

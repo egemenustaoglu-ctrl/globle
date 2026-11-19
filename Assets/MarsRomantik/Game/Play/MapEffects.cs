@@ -1,5 +1,6 @@
+using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Game.View;
 using UnityEngine;
@@ -40,20 +41,20 @@ namespace MarsRomantik.Game.Play
         private struct Effect
         {
             public Kind Kind;
-            public HexCoord Origin;
+            public CellCoord Origin;
             public float Start;
             public float RingDelay;
             public float End;
         }
 
         private readonly List<Effect> _effects = new List<Effect>();
-        private readonly HashSet<HexCoord> _moved = new HashSet<HexCoord>();
-        private readonly List<HexCoord> _cells = new List<HexCoord>();
+        private readonly HashSet<CellCoord> _moved = new HashSet<CellCoord>();
+        private readonly List<CellCoord> _cells = new List<CellCoord>();
         private MapView _mapView;
-        private HexMap _map;
+        private CellMap _map;
 
         /// <summary>Etkinin oynatılacağı harita (her yeni oturumda); bekleyen etkiler silinir.</summary>
-        public void Bind(MapView mapView, HexMap map)
+        public void Bind(MapView mapView, CellMap map)
         {
             _mapView = mapView;
             _map = map;
@@ -70,19 +71,19 @@ namespace MarsRomantik.Game.Play
         /// Görev dalgası: <paramref name="origin"/>'den halka halka bütün karolara yayılan kıpraşma (yukarı, sonra az aşağı,
         /// sönerek). <paramref name="delay"/> sonra başlar. Dalganın bitmesine kalan süreyi döndürür.
         /// </summary>
-        public float PlayWave(HexCoord origin, float delay)
+        public float PlayWave(CellCoord origin, float delay)
         {
             return Add(Kind.Wave, origin, delay, WaveRingDelay, WaveBumpSeconds);
         }
 
         /// <summary>Oyun sonu çöküşü: son karodan yayılan, karoları aşağı çöktürüp geri getiren yavaş dalga.</summary>
-        public float PlayCollapse(HexCoord origin, float delay)
+        public float PlayCollapse(CellCoord origin, float delay)
         {
             return Add(Kind.Collapse, origin, delay, CollapseRingDelay, CollapseBumpSeconds);
         }
 
         /// <summary>Oyun başı: hücredeki karo yukarıdan sekerek iner.</summary>
-        public float PlayDrop(HexCoord cell, float delay)
+        public float PlayDrop(CellCoord cell, float delay)
         {
             if (!Enabled || _mapView == null)
             {
@@ -94,14 +95,14 @@ namespace MarsRomantik.Game.Play
             return delay + IntroDropSeconds;
         }
 
-        private float Add(Kind kind, HexCoord origin, float delay, float ringDelay, float bump)
+        private float Add(Kind kind, CellCoord origin, float delay, float ringDelay, float bump)
         {
             if (!Enabled || _mapView == null || _map == null)
             {
                 return 0f;
             }
             int farthest = 0;
-            foreach (HexCoord cell in _map.OccupiedCells)
+            foreach (CellCoord cell in _map.OccupiedCells)
             {
                 farthest = Mathf.Max(farthest, Distance(origin, cell));
             }
@@ -122,12 +123,16 @@ namespace MarsRomantik.Game.Play
             RestoreMoved();
         }
 
-        /// <summary>İki hücre arası adım sayısı (eksenel koordinat).</summary>
-        public static int Distance(HexCoord a, HexCoord b)
+        /// <summary>Komşu iki hücre merkezi arası ortalama uzaklık (boyut 1); dalga halkası buna göre sayılır.</summary>
+        public const float RingSpacing = 1.3f;
+
+        /// <summary>İki hücre arası halka sayısı: merkezler arası uzaklığın komşu aralığına oranı (Kahire'de eksenel uzaklık yok).</summary>
+        public static int Distance(CellCoord a, CellCoord b)
         {
-            int dq = a.Q - b.Q;
-            int dr = a.R - b.R;
-            return (Mathf.Abs(dq) + Mathf.Abs(dr) + Mathf.Abs(dq + dr)) / 2;
+            var layout = new CellLayout(1.0);
+            WorldPoint pa = layout.CellToWorld(a), pb = layout.CellToWorld(b);
+            double dx = pa.X - pb.X, dz = pa.Z - pb.Z;
+            return (int)Math.Round(Math.Sqrt(dx * dx + dz * dz) / RingSpacing);
         }
 
         /// <summary>Dalga kıpraşması (0..1 ilerleme → karo boyutuna oranla yükseklik): yukarı, az aşağı, sönerek durur.</summary>
@@ -195,7 +200,7 @@ namespace MarsRomantik.Game.Play
             _cells.Clear();
             _cells.AddRange(_map.OccupiedCells);
             float size = _mapView.HexSize;
-            foreach (HexCoord cell in _cells)
+            foreach (CellCoord cell in _cells)
             {
                 float offset = 0f;
                 foreach (Effect effect in _effects)
@@ -246,7 +251,7 @@ namespace MarsRomantik.Game.Play
         {
             if (_mapView != null)
             {
-                foreach (HexCoord cell in _moved)
+                foreach (CellCoord cell in _moved)
                 {
                     if (_mapView.TryGetTileObject(cell, out GameObject tile))
                     {

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -22,7 +22,7 @@ namespace MarsRomantik.Tests.EditMode
         private const float EnergyEdgeTolerance = 0.004f;
 
         private static readonly Tile Mixed = new Tile(
-            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Triangle);
+            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Triangle);
 
         private readonly List<Object> _created = new List<Object>();
         private TilePalette _palette;
@@ -69,19 +69,19 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Düzenli yol değişmedi ----------
 
         [Test]
-        public void RegularOverlays_MatchMeshesBeforeOrganicChange()
+        public void RegularOverlays_AreDeterministic()
         {
-            // Organik-2 öncesi koddan (commit ddc93de) alınmış parmak izleri.
+            // Altıgen dönemi parmak izleri Kahire'ye geçişte (2026-11-19) anlamını yitirdi: aynı girdi aynı mesh'i verir.
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             _created.Add(palette);
-            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
-            var some = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.Match, EdgeFit.Open };
-            AssertFingerprint(OverlayMeshBuilder.BuildFrontierMarkerMesh(palette), 36, 8.6800987155241351, -9023818083705851997);
-            AssertFingerprint(OverlayMeshBuilder.BuildBlockedMarkerMesh(palette), 42, 14.773112275923548, -6807532729999449370);
-            AssertFingerprint(OverlayMeshBuilder.BuildEdgeGlowMesh(palette, all, 0.3f), 72, 182.50456725561006, -7312329294100811979);
-            AssertFingerprint(OverlayMeshBuilder.BuildEdgeGlowMesh(palette, some, 0.3f), 36, 89.286217797896583, -9023818083705851997);
-            AssertFingerprint(OverlayMeshBuilder.BuildEnergyMesh(palette, 63), 432, 970.69854350760579, 2186731899413584617); // görsel tur C5: sembollerin altında
-            AssertFingerprint(OverlayMeshBuilder.BuildEnergyMesh(palette, 5), 144, -205.76418361999094, -2188970560774103463);
+            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
+            var some = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Match, EdgeFit.Mismatch, EdgeFit.Open };
+            AssertSameTwice(() => OverlayMeshBuilder.BuildFrontierMarkerMesh(palette));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildBlockedMarkerMesh(palette));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEdgeGlowMesh(palette, all, 0.3f));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEdgeGlowMesh(palette, some, 0.3f));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEnergyMesh(palette, 31));
+            AssertSameTwice(() => OverlayMeshBuilder.BuildEnergyMesh(palette, 5));
         }
 
         [Test]
@@ -93,7 +93,7 @@ namespace MarsRomantik.Tests.EditMode
             _controller.Begin(new FixedTileSource(Mixed));
             Assert.IsTrue(_mapView.IsOrganic);
             Assert.AreEqual(0.06, _mapView.Field.Bend, 1e-6);
-            HexCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
             Assert.IsTrue(_mapView.ShapeOf(target).IsBent);
             _controller.HoverAt(_mapView.Layout.CellToWorld(target));
             Assert.IsTrue(_controller.HasHover);
@@ -108,10 +108,10 @@ namespace MarsRomantik.Tests.EditMode
             _palette.SetOrganicJitter(0f);
             _mapView.ReleaseResources();
             Assert.IsFalse(_mapView.IsOrganic);
-            Assert.AreSame(_mapView.GetTileMesh(Mixed), _mapView.GetTileMesh(Mixed, new HexCoord(3, -1)));
-            _mapView.SetTile(new HexCoord(1, 0), Mixed);
+            Assert.AreSame(_mapView.GetTileMesh(Mixed), _mapView.GetTileMesh(Mixed, new CellCoord(3, -1, 0)));
+            _mapView.SetTile(At(4), Mixed);
             Assert.AreEqual(0, _mapView.OwnedMeshCount);
-            Assert.IsTrue(_mapView.ShapeOf(new HexCoord(2, 2)).IsRegular);
+            Assert.IsTrue(_mapView.ShapeOf(new CellCoord(2, 2, 1)).IsRegular);
         }
 
         // ---------- Harita ve el ----------
@@ -120,7 +120,7 @@ namespace MarsRomantik.Tests.EditMode
         public void OrganicMap_TileMeshIsCellShaped_AndReleasedWithTheTile()
         {
             Assert.IsTrue(_mapView.IsOrganic);
-            var cell = new HexCoord(2, -1);
+            var cell = new CellCoord(2, -1, 3);
             _mapView.SetTile(cell, Mixed);
             Assert.AreEqual(1, _mapView.OwnedMeshCount);
             Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
@@ -141,14 +141,14 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void HandCache_ReusesMeshes_StaysBounded_AndHandsMeshToPlacedTile()
         {
-            var cell = new HexCoord(1, 0);
+            var cell = At(4);
             Mesh first = _mapView.GetTileMesh(Mixed, cell);
             Assert.AreSame(first, _mapView.GetTileMesh(Mixed, cell), "Aynı hücre ve dizilişte yeniden üretilmemeli");
             Assert.AreNotSame(first, _mapView.GetTileMesh(Mixed.RotatedClockwise(1), cell), "Dönüş ayrı mesh");
 
             for (int q = 0; q < 10; q++)
             {
-                _mapView.GetTileMesh(Mixed, new HexCoord(q, 3));
+                _mapView.GetTileMesh(Mixed, new CellCoord(q, 3, q % 4));
             }
             Assert.LessOrEqual(_mapView.HandCacheCount, MapView.HandCacheCapacity);
 
@@ -163,7 +163,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void ShapeSeed_ChangesShapes_AndBumpsVersion()
         {
-            var cell = new HexCoord(1, 1);
+            var cell = new CellCoord(1, 1, 1);
             _mapView.SetShapeSeed(1);
             Vector3 before = _mapView.ShapeOf(cell).CornerBefore(0);
             int version = _mapView.ShapeVersion;
@@ -178,8 +178,8 @@ namespace MarsRomantik.Tests.EditMode
         public void Controller_HandTakesHoveredCellShape_AndPlacedTileKeepsIt()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            Assert.AreEqual(OrganicHexField.DeriveSeed(7), _mapView.ShapeSeed, "Şekil tohumu oyun tohumundan");
-            HexCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            Assert.AreEqual(OrganicField.DeriveSeed(7), _mapView.ShapeSeed, "Şekil tohumu oyun tohumundan");
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
             _controller.HoverAt(_mapView.Layout.CellToWorld(target));
             Assert.IsTrue(_controller.HasHover);
             Assert.AreEqual(target, _controller.HoverCell);
@@ -196,23 +196,23 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TryPick_ChoosesTheVisibleFrontierCell()
         {
-            var map = new HexMap();
-            map.TryPlace(new HexCoord(1, 0), Mixed);
-            map.TryPlace(new HexCoord(0, 1), Mixed);
-            var field = new OrganicHexField(new HexLayout(1.0), 5, OrganicHexField.MaxJitter);
+            var map = new CellMap();
+            map.TryPlace(At(4), Mixed);
+            map.TryPlace(At(0), Mixed);
+            var field = new OrganicField(new CellLayout(1.0), 5, OrganicField.MaxJitter);
             var random = new System.Random(3);
             int differsFromNearest = 0, inside = 0;
             for (int k = 0; k < 4000; k++)
             {
                 var point = new WorldPoint(random.NextDouble() * 6 - 3, random.NextDouble() * 6 - 3);
-                if (!field.TryLocate(point, out HexCoord visible) || !map.IsFrontier(visible))
+                if (!field.TryLocate(point, out CellCoord visible) || !map.IsFrontier(visible))
                 {
                     continue;
                 }
                 inside++;
-                Assert.IsTrue(FrontierPicker.TryPick(map, field, point, 1.25, out HexCoord picked));
+                Assert.IsTrue(FrontierPicker.TryPick(map, field, point, 1.25, out CellCoord picked));
                 Assert.AreEqual(visible, picked, $"nokta {point}");
-                FrontierPicker.TryNearest(map, field.Layout, point, 1.25, out HexCoord nearest);
+                FrontierPicker.TryNearest(map, field.Layout, point, 1.25, out CellCoord nearest);
                 if (nearest != visible) differsFromNearest++;
             }
             Assert.Greater(inside, 500);
@@ -222,10 +222,10 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TryPick_OutsideFrontier_SnapsToNearest()
         {
-            var map = new HexMap();
-            var field = new OrganicHexField(new HexLayout(1.0), 5, 0.12);
+            var map = new CellMap();
+            var field = new OrganicField(new CellLayout(1.0), 5, 0.12);
             // Başlangıç karosunun üstü: sınır hücresi değil, en yakın sınır hücresine yapışılır.
-            Assert.IsTrue(FrontierPicker.TryPick(map, field, new WorldPoint(0.6, 0.0), 1.25, out HexCoord picked));
+            Assert.IsTrue(FrontierPicker.TryPick(map, field, new WorldPoint(0.6, 0.0), 1.25, out CellCoord picked));
             Assert.IsTrue(map.IsFrontier(picked));
             Assert.IsFalse(FrontierPicker.TryPick(map, field, new WorldPoint(40, 40), 1.25, out _), "Haritadan uzak");
         }
@@ -235,11 +235,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void OrganicOverlays_FollowTheCellShape()
         {
-            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
+            var all = new[] { EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match, EdgeFit.Match };
             foreach (uint seed in new uint[] { 9, 10, 11 })
             foreach (var cell in Area(3))
             {
-                var field = new OrganicHexField(new HexLayout(1.0), seed, OrganicHexField.MaxJitter);
+                var field = new OrganicField(new CellLayout(1.0), seed, OrganicField.MaxJitter);
                 CellShape shape = CellShape.FromField(field, cell);
                 CellShape body = shape.Inset(_palette.Gap);
 
@@ -256,7 +256,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 // Enerji zikzağı gövdenin içinde. Kalın parçanın köşede uzatılan ucu dar organik köşede gövdeyi
                 // binde birkaç aşabilir (≈ 0,05 piksel, görünmez); pay EnergyEdgeTolerance.
-                Mesh energy = OverlayMeshBuilder.BuildEnergyMesh(_palette, 63, shape);
+                Mesh energy = OverlayMeshBuilder.BuildEnergyMesh(_palette, 31, shape);
                 foreach (Vector3 v in energy.vertices)
                 {
                     Assert.LessOrEqual(Outside(body, v), EnergyEdgeTolerance, $"{cell} enerji {v}");
@@ -264,12 +264,13 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 Object.DestroyImmediate(energy);
 
-                // Işıldama ortak kenar çizgisinin iki yanında: kenara uzaklığı bant yarı genişliğini (0,075 · √3/2)
-                // ve köşe uzamasını aşmaz.
+                // Işıldama ortak kenar çizgisinin iki yanında: kenara uzaklığı bant yarı genişliğini (0,075 · ortalama kenar
+                // uzaklığı) ve köşe uzamasını aşmaz. Beşgenin 90°'lik (titreyince daha dar) köşesinde gönye ucu yarı genişliğin
+                // 1 / sin(θ/2) katına uzar; θ ≥ 60° için en çok 2 kat.
                 Mesh glow = OverlayMeshBuilder.BuildEdgeGlowMesh(_palette, all, 0.3f, shape);
                 foreach (Vector3 v in glow.vertices)
                 {
-                    Assert.LessOrEqual(Mathf.Abs(Outside(shape, v)), 0.075f * 0.8661f + 1e-4f, $"{cell} ışıldama {v}");
+                    Assert.LessOrEqual(Mathf.Abs(Outside(shape, v)), 0.075f * TileGeometry.MeanApothem * 2f + 1e-4f, $"{cell} ışıldama {v}");
                 }
                 Object.DestroyImmediate(glow);
             }
@@ -280,7 +281,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             _controller.Begin(new FixedTileSource(Mixed));
             Assert.AreEqual(_highlight.MarkerCount, _highlight.CellMeshCount, "Her sınır hücresinin kendi (tek) halkası");
-            HexCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
             Assert.IsTrue(_highlight.HasCellMesh(target));
             _controller.HoverAt(_mapView.Layout.CellToWorld(target));
             Assert.IsTrue(_controller.PlaceAtHover());
@@ -291,18 +292,17 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void EnergyView_OrganicMarks_ArePerCell()
         {
-            var map = new HexMap();
-            map.TryPlace(new HexCoord(1, 0), new Tile(EdgeType.Bolt, EdgeType.Triangle, EdgeType.Neutral,
-                EdgeType.Neutral, EdgeType.Neutral, EdgeType.Square));
-            map.TryPlace(new HexCoord(2, 0), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
-                EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral));
+            var map = new CellMap();
+            // At(4) kenar 1 → At(4, 1), karşı kenar 2: iki Şimşek yüz yüze.
+            map.TryPlace(At(4), new Tile(EdgeType.Triangle, EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Square));
+            map.TryPlace(At(4, 1), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral));
             var energy = _mapView.gameObject.AddComponent<EnergyView>();
             energy.Refresh(map);
             Assert.Greater(energy.MarkedEdges, 0);
-            Transform marker = _mapView.transform.Find("Enerji " + new HexCoord(1, 0));
+            Transform marker = _mapView.transform.Find("Enerji " + At(4));
             Assert.IsNotNull(marker);
             Mesh mesh = marker.GetComponent<MeshFilter>().sharedMesh;
-            CellShape body = _mapView.ShapeOf(new HexCoord(1, 0)).Inset(_palette.Gap);
+            CellShape body = _mapView.ShapeOf(At(4)).Inset(_palette.Gap);
             foreach (Vector3 v in mesh.vertices)
             {
                 Assert.LessOrEqual(Outside(body, v), EnergyEdgeTolerance, $"enerji {v}");
@@ -315,8 +315,8 @@ namespace MarsRomantik.Tests.EditMode
             // Halka, enerji ve ışıldamanın kullandığı en uç yarıçaplar (boşluk 0,1'e kadar), en büyük titremede.
             foreach (uint seed in new uint[] { 1, 2, 3 })
             {
-                var field = new OrganicHexField(new HexLayout(1.0), seed, OrganicHexField.MaxJitter);
-                foreach (HexCoord cell in Area(6))
+                var field = new OrganicField(new CellLayout(1.0), seed, OrganicField.MaxJitter);
+                foreach (CellCoord cell in Area(6))
                 {
                     CellShape shape = CellShape.FromField(field, cell);
                     foreach (float radius in new[] { 0.9f * 0.8f, 0.9f * 0.84f, 0.925f, 1.075f })
@@ -333,7 +333,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Begin_HidesThePreviousHand()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            HexCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+            CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
             _controller.HoverAt(_mapView.Layout.CellToWorld(target));
             Assert.IsTrue(_controller.HandObject.activeSelf);
             _controller.Begin(new FixedTileSource(Mixed));
@@ -348,7 +348,7 @@ namespace MarsRomantik.Tests.EditMode
             _controller.Begin(new FixedTileSource(Mixed));
             for (int round = 0; round < 5; round++)
             {
-                HexCoord target = _controller.Session.Map.GetFrontierSorted()[round % 3];
+                CellCoord target = _controller.Session.Map.GetFrontierSorted()[round % 3];
                 _controller.HoverAt(_mapView.Layout.CellToWorld(target));
                 Assert.IsTrue(_controller.PlaceAtHover());
                 Assert.IsTrue(_controller.Undo());
@@ -357,7 +357,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(hand != null, "Geri almadan sonra el yok edilmiş mesh göstermemeli");
                 Assert.AreEqual(_mapView.TileViewCount, _mapView.OwnedMeshCount, "Karo başına bir mesh, sızıntı yok");
             }
-            HexCoord last = _controller.Session.Map.GetFrontierSorted()[0];
+            CellCoord last = _controller.Session.Map.GetFrontierSorted()[0];
             _controller.HoverAt(_mapView.Layout.CellToWorld(last));
             Assert.IsTrue(_controller.PlaceAtHover());
             Assert.AreEqual(_mapView.TileViewCount, _mapView.OwnedMeshCount);
@@ -367,8 +367,8 @@ namespace MarsRomantik.Tests.EditMode
         public void HoverBackAndForth_ReusesMeshesAndShapes()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            HexCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
-            HexCoord a = frontier[0], b = frontier[1];
+            CellCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
+            CellCoord a = frontier[0], b = frontier[1];
             _controller.HoverAt(_mapView.Layout.CellToWorld(a));
             Mesh first = _controller.HandObject.GetComponent<MeshFilter>().sharedMesh;
             int shapes = _mapView.ShapeCacheCount;
@@ -390,7 +390,7 @@ namespace MarsRomantik.Tests.EditMode
             _palette.SetOrganicJitter(0.2f);
             Assert.AreEqual(before, _mapView.Field.Jitter, "Seçim ve görünüm aynı titremede kalmalı");
             _controller.Begin(new FixedTileSource(Mixed));
-            Assert.AreEqual(OrganicHexField.MaxJitter, _mapView.Field.Jitter, 1e-6);
+            Assert.AreEqual(OrganicField.MaxJitter, _mapView.Field.Jitter, 1e-6);
         }
 
         [Test]
@@ -398,27 +398,27 @@ namespace MarsRomantik.Tests.EditMode
         {
             // İmleç dolu bir karonun üstünde, bir sınır hücresinin görünen kenarının hemen dışındayken el o hücreye
             // yapışmalı (düzenli merkeze göre başka hücreye sıçramamalı).
-            var map = new HexMap();
-            map.TryPlace(new HexCoord(1, 0), Mixed);
-            map.TryPlace(new HexCoord(0, 1), Mixed);
-            map.TryPlace(new HexCoord(-1, 1), Mixed);
-            var field = new OrganicHexField(new HexLayout(1.0), 4, OrganicHexField.MaxJitter);
+            var map = new CellMap();
+            map.TryPlace(At(4), Mixed);
+            map.TryPlace(At(0), Mixed);
+            map.TryPlace(At(2), Mixed);
+            var field = new OrganicField(new CellLayout(1.0), 4, OrganicField.MaxJitter);
             int checkedEdges = 0;
-            foreach (HexCoord cell in map.GetFrontierSorted())
+            foreach (CellCoord cell in map.GetFrontierSorted())
             {
-                for (int edge = 0; edge < 6; edge++)
+                for (int edge = 0; edge < 5; edge++)
                 {
-                    HexCoord other = cell.Neighbor((HexDirection)edge);
+                    CellCoord other = cell.Neighbor((CellEdge)edge);
                     if (!map.TryGetTile(other, out _))
                     {
                         continue;
                     }
-                    WorldPoint a = field.Corner(cell, edge), b = field.Corner(cell, (edge + 1) % 6);
+                    WorldPoint a = field.Corner(cell, edge), b = field.Corner(cell, (edge + 1) % 5);
                     double ex = b.X - a.X, ez = b.Z - a.Z, length = System.Math.Sqrt(ex * ex + ez * ez);
                     // Dışa bakan normal boyunca 1e-3 dışarıda, kenarın ortasında.
                     var point = new WorldPoint((a.X + b.X) / 2 - ez / length * 1e-3, (a.Z + b.Z) / 2 + ex / length * 1e-3);
                     Assert.Greater(field.OutsideDistance(cell, point), 0.0, "nokta hücrenin dışında olmalı");
-                    Assert.IsTrue(FrontierPicker.TryPick(map, field, point, 1.25, out HexCoord picked));
+                    Assert.IsTrue(FrontierPicker.TryPick(map, field, point, 1.25, out CellCoord picked));
                     Assert.AreEqual(cell, picked, $"{cell} kenar {edge}");
                     checkedEdges++;
                 }
@@ -447,31 +447,39 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Yardımcılar ----------
 
 
-        // Noktanın (XZ) şekle göre dik uzaklığı: içerideyse ≤ 0.
+        // Noktanın (XZ) şeklin sınırına işaretli uzaklığı: içerideyse ≤ 0. Titretilmiş beşgen dışbükey olmayabilir
+        // (90°'lik köşeler); bu yüzden kenar doğrularıyla değil, çokgenin kendisiyle ölçülür.
         private static float Outside(CellShape shape, Vector3 p)
         {
-            float worst = float.NegativeInfinity;
-            for (int i = 0; i < 6; i++)
+            var q = new Vector2(p.x, p.z);
+            float nearest = float.PositiveInfinity;
+            bool inside = false;
+            for (int i = 0; i < 5; i++)
             {
-                Vector3 a = shape.CornerBefore(i), b = shape.CornerAfter(i);
-                Vector3 e = b - a;
-                worst = Mathf.Max(worst, (e.x * (p.z - a.z) - e.z * (p.x - a.x)) / e.magnitude);
+                Vector3 a3 = shape.CornerBefore(i), b3 = shape.CornerAfter(i);
+                Vector2 a = new Vector2(a3.x, a3.z), b = new Vector2(b3.x, b3.z), ab = b - a;
+                float t = Mathf.Clamp01(Vector2.Dot(q - a, ab) / Vector2.Dot(ab, ab));
+                nearest = Mathf.Min(nearest, (q - (a + ab * t)).magnitude);
+                if ((a.y > q.y) != (b.y > q.y) && q.x < (b.x - a.x) * (q.y - a.y) / (b.y - a.y) + a.x)
+                {
+                    inside = !inside;
+                }
             }
-            return worst;
+            return inside ? -nearest : nearest;
         }
 
-        private static void AssertFingerprint(Mesh mesh, int count, double sum, long triangles)
+        private static void AssertSameTwice(System.Func<Mesh> build)
         {
+            Mesh a = build(), b = build();
             try
             {
-                (int actualCount, double total, long hash) = Fingerprint(mesh);
-                Assert.AreEqual(count, actualCount, mesh.name + " köşe sayısı");
-                Assert.AreEqual(triangles, hash, mesh.name + " üçgenler");
-                Assert.AreEqual(sum, total, 1e-6, mesh.name + " köşeler");
+                Assert.Greater(a.vertexCount, 0, a.name + " boş");
+                Assert.AreEqual(Fingerprint(a), Fingerprint(b), a.name);
             }
             finally
             {
-                Object.DestroyImmediate(mesh);
+                Object.DestroyImmediate(a);
+                Object.DestroyImmediate(b);
             }
         }
     }

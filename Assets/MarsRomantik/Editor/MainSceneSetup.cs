@@ -109,7 +109,7 @@ namespace MarsRomantik.EditorTools
             if (palette == null)
             {
                 palette = ScriptableObject.CreateInstance<TilePalette>();
-                palette.SetOrganicJitter(0.15f); // organik altıgen (Organik-Altigen-Arastirma.md)
+                palette.SetOrganicJitter(0.15f); // organik beşgen (Organik-Altigen-Arastirma.md)
                 palette.SetOrganicBend(0.06f);   // kıvrımlı kenarlar (Organik-3)
                 AssetDatabase.CreateAsset(palette, PalettePath);
             }

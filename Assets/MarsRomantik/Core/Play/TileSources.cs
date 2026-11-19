@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
@@ -334,20 +334,20 @@ namespace MarsRomantik.Core.Play
 
         public bool TryDraw(out Tile tile)
         {
-            var edges = new EdgeType[HexDirections.Count]; // hepsi Nötr
+            var edges = new EdgeType[CellEdges.Count]; // hepsi Nötr
 
             int roll = _random.NextInt(100);
             int typeCount = roll < 10 ? 0 : roll < 60 ? 1 : roll < 90 ? 2 : 3;
-            int maxArc = typeCount == 1 ? HexDirections.Count : 3;
+            int maxArc = typeCount == 1 ? CellEdges.Count : 3;
 
             for (int t = 0; t < typeCount; t++)
             {
                 EdgeType type = Elements[_random.NextInt(Elements.Length)];
-                int start = _random.NextInt(HexDirections.Count);
+                int start = _random.NextInt(CellEdges.Count);
                 int length = 1 + _random.NextInt(maxArc);
                 for (int k = 0; k < length; k++)
                 {
-                    int index = (start + k) % HexDirections.Count;
+                    int index = (start + k) % CellEdges.Count;
                     if (edges[index] == EdgeType.Neutral)
                     {
                         edges[index] = type;

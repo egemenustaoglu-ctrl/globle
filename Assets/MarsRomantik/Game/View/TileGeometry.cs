@@ -1,85 +1,143 @@
 using System;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using UnityEngine;
 
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Karo görünümünün geometri sözleşmesi (Proje Planı 3.4 ile aynı). Karo yerel uzayda, XZ
-    /// düzleminde, merkezi orijinde durur. Kenar i'nin yönü, HexLayout'un o yöndeki komşu hücre
-    /// merkezine baktığı yöndür: açı = −60° · i (yukarıdan bakınca saat yönünde).
+    /// Karo görünümünün geometri sözleşmesi: Kahire beşgeni (kar kare duali), yönelim K = 0, boyut 1, karo yerel uzayında XZ
+    /// düzleminde, merkezi (köşelerin ortalaması) orijinde. Köşe i kenar i'nin başıdır (yukarıdan bakınca saat yönünde; köşe
+    /// konumları <see cref="CellLayout.LocalCorner"/>). Diğer yönelimler bu şeklin 90°·K saat yönünün tersine dönmüşüdür
+    /// (<see cref="Rotate"/>). Ölçek (<c>scale</c>) karolar arası boşluk için şekli merkeze göre küçültür.
     /// <para>
-    /// Kenar i'nin dilimi, merkez ile kenarın iki köşesinin oluşturduğu eşkenar üçgendir.
+    /// Kenar i'nin dilimi, merkez ile kenarın iki köşesinin oluşturduğu üçgendir; dilimler eşit değildir (kısa taban dilimi
+    /// küçüktür).
     /// </para>
     /// </summary>
     public static class TileGeometry
     {
-        private const float Sqrt3 = 1.7320508f;
-
         /// <summary>Dilim sayısı; kenar sayısına eşittir.</summary>
-        public const int SliceCount = HexDirections.Count;
+        public const int SliceCount = CellEdges.Count;
 
-        /// <summary>Kenar i'nin yön açısı (radyan); (cos, 0, sin) ile yöne çevrilir.</summary>
-        public static float EdgeAngle(int edgeIndex)
+        private static readonly Vector3[] Corners = BuildCorners();
+
+        private static Vector3[] BuildCorners()
+        {
+            var corners = new Vector3[SliceCount];
+            for (int i = 0; i < SliceCount; i++)
+            {
+                WorldPoint p = CellLayout.LocalCorner(0, i);
+                corners[i] = new Vector3((float)p.X, 0f, (float)p.Z);
+            }
+            return corners;
+        }
+
+        /// <summary>Yerel vektörü K yönelimine çevirir (90°·K saat yönünün tersine, yukarıdan bakınca).</summary>
+        public static Vector3 Rotate(Vector3 v, int k)
+        {
+            switch (k)
+            {
+                case 0: return v;
+                case 1: return new Vector3(-v.z, v.y, v.x);
+                case 2: return new Vector3(-v.x, v.y, -v.z);
+                case 3: return new Vector3(v.z, v.y, -v.x);
+                default: throw new ArgumentOutOfRangeException(nameof(k), k, "Yönelim 0 ile 3 arasında olmalı.");
+            }
+        }
+
+        /// <summary>Kenar i'nin başındaki köşe (kenar i − 1 ile ortak).</summary>
+        public static Vector3 CornerBefore(int edgeIndex, float scale)
         {
             ValidateIndex(edgeIndex);
-            return -Mathf.PI / 3f * edgeIndex;
+            return Corners[edgeIndex] * scale;
+        }
+
+        /// <summary>Kenar i'nin sonundaki köşe (kenar i + 1 ile ortak).</summary>
+        public static Vector3 CornerAfter(int edgeIndex, float scale)
+        {
+            ValidateIndex(edgeIndex);
+            return Corners[(edgeIndex + 1) % SliceCount] * scale;
         }
 
         /// <summary>Merkezden kenar i'nin orta noktasına bakan birim vektör.</summary>
         public static Vector3 EdgeDirection(int edgeIndex)
         {
-            float a = EdgeAngle(edgeIndex);
-            return new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            return EdgeMid(edgeIndex, 1f).normalized;
         }
 
-        /// <summary>Kenar i boyunca uzanan birim vektör (yöne dik, yatay).</summary>
-        public static Vector3 EdgeTangent(int edgeIndex)
+        /// <summary>Kenar i'nin orta noktası.</summary>
+        public static Vector3 EdgeMid(int edgeIndex, float scale)
         {
-            float a = EdgeAngle(edgeIndex);
-            return new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a));
+            return (CornerBefore(edgeIndex, scale) + CornerAfter(edgeIndex, scale)) * 0.5f;
         }
 
-        /// <summary>Kenar i'nin, bir önceki kenarla (i − 1) paylaştığı köşe.</summary>
-        public static Vector3 CornerBefore(int edgeIndex, float cornerRadius)
+        /// <summary>Merkezden kenar i'nin doğrusuna dik uzaklık.</summary>
+        public static float Apothem(int edgeIndex, float scale)
         {
-            return CornerAt(EdgeAngle(edgeIndex) + Mathf.PI / 6f, cornerRadius);
+            Vector3 a = CornerBefore(edgeIndex, scale);
+            Vector3 b = CornerAfter(edgeIndex, scale);
+            Vector3 edge = b - a;
+            return Mathf.Abs(edge.x * (-a.z) - edge.z * (-a.x)) / edge.magnitude;
         }
 
-        /// <summary>Kenar i'nin, bir sonraki kenarla (i + 1) paylaştığı köşe.</summary>
-        public static Vector3 CornerAfter(int edgeIndex, float cornerRadius)
+        /// <summary>Merkezden en yakın kenara uzaklık (iç teğet çemberinin yarıçapı).</summary>
+        public static float MinApothem(float scale)
         {
-            return CornerAt(EdgeAngle(edgeIndex) - Mathf.PI / 6f, cornerRadius);
+            float min = float.MaxValue;
+            for (int i = 0; i < SliceCount; i++)
+            {
+                min = Mathf.Min(min, Apothem(i, scale));
+            }
+            return min;
         }
 
-        /// <summary>Merkezden kenar orta noktasına uzaklık.</summary>
-        public static float Apothem(float cornerRadius)
+        /// <summary>Kenarlar ortalaması: düzenli boşluk ve öteleme hesapları bu uzaklıkla yapılır.</summary>
+        public static readonly float MeanApothem = ComputeMeanApothem();
+
+        private static float ComputeMeanApothem()
         {
-            return cornerRadius * Sqrt3 / 2f;
+            float sum = 0f;
+            for (int i = 0; i < SliceCount; i++)
+            {
+                sum += Apothem(i, 1f);
+            }
+            return sum / SliceCount;
         }
 
-        /// <summary>Dilim üçgeninin iç teğet çemberinin merkezi; dilim şekilleri buraya oturur.</summary>
-        public static Vector3 SliceAnchor(int edgeIndex, float cornerRadius)
+        /// <summary>Dilim i'nin (merkez, iki köşe) iç teğet çemberinin merkezi; semboller buraya oturur.</summary>
+        public static Vector3 SliceAnchor(int edgeIndex, float scale)
         {
-            return EdgeDirection(edgeIndex) * (cornerRadius / Sqrt3);
+            Vector3 a = CornerBefore(edgeIndex, scale);
+            Vector3 b = CornerAfter(edgeIndex, scale);
+            float la = b.magnitude, lb = a.magnitude, lo = (b - a).magnitude;
+            return (a * la + b * lb) / (la + lb + lo);
         }
 
-        /// <summary>Dilim üçgeninin iç teğet çemberinin yarıçapı; şekiller bundan taşmamalı.</summary>
-        public static float SliceInradius(float cornerRadius)
+        /// <summary>Dilim i'nin iç teğet çemberinin yarıçapı.</summary>
+        public static float SliceInradius(int edgeIndex, float scale)
         {
-            return cornerRadius / (2f * Sqrt3);
+            Vector3 a = CornerBefore(edgeIndex, scale);
+            Vector3 b = CornerAfter(edgeIndex, scale);
+            float area2 = Mathf.Abs(a.x * b.z - a.z * b.x);
+            return area2 / (a.magnitude + b.magnitude + (b - a).magnitude);
         }
 
-        private static Vector3 CornerAt(float angle, float cornerRadius)
+        /// <summary>En küçük dilimin iç teğet çemberi: temel sembol boyutu bundan türer (her dilime sığar).</summary>
+        public static float SliceInradius(float scale)
         {
-            return new Vector3(Mathf.Cos(angle) * cornerRadius, 0f, Mathf.Sin(angle) * cornerRadius);
+            float min = float.MaxValue;
+            for (int i = 0; i < SliceCount; i++)
+            {
+                min = Mathf.Min(min, SliceInradius(i, scale));
+            }
+            return min;
         }
 
         private static void ValidateIndex(int edgeIndex)
         {
             if (edgeIndex < 0 || edgeIndex >= SliceCount)
             {
-                throw new ArgumentOutOfRangeException(nameof(edgeIndex), edgeIndex, "Kenar indeksi 0 ile 5 arasında olmalı.");
+                throw new ArgumentOutOfRangeException(nameof(edgeIndex), edgeIndex, "Kenar indeksi 0 ile 4 arasında olmalı.");
             }
         }
     }

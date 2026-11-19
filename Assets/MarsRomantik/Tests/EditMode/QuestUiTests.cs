@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -26,15 +26,15 @@ namespace MarsRomantik.Tests.EditMode
             foreach (int seed in new[] { 1, 2, 3 })
             {
                 PlacementSession session = PlayedSession(seed, 40);
-                HexMap map = session.Map;
-                var edges = new List<(HexCoord cell, HexDirection edge)>();
+                CellMap map = session.Map;
+                var edges = new List<(CellCoord cell, CellEdge edge)>();
                 int checkedGroups = 0;
                 var seen = new HashSet<int>();
-                foreach (HexCoord cell in map.OccupiedCells)
+                foreach (CellCoord cell in map.OccupiedCells)
                 {
-                    for (int i = 0; i < 6; i++)
+                    for (int i = 0; i < 5; i++)
                     {
-                        int block = map.Groups.BlockAt(cell, (HexDirection)i);
+                        int block = map.Groups.BlockAt(cell, (CellEdge)i);
                         if (block < 0 || !seen.Add(map.Groups.GroupOfBlock(block).Id))
                         {
                             continue;
@@ -43,7 +43,7 @@ namespace MarsRomantik.Tests.EditMode
                         edges.Clear();
                         map.Groups.GetOpenEdges(block, edges);
                         Assert.AreEqual(group.OpenEdges, edges.Count, $"grup {group.Id}");
-                        foreach ((HexCoord c, HexDirection e) in edges)
+                        foreach ((CellCoord c, CellEdge e) in edges)
                         {
                             Assert.IsFalse(map.TryGetTile(c.Neighbor(e), out _), "açık kenar boş hücreye bakmalı");
                             Assert.AreEqual(group.Id, map.Groups.GroupOfBlock(map.Groups.BlockAt(c, e)).Id);
@@ -62,9 +62,9 @@ namespace MarsRomantik.Tests.EditMode
             foreach (int seed in new[] { 4, 5, 6, 7 })
             {
                 PlacementSession session = PlayedSession(seed, 50);
-                HexMap map = session.Map;
-                var ends = new List<(HexCoord cell, HexDirection edge)>();
-                foreach (HexCoord cell in map.OccupiedCells)
+                CellMap map = session.Map;
+                var ends = new List<(CellCoord cell, CellEdge edge)>();
+                foreach (CellCoord cell in map.OccupiedCells)
                 {
                     int node = map.Tracks.NodeAt(cell);
                     if (node < 0)
@@ -75,7 +75,7 @@ namespace MarsRomantik.Tests.EditMode
                     ends.Clear();
                     map.Tracks.GetOpenEnds(node, ends);
                     Assert.AreEqual(line.OpenEnds, ends.Count);
-                    foreach ((HexCoord c, HexDirection e) in ends)
+                    foreach ((CellCoord c, CellEdge e) in ends)
                     {
                         Assert.IsFalse(map.TryGetTile(c.Neighbor(e), out _));
                         Assert.AreEqual(EdgeType.Track, map.TryGetTile(c, out Tile tile) ? tile[e] : EdgeType.Neutral);
@@ -91,7 +91,7 @@ namespace MarsRomantik.Tests.EditMode
         public void QuestOpenEdges_FollowTheQuestsGroupOrLine()
         {
             PlacementSession session = PlayedSession(11, 60, new QuestRules(11, chancePercent: 100, decayPercent: 100));
-            var edges = new List<(HexCoord cell, HexDirection edge)>();
+            var edges = new List<(CellCoord cell, CellEdge edge)>();
             int open = 0;
             foreach (Quest quest in session.Quests.OpenQuests)
             {
@@ -115,11 +115,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Layout_StacksTagsOfTheSameCell_AndHitsTheTopOne()
         {
-            var sources = new List<(int, HexCoord, Vector2Int, string)>
+            var sources = new List<(int, CellCoord, Vector2Int, string)>
             {
-                (1, new HexCoord(0, 0), new Vector2Int(10, 20), "Büyüt 3/7"),
-                (2, new HexCoord(0, 0), new Vector2Int(10, 20), "Bayrak 4"),
-                (3, new HexCoord(1, 0), new Vector2Int(150, 20), "Hat 2/5"), // çakışmayacak kadar uzak
+                (1, new CellCoord(0, 0, 0), new Vector2Int(10, 20), "Büyüt 3/7"),
+                (2, new CellCoord(0, 0, 0), new Vector2Int(10, 20), "Bayrak 4"),
+                (3, new CellCoord(1, 0, 0), new Vector2Int(150, 20), "Hat 2/5"), // çakışmayacak kadar uzak
             };
             var tags = new List<QuestTag>();
             QuestTags.Layout(sources, tags);
@@ -138,11 +138,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Layout_NeighbourTagsDoNotOverlap_AndTagsUnderThePanelAreHidden()
         {
-            var sources = new List<(int, HexCoord, Vector2Int, string)>
+            var sources = new List<(int, CellCoord, Vector2Int, string)>
             {
-                (1, new HexCoord(0, 0), new Vector2Int(0, 0), "Büyüt Üçgen 3/7"),
-                (2, new HexCoord(1, 0), new Vector2Int(20, 0), "Büyüt Artı 1/5"), // komşu: üst üste binerdi
-                (3, new HexCoord(5, 0), new Vector2Int(-300, 150), "Enerji Kare"),   // panelin altında
+                (1, new CellCoord(0, 0, 0), new Vector2Int(0, 0), "Büyüt Üçgen 3/7"),
+                (2, new CellCoord(1, 0, 0), new Vector2Int(20, 0), "Büyüt Artı 1/5"), // komşu: üst üste binerdi
+                (3, new CellCoord(5, 0, 0), new Vector2Int(-300, 150), "Enerji Kare"),   // panelin altında
             };
             var panel = new List<RectInt> { new RectInt(-320, 100, 120, 80) };
             var tags = new List<QuestTag>();
@@ -197,7 +197,7 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     if (quest.IsOnMap)
                     {
-                        var edges = new List<(HexCoord, HexDirection)>();
+                        var edges = new List<(CellCoord, CellEdge)>();
                         QuestBook.GetOpenEdges(session.Map, quest, edges);
                         if (edges.Count > 0)
                         {
@@ -210,10 +210,10 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(found, "Açık kenarlı görev olmalı");
 
                 highlight.Show(session.Map, target);
-                var all = new List<(HexCoord cell, HexDirection edge)>();
+                var all = new List<(CellCoord cell, CellEdge edge)>();
                 QuestBook.GetOpenEdges(session.Map, target, all);
-                var cells = new HashSet<HexCoord>();
-                foreach ((HexCoord cell, HexDirection _) in all)
+                var cells = new HashSet<CellCoord>();
+                foreach ((CellCoord cell, CellEdge _) in all)
                 {
                     cells.Add(cell);
                 }
@@ -238,7 +238,7 @@ namespace MarsRomantik.Tests.EditMode
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             try
             {
-                var fits = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open };
+                var fits = new[] { EdgeFit.Match, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open, EdgeFit.Open };
                 Mesh glow = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular);
                 Mesh quest = OverlayMeshBuilder.BuildEdgeGlowMesh(palette, fits, 0.3f, CellShape.Regular, InkSurface.Checker);
                 CollectionAssert.AreEqual(glow.vertices, quest.vertices, "Aynı şerit");

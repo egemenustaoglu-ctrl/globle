@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 
@@ -101,7 +101,7 @@ namespace MarsRomantik.Core.Play
     /// </summary>
     public readonly struct Quest
     {
-        public Quest(int id, QuestKind kind, EdgeType type, int target, int edge, int anchor, HexCoord cell, int mapEdge)
+        public Quest(int id, QuestKind kind, EdgeType type, int target, int edge, int anchor, CellCoord cell, int mapEdge)
         {
             Id = id;
             Kind = kind;
@@ -131,7 +131,7 @@ namespace MarsRomantik.Core.Play
         public int Anchor { get; }
 
         /// <summary>Karonun konduğu hücre (görev haritadaysa; görev arayüzü için).</summary>
-        public HexCoord Cell { get; }
+        public CellCoord Cell { get; }
 
         /// <summary>Görevin bağlı olduğu kenarın haritadaki yönü (dönüş uygulanmış); haritada değilse −1.</summary>
         public int MapEdge { get; }
@@ -144,7 +144,7 @@ namespace MarsRomantik.Core.Play
 
         internal Quest WithTarget(int target) => new Quest(Id, Kind, Type, target, Edge, Anchor, Cell, MapEdge);
 
-        internal Quest PlacedAt(int anchor, HexCoord cell, int mapEdge) =>
+        internal Quest PlacedAt(int anchor, CellCoord cell, int mapEdge) =>
             new Quest(Id, Kind, Type, Target, Edge, anchor, cell, mapEdge);
 
         internal Quest FlagOf(int id) => new Quest(id, QuestKind.Close, Type, 0, Edge, Anchor, Cell, MapEdge);
@@ -178,7 +178,7 @@ namespace MarsRomantik.Core.Play
         private readonly Dictionary<int, Quest> _waiting = new Dictionary<int, Quest>(); // deste girdisi → görev
         private readonly HashSet<int> _rolled = new HashSet<int>(); // görevsiz gönderilmiş girdiler: zar yeniden atılmaz
         private readonly List<ElementGroup> _groups = new List<ElementGroup>();
-        private readonly int[] _blocks = new int[HexDirections.Count];
+        private readonly int[] _blocks = new int[CellEdges.Count];
         private bool _hasHand;
         private Quest _hand;
         private int _nextId = 1;
@@ -236,7 +236,7 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Karo ele geldi: geri dönen görev yeniden hedeflenir; yeni karoda zar atılır (akış sınıf belgesinde).</summary>
         /// <param name="entry">Karonun deste girdisi (girdisi olmayan kaynakta −1).</param>
-        internal void OnDrawn(int entry, Tile drawn, HexMap map, int placedCount)
+        internal void OnDrawn(int entry, Tile drawn, CellMap map, int placedCount)
         {
             _hasHand = false;
             if (entry >= 0 && _waiting.TryGetValue(entry, out Quest returning))
@@ -253,9 +253,9 @@ namespace MarsRomantik.Core.Play
             }
             int blockCount = ElementGroups.ComputeBlocks(drawn, _blocks);
             int trackEdge = -1;
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (drawn[(HexDirection)i] == EdgeType.Track)
+                if (drawn[(CellEdge)i] == EdgeType.Track)
                 {
                     trackEdge = i;
                     break;
@@ -286,7 +286,7 @@ namespace MarsRomantik.Core.Play
             else
             {
                 edge = Array.IndexOf(_blocks, chosen);
-                type = drawn[(HexDirection)edge];
+                type = drawn[(CellEdge)edge];
                 // Enerji görevi yalnızca Şimşek taşımayan karonun ihtiyaç bloğuna gelir (Ege'nin kararı, 2026-11-16: GDD'deki
                 // "blok enerjili değilse" böyle okunur; karo kendi kendini enerjileyip bedava ödül almasın).
                 bool energyAllowed = EdgeTypes.IsNeed(type) && drawn.CountOf(EdgeType.Bolt) == 0;
@@ -324,7 +324,7 @@ namespace MarsRomantik.Core.Play
         // Görevin bağlı olduğu bloğun kenar sayısı (hatta 0: hat hedefi kendi kuralıyla).
         private int BlockSize(Tile tile, int edge)
         {
-            if (edge < 0 || tile[(HexDirection)edge] == EdgeType.Track)
+            if (edge < 0 || tile[(CellEdge)edge] == EdgeType.Track)
             {
                 return 0;
             }
@@ -360,14 +360,14 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Eldeki karo kondu: görevi karodaki bloğa ya da hat düğümüne bağlanır (dönüş hesaba katılır).</summary>
-        internal void OnPlaced(HexMap map, HexCoord cell, int rotation, int placedCount)
+        internal void OnPlaced(CellMap map, CellCoord cell, int rotation, int placedCount)
         {
             if (!_hasHand)
             {
                 return;
             }
-            int mapEdge = (_hand.Edge + rotation) % HexDirections.Count;
-            int anchor = _hand.IsTrack ? map.Tracks.NodeAt(cell) : map.Groups.BlockAt(cell, (HexDirection)mapEdge);
+            int mapEdge = (_hand.Edge + rotation) % CellEdges.Count;
+            int anchor = _hand.IsTrack ? map.Tracks.NodeAt(cell) : map.Groups.BlockAt(cell, (CellEdge)mapEdge);
             if (anchor < 0)
             {
                 throw new InvalidOperationException("Görevin bağlantısı haritada bulunamadı; oturum tutarsız.");
@@ -392,7 +392,7 @@ namespace MarsRomantik.Core.Play
         /// ve düşenler (Büyütme/Hat hedefe ulaşmadan kapandı) listeden çıkar. Büyütme ya da Hat tamamlanınca olasılıkla
         /// bayrak doğar; aynı turda değerlendirilir (grup zaten kapalıysa hemen tamamlanır).
         /// </summary>
-        internal void Settle(HexMap map, List<Quest> completed, List<Quest> dropped)
+        internal void Settle(CellMap map, List<Quest> completed, List<Quest> dropped)
         {
             for (int i = 0; i < _open.Count; i++)
             {
@@ -442,24 +442,24 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Enerji görevi tamam mı: grup enerjili; yumuşak koşulda grubun bir karosunda Şimşek kenarı da yeter.</summary>
-        private bool IsEnergyDone(HexMap map, int anchor)
+        private bool IsEnergyDone(CellMap map, int anchor)
         {
             return map.Groups.GroupOfBlock(anchor).IsEnergized || (Rules.Variant.SoftEnergy && GroupTouchesBolt(map, anchor));
         }
 
         /// <summary>Bloğun grubunun kenarı bulunan karolardan birinde Şimşek kenarı var mı (aktif olması gerekmez).</summary>
-        public static bool GroupTouchesBolt(HexMap map, int anchor)
+        public static bool GroupTouchesBolt(CellMap map, int anchor)
         {
             int root = map.Groups.GroupOfBlock(anchor).Id;
-            foreach (HexCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 if (!map.TryGetTile(cell, out Tile tile) || tile.CountOf(EdgeType.Bolt) == 0)
                 {
                     continue;
                 }
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    int block = map.Groups.BlockAt(cell, (HexDirection)i);
+                    int block = map.Groups.BlockAt(cell, (CellEdge)i);
                     if (block >= 0 && map.Groups.GroupOfBlock(block).Id == root)
                     {
                         return true;
@@ -470,7 +470,7 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Görevin ilerlemesi, bu görev defterinin kurallarıyla (yumuşak Enerji koşulu dahil).</summary>
-        public int ProgressNow(HexMap map, Quest quest)
+        public int ProgressNow(CellMap map, Quest quest)
         {
             if (quest.IsOnMap && quest.Kind == QuestKind.Energy)
             {
@@ -483,7 +483,7 @@ namespace MarsRomantik.Core.Play
         /// Görevin ilerlemesi: Büyütmede grup büyüklüğü, Hatta hat uzunluğu, Enerjide enerjiliyse 1, Kapatmada kalan açık
         /// kenar ya da uç sayısı. Karosu konmadıysa 0.
         /// </summary>
-        public static int Progress(HexMap map, Quest quest)
+        public static int Progress(CellMap map, Quest quest)
         {
             if (!quest.IsOnMap)
             {
@@ -509,7 +509,7 @@ namespace MarsRomantik.Core.Play
         /// Görevin bağlı olduğu grubun açık kenarları ya da hattın açık uçları (Backlog M3-4: görev işaretinin üzerine
         /// gelince vurgulanır). Karosu konmamış görev için bir şey eklemez.
         /// </summary>
-        public static void GetOpenEdges(HexMap map, Quest quest, List<(HexCoord cell, HexDirection edge)> into)
+        public static void GetOpenEdges(CellMap map, Quest quest, List<(CellCoord cell, CellEdge edge)> into)
         {
             if (map == null)
             {
@@ -529,12 +529,12 @@ namespace MarsRomantik.Core.Play
             }
         }
 
-        private static bool IsClosed(HexMap map, Quest quest)
+        private static bool IsClosed(CellMap map, Quest quest)
         {
             return quest.IsTrack ? map.Tracks.LineOfNode(quest.Anchor).IsClosed : map.Groups.GroupOfBlock(quest.Anchor).IsClosed;
         }
 
-        private int TargetFor(QuestKind kind, EdgeType type, HexMap map, int placedCount, int blockSize)
+        private int TargetFor(QuestKind kind, EdgeType type, CellMap map, int placedCount, int blockSize)
         {
             switch (kind)
             {
@@ -551,7 +551,7 @@ namespace MarsRomantik.Core.Play
             }
         }
 
-        private int LargestOpenGroup(HexMap map, EdgeType type)
+        private int LargestOpenGroup(CellMap map, EdgeType type)
         {
             _groups.Clear();
             map.Groups.GetGroups(_groups);

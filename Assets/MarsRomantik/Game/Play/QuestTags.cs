@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
 using UnityEngine;
@@ -65,7 +65,7 @@ namespace MarsRomantik.Game.Play
         /// Etiketleri yerleştirir: her biri çapasının (karonun ekrandaki yeri) üstünde ortalanır; aynı hücredekiler
         /// verilen sırayla yukarı doğru yığılır.
         /// </summary>
-        public static void Layout(IReadOnlyList<(int questId, HexCoord cell, Vector2Int anchor, string text)> sources,
+        public static void Layout(IReadOnlyList<(int questId, CellCoord cell, Vector2Int anchor, string text)> sources,
             List<QuestTag> into)
         {
             Layout(sources, into, null);
@@ -76,13 +76,13 @@ namespace MarsRomantik.Game.Play
         /// üste binmesin), <paramref name="avoid"/> alanlarından biriyle (sol üstteki panel gibi) çakışan etiket gösterilmez
         /// (gözden geçirme, oyuncu deneyimi turu).
         /// </summary>
-        public static void Layout(IReadOnlyList<(int questId, HexCoord cell, Vector2Int anchor, string text)> sources,
+        public static void Layout(IReadOnlyList<(int questId, CellCoord cell, Vector2Int anchor, string text)> sources,
             List<QuestTag> into, IReadOnlyList<RectInt> avoid)
         {
             into.Clear();
-            var stacked = new Dictionary<HexCoord, int>();
+            var stacked = new Dictionary<CellCoord, int>();
             int height = PixelUi.ButtonHeight(1);
-            foreach ((int questId, HexCoord cell, Vector2Int anchor, string text) in sources)
+            foreach ((int questId, CellCoord cell, Vector2Int anchor, string text) in sources)
             {
                 stacked.TryGetValue(cell, out int level);
                 stacked[cell] = level + 1;

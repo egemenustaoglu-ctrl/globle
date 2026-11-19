@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Map
@@ -57,7 +57,7 @@ namespace MarsRomantik.Core.Map
     /// yalnızca geri alınır).
     /// </para>
     /// <para>
-    /// Harita her yerleştirmede <see cref="OnPlaced"/> çağırır; güncelleme yalnızca yeni karoya ve altı komşusuna bakar
+    /// Harita her yerleştirmede <see cref="OnPlaced"/> çağırır; güncelleme yalnızca yeni karoya ve beş komşusuna bakar
     /// (artımlı). Değişiklikler <see cref="RollbackForest"/> günlüğüne yazılır; son yerleştirme (<see cref="OnRemoved"/>,
     /// geri alma) birebir geri alınır.
     /// </para>
@@ -72,26 +72,26 @@ namespace MarsRomantik.Core.Map
         private readonly RollbackForest _forest = new RollbackForest();
         private readonly List<EdgeType> _type = new List<EdgeType>(); // blok başına
 
-        // Hücre → altı kenarın blok kimliği (element olmayan kenar −1). Başlangıç karosu dahil her dolu hücre kayıtlı.
-        private readonly Dictionary<HexCoord, int[]> _edgeBlocks = new Dictionary<HexCoord, int[]>();
+        // Hücre → beş kenarın blok kimliği (element olmayan kenar −1). Başlangıç karosu dahil her dolu hücre kayıtlı.
+        private readonly Dictionary<CellCoord, int[]> _edgeBlocks = new Dictionary<CellCoord, int[]>();
 
         // Enerjili karolar ve hangi yerleştirmede enerjilendikleri (geri almada sondan silinir).
-        private readonly HashSet<HexCoord> _energized = new HashSet<HexCoord>();
-        private readonly List<HexCoord> _energizedLog = new List<HexCoord>();
+        private readonly HashSet<CellCoord> _energized = new HashSet<CellCoord>();
+        private readonly List<CellCoord> _energizedLog = new List<CellCoord>();
         private readonly List<Frame> _frames = new List<Frame>();
-        private readonly int[] _scratch = new int[HexDirections.Count];
-        private readonly List<HexCoord> _newlyEnergized = new List<HexCoord>();
+        private readonly int[] _scratch = new int[CellEdges.Count];
+        private readonly List<CellCoord> _newlyEnergized = new List<CellCoord>();
         private readonly List<int> _roots = new List<int>();
 
         private readonly struct Frame
         {
-            public Frame(HexCoord cell, int energizedCount)
+            public Frame(CellCoord cell, int energizedCount)
             {
                 Cell = cell;
                 EnergizedCount = energizedCount;
             }
 
-            public HexCoord Cell { get; }
+            public CellCoord Cell { get; }
             public int EnergizedCount { get; }
         }
 
@@ -106,21 +106,21 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>
         /// Karonun bloklarını hesaplar (GDD 6): <paramref name="blockOfEdge"/>'in her kenarına karodaki blok sırası
-        /// (0'dan başlar) yazılır, element olmayan kenara −1. Blok sayısını döndürür. Altı kenarı aynı element olan karo
+        /// (0'dan başlar) yazılır, element olmayan kenara −1. Blok sayısını döndürür. Beş kenarı aynı element olan karo
         /// tek bloktur; bitişik olmayan aynı tip kenarlar ayrı bloklardır; 5 ile 0 bitişiktir.
         /// </summary>
         public static int ComputeBlocks(Tile tile, int[] blockOfEdge)
         {
-            if (blockOfEdge == null || blockOfEdge.Length != HexDirections.Count)
+            if (blockOfEdge == null || blockOfEdge.Length != CellEdges.Count)
             {
-                throw new ArgumentException("Altı elemanlı dizi gerekir.", nameof(blockOfEdge));
+                throw new ArgumentException("Beş elemanlı dizi gerekir.", nameof(blockOfEdge));
             }
-            const int n = HexDirections.Count;
+            const int n = CellEdges.Count;
             // Bir bloğun ortasından başlamamak için tipin değiştiği bir kenardan başla; hepsi aynıysa 0'dan.
             int start = 0;
             for (int i = 0; i < n; i++)
             {
-                if (tile[(HexDirection)i] != tile[(HexDirection)((i + n - 1) % n)])
+                if (tile[(CellEdge)i] != tile[(CellEdge)((i + n - 1) % n)])
                 {
                     start = i;
                     break;
@@ -131,7 +131,7 @@ namespace MarsRomantik.Core.Map
             for (int k = 0; k < n; k++)
             {
                 int i = (start + k) % n;
-                EdgeType type = tile[(HexDirection)i];
+                EdgeType type = tile[(CellEdge)i];
                 if (!EdgeTypes.IsElement(type))
                 {
                     blockOfEdge[i] = -1;
@@ -150,7 +150,7 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Hücredeki karonun bu kenarı bir element grubundaysa grubunu verir.</summary>
-        public bool TryGetGroup(HexCoord cell, HexDirection edge, out ElementGroup group)
+        public bool TryGetGroup(CellCoord cell, CellEdge edge, out ElementGroup group)
         {
             group = default;
             int block = BlockAt(cell, edge);
@@ -184,7 +184,7 @@ namespace MarsRomantik.Core.Map
             {
                 return true;
             }
-            foreach (KeyValuePair<HexCoord, int[]> pair in _edgeBlocks)
+            foreach (KeyValuePair<CellCoord, int[]> pair in _edgeBlocks)
             {
                 int[] blocks = pair.Value;
                 bool inGroup = false;
@@ -200,10 +200,10 @@ namespace MarsRomantik.Core.Map
                 {
                     continue;
                 }
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
                     if (blocks[i] >= 0 && _type[blocks[i]] == EdgeType.Bolt
-                        && !_edgeBlocks.ContainsKey(pair.Key.Neighbor((HexDirection)i)))
+                        && !_edgeBlocks.ContainsKey(pair.Key.Neighbor((CellEdge)i)))
                     {
                         return true;
                     }
@@ -217,37 +217,37 @@ namespace MarsRomantik.Core.Map
         /// M3-4: görev işaretinin üzerine gelince vurgulanır). Sayısı <see cref="ElementGroup.OpenEdges"/>'e eşittir.
         /// Haritanın tamamına bakar; yalnızca vurgu değişince çağrılır.
         /// </summary>
-        public void GetOpenEdges(int block, List<(HexCoord cell, HexDirection edge)> into)
+        public void GetOpenEdges(int block, List<(CellCoord cell, CellEdge edge)> into)
         {
             if (into == null)
             {
                 throw new ArgumentNullException(nameof(into));
             }
             int root = GroupOfBlock(block).Id;
-            var cells = new List<HexCoord>(_edgeBlocks.Keys);
-            cells.Sort((a, b) => a.Q != b.Q ? a.Q.CompareTo(b.Q) : a.R.CompareTo(b.R)); // sözlük sırasına güvenilmez
-            foreach (HexCoord cell in cells)
+            var cells = new List<CellCoord>(_edgeBlocks.Keys);
+            cells.Sort((a, b) => a.CompareTo(b)); // sözlük sırasına güvenilmez
+            foreach (CellCoord cell in cells)
             {
                 int[] blocks = _edgeBlocks[cell];
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
                     if (blocks[i] >= 0 && _forest.Find(blocks[i]) == root
-                        && !_edgeBlocks.ContainsKey(cell.Neighbor((HexDirection)i)))
+                        && !_edgeBlocks.ContainsKey(cell.Neighbor((CellEdge)i)))
                     {
-                        into.Add((cell, (HexDirection)i));
+                        into.Add((cell, (CellEdge)i));
                     }
                 }
             }
         }
 
         /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
-        public int BlockAt(HexCoord cell, HexDirection edge)
+        public int BlockAt(CellCoord cell, CellEdge edge)
         {
             return _edgeBlocks.TryGetValue(cell, out int[] blocks) ? blocks[(int)edge] : -1;
         }
 
         /// <summary>Hücredeki karo enerjili mi (aktif Şimşek kenarı taşıyor).</summary>
-        public bool IsEnergizedTile(HexCoord cell) => _energized.Contains(cell);
+        public bool IsEnergizedTile(CellCoord cell) => _energized.Contains(cell);
 
         /// <summary>Tüm gruplar, kimliğe göre sıralı (yeni bir liste).</summary>
         public List<ElementGroup> GetGroups()
@@ -270,10 +270,10 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>
-        /// Karo hücreye kondu (harita çağırır). Yalnızca yeni karo ve altı komşusu işlenir. Dolu hücreler (başlangıç
+        /// Karo hücreye kondu (harita çağırır). Yalnızca yeni karo ve beş komşusu işlenir. Dolu hücreler (başlangıç
         /// karosu dahil) bu yapıda kayıtlı olduğu için haritaya sorulmaz.
         /// </summary>
-        internal void OnPlaced(HexCoord cell, Tile tile)
+        internal void OnPlaced(CellCoord cell, Tile tile)
         {
             _forest.BeginFrame();
             _frames.Add(new Frame(cell, _energizedLog.Count));
@@ -281,12 +281,12 @@ namespace MarsRomantik.Core.Map
             int localCount = ComputeBlocks(tile, _scratch);
             var localSize = new int[localCount];
             var localType = new EdgeType[localCount];
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
                 if (_scratch[i] >= 0)
                 {
                     localSize[_scratch[i]]++;
-                    localType[_scratch[i]] = tile[(HexDirection)i];
+                    localType[_scratch[i]] = tile[(CellEdge)i];
                 }
             }
             int first = _forest.NodeCount;
@@ -295,19 +295,19 @@ namespace MarsRomantik.Core.Map
                 _forest.Add(localSize[b]);
                 _type.Add(localType[b]);
             }
-            var edgeBlocks = new int[HexDirections.Count];
-            for (int i = 0; i < HexDirections.Count; i++)
+            var edgeBlocks = new int[CellEdges.Count];
+            for (int i = 0; i < CellEdges.Count; i++)
             {
                 edgeBlocks[i] = _scratch[i] < 0 ? -1 : first + _scratch[i];
             }
             _edgeBlocks.Add(cell, edgeBlocks);
 
             _newlyEnergized.Clear();
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                var direction = (HexDirection)i;
+                var direction = (CellEdge)i;
                 int mine = edgeBlocks[i];
-                HexCoord neighborCell = cell.Neighbor(direction);
+                CellCoord neighborCell = cell.Neighbor(direction);
                 if (!_edgeBlocks.TryGetValue(neighborCell, out int[] neighborBlocks))
                 {
                     if (mine >= 0)
@@ -318,7 +318,7 @@ namespace MarsRomantik.Core.Map
                 }
 
                 // Komşunun bu hücreye bakan kenarı az önce boşa bakıyordu (açıktı); artık kapandı.
-                int theirs = neighborBlocks[(int)HexDirections.Opposite(direction)];
+                int theirs = neighborBlocks[(int)CellEdges.Opposite(direction)];
                 if (theirs >= 0)
                 {
                     _forest.AddOpen(_forest.Find(theirs), -1);
@@ -336,7 +336,7 @@ namespace MarsRomantik.Core.Map
             }
 
             // Birleşimlerden sonra: yeni enerjilenen her karo, kenarı bulunan her grubu bir kez işaretler.
-            foreach (HexCoord energized in _newlyEnergized)
+            foreach (CellCoord energized in _newlyEnergized)
             {
                 _roots.Clear();
                 foreach (int block in _edgeBlocks[energized])
@@ -355,7 +355,7 @@ namespace MarsRomantik.Core.Map
             }
         }
 
-        private void AddEnergized(HexCoord cell)
+        private void AddEnergized(CellCoord cell)
         {
             if (_energized.Add(cell))
             {
@@ -367,7 +367,7 @@ namespace MarsRomantik.Core.Map
         /// <summary>
         /// Son konan karo kaldırıldı (geri alma; harita çağırır). Yalnızca en son yerleştirme geri alınabilir.
         /// </summary>
-        internal void OnRemoved(HexCoord cell)
+        internal void OnRemoved(CellCoord cell)
         {
             if (_frames.Count == 0 || _frames[_frames.Count - 1].Cell != cell)
             {

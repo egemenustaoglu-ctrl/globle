@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Map
@@ -41,9 +41,9 @@ namespace MarsRomantik.Core.Map
     public sealed class TrackNetwork
     {
         private readonly RollbackForest _forest = new RollbackForest();
-        private readonly Dictionary<HexCoord, int> _nodeOf = new Dictionary<HexCoord, int>();
-        private readonly Dictionary<HexCoord, int> _trackMask = new Dictionary<HexCoord, int>();
-        private readonly List<HexCoord> _frames = new List<HexCoord>();
+        private readonly Dictionary<CellCoord, int> _nodeOf = new Dictionary<CellCoord, int>();
+        private readonly Dictionary<CellCoord, int> _trackMask = new Dictionary<CellCoord, int>();
+        private readonly List<CellCoord> _frames = new List<CellCoord>();
 
         /// <summary>Haritadaki hat sayısı.</summary>
         public int LineCount => _forest.RootCount;
@@ -52,7 +52,7 @@ namespace MarsRomantik.Core.Map
         public int TrackTileCount => _forest.NodeCount;
 
         /// <summary>Hücredeki karonun hat düğümü (kimliği haritada kalıcıdır; görevler buna bağlanır); hat yoksa −1.</summary>
-        public int NodeAt(HexCoord cell) => _nodeOf.TryGetValue(cell, out int node) ? node : -1;
+        public int NodeAt(CellCoord cell) => _nodeOf.TryGetValue(cell, out int node) ? node : -1;
 
         /// <summary>Düğümün şimdiki hattı.</summary>
         public TrackLine LineOfNode(int node)
@@ -65,7 +65,7 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Hücredeki karo hat taşıyorsa hattını verir.</summary>
-        public bool TryGetLine(HexCoord cell, out TrackLine line)
+        public bool TryGetLine(CellCoord cell, out TrackLine line)
         {
             line = default;
             if (!_nodeOf.TryGetValue(cell, out int node))
@@ -81,27 +81,27 @@ namespace MarsRomantik.Core.Map
         /// M3-4). Sayısı <see cref="TrackLine.OpenEnds"/>'e eşittir. Hat kısıtı gereği hat kenarının karşısı ya boş hücre ya
         /// da başka bir hat kenarıdır.
         /// </summary>
-        public void GetOpenEnds(int node, List<(HexCoord cell, HexDirection edge)> into)
+        public void GetOpenEnds(int node, List<(CellCoord cell, CellEdge edge)> into)
         {
             if (into == null)
             {
                 throw new ArgumentNullException(nameof(into));
             }
             int root = _forest.Find(LineOfNode(node).Id);
-            var cells = new List<HexCoord>(_trackMask.Keys);
-            cells.Sort((a, b) => a.Q != b.Q ? a.Q.CompareTo(b.Q) : a.R.CompareTo(b.R));
-            foreach (HexCoord cell in cells)
+            var cells = new List<CellCoord>(_trackMask.Keys);
+            cells.Sort((a, b) => a.CompareTo(b));
+            foreach (CellCoord cell in cells)
             {
                 if (_forest.Find(_nodeOf[cell]) != root)
                 {
                     continue;
                 }
                 int mask = _trackMask[cell];
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((HexDirection)i)))
+                    if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((CellEdge)i)))
                     {
-                        into.Add((cell, (HexDirection)i));
+                        into.Add((cell, (CellEdge)i));
                     }
                 }
             }
@@ -122,15 +122,15 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Karo hücreye kondu (harita çağırır, hat kısıtı denetlendikten sonra).</summary>
-        internal void OnPlaced(HexCoord cell, Tile tile)
+        internal void OnPlaced(CellCoord cell, Tile tile)
         {
             _forest.BeginFrame();
             _frames.Add(cell);
 
             int mask = 0;
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (tile[(HexDirection)i] == EdgeType.Track)
+                if (tile[(CellEdge)i] == EdgeType.Track)
                 {
                     mask |= 1 << i;
                 }
@@ -143,12 +143,12 @@ namespace MarsRomantik.Core.Map
                 _trackMask.Add(cell, mask);
             }
 
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                var direction = (HexDirection)i;
-                HexCoord neighborCell = cell.Neighbor(direction);
+                var direction = (CellEdge)i;
+                CellCoord neighborCell = cell.Neighbor(direction);
                 bool neighborFacesHere = _trackMask.TryGetValue(neighborCell, out int neighborMask)
-                    && (neighborMask & (1 << (int)HexDirections.Opposite(direction))) != 0;
+                    && (neighborMask & (1 << (int)CellEdges.Opposite(direction))) != 0;
                 if (neighborFacesHere)
                 {
                     // Komşunun bu hücreye bakan hat ucu artık açık değil.
@@ -171,7 +171,7 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Son konan karo kaldırıldı (geri alma; harita çağırır).</summary>
-        internal void OnRemoved(HexCoord cell)
+        internal void OnRemoved(CellCoord cell)
         {
             if (_frames.Count == 0 || _frames[_frames.Count - 1] != cell)
             {

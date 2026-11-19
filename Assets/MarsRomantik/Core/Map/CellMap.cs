@@ -1,6 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Map
@@ -27,7 +27,7 @@ namespace MarsRomantik.Core.Map
     /// <summary>
     /// Sonsuz harita: koordinat → karo sözlüğü, sabit boyutu yok (GDD bölüm 3 ve 5).
     /// <para>
-    /// Harita, (0, 0) hücresinde altı kenarı Nötr olan başlangıç karosuyla başlar. Başlangıç karosu
+    /// Harita, (0, 0) hücresinde beş kenarı Nötr olan başlangıç karosuyla başlar. Başlangıç karosu
     /// kenarlarından değil koordinatından tanınır. Boş hücre yalnızca <see cref="TryGetTile"/> ve
     /// <see cref="IsOccupied"/> ile sorulur; boş hücre için varsayılan bir karo döndürülmez.
     /// </para>
@@ -41,22 +41,22 @@ namespace MarsRomantik.Core.Map
     /// çağrılmaz; önce kopya alınır (ör. <see cref="GetFrontierSorted"/>).
     /// </para>
     /// </summary>
-    public sealed class HexMap
+    public sealed class CellMap
     {
         /// <summary>Başlangıç karosunun hücresi.</summary>
-        public static readonly HexCoord StartCell = HexCoord.Origin;
+        public static readonly CellCoord StartCell = CellCoord.Origin;
 
-        /// <summary>Başlangıç karosu: altı kenarı Nötr.</summary>
+        /// <summary>Başlangıç karosu: beş kenarı Nötr.</summary>
         public static readonly Tile StartTile = Tile.Uniform(EdgeType.Neutral);
 
-        private readonly Dictionary<HexCoord, Tile> _tiles = new Dictionary<HexCoord, Tile>();
-        private readonly HashSet<HexCoord> _frontier = new HashSet<HexCoord>();
+        private readonly Dictionary<CellCoord, Tile> _tiles = new Dictionary<CellCoord, Tile>();
+        private readonly HashSet<CellCoord> _frontier = new HashSet<CellCoord>();
         // Konuş sırası (başlangıç karosu dahil); yalnızca en son konan karo kaldırılabilir.
-        private readonly List<HexCoord> _placed = new List<HexCoord>();
+        private readonly List<CellCoord> _placed = new List<CellCoord>();
         private readonly ReadOnlySetView _frontierView;
 
         /// <summary>Başlangıç karosuyla başlayan yeni harita.</summary>
-        public HexMap()
+        public CellMap()
         {
             _frontierView = new ReadOnlySetView(_frontier);
             Groups = new ElementGroups();
@@ -74,47 +74,46 @@ namespace MarsRomantik.Core.Map
         public int Count => _tiles.Count;
 
         /// <summary>Dolu hücreler. Sıra tanımsızdır; sıra önemliyse çağıran sıralar.</summary>
-        public IReadOnlyCollection<HexCoord> OccupiedCells => _tiles.Keys;
+        public IReadOnlyCollection<CellCoord> OccupiedCells => _tiles.Keys;
 
         /// <summary>
         /// Konulabilir sınır hücreleri: en az bir dolu komşusu olan boş hücreler. Her yerleştirmede
         /// artımlı güncellenir. Sıra tanımsızdır; sıra önemliyse çağıran sıralar.
         /// </summary>
-        public IReadOnlyCollection<HexCoord> FrontierCells => _frontierView;
+        public IReadOnlyCollection<CellCoord> FrontierCells => _frontierView;
 
         /// <summary>Hücre konulabilir sınır hücresi mi (boş ve en az bir dolu komşulu).</summary>
-        public bool IsFrontier(HexCoord cell) => _frontier.Contains(cell);
+        public bool IsFrontier(CellCoord cell) => _frontier.Contains(cell);
 
         /// <summary>Sınır hücrelerinin q, sonra r'ye göre sıralı kopyası; sıra her zaman aynıdır.</summary>
-        public HexCoord[] GetFrontierSorted()
+        public CellCoord[] GetFrontierSorted()
         {
-            var result = new HexCoord[_frontier.Count];
+            var result = new CellCoord[_frontier.Count];
             _frontier.CopyTo(result);
             System.Array.Sort(result, CompareCells);
             return result;
         }
 
-        private static int CompareCells(HexCoord a, HexCoord b)
+        private static int CompareCells(CellCoord a, CellCoord b)
         {
-            int byQ = a.Q.CompareTo(b.Q);
-            return byQ != 0 ? byQ : a.R.CompareTo(b.R);
+            return a.CompareTo(b);
         }
 
         /// <summary>Hücre başlangıç karosunun hücresi mi.</summary>
-        public static bool IsStartCell(HexCoord cell) => cell == StartCell;
+        public static bool IsStartCell(CellCoord cell) => cell == StartCell;
 
         /// <summary>Hücrede karo var mı.</summary>
-        public bool IsOccupied(HexCoord cell) => _tiles.ContainsKey(cell);
+        public bool IsOccupied(CellCoord cell) => _tiles.ContainsKey(cell);
 
         /// <summary>Hücredeki karoyu verir; hücre boşsa false döner.</summary>
-        public bool TryGetTile(HexCoord cell, out Tile tile) => _tiles.TryGetValue(cell, out tile);
+        public bool TryGetTile(CellCoord cell, out Tile tile) => _tiles.TryGetValue(cell, out tile);
 
         /// <summary>Hücrenin en az bir dolu komşusu var mı.</summary>
-        public bool HasOccupiedNeighbor(HexCoord cell)
+        public bool HasOccupiedNeighbor(CellCoord cell)
         {
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (_tiles.ContainsKey(cell.Neighbor((HexDirection)i)))
+                if (_tiles.ContainsKey(cell.Neighbor((CellEdge)i)))
                 {
                     return true;
                 }
@@ -126,7 +125,7 @@ namespace MarsRomantik.Core.Map
         /// Haritayı değiştirmeden, karonun (dönüşü uygulanmış haliyle) hücreye konup konamayacağını söyler.
         /// Sıra: dolu hücre, komşusuz hücre, hat kısıtı.
         /// </summary>
-        public PlacementResult CheckPlacement(HexCoord cell, Tile tile)
+        public PlacementResult CheckPlacement(CellCoord cell, Tile tile)
         {
             if (_tiles.ContainsKey(cell))
             {
@@ -136,9 +135,9 @@ namespace MarsRomantik.Core.Map
             {
                 return PlacementResult.NoNeighbor;
             }
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (FitAt(cell, tile, (HexDirection)i) == EdgeFit.TrackBlocked)
+                if (FitAt(cell, tile, (CellEdge)i) == EdgeFit.TrackBlocked)
                 {
                     return PlacementResult.TrackMismatch;
                 }
@@ -152,39 +151,39 @@ namespace MarsRomantik.Core.Map
         /// <see cref="EdgeFit.Mismatch"/>; bir yanı hat olan uyumsuzluk <see cref="EdgeFit.TrackBlocked"/>. Nötr–Nötr
         /// uyumludur. Hücre boş da dolu da olabilir (kusursuzluk denetimi dolu hücre için sorar). Yalnızca bilgi verir.
         /// </summary>
-        public EdgeFit[] GetEdgeFits(HexCoord cell, Tile tile)
+        public EdgeFit[] GetEdgeFits(CellCoord cell, Tile tile)
         {
-            var fits = new EdgeFit[HexDirections.Count];
+            var fits = new EdgeFit[CellEdges.Count];
             GetEdgeFits(cell, tile, fits);
             return fits;
         }
 
         /// <summary>
-        /// <see cref="GetEdgeFits(HexCoord, Tile)"/>'in bellek ayırmayan biçimi: sonuç verilen 6 elemanlı diziye yazılır.
+        /// <see cref="GetEdgeFits(CellCoord, Tile)"/>'in bellek ayırmayan biçimi: sonuç verilen 6 elemanlı diziye yazılır.
         /// </summary>
-        public void GetEdgeFits(HexCoord cell, Tile tile, EdgeFit[] into)
+        public void GetEdgeFits(CellCoord cell, Tile tile, EdgeFit[] into)
         {
-            if (into == null || into.Length != HexDirections.Count)
+            if (into == null || into.Length != CellEdges.Count)
             {
-                throw new System.ArgumentException("Altı elemanlı dizi gerekir.", nameof(into));
+                throw new System.ArgumentException("Beş elemanlı dizi gerekir.", nameof(into));
             }
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                into[i] = FitAt(cell, tile, (HexDirection)i);
+                into[i] = FitAt(cell, tile, (CellEdge)i);
             }
         }
 
         /// <summary>
-        /// Hücredeki karo kusursuz mu (GDD 5): altı komşusu da dolu ve altı kenarı da uyumlu. Boş hücre kusursuz değildir.
+        /// Hücredeki karo kusursuz mu (GDD 5): beş komşusu da dolu ve beş kenarı da uyumlu. Boş hücre kusursuz değildir.
         /// <paramref name="scratch"/> verilirse bellek ayırmaz (6 elemanlı dizi).
         /// </summary>
-        public bool IsPerfect(HexCoord cell, EdgeFit[] scratch = null)
+        public bool IsPerfect(CellCoord cell, EdgeFit[] scratch = null)
         {
             if (!_tiles.TryGetValue(cell, out Tile tile))
             {
                 return false;
             }
-            EdgeFit[] fits = scratch ?? new EdgeFit[HexDirections.Count];
+            EdgeFit[] fits = scratch ?? new EdgeFit[CellEdges.Count];
             GetEdgeFits(cell, tile, fits);
             foreach (EdgeFit fit in fits)
             {
@@ -197,14 +196,14 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>Kenar uyumu ve hat kısıtının tek tanımı: bir kenarın karşısındaki kenarla durumu.</summary>
-        private EdgeFit FitAt(HexCoord cell, Tile tile, HexDirection direction)
+        private EdgeFit FitAt(CellCoord cell, Tile tile, CellEdge direction)
         {
             if (!_tiles.TryGetValue(cell.Neighbor(direction), out Tile neighbor))
             {
                 return EdgeFit.Open;
             }
             EdgeType mine = tile[direction];
-            EdgeType theirs = neighbor[HexDirections.Opposite(direction)];
+            EdgeType theirs = neighbor[CellEdges.Opposite(direction)];
             if (mine == theirs)
             {
                 return EdgeFit.Match;
@@ -215,7 +214,7 @@ namespace MarsRomantik.Core.Map
         /// <summary>
         /// Karoyu (dönüşü uygulanmış haliyle) hücreye koymayı dener. Reddedilirse harita değişmez.
         /// </summary>
-        public PlacementResult TryPlace(HexCoord cell, Tile tile)
+        public PlacementResult TryPlace(CellCoord cell, Tile tile)
         {
             var result = CheckPlacement(cell, tile);
             if (result == PlacementResult.Ok)
@@ -225,7 +224,7 @@ namespace MarsRomantik.Core.Map
             return result;
         }
 
-        private void AddTile(HexCoord cell, Tile tile)
+        private void AddTile(CellCoord cell, Tile tile)
         {
             // Önce gruplar ve hatlar: hata çıkarsa karo haritaya hiç girmez ve gruplar geri sarılır.
             Groups.OnPlaced(cell, tile);
@@ -241,9 +240,9 @@ namespace MarsRomantik.Core.Map
             _tiles.Add(cell, tile);
             _placed.Add(cell);
             _frontier.Remove(cell);
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                var neighbor = cell.Neighbor((HexDirection)i);
+                var neighbor = cell.Neighbor((CellEdge)i);
                 if (!_tiles.ContainsKey(neighbor))
                 {
                     _frontier.Add(neighbor);
@@ -257,7 +256,7 @@ namespace MarsRomantik.Core.Map
         /// konan karo kaldırılabilir (son giren ilk çıkar); başka bir hücrede, başlangıç karosunda ya da boş hücrede
         /// hiçbir şey değişmez ve false döner.
         /// </summary>
-        public bool TryRemove(HexCoord cell)
+        public bool TryRemove(CellCoord cell)
         {
             if (IsStartCell(cell) || _placed.Count == 0 || _placed[_placed.Count - 1] != cell)
             {
@@ -271,9 +270,9 @@ namespace MarsRomantik.Core.Map
             {
                 _frontier.Add(cell);
             }
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
-                var neighbor = cell.Neighbor((HexDirection)i);
+                var neighbor = cell.Neighbor((CellEdge)i);
                 if (!_tiles.ContainsKey(neighbor) && !HasOccupiedNeighbor(neighbor))
                 {
                     _frontier.Remove(neighbor);
@@ -283,18 +282,18 @@ namespace MarsRomantik.Core.Map
         }
 
         /// <summary>HashSet'i türe dönüştürülüp değiştirilemeyecek biçimde dışarı açar.</summary>
-        private sealed class ReadOnlySetView : IReadOnlyCollection<HexCoord>
+        private sealed class ReadOnlySetView : IReadOnlyCollection<CellCoord>
         {
-            private readonly HashSet<HexCoord> _set;
+            private readonly HashSet<CellCoord> _set;
 
-            public ReadOnlySetView(HashSet<HexCoord> set)
+            public ReadOnlySetView(HashSet<CellCoord> set)
             {
                 _set = set;
             }
 
             public int Count => _set.Count;
 
-            public IEnumerator<HexCoord> GetEnumerator() => _set.GetEnumerator();
+            public IEnumerator<CellCoord> GetEnumerator() => _set.GetEnumerator();
 
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }

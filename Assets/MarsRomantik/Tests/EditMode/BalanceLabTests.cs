@@ -191,7 +191,7 @@ botlar = Uyumcu
                     }
                     Assert.AreEqual(rewards, g.TilesFromQuests, "Her görev türünün ödülünü verir");
                     Assert.AreEqual(g.Placed, g.Moves - g.Unplaceable, "Her hamle ya konur ya gönderilir");
-                    Assert.AreEqual(GameConfig.Default.StartingDeckSize * 6, g.StartingNeedEdges.Sum() + g.StartingBoltEdges + g.StartingTrackEdges + g.StartingNeutralEdges);
+                    Assert.AreEqual(GameConfig.Default.StartingDeckSize * MarsRomantik.Core.Grid.CellEdges.Count, g.StartingNeedEdges.Sum() + g.StartingBoltEdges + g.StartingTrackEdges + g.StartingNeutralEdges);
                 }
             }
         }

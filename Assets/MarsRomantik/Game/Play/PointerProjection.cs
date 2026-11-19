@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using UnityEngine;
 
 namespace MarsRomantik.Game.Play

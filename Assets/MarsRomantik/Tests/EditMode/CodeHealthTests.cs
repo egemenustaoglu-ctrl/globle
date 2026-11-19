@@ -16,16 +16,16 @@ namespace MarsRomantik.Tests.EditMode
         public void ScreenBlocks_EqualScoreBlocks_ForEveryTile()
         {
             // D8: ekrandaki bloklar (TileMeshBuilder.Runs) ile skorun blokları (ElementGroups.ComputeBlocks) bütün
-            // 7^6 karoda aynı kenar kümeleri olmalı.
+            // 7^5 karoda aynı kenar kümeleri olmalı.
             var types = new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross,
                 EdgeType.Bolt, EdgeType.Track };
-            var edges = new EdgeType[6];
-            var blocks = new int[6];
+            var edges = new EdgeType[5];
+            var blocks = new int[5];
             int checkedTiles = 0;
-            for (int code = 0; code < 117649; code++)
+            for (int code = 0; code < 16807; code++)
             {
                 int rest = code;
-                for (int i = 0; i < 6; i++)
+                for (int i = 0; i < 5; i++)
                 {
                     edges[i] = types[rest % 7];
                     rest /= 7;
@@ -44,7 +44,7 @@ namespace MarsRomantik.Tests.EditMode
                     int members = 0;
                     for (int k = 0; k < length; k++)
                     {
-                        if (blocks[(start + k) % 6] != block)
+                        if (blocks[(start + k) % 5] != block)
                         {
                             Assert.Fail("Karo " + tile + ": koşu tek blokta değil"); // mesaj yalnızca hatada kurulur
                         }
@@ -64,7 +64,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 checkedTiles++;
             }
-            Assert.AreEqual(117649, checkedTiles);
+            Assert.AreEqual(16807, checkedTiles);
         }
 
         [Test]
@@ -110,18 +110,18 @@ namespace MarsRomantik.Tests.EditMode
         public void PlaceFailingHalfway_LeavesTheSessionAsBefore()
         {
             // D4: hamle ortasında hata çıkarsa karo haritada kalmaz, sayaçlar ve el eski haline döner.
-            var source = new FailingSource(new ListSource(TileText.Parse("CNNNNN"), TileText.Parse("CNNNNN"), TileText.Parse("NNNNNN")));
+            var source = new FailingSource(new ListSource(TileText.Parse("NCNNN"), TileText.Parse("NCNNN"), TileText.Parse("NNNNN")));
             var session = new PlacementSession(source, quests: new QuestRules(3, chancePercent: 100));
             Tile hand = session.Hand;
             int placed = session.PlacedCount, left = session.TilesLeft;
             source.FailNextDraw = true;
-            Assert.Throws<System.InvalidOperationException>(() => session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)));
-            Assert.IsFalse(session.Map.TryGetTile(new Core.Hex.HexCoord(1, 0), out _), "Karo haritadan kalktı.");
+            Assert.Throws<System.InvalidOperationException>(() => session.TryPlaceHand(Core.Grid.CellCoord.Origin.Neighbor(Core.Grid.CellEdge.LowerRight)));
+            Assert.IsFalse(session.Map.TryGetTile(Core.Grid.CellCoord.Origin.Neighbor(Core.Grid.CellEdge.LowerRight), out _), "Karo haritadan kalktı.");
             Assert.AreEqual(placed, session.PlacedCount);
             Assert.AreEqual(left, session.TilesLeft);
             Assert.AreEqual(hand, session.Hand, "El aynı karo.");
             Assert.IsFalse(session.CanUndo, "Yarım hamle geri alma kaydı bırakmaz.");
-            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)), "Sonra normal oynanır.");
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(Core.Grid.CellCoord.Origin.Neighbor(Core.Grid.CellEdge.LowerRight)), "Sonra normal oynanır.");
         }
 
         [TestCase(true, false, false, false, false, false, FlowAction.TogglePause)]
@@ -144,12 +144,12 @@ namespace MarsRomantik.Tests.EditMode
         public void SessionVersion_IncreasesOnEveryStateChange_NotOnRotate()
         {
             // D5.
-            var session = new PlacementSession(new ListSource(TileText.Parse("CNNNNN"), TileText.Parse("NNNNNN"),
-                TileText.Parse("NNNNNN"), TileText.Parse("NNNNNN")));
+            var session = new PlacementSession(new ListSource(TileText.Parse("NCNNN"), TileText.Parse("NNNNN"),
+                TileText.Parse("NNNNN"), TileText.Parse("NNNNN")));
             int v = session.Version;
             session.RotateHandClockwise();
             Assert.AreEqual(v, session.Version, "Döndürme haritayı değiştirmez.");
-            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new Core.Hex.HexCoord(1, 0)));
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(Core.Grid.CellCoord.Origin.Neighbor(Core.Grid.CellEdge.LowerRight)));
             Assert.Greater(session.Version, v); v = session.Version;
             Assert.IsTrue(session.TryUndo());
             Assert.Greater(session.Version, v); v = session.Version;
@@ -194,13 +194,13 @@ namespace MarsRomantik.Tests.EditMode
             var a = new Mesh();
             var b = new Mesh();
             var c = new Mesh();
-            var cell = new Core.Hex.HexCoord(1, 2);
+            var cell = new Core.Grid.CellCoord(1, 2, 0);
             cache.Sync(1);
             cache.Set(cell, a);
             cache.Set(cell, b);
             Assert.IsTrue(a == null, "Değiştirilen mesh yok edilir.");
-            cache.Set(new Core.Hex.HexCoord(0, 0), c);
-            cache.PruneExcept(new HashSet<Core.Hex.HexCoord> { cell });
+            cache.Set(new Core.Grid.CellCoord(0, 0, 0), c);
+            cache.PruneExcept(new HashSet<Core.Grid.CellCoord> { cell });
             Assert.IsTrue(c == null, "Budanan mesh yok edilir.");
             Assert.AreEqual(1, cache.Count);
             Assert.IsFalse(cache.Sync(1));

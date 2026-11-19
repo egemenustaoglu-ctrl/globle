@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -15,8 +15,10 @@ namespace MarsRomantik.Tests.EditMode
     public class GameSessionTests
     {
         private static readonly Tile Blank = Tile.Uniform(EdgeType.Neutral);
-        private static readonly HexCoord O = HexCoord.Origin;
-        private static readonly HexCoord E = new HexCoord(1, 0);
+        private static readonly CellCoord O = CellCoord.Origin;
+        private static readonly CellCoord E = CellCoord.Origin.Neighbor(CellEdge.LowerRight);  // At(4)
+        private static readonly CellCoord E2 = E.Neighbor(CellEdge.LowerLeft);                 // At(4, 1): E'nin komşusu
+        private static readonly CellCoord Away = CellCoord.Origin.Neighbor(CellEdge.UpperLeft); // At(2): E'ye komşu değil
 
         private static Tile[] Blanks(int count)
         {
@@ -28,20 +30,20 @@ namespace MarsRomantik.Tests.EditMode
             return tiles;
         }
 
-        private static void Place(PlacementSession session, params HexCoord[] cells)
+        private static void Place(PlacementSession session, params CellCoord[] cells)
         {
-            foreach (HexCoord cell in cells)
+            foreach (CellCoord cell in cells)
             {
                 Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell), cell.ToString());
             }
         }
 
-        private static HexCoord[] RingAround(HexCoord center)
+        private static CellCoord[] RingAround(CellCoord center)
         {
-            var ring = new HexCoord[6];
-            for (int i = 0; i < 6; i++)
+            var ring = new CellCoord[5];
+            for (int i = 0; i < 5; i++)
             {
-                ring[i] = center.Neighbor((HexDirection)i);
+                ring[i] = center.Neighbor((CellEdge)i);
             }
             return ring;
         }
@@ -56,19 +58,19 @@ namespace MarsRomantik.Tests.EditMode
             var reports = new List<MoveReport>();
             session.MoveCompleted += reports.Add;
 
-            HexCoord[] ring = RingAround(O);
-            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4]);
-            Assert.AreEqual(0, session.PerfectCount, "Beş komşu yetmez.");
+            CellCoord[] ring = RingAround(O);
+            Place(session, ring[0], ring[1], ring[2], ring[3]);
+            Assert.AreEqual(0, session.PerfectCount, "Dört komşu yetmez.");
 
-            Place(session, ring[5]);
+            Place(session, ring[4]);
             Assert.AreEqual(1, session.PerfectCount);
             Assert.IsTrue(session.IsRewarded(O), "Kusursuz olan çoğu zaman yeni karo değil, komşusudur.");
-            CollectionAssert.AreEqual(new[] { O }, reports[5].PerfectCells);
-            Assert.AreEqual(1, reports[5].TilesGained);
+            CollectionAssert.AreEqual(new[] { O }, reports[4].PerfectCells);
+            Assert.AreEqual(1, reports[4].TilesGained);
             Assert.AreEqual(1, source.Added, "Ödül desteye +1.");
 
             // Sonraki hamleler aynı karoyu yeniden ödüllendirmez.
-            Place(session, new HexCoord(2, 0));
+            Place(session, E2);
             Assert.AreEqual(1, session.PerfectCount);
             Assert.AreEqual(1, session.TilesGained);
         }
@@ -77,14 +79,16 @@ namespace MarsRomantik.Tests.EditMode
         public void Perfect_OneMove_CanCompleteSeveralTiles()
         {
             var session = new PlacementSession(new ListSource(Blanks(12)));
-            // O ve E'nin bütün komşuları, ortak komşu (0,1) hariç.
-            Place(session, E, new HexCoord(-1, 1), new HexCoord(-1, 0), new HexCoord(0, -1), new HexCoord(1, -1),
-                new HexCoord(2, 0), new HexCoord(1, 1), new HexCoord(2, -1));
+            // O ve E'nin bütün komşuları, ortak komşu At(0) hariç.
+            CellCoord common = O.Neighbor(CellEdge.Base);
+            Assert.AreEqual(common, E.Neighbor(CellEdge.UpperLeft));
+            Place(session, E, O.Neighbor(CellEdge.LowerLeft), O.Neighbor(CellEdge.UpperLeft), O.Neighbor(CellEdge.UpperRight),
+                E.Neighbor(CellEdge.Base), E.Neighbor(CellEdge.LowerLeft), E.Neighbor(CellEdge.LowerRight));
             Assert.AreEqual(0, session.PerfectCount);
 
             MoveReport last = null;
             session.MoveCompleted += report => last = report;
-            Place(session, new HexCoord(0, 1));
+            Place(session, common);
 
             Assert.AreEqual(2, last.TilesGained, "Her kusursuz karo ayrı ödül verir.");
             CollectionAssert.AreEquivalent(new[] { O, E }, last.PerfectCells);
@@ -94,7 +98,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Perfect_NeedsEverySideToMatch()
         {
             // Komşulardan biri Daire: o kenar uyumsuz, başlangıç karosu kusursuz olmaz.
-            var tiles = Blanks(6);
+            var tiles = Blanks(5);
             tiles[3] = Tile.Uniform(EdgeType.Circle);
             var session = new PlacementSession(new ListSource(tiles));
             Place(session, RingAround(O));
@@ -106,9 +110,12 @@ namespace MarsRomantik.Tests.EditMode
         public void Perfect_TheNewTileItselfCanBePerfect()
         {
             var session = new PlacementSession(new ListSource(Blanks(20)));
-            // (2,0)'ın çevresini doldur, sonra ortasına koy.
-            var center = new HexCoord(2, 0);
-            Place(session, E, new HexCoord(2, -1), new HexCoord(3, -1), new HexCoord(3, 0), new HexCoord(2, 1), new HexCoord(1, 1));
+            // E2'nin çevresini (başka hiçbir karo kusursuz olmadan) doldur, sonra ortasına koy.
+            var center = E2;
+            CellCoord q = E.Neighbor(CellEdge.Base), q3 = q.Neighbor(CellEdge.UpperRight), q33 = q3.Neighbor(CellEdge.UpperRight);
+            CellCoord q332 = q33.Neighbor(CellEdge.UpperLeft), r2 = E2.Neighbor(CellEdge.LowerLeft);
+            Place(session, E, q, q3, q33, q332, r2);
+            CollectionAssert.AreEquivalent(new[] { E, q, q33, q332, r2 }, center.Neighbors(), "Ortanın beş komşusu dolu.");
             int before = session.PerfectCount;
             MoveReport last = null;
             session.MoveCompleted += report => last = report;
@@ -120,7 +127,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void IsPerfect_EmptyOrIncompleteCells_AreNot()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             Assert.IsFalse(map.IsPerfect(O), "Komşusu olmayan karo kusursuz değildir.");
             Assert.IsFalse(map.IsPerfect(E), "Boş hücre kusursuz değildir.");
         }
@@ -131,7 +138,7 @@ namespace MarsRomantik.Tests.EditMode
         public void GameEnds_WhenDeckAndHandAreEmpty_WithTheScore()
         {
             // Dört ihtiyacın hepsi var: skor 0'dan büyük, olaya geçen skor gerçekten sınanır.
-            var four = new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral);
+            var four = new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral);
             var session = new PlacementSession(new ListSource(four, four));
             int? ended = null;
             int calls = 0;
@@ -141,7 +148,7 @@ namespace MarsRomantik.Tests.EditMode
 
             Place(session, E);
             Assert.IsFalse(session.IsOver);
-            Place(session, new HexCoord(-1, 0));
+            Place(session, Away);
 
             Assert.IsTrue(session.IsOver);
             Assert.IsFalse(session.HasHand);
@@ -149,14 +156,14 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, calls);
             Assert.AreEqual(2, session.Score);
             Assert.AreEqual(2, ended);
-            Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(new HexCoord(0, 1)));
+            Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(O.Neighbor(CellEdge.Base)));
         }
 
         [Test]
         public void TileWonInTheSameMove_PreventsTheGameEnd()
         {
-            // Altıncı (son) karo başlangıç karosunu kusursuz yapar; ödül karosu ele gelir, oyun bitmez.
-            var source = new ListSource(Blanks(6));
+            // Beşinci (son) karo başlangıç karosunu kusursuz yapar; ödül karosu ele gelir, oyun bitmez.
+            var source = new ListSource(Blanks(5));
             var session = new PlacementSession(source);
             Place(session, RingAround(O));
             Assert.IsFalse(session.IsOver, "Aynı hamlede kazanılan karo oyun sonunu önlemeli.");
@@ -167,7 +174,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void EndGame_FromTheMenu_EndsOnce_AndFreezesTheGame()
         {
-            var four = new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral);
+            var four = new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral);
             var session = new PlacementSession(new ListSource(four, four, four));
             int calls = 0;
             int? ended = null;
@@ -181,7 +188,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(session.HasHand);
             Assert.AreEqual(1, calls, "Oyun sonu bir kez bildirilir.");
             Assert.AreEqual(1, ended, "O andaki skor kaydedilir.");
-            Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(new HexCoord(-1, 0)));
+            Assert.AreEqual(PlacementResult.NoHand, session.TryPlaceHand(Away));
             Assert.AreEqual(2, session.Map.Count);
         }
 
@@ -215,12 +222,12 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Score_IsTheLowestOfTheFourNeeds()
         {
-            var map = new HexMap();
-            map.TryPlace(E, new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral));
-            map.TryPlace(new HexCoord(-1, 0), new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, EdgeType.Neutral));
+            var map = new CellMap();
+            map.TryPlace(E, new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross));
+            map.TryPlace(Away, new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt));
             CollectionAssert.AreEqual(new[] { 3, 2, 2, 2 }, ScoreRules.NeedValues(map, GameConfig.DefaultEnergyPercent));
             Assert.AreEqual(2, ScoreRules.Score(map, GameConfig.DefaultEnergyPercent));
-            Assert.AreEqual(0, ScoreRules.Score(new HexMap(), GameConfig.DefaultEnergyPercent), "Yalnızca başlangıç karosu varken skor 0.");
+            Assert.AreEqual(0, ScoreRules.Score(new CellMap(), GameConfig.DefaultEnergyPercent), "Yalnızca başlangıç karosu varken skor 0.");
         }
 
         // ---------- Deste ödülü ----------
@@ -247,14 +254,14 @@ namespace MarsRomantik.Tests.EditMode
         private static string Snapshot(PlacementSession session)
         {
             var cells = new List<string>();
-            foreach (HexCoord cell in session.Map.OccupiedCells)
+            foreach (CellCoord cell in session.Map.OccupiedCells)
             {
                 session.Map.TryGetTile(cell, out Tile tile);
                 cells.Add(cell + ":" + tile.PackedKey + (session.IsRewarded(cell) ? "*" : ""));
             }
             cells.Sort(StringComparer.Ordinal);
             var frontier = new List<string>();
-            foreach (HexCoord cell in session.Map.GetFrontierSorted())
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
             {
                 frontier.Add(cell.ToString());
             }
@@ -386,9 +393,9 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Blank, session.Hand);
             Place(session, E);
             Assert.AreEqual(Blank, session.Hand);
-            Place(session, new HexCoord(1, -1));
+            Place(session, E2);
             Assert.AreEqual(Blank, session.Hand);
-            Place(session, new HexCoord(0, -1));
+            Place(session, Away);
             Assert.AreEqual(circle, session.Hand, "Önündeki karolar oynanınca aynı karo geri gelir.");
         }
 
@@ -581,7 +588,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 session.RotateHandClockwise();
                 string before = Snapshot(session);
-                HexCoord cell = FirstLegal(session);
+                CellCoord cell = FirstLegal(session);
                 Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
                 string after = Snapshot(session);
                 Assert.IsTrue(session.TryUndo());
@@ -596,9 +603,9 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
-        private static HexCoord FirstLegal(PlacementSession session)
+        private static CellCoord FirstLegal(PlacementSession session)
         {
-            foreach (HexCoord cell in session.Map.GetFrontierSorted())
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
             {
                 if (session.CheckHand(cell) == PlacementResult.Ok)
                 {
@@ -614,17 +621,17 @@ namespace MarsRomantik.Tests.EditMode
         {
             var source = new ListSource(Blanks(10));
             var session = new PlacementSession(source);
-            HexCoord[] ring = RingAround(O);
-            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4]);
+            CellCoord[] ring = RingAround(O);
+            Place(session, ring[0], ring[1], ring[2], ring[3]);
             string before = Snapshot(session);
 
-            Place(session, ring[5]);
+            Place(session, ring[4]);
             Assert.AreEqual(1, session.PerfectCount);
             Assert.IsTrue(session.TryUndo());
             Assert.AreEqual(before, Snapshot(session));
             Assert.IsFalse(session.IsRewarded(O), "Ödül geri alınır.");
 
-            Place(session, ring[5]);
+            Place(session, ring[4]);
             Assert.AreEqual(1, session.PerfectCount, "Yeniden konunca ödül bir kez daha verilir; iki kez değil.");
             Assert.AreEqual(1, session.TilesGained);
         }
@@ -647,9 +654,9 @@ namespace MarsRomantik.Tests.EditMode
                         break; // son karo oyunu bitirebilir; bitmiş oyun geri alınamaz, aday denemesi yapılmaz
                     }
                     bool placed = false;
-                    foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                    foreach (CellCoord cell in session.Map.GetFrontierSorted())
                     {
-                        for (int turn = 0; turn < 6 && !placed; turn++, session.RotateHandClockwise())
+                        for (int turn = 0; turn < 5 && !placed; turn++, session.RotateHandClockwise())
                         {
                             if (session.CheckHand(cell) != PlacementResult.Ok)
                             {
@@ -692,15 +699,15 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         /// <summary>İyi oyuncu: en çok uyumlu kenar, eşitlikte en çok komşu. Eli en iyi dönüşe çevirir, hücreyi verir.</summary>
-        private static HexCoord BestFit(PlacementSession session)
+        private static CellCoord BestFit(PlacementSession session)
         {
-            HexCoord best = default;
+            CellCoord best = default;
             int bestTurn = 0;
             int bestScore = -1;
-            var fits = new EdgeFit[6];
-            for (int turn = 0; turn < 6; turn++, session.RotateHandClockwise())
+            var fits = new EdgeFit[5];
+            for (int turn = 0; turn < 5; turn++, session.RotateHandClockwise())
             {
-                foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                foreach (CellCoord cell in session.Map.GetFrontierSorted())
                 {
                     if (session.CheckHand(cell) != PlacementResult.Ok)
                     {
@@ -732,10 +739,10 @@ namespace MarsRomantik.Tests.EditMode
         public void Undo_OfAPerfectLastTile_WhoseRewardKeptTheGameGoing()
         {
             // Son karo kusursuz olursa ödül oyunu sürdürür; o hamle geri alınabilir ve el son karoya döner.
-            var source = new ListSource(Blanks(6));
+            var source = new ListSource(Blanks(5));
             var session = new PlacementSession(source);
-            HexCoord[] ring = RingAround(O);
-            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4], ring[5]);
+            CellCoord[] ring = RingAround(O);
+            Place(session, ring[0], ring[1], ring[2], ring[3], ring[4]);
             Assert.IsFalse(session.IsOver, "Ödül karosu oyun sonunu önler.");
             Assert.IsTrue(session.CanUndo);
             Assert.IsTrue(session.TryUndo());
@@ -784,12 +791,12 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Map_TryRemove_RestoresTheFrontier_AndKeepsTheStartTile()
         {
-            var map = new HexMap();
-            HexCoord[] original = map.GetFrontierSorted();
+            var map = new CellMap();
+            CellCoord[] original = map.GetFrontierSorted();
             Assert.AreEqual(PlacementResult.Ok, map.TryPlace(E, Blank));
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(2, 0), Blank));
-            Assert.IsTrue(map.TryRemove(new HexCoord(2, 0)));
-            Assert.IsTrue(map.IsFrontier(new HexCoord(2, 0)), "Boşalan hücrenin dolu komşusu var; sınıra döner.");
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(E2, Blank));
+            Assert.IsTrue(map.TryRemove(E2));
+            Assert.IsTrue(map.IsFrontier(E2), "Boşalan hücrenin dolu komşusu var; sınıra döner.");
             Assert.IsTrue(map.TryRemove(E));
             CollectionAssert.AreEqual(original, map.GetFrontierSorted());
             Assert.IsFalse(map.TryRemove(O), "Başlangıç karosu kaldırılamaz.");

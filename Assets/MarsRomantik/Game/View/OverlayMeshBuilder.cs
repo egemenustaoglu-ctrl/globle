@@ -6,7 +6,7 @@ namespace MarsRomantik.Game.View
     /// <summary>
     /// Karonun üstüne ya da hücreye çizilen örtülerin mesh'leri (gözden geçirme D7: TileMeshBuilder'dan ayrıldı):
     /// konulabilir hücre halkası, kapalı hücre işareti (⊘), uyum ışıldaması ve görev vurgusu şeridi, enerji zikzağı.
-    /// Hepsi altıgen boyutu 1 için, hücre şekliyle (düzenli ya da organik) üretilir. Çağıran mesh'i işi bitince yok etmelidir.
+    /// Hepsi hücre boyutu 1 için, hücre şekliyle (düzenli ya da organik) üretilir. Çağıran mesh'i işi bitince yok etmelidir.
     /// </summary>
     public static class OverlayMeshBuilder
     {
@@ -54,9 +54,9 @@ namespace MarsRomantik.Game.View
             AddHexRing(buffer, shape, radius, InkSurface.Paper);
             float halfLength = radius * MarkerInner * 0.8f;
             float halfWidth = radius * BlockedBarHalfWidth;
-            if (shape.IsBent)
             {
-                // İçe kıvrılan kenar halkayı çizginin ucuna yaklaştırabilir: çizgi halkanın içinde kalsın.
+                // Çizgi halkanın içinde kalsın: beşgen altıgen kadar yuvarlak değil, köşegen yönde yer şekle ve yönelime göre
+                // değişir (Kahire, 2026-11-19); içe kıvrılan kenar da halkayı çizginin ucuna yaklaştırabilir.
                 CellShape inner = shape.WithRadius(radius * MarkerInner);
                 Vector3 along = SlashDirection;
                 halfLength = Mathf.Min(halfLength, Mathf.Min(RayToOutline(inner, along), RayToOutline(inner, -along)) - halfWidth * 1.5f);
@@ -91,7 +91,7 @@ namespace MarsRomantik.Game.View
             RequirePalette(palette);
             if (fits == null || fits.Length != TileGeometry.SliceCount)
             {
-                throw new ArgumentException("Altı kenar durumu gerekir.", nameof(fits));
+                throw new ArgumentException("Beş kenar durumu gerekir.", nameof(fits));
             }
 
             // 1-bit'te "yanan" kenar kontrastla okunur: kenarın tam üstünde, iki karonun arasında, siyah çerçeveli kalın

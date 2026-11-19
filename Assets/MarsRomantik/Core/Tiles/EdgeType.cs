@@ -4,7 +4,7 @@ namespace MarsRomantik.Core.Tiles
 {
     /// <summary>
     /// Bir karo kenarının tipi (GDD bölüm 4). Yedi tip vardır; adları kenarın üstündeki sembolden gelir.
-    /// Nötr 0'dır; böylece varsayılan (default) karo altı kenarı nötr olan geçerli bir karodur.
+    /// Nötr 0'dır; böylece varsayılan (default) karo beş kenarı nötr olan geçerli bir karodur.
     /// Sayısal değerler kalıcıdır (PackedKey ve tohumlar bunlara bağlı); sıra değiştirilmez.
     /// </summary>
     public enum EdgeType : byte

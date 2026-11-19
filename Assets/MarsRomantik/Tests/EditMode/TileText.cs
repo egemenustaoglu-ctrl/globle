@@ -4,19 +4,19 @@ using MarsRomantik.Core.Tiles;
 namespace MarsRomantik.Tests.EditMode
 {
     /// <summary>
-    /// Testlerde karoyu kısa yazmak için: kenar 0'dan 5'e (Doğu, Güneydoğu, Güneybatı, Batı, Kuzeybatı, Kuzeydoğu) birer
-    /// harf. N Nötr, C Daire, T Üçgen, S Kare, X Artı, B Şimşek, H Hat.
+    /// Testlerde karoyu kısa yazmak için: kenar 0'dan 4'e (taban, sol alt, sol üst, sağ üst, sağ alt; Kahire beşgeni)
+    /// birer harf. N Nötr, C Daire, T Üçgen, S Kare, X Artı, B Şimşek, H Hat.
     /// </summary>
     internal static class TileText
     {
         public static Tile Parse(string edges)
         {
-            if (edges == null || edges.Length != 6)
+            if (edges == null || edges.Length != 5)
             {
-                throw new ArgumentException("Altı harf gerekir: " + edges, nameof(edges));
+                throw new ArgumentException("Beş harf gerekir: " + edges, nameof(edges));
             }
-            var types = new EdgeType[6];
-            for (int i = 0; i < 6; i++)
+            var types = new EdgeType[5];
+            for (int i = 0; i < 5; i++)
             {
                 types[i] = edges[i] switch
                 {

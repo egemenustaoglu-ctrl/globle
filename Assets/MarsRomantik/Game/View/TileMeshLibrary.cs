@@ -6,8 +6,8 @@ using UnityEngine;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Karo mesh'lerinin önbelleği. Aynı kenar dizilişi tek mesh'i paylaşır; anahtar karonun
-    /// kimliği değil dizilişidir (PackedKey).
+    /// Karo mesh'lerinin önbelleği. Aynı kenar dizilişi ve aynı hücre yönelimi tek mesh'i paylaşır; anahtar karonun
+    /// kimliği değil dizilişi (PackedKey) ve yönelimidir (Kahire beşgeninin dört yönelimi).
     /// </summary>
     public sealed class TileMeshLibrary : IDisposable
     {
@@ -26,13 +26,16 @@ namespace MarsRomantik.Game.View
         /// <summary>Önbellekteki mesh sayısı.</summary>
         public int Count => _meshes.Count;
 
-        /// <summary>Karonun mesh'i; ilk istekte üretilir. Mesh kütüphaneye aittir, çağıran yok etmez.</summary>
-        public Mesh Get(Tile tile)
+        /// <summary>Karonun yönelim 0'daki mesh'i (deste önizlemesi).</summary>
+        public Mesh Get(Tile tile) => Get(tile, 0);
+
+        /// <summary>Karonun K yönelimli hücredeki mesh'i; ilk istekte üretilir. Mesh kütüphaneye aittir, çağıran yok etmez.</summary>
+        public Mesh Get(Tile tile, int k)
         {
-            int key = tile.PackedKey;
+            int key = tile.PackedKey | (k << 15);
             if (!_meshes.TryGetValue(key, out Mesh mesh) || mesh == null)
             {
-                mesh = TileMeshBuilder.BuildMesh(tile, _palette);
+                mesh = TileMeshBuilder.BuildMesh(tile, _palette, CellShape.RegularFor(k));
                 _meshes[key] = mesh;
             }
             return mesh;

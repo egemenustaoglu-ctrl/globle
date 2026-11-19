@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
@@ -8,24 +8,24 @@ namespace MarsRomantik.Core.Play
     /// <summary>
     /// Tohumlu, prosedürel karo üretimi (GDD bölüm 9, Backlog M1-1). Beş adım:
     /// <list type="number">
-    /// <item>Karodaki tip sayısı seçilir (Nötr hariç). "4 ve üzeri" kovasında 4'ten seçilebilecek tip sayısına
-    /// (6) kadar her değer eşit olasılıklıdır. Ağırlığı 0 olan tipler seçilemediği için tip sayısı havuzdaki
+    /// <item>Karodaki tip sayısı seçilir (Nötr hariç). "4 ve üzeri" kovasında 4'ten kenar sayısına (5; altı tip beş
+    /// kenara sığmaz) kadar her değer eşit olasılıklıdır. Ağırlığı 0 olan tipler seçilemediği için tip sayısı havuzdaki
     /// tip sayısına kırpılır.</item>
     /// <item>Tipler ağırlıkla, tekrarsız seçilir.</item>
-    /// <item>Elementlere, karıştırılmış sırayla, bitişik birer kenar yayı verilir (en az 1, kalan yere göre en çok 6).
+    /// <item>Elementlere, karıştırılmış sırayla, bitişik birer kenar yayı verilir (en az 1, kalan yere göre en çok 5).
     /// Her yay ayrı ayrı yapılandırmadaki olasılıkla ikiye bölünür; parçalar arasında en az bir kenar kalır. Yer
     /// yetmezse o yayın parçaları yeniden birleşir, bu yüzden gerçekleşen bölünme oranı yapılandırmadakinden
     /// biraz düşüktür.</item>
     /// <item>Hat seçildiyse aralıktaki sayıda hat kenarı, yaylardan boş kalan kenarlar arasından rastgele seçilir
     /// (bitişik olmak zorunda değil). Her element en az bir kenar alacağı için hat sayısı gerekirse
-    /// <c>6 − element sayısı</c>'na kırpılır; bu durumda en az hat sayısının altına inebilir.</item>
+    /// <c>5 − element sayısı</c>'na kırpılır; bu durumda en az hat sayısının altına inebilir.</item>
     /// <item>Kalan kenarlar Nötr olur.</item>
     /// </list>
     /// Bütün rastgelelik verilen üreteçten gelir; aynı üreteç durumu aynı karoyu verir.
     /// </summary>
     public static class TileGenerator
     {
-        private const int Edges = HexDirections.Count;
+        private const int Edges = CellEdges.Count;
 
         /// <summary>"4 ve üzeri" kovasının alt sınırı.</summary>
         private const int ManyTypesMin = GameConfig.TypeCountBuckets - 1;
@@ -66,7 +66,7 @@ namespace MarsRomantik.Core.Play
             int typeCount = PickWeighted(random, bucketWeights);
             if (typeCount == ManyTypesMin)
             {
-                typeCount = ManyTypesMin + random.NextInt(Candidates.Length - ManyTypesMin + 1);
+                typeCount = ManyTypesMin + random.NextInt(Math.Min(Candidates.Length, Edges) - ManyTypesMin + 1);
             }
 
             // 2. Tipler.
@@ -78,7 +78,7 @@ namespace MarsRomantik.Core.Play
             if (hasTrack)
             {
                 int wanted = config.TrackEdgesMin + random.NextInt(config.TrackEdgesMax - config.TrackEdgesMin + 1);
-                trackEdges = Math.Min(wanted, Edges - elements.Count); // en az 1: element sayısı en çok 5
+                trackEdges = Math.Min(wanted, Edges - elements.Count); // en az 1: hatlı karoda element sayısı en çok 4
             }
 
             // 3. Element yayları, dizilim.
@@ -190,7 +190,7 @@ namespace MarsRomantik.Core.Play
         {
             for (int i = 0; i < Edges; i++)
             {
-                int need = NeedIndex(tile[(HexDirection)i]);
+                int need = NeedIndex(tile[(CellEdge)i]);
                 if (need >= 0)
                 {
                     needEdges[need]++;

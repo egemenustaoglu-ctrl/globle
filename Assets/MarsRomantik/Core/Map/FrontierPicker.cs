@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 
 namespace MarsRomantik.Core.Map
 {
@@ -6,12 +6,13 @@ namespace MarsRomantik.Core.Map
     public static class FrontierPicker
     {
         /// <summary>
-        /// Noktaya merkezi en yakın sınır hücresini verir; hücre merkezi noktadan
-        /// <paramref name="maxDistance"/> uzaklığından ötedeyse false döner (imleç haritadan uzakta).
-        /// Uzaklıklar tam eşitse küçük q, sonra küçük r kazanır; sonuç haritanın iç sırasına bağlı
-        /// değildir. Nokta sonlu değilse ya da sınır boşsa false döner.
+        /// Düzenli ızgarada seçim: nokta bir sınır hücresinin içindeyse o hücre. Değilse (dolu hücrenin ya da haritanın
+        /// dışındaki boşluğun üstü), merkezi <paramref name="maxDistance"/> içinde kalan sınır hücrelerinden çokgeni noktaya
+        /// en yakın olana yapışılır (Kahire beşgeninde merkeze en yakın hücre, noktayı içeren hücre olmayabilir). Eşitlikte
+        /// sırada küçük hücre kazanır; sonuç haritanın iç sırasına bağlı değildir. Nokta sonlu değilse, sınır boşsa ya da
+        /// eşik içinde hücre yoksa false döner.
         /// </summary>
-        public static bool TryNearest(HexMap map, HexLayout layout, WorldPoint point, double maxDistance, out HexCoord cell)
+        public static bool TryNearest(CellMap map, CellLayout layout, WorldPoint point, double maxDistance, out CellCoord cell)
         {
             cell = default;
             if (map == null)
@@ -22,39 +23,43 @@ namespace MarsRomantik.Core.Map
             {
                 return false;
             }
+            if (layout.TryWorldToCell(point, out CellCoord inside) && map.IsFrontier(inside))
+            {
+                cell = inside;
+                return true;
+            }
 
             bool found = false;
             double best = double.MaxValue;
-            foreach (HexCoord candidate in map.FrontierCells)
+            double reach = maxDistance * maxDistance;
+            foreach (CellCoord candidate in map.FrontierCells)
             {
                 WorldPoint center = layout.CellToWorld(candidate);
                 double dx = center.X - point.X;
                 double dz = center.Z - point.Z;
-                double distance = dx * dx + dz * dz;
-
-                if (!found || distance < best || (distance == best && IsBefore(candidate, cell)))
+                if (dx * dx + dz * dz > reach)
+                {
+                    continue;
+                }
+                double outside = layout.OutsideDistance(candidate, point);
+                if (!found || outside < best || (outside == best && IsBefore(candidate, cell)))
                 {
                     found = true;
-                    best = distance;
+                    best = outside;
                     cell = candidate;
                 }
-            }
-            if (found && best > maxDistance * maxDistance)
-            {
-                cell = default;
-                return false;
             }
             return found;
         }
 
         /// <summary>
-        /// Organik altıgende seçim: nokta (titretilmiş) bir sınır hücresinin içindeyse o hücre — görünen hücre seçilen
+        /// Organik hücrelerde seçim: nokta (titretilmiş) bir sınır hücresinin içindeyse o hücre — görünen hücre seçilen
         /// hücredir. Değilse (dolu hücrenin ya da haritanın dışındaki boşluğun üstü), merkezi
         /// <paramref name="maxDistance"/> içinde kalan sınır hücrelerinden **görünen çokgeni** noktaya en yakın olana
         /// yapışılır; böylece imleç bir hücrenin çokgenine girerken el başka hücreden sıçramaz (konsey incelemesi).
-        /// Eşitlikte küçük q, sonra küçük r kazanır. Alan organik değilken (titreme ve kıvrım 0) <see cref="TryNearest"/> ile aynıdır.
+        /// Eşitlikte sırada küçük hücre kazanır. Alan organik değilken (titreme ve kıvrım 0) <see cref="TryNearest"/> ile aynıdır.
         /// </summary>
-        public static bool TryPick(HexMap map, OrganicHexField field, WorldPoint point, double maxDistance, out HexCoord cell)
+        public static bool TryPick(CellMap map, OrganicField field, WorldPoint point, double maxDistance, out CellCoord cell)
         {
             if (map == null)
             {
@@ -77,7 +82,7 @@ namespace MarsRomantik.Core.Map
             bool found = false;
             double best = double.MaxValue;
             double reach = maxDistance * maxDistance;
-            foreach (HexCoord candidate in map.FrontierCells)
+            foreach (CellCoord candidate in map.FrontierCells)
             {
                 WorldPoint center = field.Layout.CellToWorld(candidate);
                 double dx = center.X - point.X;
@@ -97,9 +102,9 @@ namespace MarsRomantik.Core.Map
             return found;
         }
 
-        private static bool IsBefore(HexCoord a, HexCoord b)
+        private static bool IsBefore(CellCoord a, CellCoord b)
         {
-            return a.Q != b.Q ? a.Q < b.Q : a.R < b.R;
+            return a.CompareTo(b) < 0;
         }
     }
 }

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -15,8 +15,13 @@ namespace MarsRomantik.Tests.EditMode
     {
         private const float Tolerance = 1e-4f;
 
-        private static readonly Tile Mixed = new Tile(
-            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Triangle);
+        private static readonly Tile Mixed = new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Triangle);
+
+        // Kahire hücreleri: E başlangıcın sağ alt komşusu, E2 onun komşusu, S başlangıcın taban komşusu, W sol üst komşusu.
+        private static readonly CellCoord E = CellCoord.Origin.Neighbor(CellEdge.LowerRight);
+        private static readonly CellCoord E2 = E.Neighbor(CellEdge.LowerLeft);
+        private static readonly CellCoord S = CellCoord.Origin.Neighbor(CellEdge.Base);
+        private static readonly CellCoord W = CellCoord.Origin.Neighbor(CellEdge.UpperLeft);
 
         private readonly List<Object> _created = new List<Object>();
         private TilePalette _palette;
@@ -56,7 +61,17 @@ namespace MarsRomantik.Tests.EditMode
             _created.Clear();
         }
 
-        private WorldPoint CenterOf(HexCoord cell)
+        private static float MaxCorner()
+        {
+            float max = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                max = Mathf.Max(max, TileGeometry.CornerBefore(i, 1f).magnitude);
+            }
+            return max;
+        }
+
+        private WorldPoint CenterOf(CellCoord cell)
         {
             return _mapView.Layout.CellToWorld(cell);
         }
@@ -89,7 +104,7 @@ namespace MarsRomantik.Tests.EditMode
             _mapView.transform.position = new Vector3(5f, 0f, 3f);
             Vector3 forward = Quaternion.Euler(55f, 0f, 0f) * Vector3.forward;
 
-            foreach (HexCoord cell in new[] { new HexCoord(1, 0), new HexCoord(-2, 3), new HexCoord(0, -4) })
+            foreach (CellCoord cell in new[] { E, new CellCoord(-2, 3, 1), new CellCoord(0, -4, 2) })
             {
                 Vector3 target = _mapView.transform.TransformPoint(_mapView.CellToLocalPosition(cell));
                 var ray = new Ray(target - forward * 30f, forward);
@@ -136,11 +151,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Highlight_ShowsOneMarkerPerFrontierCell_AtCellPositions()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             _highlight.Show(map);
-            Assert.AreEqual(6, _highlight.MarkerCount);
+            Assert.AreEqual(5, _highlight.MarkerCount);
 
-            map.TryPlace(new HexCoord(1, 0), Mixed);
+            map.TryPlace(E, Mixed);
             _highlight.Show(map);
             Assert.AreEqual(map.FrontierCells.Count, _highlight.MarkerCount);
 
@@ -154,7 +169,7 @@ namespace MarsRomantik.Tests.EditMode
                     positions.Add(marker.localPosition);
                 }
             }
-            foreach (HexCoord cell in map.FrontierCells)
+            foreach (CellCoord cell in map.FrontierCells)
             {
                 Assert.IsTrue(positions.Contains(_mapView.CellToLocalPosition(cell)), cell + " hücresinde halka yok.");
             }
@@ -163,15 +178,15 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Highlight_FewerCellsLater_HidesExtraMarkers()
         {
-            var big = new HexMap();
-            big.TryPlace(new HexCoord(1, 0), Mixed);
-            big.TryPlace(new HexCoord(2, 0), Mixed);
+            var big = new CellMap();
+            big.TryPlace(E, Mixed);
+            big.TryPlace(E2, Mixed);
             _highlight.Show(big);
             int many = _highlight.MarkerCount;
 
-            _highlight.Show(new HexMap());
-            Assert.AreEqual(6, _highlight.MarkerCount);
-            Assert.Greater(many, 6);
+            _highlight.Show(new CellMap());
+            Assert.AreEqual(5, _highlight.MarkerCount);
+            Assert.Greater(many, 5);
 
             int active = 0;
             foreach (Transform marker in _mapView.transform.Find("Konulabilir hücreler"))
@@ -181,11 +196,11 @@ namespace MarsRomantik.Tests.EditMode
                     active++;
                 }
             }
-            Assert.AreEqual(6, active);
+            Assert.AreEqual(5, active);
         }
 
         [Test]
-        public void FrontierMarkerMesh_IsAFlatRingInsideTheHex()
+        public void FrontierMarkerMesh_IsAFlatRingInsideTheCell()
         {
             Mesh mesh = OverlayMeshBuilder.BuildFrontierMarkerMesh(_palette);
             _created.Add(mesh);
@@ -197,7 +212,7 @@ namespace MarsRomantik.Tests.EditMode
             }
             foreach (Vector3 vertex in mesh.vertices)
             {
-                Assert.LessOrEqual(new Vector2(vertex.x, vertex.z).magnitude, _palette.CornerRadius);
+                Assert.LessOrEqual(new Vector2(vertex.x, vertex.z).magnitude, MaxCorner() * _palette.CornerRadius + Tolerance);
                 Assert.Less(vertex.y, _palette.Thickness, "Halka zemin düzeyinde olmalı.");
             }
         }
@@ -210,7 +225,7 @@ namespace MarsRomantik.Tests.EditMode
             _controller.Begin(new FixedTileSource(Mixed));
 
             Assert.AreEqual(1, _mapView.TileViewCount);
-            Assert.AreEqual(6, _highlight.MarkerCount);
+            Assert.AreEqual(5, _highlight.MarkerCount);
             Assert.IsFalse(_controller.HasHover);
             Assert.IsTrue(_controller.HandObject == null || !_controller.HandObject.activeSelf);
         }
@@ -219,7 +234,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Controller_Hover_SnapsHandToNearestFrontierCell_AboveTheGround()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            var cell = new HexCoord(0, 1);
+            var cell = S;
 
             _controller.HoverAt(CenterOf(cell));
 
@@ -231,14 +246,15 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(expected.x, actual.x, Tolerance);
             Assert.AreEqual(expected.z, actual.z, Tolerance);
             Assert.Greater(actual.y, 0f, "Eldeki karo hücrenin üstünde durmalı.");
-            Assert.AreSame(_mapView.GetTileMesh(Mixed), _controller.HandObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreSame(_mapView.GetTileMesh(Mixed, cell), _controller.HandObject.GetComponent<MeshFilter>().sharedMesh,
+                "El hücrenin yönelimindeki beşgen mesh'ini kullanır.");
         }
 
         [Test]
         public void Controller_HoverFarFromTheMap_HidesHand_AndClickDoesNothing()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            _controller.HoverAt(CenterOf(new HexCoord(1, 0)));
+            _controller.HoverAt(CenterOf(E));
             Assert.IsTrue(_controller.HasHover);
 
             _controller.HoverAt(new WorldPoint(40.0, 40.0));
@@ -246,7 +262,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.HandObject.activeSelf);
             Assert.IsFalse(_controller.PlaceAtHover());
 
-            _controller.HoverAt(CenterOf(HexMap.StartCell));
+            _controller.HoverAt(CenterOf(CellMap.StartCell));
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin ortasında el bir komşuya atlamamalı.");
             Assert.AreEqual(1, _controller.Session.Map.Count);
         }
@@ -255,8 +271,8 @@ namespace MarsRomantik.Tests.EditMode
         public void Controller_Hover_DoesNotChangeTheGame()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            _controller.HoverAt(CenterOf(new HexCoord(1, 0)));
-            _controller.HoverAt(CenterOf(new HexCoord(-1, 0)));
+            _controller.HoverAt(CenterOf(E));
+            _controller.HoverAt(CenterOf(W));
             _controller.ClearHover();
 
             Assert.AreEqual(1, _controller.Session.Map.Count);
@@ -269,13 +285,13 @@ namespace MarsRomantik.Tests.EditMode
         public void Controller_Rotate_TurnsHandAndItsMesh()
         {
             _controller.Begin(new FixedTileSource(Mixed));
-            _controller.HoverAt(CenterOf(new HexCoord(1, 0)));
+            _controller.HoverAt(CenterOf(E));
 
             _controller.RotateHand();
 
             Assert.AreEqual(1, _controller.Session.HandRotation);
             Assert.AreEqual(Mixed.RotatedClockwise(1), _controller.Session.Hand);
-            Assert.AreSame(_mapView.GetTileMesh(Mixed.RotatedClockwise(1)),
+            Assert.AreSame(_mapView.GetTileMesh(Mixed.RotatedClockwise(1), E),
                 _controller.HandObject.GetComponent<MeshFilter>().sharedMesh);
             Assert.AreEqual(1, _controller.Session.Map.Count, "Döndürme haritayı değiştirmemeli.");
         }
@@ -285,7 +301,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             Tile second = Tile.Uniform(EdgeType.Square);
             _controller.Begin(new FixedTileSource(Mixed, second));
-            var cell = new HexCoord(1, 0);
+            var cell = E;
             _controller.HoverAt(CenterOf(cell));
             _controller.RotateHand();
 
@@ -296,7 +312,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Mixed.RotatedClockwise(1), placed);
             Assert.AreEqual(2, _mapView.TileViewCount);
             Assert.IsTrue(_mapView.TryGetTileObject(cell, out GameObject tileObject));
-            Assert.AreSame(_mapView.GetTileMesh(placed), tileObject.GetComponent<MeshFilter>().sharedMesh);
+            Assert.AreSame(_mapView.GetTileMesh(placed, cell), tileObject.GetComponent<MeshFilter>().sharedMesh);
             Assert.AreEqual(session.Map.FrontierCells.Count, _highlight.MarkerCount);
             Assert.AreEqual(second, session.Hand);
             Assert.IsFalse(_controller.HasHover, "Dolu hücrenin üstünde el kalmamalı.");
@@ -316,7 +332,7 @@ namespace MarsRomantik.Tests.EditMode
 
             Assert.AreEqual(1, _controller.Session.Map.Count);
             Assert.AreEqual(1, _mapView.TileViewCount);
-            Assert.AreEqual(6, _highlight.MarkerCount);
+            Assert.AreEqual(5, _highlight.MarkerCount);
             Assert.IsFalse(_controller.HasHover);
             Assert.IsTrue(_controller.HandObject == null || !_controller.HandObject.activeSelf);
         }
@@ -343,12 +359,12 @@ namespace MarsRomantik.Tests.EditMode
             for (int move = 0; move < 25; move++)
             {
                 // Hat kısıtı yüzünden her hücre her dönüşte açık değil: sırayla ilk geçerli hücre ve dönüş aranır.
-                HexCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
+                CellCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
                 bool placed = false;
                 for (int k = 0; k < frontier.Length && !placed; k++)
                 {
-                    HexCoord cell = frontier[(move * 3 + k) % frontier.Length];
-                    for (int turn = 0; turn < 6 && !placed; turn++)
+                    CellCoord cell = frontier[(move * 3 + k) % frontier.Length];
+                    for (int turn = 0; turn < 5 && !placed; turn++)
                     {
                         if (_controller.Session.CheckHand(cell) == PlacementResult.Ok)
                         {
@@ -365,7 +381,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(placed, "Hamle " + move + ": geçerli yer bulunamadı.");
             }
 
-            HexMap map = _controller.Session.Map;
+            CellMap map = _controller.Session.Map;
             Assert.AreEqual(26, map.Count);
             Assert.AreEqual(map.Count, _mapView.TileViewCount);
             Assert.AreEqual(map.FrontierCells.Count, _highlight.MarkerCount);

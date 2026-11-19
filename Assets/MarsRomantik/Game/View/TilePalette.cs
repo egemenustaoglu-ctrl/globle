@@ -6,7 +6,7 @@ namespace MarsRomantik.Game.View
 {
     /// <summary>
     /// Karo görünümünün tek ayar kaynağı (Backlog M0-4, M0-7). Görünüm 1-bit'tir: renk yoktur, her kenar
-    /// tipi bir dolgu deseni ve bir sembolle ayrılır. Ölçüler altıgen boyutu 1 kabul edilerek verilir.
+    /// tipi bir dolgu deseni ve bir sembolle ayrılır. Ölçüler hücre boyutu 1 kabul edilerek verilir.
     /// İki rengin kendisi malzemede durur (OneBit shader'ının mürekkep ve kâğıt renkleri).
     /// </summary>
     [CreateAssetMenu(fileName = "TilePalette", menuName = "MarsRomantik/Karo Paleti")]
@@ -18,22 +18,22 @@ namespace MarsRomantik.Game.View
         [Tooltip("Karolar arasında kalan boşluk (köşe yarıçapından düşülür).")]
         [SerializeField, Range(0f, 0.1f)] private float gap = 0.05f;
 
-        [Header("Organik altıgen")]
-        [Tooltip("Izgara köşelerinin en büyük kayması (altıgen boyutuna oran). 0 = düzenli altıgen. Önerilen 0,08–0,16.")]
+        [Header("Organik beşgen")]
+        [Tooltip("Izgara köşelerinin en büyük kayması (hücre boyutuna oran). 0 = düzenli altıgen. Önerilen 0,08–0,16.")]
         [SerializeField, Range(0f, 0.2f)] private float organicJitter;
-        [Tooltip("Kenar ortalarının en büyük kıvrımı (altıgen boyutuna oran); komşular aynı kıvrımı paylaşır. 0 = düz kenar. Önerilen 0,03–0,08.")]
+        [Tooltip("Kenar ortalarının en büyük kıvrımı (hücre boyutuna oran); komşular aynı kıvrımı paylaşır. 0 = düz kenar. Önerilen 0,03–0,08.")]
         [SerializeField, Range(0f, 0.1f)] private float organicBend;
 
         [Header("Semboller")]
         [Tooltip("Sembollerin ölçeği. 1,1'e kadar semboller dilimin içinde kalır.")]
-        [SerializeField, Range(0.85f, 1.1f)] private float symbolScale = 1f;
+        [SerializeField, Range(0.9f, 1.1f)] private float symbolScale = 1f; // beşgenin küçük taban diliminde 0,85 en uzakta 8 pikselin altına iniyordu
         [Tooltip("Sembolün dilimden yüksekliği (0 = düz baskı).")]
         [SerializeField, Range(0f, 0.06f)] private float symbolHeight = 0.025f;
         [Tooltip("Sembolün çevresindeki mürekkep konturun genişliği.")]
         [SerializeField, Range(0.015f, 0.04f)] private float symbolBorder = 0.035f;
 
         [Header("Hat")]
-        [Tooltip("Hat şeridinin yarı genişliği (altıgen boyutu 1 iken).")]
+        [Tooltip("Hat şeridinin yarı genişliği (hücre boyutu 1 iken).")]
         [SerializeField, Range(0.05f, 0.14f)] private float trackHalfWidth = 0.09f;
         [Tooltip("Hat şeridinin ve göbeğinin yüksekliği.")]
         [SerializeField, Range(0.01f, 0.08f)] private float trackHeight = 0.035f;
@@ -42,19 +42,19 @@ namespace MarsRomantik.Game.View
 
         public float Thickness => thickness;
 
-        /// <summary>Altıgen boyutu 1 iken karonun köşe yarıçapı (boşluk düşülmüş).</summary>
+        /// <summary>Hücre boyutu 1 iken karonun köşe yarıçapı (boşluk düşülmüş).</summary>
         public float CornerRadius => 1f - gap;
 
-        /// <summary>Karolar arası boşluk (altıgen boyutu 1 iken köşe yarıçapından düşülen pay).</summary>
+        /// <summary>Karolar arası boşluk (hücre boyutu 1 iken köşe yarıçapından düşülen pay).</summary>
         public float Gap => gap;
 
-        /// <summary>Organik altıgen titremesi (0 = düzenli; Organik-Altigen-Arastirma.md).</summary>
+        /// <summary>Organik beşgen titremesi (0 = düzenli; Organik-Altigen-Arastirma.md).</summary>
         public float OrganicJitter => organicJitter;
 
         /// <summary>Titremeyi ayarlar (sahne kurulumu, QA ve testler için).</summary>
         public void SetOrganicJitter(float jitter)
         {
-            if (float.IsNaN(jitter) || jitter < 0f || jitter > (float)Core.Hex.OrganicHexField.MaxJitter)
+            if (float.IsNaN(jitter) || jitter < 0f || jitter > (float)Core.Grid.OrganicField.MaxJitter)
             {
                 throw new ArgumentOutOfRangeException(nameof(jitter), jitter, "Titreme 0 ile 0,2 arasında olmalı.");
             }
@@ -67,7 +67,7 @@ namespace MarsRomantik.Game.View
         /// <summary>Kenar kıvrımını ayarlar (sahne kurulumu, QA ve testler için).</summary>
         public void SetOrganicBend(float bend)
         {
-            if (float.IsNaN(bend) || bend < 0f || bend > (float)Core.Hex.OrganicHexField.MaxBend)
+            if (float.IsNaN(bend) || bend < 0f || bend > (float)Core.Grid.OrganicField.MaxBend)
             {
                 throw new ArgumentOutOfRangeException(nameof(bend), bend, "Kıvrım 0 ile 0,1 arasında olmalı.");
             }

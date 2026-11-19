@@ -1,5 +1,5 @@
 using System;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Game.View;
 using UnityEngine;
@@ -21,7 +21,7 @@ namespace MarsRomantik.Game.Play
         private Mesh _mesh;
         private int _key = -1;
         private float _height = float.NaN;
-        private HexCoord _cell;
+        private CellCoord _cell;
         private int _shapeVersion = -1;
 
         /// <summary>Işıldama şu an görünüyor mu.</summary>
@@ -34,7 +34,7 @@ namespace MarsRomantik.Game.Play
         /// Hücrede, kenar durumlarına göre ışıldamayı gösterir. <paramref name="height"/> ışığın yüksekliği (altıgen
         /// boyutu 1 iken; eldeki karonun üst yüzü). Yanacak kenar yoksa gizler.
         /// </summary>
-        public void Show(HexCoord cell, EdgeFit[] fits, float height)
+        public void Show(CellCoord cell, EdgeFit[] fits, float height)
         {
             if (fits == null)
             {

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
@@ -21,15 +21,15 @@ namespace MarsRomantik.Game.Play
     {
         private readonly List<GameObject> _markers = new List<GameObject>();
         private readonly List<MeshFilter> _filters = new List<MeshFilter>();
-        private readonly List<HexCoord> _cells = new List<HexCoord>();
-        private readonly HashSet<HexCoord> _blocked = new HashSet<HexCoord>();
+        private readonly List<CellCoord> _cells = new List<CellCoord>();
+        private readonly HashSet<CellCoord> _blocked = new HashSet<CellCoord>();
         private Transform _container;
         private Mesh _openMesh;
         private Mesh _blockedMesh;
         // Organik: hücreye özel halka mesh'leri (açık, kapalı); şekil ayarı değişince bırakılır.
         private readonly CellMeshCache _openCellMeshes = new CellMeshCache();
         private readonly CellMeshCache _blockedCellMeshes = new CellMeshCache();
-        private readonly HashSet<HexCoord> _cellSet = new HashSet<HexCoord>();
+        private readonly HashSet<CellCoord> _cellSet = new HashSet<CellCoord>();
         private int _activeCount;
         private int _blockedCount;
 
@@ -40,13 +40,13 @@ namespace MarsRomantik.Game.Play
         public int BlockedCount => _blockedCount;
 
         /// <summary>Hücrenin işareti kapalı mı; hücre gösterilmiyorsa false.</summary>
-        public bool IsBlocked(HexCoord cell)
+        public bool IsBlocked(CellCoord cell)
         {
             return _blocked.Contains(cell);
         }
 
         /// <summary>Haritanın sınır hücrelerini, elde karo yokmuş gibi (hepsi açık) gösterir.</summary>
-        public void Show(HexMap map)
+        public void Show(CellMap map)
         {
             Show(map, null);
         }
@@ -55,7 +55,7 @@ namespace MarsRomantik.Game.Play
         /// Haritanın sınır hücrelerini gösterir. Oturum verilirse her hücre eldeki karonun mevcut dönüşüyle sınanır;
         /// konamayan hücre kapalı işaret alır. Oturumun elinde karo yoksa (deste bitti) işaret gösterilmez.
         /// </summary>
-        public void Show(HexMap map, PlacementSession session)
+        public void Show(CellMap map, PlacementSession session)
         {
             if (map == null)
             {
@@ -85,7 +85,7 @@ namespace MarsRomantik.Game.Play
             }
 
             bool noHand = session != null && !session.HasHand;
-            HexCoord[] cells = noHand ? new HexCoord[0] : map.GetFrontierSorted();
+            CellCoord[] cells = noHand ? new CellCoord[0] : map.GetFrontierSorted();
             bool checkHand = session != null && session.Map == map && session.HasHand;
             float size = mapView.HexSize;
             _cells.Clear();
@@ -152,10 +152,10 @@ namespace MarsRomantik.Game.Play
         public int CellMeshCount => _openCellMeshes.Count + _blockedCellMeshes.Count;
 
         /// <summary>Hücrenin önbellekte (organik) halka mesh'i var mı.</summary>
-        public bool HasCellMesh(HexCoord cell) => _openCellMeshes.Contains(cell) || _blockedCellMeshes.Contains(cell);
+        public bool HasCellMesh(CellCoord cell) => _openCellMeshes.Contains(cell) || _blockedCellMeshes.Contains(cell);
 
         // Organik hücrede halka hücrenin kendi şeklindedir: oyuncu karonun alacağı biçimi önceden görür.
-        private Mesh MarkerMesh(MapView mapView, HexCoord cell, bool blocked)
+        private Mesh MarkerMesh(MapView mapView, CellCoord cell, bool blocked)
         {
             if (!mapView.IsOrganic)
             {

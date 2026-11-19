@@ -1,14 +1,14 @@
 using System;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using UnityEngine;
 
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Bir hücrenin görünümdeki çokgeni (Organik-Altigen-Arastirma.md §3.2). Karo yerel uzayında, altıgen boyutu 1 için,
-    /// merkez orijinde; köşe i kenar i ile kenar i − 1'in ortak köşesidir (<see cref="TileGeometry.CornerBefore"/>
-    /// sözleşmesi). Düzenli şekil <see cref="TileGeometry"/>'nin formüllerini birebir verir; organik şekil
-    /// <see cref="OrganicHexField"/>'ten gelir.
+    /// Bir hücrenin görünümdeki çokgeni (Organik-Altigen-Arastirma.md §3.2; Kahire beşgeni). Karo yerel uzayında, hücre
+    /// boyutu 1 için, merkez orijinde; köşe i kenar i'nin başıdır (<see cref="TileGeometry.CornerBefore"/> sözleşmesi).
+    /// Düzenli şekil hücrenin yönelimindeki (K) düzenli beşgendir (<see cref="TileGeometry"/>); organik şekil
+    /// <see cref="OrganicField"/>'ten gelir.
     /// <para>
     /// Kenar kapısı (port) kenarın hat ve komşulukla buluştuğu noktadır: kenarın orta noktası. Karolar arası boşluk
     /// <see cref="Inset"/> ile açılır: düzenli şekilde merkeze ölçekleme (bugünkü görünüm), organik şekilde kenar
@@ -19,19 +19,20 @@ namespace MarsRomantik.Game.View
     public readonly struct CellShape
     {
         private const int N = TileGeometry.SliceCount;
-        private static readonly float Sqrt3 = Mathf.Sqrt(3f);
 
         private readonly Vector3[] _corners; // null: düzenli şekil
         private readonly Vector3[] _mids;    // null: kenarlar düz; değilse kenar i'nin kıvrım noktası
         private readonly Vector3[] _ports;
-        private readonly float _radius;      // düzenli şeklin köşe yarıçapı
+        private readonly float _radius;      // düzenli şeklin ölçeği
+        private readonly int _k;             // düzenli şeklin yönelimi
 
-        private CellShape(float radius)
+        private CellShape(float radius, int k)
         {
             _corners = null;
             _mids = null;
             _ports = null;
             _radius = radius;
+            _k = k;
         }
 
         private CellShape(Vector3[] corners, Vector3[] mids, Vector3[] ports)
@@ -40,20 +41,34 @@ namespace MarsRomantik.Game.View
             _mids = mids;
             _ports = ports;
             _radius = 0f;
+            _k = 0;
         }
 
-        /// <summary>Düzenli birim altıgen (köşe yarıçapı 1). <c>default(CellShape)</c> da bilerek bununla aynıdır.</summary>
-        public static CellShape Regular => new CellShape(1f);
+        /// <summary>Düzenli beşgen, yönelim 0, boyut 1. <c>default(CellShape)</c> da bilerek bununla aynıdır.</summary>
+        public static CellShape Regular => new CellShape(1f, 0);
+
+        /// <summary>K yönelimli hücrenin düzenli beşgeni (boyut 1).</summary>
+        public static CellShape RegularFor(int k)
+        {
+            if (k < 0 || k >= CellCoord.Orientations)
+            {
+                throw new ArgumentOutOfRangeException(nameof(k), k, "Yönelim 0 ile 3 arasında olmalı.");
+            }
+            return new CellShape(1f, k);
+        }
+
+        /// <summary>Düzenli şeklin yönelimi (organik şekilde 0; köşeler zaten dünyaya göredir).</summary>
+        public int Orientation => _k;
 
 
         /// <summary>
-        /// Organik alandaki hücrenin şekli, karo yerel uzayında ve boyut 1'e ölçekli. Alan organik değilse (titreme ve kıvrım 0) düzenli şekil döner.
+        /// Organik alandaki hücrenin şekli, karo yerel uzayında ve boyut 1'e ölçekli. Alan organik değilse (titreme ve kıvrım 0) hücrenin düzenli şekli döner.
         /// </summary>
-        public static CellShape FromField(OrganicHexField field, HexCoord cell)
+        public static CellShape FromField(OrganicField field, CellCoord cell)
         {
             if (!field.IsOrganic)
             {
-                return Regular;
+                return RegularFor(cell.K);
             }
             WorldPoint center = field.Layout.CellToWorld(cell);
             double inverse = 1.0 / field.Layout.Size;
@@ -80,7 +95,7 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Altı köşe ve altı kıvrım noktasından (kenar i: köşe i → orta i → köşe i + 1) şekil. Kenarlar iki parçalıdır;
+        /// Beş köşe ve beş kıvrım noktasından (kenar i: köşe i → orta i → köşe i + 1) şekil. Kenarlar iki parçalıdır;
         /// kapı orta noktadır. Şekil içbükey olabilir ama merkezden bakınca yıldız biçimli olmalı: her parça merkezi
         /// sağında bırakır (saat yönü). Değilse ArgumentException.
         /// </summary>
@@ -88,7 +103,7 @@ namespace MarsRomantik.Game.View
         {
             if (corners == null || corners.Length != N || mids == null || mids.Length != N)
             {
-                throw new ArgumentException("Altı köşe ve altı orta nokta gerekir.");
+                throw new ArgumentException("Beş köşe ve beş orta nokta gerekir.");
             }
             var c = new Vector3[N];
             var m = new Vector3[N];
@@ -108,14 +123,14 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Altı köşeden (saat yönünde, köşe i = kenar i'nin önceki köşesi) şekil. Çokgen dışbükey olmalı ve merkezi
+        /// Beş köşeden (saat yönünde, köşe i = kenar i'nin önceki köşesi) şekil. Çokgen dışbükey olmalı ve merkezi
         /// içermeli; değilse ArgumentException.
         /// </summary>
         public static CellShape FromCorners(Vector3[] corners)
         {
             if (corners == null || corners.Length != N)
             {
-                throw new ArgumentException("Altı köşe gerekir.", nameof(corners));
+                throw new ArgumentException("Beş köşe gerekir.", nameof(corners));
             }
             var copy = new Vector3[N];
             var ports = new Vector3[N];
@@ -141,12 +156,12 @@ namespace MarsRomantik.Game.View
             return new CellShape(copy, null, ports);
         }
 
-        /// <summary>Altı köşeyi verilen diziye yazar (köşe i = kenar i'nin önceki köşesi).</summary>
+        /// <summary>Beş köşeyi verilen diziye yazar (köşe i = kenar i'nin önceki köşesi).</summary>
         public void CopyCorners(Vector3[] into)
         {
             if (into == null || into.Length < N)
             {
-                throw new ArgumentException("En az altı elemanlı dizi gerekir.", nameof(into));
+                throw new ArgumentException("En az beş elemanlı dizi gerekir.", nameof(into));
             }
             for (int i = 0; i < N; i++)
             {
@@ -154,21 +169,21 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Şekil düzenli altıgen mi (bugünkü görünümün formülleri).</summary>
+        /// <summary>Şekil hücrenin düzenli beşgeni mi.</summary>
         public bool IsRegular => _corners == null;
 
         /// <summary>Kenar i'nin, bir önceki kenarla paylaştığı köşe.</summary>
         public Vector3 CornerBefore(int edgeIndex)
         {
             ValidateIndex(edgeIndex);
-            return IsRegular ? TileGeometry.CornerBefore(edgeIndex, RadiusOrDefault) : _corners[edgeIndex];
+            return IsRegular ? TileGeometry.Rotate(TileGeometry.CornerBefore(edgeIndex, RadiusOrDefault), _k) : _corners[edgeIndex];
         }
 
         /// <summary>Kenar i'nin, bir sonraki kenarla paylaştığı köşe.</summary>
         public Vector3 CornerAfter(int edgeIndex)
         {
             ValidateIndex(edgeIndex);
-            return IsRegular ? TileGeometry.CornerAfter(edgeIndex, RadiusOrDefault) : _corners[(edgeIndex + 1) % N];
+            return IsRegular ? TileGeometry.Rotate(TileGeometry.CornerAfter(edgeIndex, RadiusOrDefault), _k) : _corners[(edgeIndex + 1) % N];
         }
 
         /// <summary>Kenarlar kıvrımlı mı (her kenar köşe → orta → köşe, iki parça).</summary>
@@ -213,20 +228,20 @@ namespace MarsRomantik.Game.View
         {
             ValidateIndex(edgeIndex);
             return IsRegular
-                ? TileGeometry.EdgeDirection(edgeIndex) * TileGeometry.Apothem(RadiusOrDefault)
+                ? TileGeometry.Rotate(TileGeometry.EdgeMid(edgeIndex, RadiusOrDefault), _k)
                 : _ports[edgeIndex];
         }
 
         /// <summary>Merkezden kenar i'nin kapısına birim yön.</summary>
         public Vector3 PortDirection(int edgeIndex)
         {
-            return IsRegular ? TileGeometry.EdgeDirection(edgeIndex) : Port(edgeIndex).normalized;
+            return Port(edgeIndex).normalized;
         }
 
         /// <summary>Merkezden kenar i'nin kapısına uzaklık.</summary>
         public float PortDistance(int edgeIndex)
         {
-            return IsRegular ? TileGeometry.Apothem(RadiusOrDefault) : Port(edgeIndex).magnitude;
+            return Port(edgeIndex).magnitude;
         }
 
         /// <summary>Merkezden kenar i'nin doğrusuna (dik) uzaklık.</summary>
@@ -234,8 +249,7 @@ namespace MarsRomantik.Game.View
         {
             if (IsRegular)
             {
-                ValidateIndex(edgeIndex);
-                return TileGeometry.Apothem(RadiusOrDefault);
+                return TileGeometry.Apothem(edgeIndex, RadiusOrDefault);
             }
             Vector3 a = CornerBefore(edgeIndex);
             Vector3 b = CornerAfter(edgeIndex);
@@ -275,7 +289,7 @@ namespace MarsRomantik.Game.View
         {
             if (IsRegular)
             {
-                return TileGeometry.SliceAnchor(edgeIndex, RadiusOrDefault);
+                return TileGeometry.Rotate(TileGeometry.SliceAnchor(edgeIndex, RadiusOrDefault), _k);
             }
             Vector3 a = CornerBefore(edgeIndex);
             Vector3 b = CornerAfter(edgeIndex);
@@ -290,8 +304,7 @@ namespace MarsRomantik.Game.View
         {
             if (IsRegular)
             {
-                ValidateIndex(edgeIndex);
-                return TileGeometry.SliceInradius(RadiusOrDefault);
+                return TileGeometry.SliceInradius(edgeIndex, RadiusOrDefault);
             }
             Vector3 a = CornerBefore(edgeIndex);
             Vector3 b = CornerAfter(edgeIndex);
@@ -311,7 +324,7 @@ namespace MarsRomantik.Game.View
         /// <summary>
         /// Karolar arası boşluk açılmış şekil: <c>WithRadius(1 − boşluk)</c>. Düzenli şekil merkeze (1 − boşluk) ile
         /// ölçeklenir (bugünkü görünüm); organik şekilde her kenar, düzenli şekildeki karşılığıyla aynı uzaklıkta
-        /// (boşluk · √3/2) normali boyunca içe ötelenir, köşeler ötelenmiş kenarların kesişimidir. Boşluksuz (boyut 1)
+        /// (boşluk · ortalama kenar uzaklığı) normali boyunca içe ötelenir, köşeler ötelenmiş kenarların kesişimidir. Boşluksuz (boyut 1)
         /// şekle bir kez uygulanır; art arda çağrı düzenli ve organik şekilde farklı sonuç verir. Sonuç dışbükey
         /// kalmazsa InvalidOperationException.
         /// </summary>
@@ -325,8 +338,8 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Düzenli altıgende "köşe yarıçapı r" ölçeklemesinin karşılığı: düzenli şekil r ile ölçeklenir; organik şekilde
-        /// her kenar (1 − r) · √3/2 kadar normali boyunca ötelenir (r &lt; 1 içe, r &gt; 1 dışa). Halka, ışıldama ve enerji
+        /// Düzenli beşgende "köşe yarıçapı r" ölçeklemesinin karşılığı: düzenli şekil r ile ölçeklenir; organik şekilde
+        /// her kenar (1 − r) · ortalama kenar uzaklığı kadar normali boyunca ötelenir (r &lt; 1 içe, r &gt; 1 dışa). Halka, ışıldama ve enerji
         /// zikzağı bununla organik hücreye uyar. r, 0,5 ile 1,5 arasında olmalı.
         /// </summary>
         public CellShape WithRadius(float radius)
@@ -337,14 +350,14 @@ namespace MarsRomantik.Game.View
             }
             if (IsRegular)
             {
-                return new CellShape(RadiusOrDefault * radius);
+                return new CellShape(RadiusOrDefault * radius, _k);
             }
             if (radius == 1f)
             {
                 return this;
             }
 
-            float distance = (1f - radius) * Sqrt3 / 2f; // pozitif: içe
+            float distance = (1f - radius) * TileGeometry.MeanApothem; // pozitif: içe
             if (IsBent)
             {
                 // Uç ayarlarda (en büyük titreme + kıvrım, dar köşe) yarım parça ötelemeye yetmeyebilir: o zaman çökmek
@@ -385,7 +398,7 @@ namespace MarsRomantik.Game.View
             return new CellShape(corners, null, ports);
         }
 
-        // Kıvrımlı şekil: 12 parçanın her biri kendi normali boyunca ötelenir. İki parçanın buluştuğu nokta
+        // Kıvrımlı şekil: 10 parçanın her biri kendi normali boyunca ötelenir. İki parçanın buluştuğu nokta
         // v − d·(n₁ + n₂)/(1 + n₁·n₂) (iki ötelenmiş doğrunun kesişimi; parçalar paralelse v − d·n).
         /// <summary>
         /// Kıvrımlı şeklin ötelemesi geri düşüşsüz denenir (testler için): ötelenen şekil bozulursa false. Kıvrımsız
@@ -402,7 +415,7 @@ namespace MarsRomantik.Game.View
             {
                 throw new ArgumentOutOfRangeException(nameof(radius), radius, "Yarıçap 0,5 ile 1,5 arasında olmalı.");
             }
-            return TryOffsetOutline((1f - radius) * Sqrt3 / 2f, out shape);
+            return TryOffsetOutline((1f - radius) * TileGeometry.MeanApothem, out shape);
         }
 
         // Aynı köşelerle kıvrımsız şekil (kapılar kenar ortasında).
@@ -465,7 +478,7 @@ namespace MarsRomantik.Game.View
         {
             if (edgeIndex < 0 || edgeIndex >= N)
             {
-                throw new ArgumentOutOfRangeException(nameof(edgeIndex), edgeIndex, "Kenar indeksi 0 ile 5 arasında olmalı.");
+                throw new ArgumentOutOfRangeException(nameof(edgeIndex), edgeIndex, "Kenar indeksi 0 ile 4 arasında olmalı.");
             }
         }
     }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using System.Linq;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -11,8 +12,7 @@ namespace MarsRomantik.Tests.EditMode
     /// <summary>M0-5 çekirdek testleri: tohumlu üreteç, karo kaynağı, yerleştirme oturumu, hücre seçimi.</summary>
     public class PlacementSessionTests
     {
-        private static readonly Tile Mixed = new Tile(
-            EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Triangle);
+        private static readonly Tile Mixed = new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Cross, EdgeType.Neutral, EdgeType.Triangle);
 
         // ---------- SeededRandom ----------
 
@@ -151,17 +151,17 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Session_Rotate_TurnsHandClockwise_AndSixTurnsReturnToStart()
+        public void Session_Rotate_TurnsHandClockwise_AndFiveTurnsReturnToStart()
         {
             var session = new PlacementSession(new FixedTileSource(Mixed));
 
             session.RotateHandClockwise();
             Assert.AreEqual(1, session.HandRotation);
             Assert.AreEqual(Mixed.RotatedClockwise(1), session.Hand);
-            // Saat yönünde bir adım: 0 (Doğu) kenarı 1'e (Güneydoğu) gider.
+            // Saat yönünde bir adım: 0 (taban) kenarı 1'e (sol alt) gider.
             Assert.AreEqual(Mixed.GetEdge(0), session.Hand.GetEdge(1));
 
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 4; i++)
             {
                 session.RotateHandClockwise();
             }
@@ -183,7 +183,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             Tile second = Tile.Uniform(EdgeType.Square);
             var session = new PlacementSession(new FixedTileSource(Mixed, second));
-            var cell = new HexCoord(1, 0);
+            var cell = CellMap.StartCell.Neighbor(CellEdge.LowerRight);
 
             session.RotateHandClockwise();
             session.RotateHandClockwise();
@@ -202,8 +202,8 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(new FixedTileSource(Mixed, Tile.Uniform(EdgeType.Square)));
             session.RotateHandClockwise();
 
-            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(HexMap.StartCell));
-            Assert.AreEqual(PlacementResult.NoNeighbor, session.TryPlaceHand(new HexCoord(5, 5)));
+            Assert.AreEqual(PlacementResult.Occupied, session.TryPlaceHand(CellMap.StartCell));
+            Assert.AreEqual(PlacementResult.NoNeighbor, session.TryPlaceHand(new CellCoord(5, 5, 0)));
 
             Assert.AreEqual(1, session.Map.Count);
             Assert.AreEqual(Mixed.RotatedClockwise(1), session.Hand);
@@ -214,11 +214,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Session_SameSeedAndMoves_GiveSameMap()
         {
-            HexMap first = PlayScripted(99);
-            HexMap second = PlayScripted(99);
+            CellMap first = PlayScripted(99);
+            CellMap second = PlayScripted(99);
 
             Assert.AreEqual(first.Count, second.Count);
-            foreach (HexCoord cell in first.OccupiedCells)
+            foreach (CellCoord cell in first.OccupiedCells)
             {
                 Assert.IsTrue(first.TryGetTile(cell, out Tile a));
                 Assert.IsTrue(second.TryGetTile(cell, out Tile b));
@@ -226,16 +226,16 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
-        private static HexMap PlayScripted(int seed)
+        private static CellMap PlayScripted(int seed)
         {
             var session = new PlacementSession(new RandomTileSource(seed));
             for (int move = 0; move < 30; move++)
             {
-                for (int turn = 0; turn < move % 6; turn++)
+                for (int turn = 0; turn < move % 5; turn++)
                 {
                     session.RotateHandClockwise();
                 }
-                HexCoord[] frontier = session.Map.GetFrontierSorted();
+                CellCoord[] frontier = session.Map.GetFrontierSorted();
                 Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(frontier[move % frontier.Length]));
             }
             return session.Map;
@@ -246,14 +246,14 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void FrontierPicker_PicksTheFrontierCellNearestToThePoint()
         {
-            var map = new HexMap();
-            var layout = new HexLayout(1.0);
+            var map = new CellMap();
+            var layout = new CellLayout(1.0);
 
-            foreach (HexCoord cell in map.GetFrontierSorted())
+            foreach (CellCoord cell in map.GetFrontierSorted())
             {
                 WorldPoint center = layout.CellToWorld(cell);
                 var nearCenter = new WorldPoint(center.X * 0.9, center.Z * 0.9);
-                Assert.IsTrue(FrontierPicker.TryNearest(map, layout, nearCenter, 1.25, out HexCoord picked));
+                Assert.IsTrue(FrontierPicker.TryNearest(map, layout, nearCenter, 1.25, out CellCoord picked));
                 Assert.AreEqual(cell, picked);
             }
         }
@@ -261,47 +261,52 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void FrontierPicker_PointBeyondMaxDistance_PicksNothing()
         {
-            var map = new HexMap();
-            map.TryPlace(new HexCoord(1, 0), Mixed);
-            var layout = new HexLayout(1.0);
+            var map = new CellMap();
+            CellCoord placed = CellMap.StartCell.Neighbor(CellEdge.LowerRight);
+            map.TryPlace(placed, Mixed);
+            var layout = new CellLayout(1.0);
 
-            // Dolu hücrenin (1, 0) tam ortası: en yakın boş komşu √3 uzakta, eşik 1,25.
-            WorldPoint occupied = layout.CellToWorld(new HexCoord(1, 0));
-            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, occupied, 1.25, out _));
+            // Dolu hücrenin tam ortası: en yakın boş komşunun merkezi 1'den uzakta.
+            WorldPoint occupied = layout.CellToWorld(placed);
+            Assert.IsFalse(FrontierPicker.TryNearest(map, layout, occupied, 1.0, out _));
 
-            // Aynı nokta, eşik yeterince büyükse en yakın boş komşuya oturur.
-            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(occupied.X + 0.3, occupied.Z), 2.0, out HexCoord near));
-            Assert.AreEqual(new HexCoord(2, 0), near);
+            // Aynı nokta, eşik yeterince büyükse komşu bir boş hücreye oturur.
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(occupied.X + 0.3, occupied.Z), 2.0, out CellCoord near));
+            Assert.IsTrue(placed.Neighbors().Contains(near) && map.IsFrontier(near), near.ToString());
 
             // Haritadan çok uzaktaki nokta hiçbir hücreye oturmaz.
             Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(500.0, 0.0), 1.25, out _));
 
-            // Boş hücrenin köşesine yakın nokta (sivri uçlu altıgende köşe ±Z yönünde, merkezden 1 uzakta)
-            // da o hücreye oturur.
-            WorldPoint target = layout.CellToWorld(new HexCoord(2, 0));
-            foreach (double side in new[] { 0.99, -0.99 })
+            // Boş hücrenin köşelerine yakın noktalar da (merkezden köşeye %95) o hücreye oturur: seçim çokgene göredir.
+            CellCoord target = placed.Neighbor(CellEdge.LowerLeft);
+            WorldPoint center = layout.CellToWorld(target);
+            for (int i = 0; i < 5; i++)
             {
-                Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(target.X, target.Z + side), 1.0, out HexCoord inside));
-                Assert.AreEqual(new HexCoord(2, 0), inside);
+                WorldPoint corner = layout.Corner(target, i);
+                var point = new WorldPoint(center.X + (corner.X - center.X) * 0.95, center.Z + (corner.Z - center.Z) * 0.95);
+                Assert.IsTrue(FrontierPicker.TryNearest(map, layout, point, 1.0, out CellCoord inside));
+                Assert.AreEqual(target, inside, "köşe " + i);
             }
         }
 
         [Test]
-        public void FrontierPicker_ExactTie_IsBrokenBySmallerQ()
+        public void FrontierPicker_OverAnOccupiedCell_SnapsToTheClosestPolygon_Deterministically()
         {
-            var map = new HexMap();
-            var layout = new HexLayout(1.0);
+            var map = new CellMap();
+            var layout = new CellLayout(1.0);
 
-            // Orijine Doğu (1, 0) ve Batı (−1, 0) hücreleri tam eşit uzaklıkta: küçük q kazanır.
-            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, 0.0), 2.0, out HexCoord picked));
-            Assert.AreEqual(new HexCoord(-1, 0), picked);
+            // Başlangıç karosunun ortası: en yakın çokgen, merkeze en yakın kenarın (kısa taban) komşusu.
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, 0.0), 2.0, out CellCoord picked));
+            CellCoord expected = CellMap.StartCell.Neighbors().OrderBy(c => layout.OutsideDistance(c, new WorldPoint(0, 0))).ThenBy(c => c).First();
+            Assert.AreEqual(expected, picked);
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, 0.0), 2.0, out CellCoord again));
+            Assert.AreEqual(picked, again, "Aynı noktada aynı sonuç.");
         }
-
         [Test]
         public void FrontierPicker_NonFinitePoint_ReturnsFalse()
         {
-            var map = new HexMap();
-            var layout = new HexLayout(1.0);
+            var map = new CellMap();
+            var layout = new CellLayout(1.0);
             Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(double.NaN, 0.0), 2.0, out _));
             Assert.IsFalse(FrontierPicker.TryNearest(map, layout, new WorldPoint(0.0, double.PositiveInfinity), 2.0, out _));
             Assert.Throws<ArgumentNullException>(() => FrontierPicker.TryNearest(null, layout, new WorldPoint(0.0, 0.0), 2.0, out _));

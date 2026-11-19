@@ -1,3 +1,4 @@
+using System.Linq;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.Play;
 using NUnit.Framework;
@@ -39,9 +40,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             StringAssert.Contains("rotate", HudText.Hint(session));
-            foreach (MarsRomantik.Core.Hex.HexCoord cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0),
-                         new MarsRomantik.Core.Hex.HexCoord(-1, 0), new MarsRomantik.Core.Hex.HexCoord(0, 1),
-                         new MarsRomantik.Core.Hex.HexCoord(0, -1), new MarsRomantik.Core.Hex.HexCoord(-1, 1) })
+            foreach (MarsRomantik.Core.Grid.CellCoord cell in MarsRomantik.Core.Grid.CellCoord.Origin.Neighbors().Take(5))
             {
                 Assert.IsNotEmpty(HudText.Hint(session));
                 Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
@@ -61,7 +60,7 @@ namespace MarsRomantik.Tests.EditMode
         public void GameOverLines_ShowBottleneckAndEarnedTiles()
         {
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
-            session.TryPlaceHand(new MarsRomantik.Core.Hex.HexCoord(1, 0));
+            session.TryPlaceHand(MarsRomantik.Core.Grid.CellCoord.Origin.Neighbor(MarsRomantik.Core.Grid.CellEdge.LowerRight));
             session.EndGame();
             string text = string.Join("\n", HudView.Lines(session, false, 0));
             StringAssert.Contains("Bottleneck: Triangle, Square and Plus", text);

@@ -1,5 +1,5 @@
 using System.IO;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.Samples;
@@ -70,7 +70,7 @@ namespace MarsRomantik.EditorTools
             var mapObject = new GameObject("Map");
             var view = mapObject.AddComponent<MapView>();
             view.Configure(palette, material, 1f);
-            HexMap map = SampleMaps.CreateShowcase();
+            CellMap map = SampleMaps.CreateShowcase();
             view.Rebuild(map);
 
             // Eldeki karo gibi havada duran bir karo ve konulabilir hücre halkaları.
@@ -89,7 +89,7 @@ namespace MarsRomantik.EditorTools
             cameraObject.transform.rotation = Quaternion.Euler(MainSceneSetup.CameraPitch, 0f, 0f);
             cameraObject.transform.position = -cameraObject.transform.forward * 30f;
 
-            // Organik altıgen: karşılaştırma için aynı harita düzenli altıgenle (titreme 0). Varlık kaydedilmez.
+            // Organik beşgen: karşılaştırma için aynı harita düzenli altıgenle (titreme 0). Varlık kaydedilmez.
             float jitter = palette.OrganicJitter;
             float bend = palette.OrganicBend;
             if (jitter > 0f || bend > 0f)
@@ -123,8 +123,12 @@ namespace MarsRomantik.EditorTools
             foreach (EdgeType type in new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square,
                          EdgeType.Cross, EdgeType.Bolt, EdgeType.Track })
             {
-                view.SetTile(new HexCoord(column - 4, 1), type == EdgeType.Track
-                    ? new Tile(EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral)
+                // Yan yana sıra: çift sütunda K = 0, tek sütunda K = 2 beşgeni (merkezler yaklaşık aynı yükseklikte).
+                int c = column - 3;
+                int half = (int)System.Math.Floor(c / 2.0);
+                var rowCell = c % 2 == 0 ? new CellCoord(half, half, 0) : new CellCoord(half, half, 2);
+                view.SetTile(rowCell, type == EdgeType.Track
+                    ? new Tile(EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral)
                     : Tile.Uniform(type));
                 column++;
             }
@@ -133,44 +137,45 @@ namespace MarsRomantik.EditorTools
 
             // Hat kısıtı: elde Batı'ya hat bakan karo; hattın hat olmayan kenara baktığı hücreler kapalı (⊘).
             view.Clear();
-            var trackWest = new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track,
-                EdgeType.Neutral, EdgeType.Neutral);
+            var trackWest = new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Track, EdgeType.Neutral);
             var session = new Core.Play.PlacementSession(new Core.Play.FixedTileSource(trackWest));
-            session.Map.TryPlace(new HexCoord(0, 1), Tile.Uniform(EdgeType.Circle));
+            session.Map.TryPlace(CellMap.StartCell.Neighbor(CellEdge.LowerLeft), Tile.Uniform(EdgeType.Circle));
             view.Rebuild(session.Map);
             highlight.Show(session.Map, session);
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "5-hat-kisiti");
             highlight.ReleaseResources();
 
-            // Uyum ışıldaması: elde Batı'sı Nötr, Güneybatı'sı Daire olan karo, (1,0) hücresinin üstünde.
+            // Uyum ışıldaması: el, başlangıç karosuna (kenar 0) ve Daire karosuna (kenar 1) komşu hücrenin üstünde; tabanı
+            // Nötr, sol altı Daire: iki kenar da uyumlu yanar.
             view.Clear();
-            var glowMap = new HexMap();
-            glowMap.TryPlace(new HexCoord(0, 1), Tile.Uniform(EdgeType.Circle));
+            var glowMap = new CellMap();
+            CellCoord glowCell = CellMap.StartCell.Neighbor(CellEdge.Base); // = sağ alt komşunun sol üst komşusu
+            glowMap.TryPlace(CellMap.StartCell.Neighbor(CellEdge.LowerRight), Tile.Uniform(EdgeType.Circle));
             view.Rebuild(glowMap);
-            var hand = new Tile(EdgeType.Triangle, EdgeType.Triangle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Triangle, EdgeType.Triangle);
+            var hand = new Tile(EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Triangle, EdgeType.Triangle);
             var handObject = new GameObject("QA eldeki karo", typeof(MeshFilter), typeof(MeshRenderer));
             handObject.transform.SetParent(mapObject.transform, false);
-            handObject.transform.localPosition = view.CellToLocalPosition(new HexCoord(1, 0)) + new Vector3(0f, 0.18f, 0f);
-            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, new HexCoord(1, 0)); // hücreye biçimlenmiş
+            handObject.transform.localPosition = view.CellToLocalPosition(glowCell) + new Vector3(0f, 0.18f, 0f);
+            handObject.GetComponent<MeshFilter>().sharedMesh = view.GetTileMesh(hand, glowCell); // hücreye biçimlenmiş
             handObject.GetComponent<MeshRenderer>().sharedMaterial = material;
             var glow = mapObject.AddComponent<Game.Play.EdgeGlowView>();
-            glow.Show(new HexCoord(1, 0), glowMap.GetEdgeFits(new HexCoord(1, 0), hand), palette.Thickness + 0.18f + 0.006f);
+            glow.Show(glowCell, glowMap.GetEdgeFits(glowCell, hand), palette.Thickness + 0.18f + 0.006f);
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "8-isildama");
             glow.ReleaseResources();
             Object.DestroyImmediate(handObject);
 
-            // Enerji: (1,0)'ın Şimşeği (2,0)'ınkiyle uyumlu; (1,0)'daki Üçgen grubu (1,1)'e uzanır, ikisi de işaretli; Kare de.
-            // Şimşek grubu skora girmediği için işaretsiz; (0,1)'deki Artı grubu enerjisiz, işaretsiz.
+            // Enerji: A'nın Şimşeği B'ninkiyle uyumlu; A'daki Üçgen grubu C'ye uzanır, ikisi de işaretli; Kare de.
+            // Şimşek grubu skora girmediği için işaretsiz; D'deki Artı grubu enerjisiz, işaretsiz.
             view.Clear();
-            var energyMap = new HexMap();
-            energyMap.TryPlace(new HexCoord(1, 0), new Tile(EdgeType.Bolt, EdgeType.Triangle, EdgeType.Neutral,
-                EdgeType.Neutral, EdgeType.Neutral, EdgeType.Square));
-            energyMap.TryPlace(new HexCoord(1, 1), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
-                EdgeType.Neutral, EdgeType.Triangle, EdgeType.Neutral));
-            energyMap.TryPlace(new HexCoord(0, 1), new Tile(EdgeType.Cross, EdgeType.Cross, EdgeType.Neutral,
-                EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
-            energyMap.TryPlace(new HexCoord(2, 0), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
-                EdgeType.Bolt, EdgeType.Neutral, EdgeType.Neutral));
+            var energyMap = new CellMap();
+            CellCoord energyA = CellMap.StartCell.Neighbor(CellEdge.UpperRight);
+            energyMap.TryPlace(energyA, new Tile(EdgeType.Square, EdgeType.Neutral, EdgeType.Triangle, EdgeType.Bolt, EdgeType.Neutral));
+            energyMap.TryPlace(energyA.Neighbor(CellEdge.UpperRight), new Tile(EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral,
+                EdgeType.Neutral, EdgeType.Bolt));
+            energyMap.TryPlace(energyA.Neighbor(CellEdge.UpperLeft), new Tile(EdgeType.Neutral, EdgeType.Triangle, EdgeType.Neutral,
+                EdgeType.Neutral, EdgeType.Neutral));
+            energyMap.TryPlace(CellMap.StartCell.Neighbor(CellEdge.UpperLeft), new Tile(EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral,
+                EdgeType.Cross, EdgeType.Cross));
             view.Rebuild(energyMap);
             var energy = mapObject.AddComponent<Game.Play.EnergyView>();
             energy.Refresh(energyMap);
@@ -185,7 +190,7 @@ namespace MarsRomantik.EditorTools
                 Core.Play.GameConfig.Default));
             for (int move = 0; move < 12 && endedSession.HasHand; move++)
             {
-                foreach (HexCoord cell in endedSession.Map.GetFrontierSorted())
+                foreach (CellCoord cell in endedSession.Map.GetFrontierSorted())
                 {
                     if (endedSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
                     {
@@ -264,7 +269,7 @@ namespace MarsRomantik.EditorTools
             Core.Play.PlacementSession questSession = playController.Session;
             for (int move = 0; move < 14 && questSession.HasHand; move++)
             {
-                foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                foreach (CellCoord cell in questSession.Map.GetFrontierSorted())
                 {
                     if (questSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
                     {
@@ -278,10 +283,10 @@ namespace MarsRomantik.EditorTools
 
             // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
             bool finisherFound = false;
-            HexCoord finisherCell = default;
+            CellCoord finisherCell = default;
             for (int move = 0; move < 80 && questSession.HasHand && !finisherFound; move++)
             {
-                foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                foreach (CellCoord cell in questSession.Map.GetFrontierSorted())
                 {
                     for (int turn = 0; turn < 6 && !finisherFound; turn++)
                     {
@@ -300,7 +305,7 @@ namespace MarsRomantik.EditorTools
                 }
                 if (!finisherFound)
                 {
-                    foreach (HexCoord cell in questSession.Map.GetFrontierSorted())
+                    foreach (CellCoord cell in questSession.Map.GetFrontierSorted())
                     {
                         if (questSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
                         {

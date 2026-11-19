@@ -1,22 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 using NUnit.Framework;
+using static MarsRomantik.Tests.EditMode.TestKit;
 
 namespace MarsRomantik.Tests.EditMode
 {
-    /// <summary>M0-3 sonsuz harita testleri (QA planı M1–M6).</summary>
-    public class HexMapTests
+    /// <summary>M0-3 sonsuz harita testleri (QA planı M1–M6), Kahire ızgarasında.</summary>
+    public class CellMapTests
     {
-        private static readonly Tile Triangle3 = new Tile(
-            EdgeType.Triangle, EdgeType.Triangle, EdgeType.Triangle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral);
+        private static readonly Tile Triangle3 = T("TTTNN");
 
-        private static HashSet<HexCoord> BruteForceFrontier(HexMap map)
+        private static HashSet<CellCoord> BruteForceFrontier(CellMap map)
         {
-            var result = new HashSet<HexCoord>();
+            var result = new HashSet<CellCoord>();
             foreach (var cell in map.OccupiedCells)
             {
                 foreach (var n in cell.Neighbors())
@@ -34,41 +34,42 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void NewMap_HasOnlyStartTileAtOrigin()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             Assert.AreEqual(1, map.Count);
-            Assert.IsTrue(map.IsOccupied(HexCoord.Origin));
-            Assert.IsTrue(map.TryGetTile(HexCoord.Origin, out var tile));
+            Assert.IsTrue(map.IsOccupied(CellCoord.Origin));
+            Assert.IsTrue(map.TryGetTile(CellCoord.Origin, out var tile));
             Assert.AreEqual(Tile.Uniform(EdgeType.Neutral), tile);
-            Assert.AreEqual(HexMap.StartTile, tile);
-            Assert.IsTrue(HexMap.IsStartCell(HexCoord.Origin));
+            Assert.AreEqual(CellMap.StartTile, tile);
+            Assert.IsTrue(CellMap.IsStartCell(CellCoord.Origin));
         }
 
         [Test]
-        public void NewMap_FrontierIsSixNeighborsOfOrigin()
+        public void NewMap_FrontierIsFiveNeighborsOfOrigin()
         {
-            var map = new HexMap();
-            CollectionAssert.AreEquivalent(HexCoord.Origin.Neighbors(), map.FrontierCells);
+            var map = new CellMap();
+            CollectionAssert.AreEquivalent(CellCoord.Origin.Neighbors(), map.FrontierCells);
+            Assert.AreEqual(5, map.FrontierCells.Count());
         }
 
         // M2
         [Test]
         public void PlacingOnOccupiedCell_IsRejected_AndMapUnchanged()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             var frontierBefore = map.GetFrontierSorted();
-            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(HexCoord.Origin, Triangle3));
-            Assert.IsTrue(map.TryGetTile(HexCoord.Origin, out var tile));
-            Assert.AreEqual(HexMap.StartTile, tile, "başlangıç karosu değişmemeli");
+            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(CellCoord.Origin, Triangle3));
+            Assert.IsTrue(map.TryGetTile(CellCoord.Origin, out var tile));
+            Assert.AreEqual(CellMap.StartTile, tile, "başlangıç karosu değişmemeli");
             Assert.AreEqual(1, map.Count);
             CollectionAssert.AreEqual(frontierBefore, map.GetFrontierSorted(), "sınır değişmemeli");
 
-            var east = new HexCoord(1, 0);
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(east, Triangle3));
-            var frontierAfterEast = map.GetFrontierSorted();
-            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(east, Tile.Uniform(EdgeType.Cross)));
-            CollectionAssert.AreEqual(frontierAfterEast, map.GetFrontierSorted(), "sınır değişmemeli");
-            Assert.IsTrue(map.TryGetTile(east, out var eastTile));
-            Assert.AreEqual(Triangle3, eastTile);
+            var next = At(4);
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(next, Triangle3));
+            var frontierAfter = map.GetFrontierSorted();
+            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(next, Tile.Uniform(EdgeType.Cross)));
+            CollectionAssert.AreEqual(frontierAfter, map.GetFrontierSorted(), "sınır değişmemeli");
+            Assert.IsTrue(map.TryGetTile(next, out var nextTile));
+            Assert.AreEqual(Triangle3, nextTile);
             Assert.AreEqual(2, map.Count);
         }
 
@@ -76,10 +77,11 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void PlacingWithoutOccupiedNeighbor_IsRejected_AndMapUnchanged()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             var frontierBefore = map.FrontierCells.ToArray();
-            foreach (var cell in new[] { new HexCoord(2, 0), new HexCoord(5, 5), new HexCoord(-3, 1), new HexCoord(0, -2) })
+            foreach (var cell in new[] { At(4, 1), new CellCoord(5, 5, 1), new CellCoord(-3, 1, 2), At(4, 1, 1) })
             {
+                Assert.IsFalse(CellCoord.Origin.Neighbors().Contains(cell), cell + " başlangıca komşu olmamalı");
                 Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(cell, Triangle3), cell.ToString());
                 Assert.AreEqual(PlacementResult.NoNeighbor, map.TryPlace(cell, Triangle3), cell.ToString());
                 Assert.IsFalse(map.IsOccupied(cell));
@@ -92,22 +94,15 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void AnyTrackFreeTileInAnyRotation_IsAcceptedNextToOccupiedCell()
         {
-            // Hat taşımayan karolar için kenar uyumsuzluğu yerleştirmeyi engellemez. Hatlı karolar EdgeRuleTests'te.
-            var tiles = new[]
-            {
-                Triangle3,
-                Tile.Uniform(EdgeType.Bolt),
-                new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Bolt, EdgeType.Neutral),
-            };
-
+            var tiles = new[] { Triangle3, Tile.Uniform(EdgeType.Bolt), T("CTSXB") };
             foreach (var tile in tiles)
             {
-                for (int rotation = 0; rotation < 6; rotation++)
+                for (int rotation = 0; rotation < 5; rotation++)
                 {
-                    for (int side = 0; side < 6; side++)
+                    for (int side = 0; side < 5; side++)
                     {
-                        var map = new HexMap();
-                        var cell = HexCoord.Origin.Neighbor((HexDirection)side);
+                        var map = new CellMap();
+                        var cell = CellCoord.Origin.Neighbor((CellEdge)side);
                         var rotated = tile.RotatedClockwise(rotation);
                         Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, rotated), $"{tile} dönüş {rotation} kenar {side}");
                         Assert.IsTrue(map.TryGetTile(cell, out var placed));
@@ -121,12 +116,12 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Frontier_UpdatesIncrementally_AndMatchesBruteForce()
         {
-            var map = new HexMap();
+            var map = new CellMap();
             var random = new Random(12345);
 
             for (int step = 0; step < 300; step++)
             {
-                var frontier = map.FrontierCells.OrderBy(c => c.Q).ThenBy(c => c.R).ToArray();
+                var frontier = map.GetFrontierSorted();
                 var cell = frontier[random.Next(frontier.Length)];
                 Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, Triangle3), $"adım {step}");
 
@@ -151,8 +146,8 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void EmptyCell_IsNotATile()
         {
-            var map = new HexMap();
-            var empty = new HexCoord(1, 0);
+            var map = new CellMap();
+            var empty = At(4);
             Assert.IsFalse(map.IsOccupied(empty));
             Assert.IsFalse(map.TryGetTile(empty, out _));
             Assert.IsFalse(map.OccupiedCells.Contains(empty));
@@ -161,78 +156,78 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void NeutralTileElsewhere_IsNotStartTile()
         {
-            var map = new HexMap();
-            var cell = new HexCoord(0, 1);
+            var map = new CellMap();
+            var cell = At(1);
             Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, Tile.Uniform(EdgeType.Neutral)));
-            Assert.IsFalse(HexMap.IsStartCell(cell), "başlangıç karosu koordinatından tanınır, kenarlarından değil");
-            Assert.IsTrue(HexMap.IsStartCell(HexCoord.Origin));
+            Assert.IsFalse(CellMap.IsStartCell(cell), "başlangıç karosu koordinatından tanınır, kenarlarından değil");
+            Assert.IsTrue(CellMap.IsStartCell(CellCoord.Origin));
         }
 
         // M5
         [Test]
         public void LongChains_ReachNegativeAndLargeCoordinates()
         {
-            var map = new HexMap();
-            var directions = new[] { HexDirection.West, HexDirection.NorthEast, HexDirection.SouthEast };
-            var ends = new List<HexCoord>();
-
-            foreach (var d in directions)
+            // Kahire'de "düz" yön yok: zincir her adımda dünyada en çok ilerleyen komşuya gider.
+            var map = new CellMap();
+            var layout = new CellLayout(1.0);
+            var directions = new[] { (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0) };
+            var ends = new List<CellCoord>();
+            foreach (var (dx, dz) in directions)
             {
-                var cell = HexCoord.Origin;
+                var cell = CellCoord.Origin;
                 for (int i = 0; i < 1500; i++)
                 {
-                    cell = cell.Neighbor(d);
-                    Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, Triangle3), $"{d} adım {i}");
+                    cell = cell.Neighbors().Where(n => !map.IsOccupied(n)).OrderByDescending(n =>
+                    {
+                        WorldPoint p = layout.CellToWorld(n);
+                        return p.X * dx + p.Z * dz;
+                    }).First();
+                    Assert.AreEqual(PlacementResult.Ok, map.TryPlace(cell, Triangle3), $"({dx}, {dz}) adım {i}");
                 }
                 ends.Add(cell);
             }
 
             Assert.AreEqual(1 + 3 * 1500, map.Count);
-            Assert.AreEqual(new HexCoord(-1500, 0), ends[0]);
-            Assert.AreEqual(new HexCoord(1500, -1500), ends[1]);
-            Assert.AreEqual(new HexCoord(0, 1500), ends[2]);
+            Assert.Greater(layout.CellToWorld(ends[0]).X, 1000.0);
+            Assert.Less(layout.CellToWorld(ends[1]).X, -1000.0);
+            Assert.Greater(layout.CellToWorld(ends[2]).Z, 1000.0);
             foreach (var end in ends)
             {
                 Assert.IsTrue(map.IsOccupied(end));
                 Assert.AreEqual(PlacementResult.Occupied, map.CheckPlacement(end, Triangle3));
+                Assert.IsTrue(end.Neighbors().Any(n => map.CheckPlacement(n, Triangle3) == PlacementResult.Ok));
             }
-
-            Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(new HexCoord(-1502, 0), Triangle3));
-            Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(new HexCoord(1_000_000, -1_000_000), Triangle3));
-            Assert.AreEqual(PlacementResult.Ok, map.CheckPlacement(new HexCoord(-1501, 0), Triangle3));
+            Assert.AreEqual(PlacementResult.NoNeighbor, map.CheckPlacement(new CellCoord(1_000_000, -1_000_000, 2), Triangle3));
         }
 
         [Test]
         public void Count_IncreasesOnlyOnSuccessfulPlacement()
         {
-            var map = new HexMap();
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(1, 0), Triangle3));
-            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(new HexCoord(1, 0), Triangle3));
-            Assert.AreEqual(PlacementResult.NoNeighbor, map.TryPlace(new HexCoord(10, 10), Triangle3));
-            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(new HexCoord(2, 0), Triangle3));
+            var map = new CellMap();
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4), Triangle3));
+            Assert.AreEqual(PlacementResult.Occupied, map.TryPlace(At(4), Triangle3));
+            Assert.AreEqual(PlacementResult.NoNeighbor, map.TryPlace(new CellCoord(10, 10, 0), Triangle3));
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(At(4, 1), Triangle3));
             Assert.AreEqual(3, map.Count);
         }
 
         [Test]
         public void Frontier_IsReadOnly_AndSortedCopyIsStable()
         {
-            var map = new HexMap();
-            Assert.IsNotInstanceOf<HashSet<HexCoord>>(map.FrontierCells, "sınır kümesi türe dönüştürülüp değiştirilememeli");
-            Assert.IsNotInstanceOf<ICollection<HexCoord>>(map.FrontierCells);
+            var map = new CellMap();
+            Assert.IsNotInstanceOf<HashSet<CellCoord>>(map.FrontierCells, "sınır kümesi türe dönüştürülüp değiştirilememeli");
+            Assert.IsNotInstanceOf<ICollection<CellCoord>>(map.FrontierCells);
 
-            map.TryPlace(new HexCoord(0, 1), Triangle3);
-            map.TryPlace(new HexCoord(-1, 1), Triangle3);
+            map.TryPlace(At(1), Triangle3);
+            map.TryPlace(At(1, 0), Triangle3);
 
             var sorted = map.GetFrontierSorted();
             CollectionAssert.AreEquivalent(map.FrontierCells, sorted);
             for (int i = 1; i < sorted.Length; i++)
             {
-                var a = sorted[i - 1];
-                var b = sorted[i];
-                Assert.IsTrue(a.Q < b.Q || (a.Q == b.Q && a.R < b.R), $"{a} < {b}");
+                Assert.Less(sorted[i - 1].CompareTo(sorted[i]), 0, $"{sorted[i - 1]} < {sorted[i]}");
             }
 
-            // Kopya, haritaya yerleştirme yapılırken güvenle dolaşılabilir.
             foreach (var cell in map.GetFrontierSorted())
             {
                 if (map.IsFrontier(cell))
@@ -245,7 +240,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 Assert.IsTrue(map.IsFrontier(cell));
             }
-            Assert.IsFalse(map.IsFrontier(HexCoord.Origin), "dolu hücre sınır değildir");
+            Assert.IsFalse(map.IsFrontier(CellCoord.Origin), "dolu hücre sınır değildir");
         }
     }
 }

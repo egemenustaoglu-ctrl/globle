@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -69,7 +69,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Throws<ArgumentNullException>(() => new GameConfig(40, counts, null, 10, 1, 3));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(40, counts, types, 101, 1, 3));
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(40, counts, types, 10, 0, 3));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(40, counts, types, 10, 1, 6), "Altı hat kenarı olamaz.");
+            Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(40, counts, types, 10, 1, 5), "Beş hat kenarı olamaz.");
             Assert.Throws<ArgumentOutOfRangeException>(() => new GameConfig(40, counts, types, 10, 3, 2));
         }
 
@@ -135,7 +135,7 @@ namespace MarsRomantik.Tests.EditMode
             foreach (Tile tile in Generate(11, Sample))
             {
                 int track = tile.CountOf(EdgeType.Track);
-                Assert.Less(track, HexDirections.Count, "Altı kenarı hat olan karo üretildi: " + tile);
+                Assert.Less(track, CellEdges.Count, "Bütün kenarları hat olan karo üretildi: " + tile);
                 Assert.LessOrEqual(track, GameConfig.Default.TrackEdgesMax, tile.ToString());
             }
         }
@@ -151,10 +151,10 @@ namespace MarsRomantik.Tests.EditMode
                 allNeutral |= types.Count == 0;
                 singleType |= types.Count == 1;
                 mixed |= types.Count >= 2;
-                sixDifferent |= types.Count == 6;
+                sixDifferent |= types.Count == CellEdges.Count;
                 for (int t = (int)EdgeType.Circle; t <= (int)EdgeType.Bolt; t++)
                 {
-                    sixSameElement |= tile.CountOf((EdgeType)t) == HexDirections.Count;
+                    sixSameElement |= tile.CountOf((EdgeType)t) == CellEdges.Count;
                     splitArc |= tile.CountOf((EdgeType)t) >= 2 && RunCount(tile, (EdgeType)t) >= 2;
                 }
                 separatedTrack |= tile.CountOf(EdgeType.Track) >= 2 && RunCount(tile, EdgeType.Track) >= 2;
@@ -163,8 +163,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(allNeutral, "Tamamı Nötr karo yok.");
             Assert.IsTrue(singleType, "Tek tipli karo yok.");
             Assert.IsTrue(mixed, "Karışık karo yok.");
-            Assert.IsTrue(sixSameElement, "Altısı aynı element karo yok.");
-            Assert.IsTrue(sixDifferent, "Altısı farklı karo yok.");
+            Assert.IsTrue(sixSameElement, "Beşi aynı element karo yok.");
+            Assert.IsTrue(sixDifferent, "Beşi farklı karo yok.");
             Assert.IsTrue(splitArc, "İkiye bölünmüş yay (aralıklı aynı tip) yok.");
             Assert.IsTrue(separatedTrack, "Bitişik olmayan hat kenarları (çatallı/kavisli hat) yok.");
         }
@@ -215,7 +215,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Generator_ManyTypes_NoElementIsLost()
         {
-            // Yalnızca "4 ve üzeri" ve hat yok: her karoda en az 4 farklı element; 4, 5 ve 6 eşit sıklıkta.
+            // Yalnızca "4 ve üzeri" ve hat yok: her karoda en az 4 farklı element; 4 ve 5 eşit sıklıkta (beş kenar).
             GameConfig config = ConfigWith(new[] { 0, 0, 0, 0, 1 }, new[] { 0, 1, 1, 1, 1, 1, 0 });
             var byCount = new int[7];
             foreach (Tile tile in Generate(15, 6000, config))
@@ -224,18 +224,18 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.GreaterOrEqual(types, 4, "Bir element kayboldu: " + tile);
                 byCount[types]++;
             }
-            Assert.AreEqual(0, byCount[6], "Hat yokken en çok 5 element olabilir.");
-            Assert.AreEqual(2.0 / 3.0, byCount[5] / 6000.0, 0.03, "4, 5, 6 eşit seçilir; hat yokken 6 havuza (5) kırpılır, yani 5 tip üçte iki olmalı.");
+            Assert.AreEqual(0, byCount[6], "Beş kenarda en çok 5 tip olabilir.");
+            Assert.AreEqual(0.5, byCount[5] / 6000.0, 0.03, "4 ve 5 eşit seçilir.");
         }
 
         [Test]
-        public void Generator_TrackOnly_UsesTheConfiguredRange_AndNeverSix()
+        public void Generator_TrackOnly_UsesTheConfiguredRange_AndNeverAllTrack()
         {
-            GameConfig five = ConfigWith(new[] { 0, 1, 0, 0, 0 }, new[] { 0, 0, 0, 0, 0, 0, 1 }, trackMin: 5, trackMax: 5);
-            foreach (Tile tile in Generate(17, 2000, five))
+            GameConfig four = ConfigWith(new[] { 0, 1, 0, 0, 0 }, new[] { 0, 0, 0, 0, 0, 0, 1 }, trackMin: 4, trackMax: 4);
+            foreach (Tile tile in Generate(17, 2000, four))
             {
-                Assert.AreEqual(5, tile.CountOf(EdgeType.Track), tile.ToString());
-                Assert.AreEqual(1, tile.CountOf(EdgeType.Neutral), "Altı kenarı hat olan karo olmamalı.");
+                Assert.AreEqual(4, tile.CountOf(EdgeType.Track), tile.ToString());
+                Assert.AreEqual(1, tile.CountOf(EdgeType.Neutral), "Bütün kenarları hat olan karo olmamalı.");
             }
 
             GameConfig two = ConfigWith(new[] { 0, 1, 0, 0, 0 }, new[] { 0, 0, 0, 0, 0, 0, 1 }, trackMin: 2, trackMax: 2);
@@ -248,31 +248,31 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Generator_TrackIsClipped_SoEveryElementKeepsAnEdge()
         {
-            // Beş element ve hat birlikte seçilirse hat 5 istese de 1'e kırpılır.
-            GameConfig config = ConfigWith(new[] { 0, 0, 0, 0, 1 }, new[] { 0, 1, 1, 1, 1, 1, 1 }, trackMin: 5, trackMax: 5);
+            // Dört element ve hat birlikte seçilirse hat 4 istese de 1'e kırpılır.
+            GameConfig config = ConfigWith(new[] { 0, 0, 0, 0, 1 }, new[] { 0, 1, 1, 1, 1, 1, 1 }, trackMin: 4, trackMax: 4);
             bool sawClipped = false;
             foreach (Tile tile in Generate(19, 4000, config))
             {
                 HashSet<EdgeType> types = TypesOf(tile);
                 types.Remove(EdgeType.Track);
                 int track = tile.CountOf(EdgeType.Track);
-                Assert.LessOrEqual(track, HexDirections.Count - types.Count, tile.ToString());
-                sawClipped |= types.Count == 5 && track == 1;
+                Assert.LessOrEqual(track, CellEdges.Count - types.Count, tile.ToString());
+                sawClipped |= types.Count == 4 && track == 1;
             }
-            Assert.IsTrue(sawClipped, "Beş element + hat karosu hiç gelmedi.");
+            Assert.IsTrue(sawClipped, "Dört element + hat karosu hiç gelmedi.");
         }
 
         [Test]
         public void Generator_SplitAlways_SplitsEveryArcThatHasRoom()
         {
-            // Tek element, bölme %100: 2–4 kenarlık yay her zaman iki ayrı parça olur (iki yanda boşluk gerekir);
-            // 5 ve 6 kenarlık yaya yer olmadığı için birleşir.
+            // Tek element, bölme %100: 2–3 kenarlık yay her zaman iki ayrı parça olur (iki yanda boşluk gerekir);
+            // 4 ve 5 kenarlık yaya beş kenarlı karoda yer olmadığı için birleşir.
             GameConfig config = ConfigWith(new[] { 0, 1, 0, 0, 0 }, new[] { 0, 1, 0, 0, 0, 0, 0 }, split: 100);
             bool sawSplit = false;
             foreach (Tile tile in Generate(20, 3000, config))
             {
                 int count = tile.CountOf(EdgeType.Circle);
-                int expectedRuns = count >= 2 && count <= 4 ? 2 : 1;
+                int expectedRuns = count >= 2 && count <= 3 ? 2 : 1;
                 Assert.AreEqual(expectedRuns, RunCount(tile, EdgeType.Circle), tile.ToString());
                 sawSplit |= expectedRuns == 2;
             }
@@ -312,7 +312,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(deck.TryDraw(out Tile tile));
                 keys[i] = tile.PackedKey;
             }
-            CollectionAssert.AreEqual(new[] { 131104, 9, 14112, 100571, 0 }, keys, "Altın değerler: " + string.Join(", ", keys));
+            CollectionAssert.AreEqual(new[] { 260, 144, 0, 1768, 12571 }, keys, "Altın değerler: " + string.Join(", ", keys));
         }
         [Test]
         public void Generator_NullArguments_Throw()
@@ -394,7 +394,7 @@ namespace MarsRomantik.Tests.EditMode
             for (int i = 0; i < 10; i++)
             {
                 Assert.AreEqual(a.Hand, b.Hand);
-                HexCoord cell = a.Map.GetFrontierSorted()[i % 3];
+                CellCoord cell = a.Map.GetFrontierSorted()[i % 3];
                 a.TryPlaceHand(cell);
                 b.TryPlaceHand(cell);
             }
@@ -448,16 +448,16 @@ namespace MarsRomantik.Tests.EditMode
         private static int RunCount(Tile tile, EdgeType type)
         {
             int runs = 0;
-            for (int i = 0; i < HexDirections.Count; i++)
+            for (int i = 0; i < CellEdges.Count; i++)
             {
                 bool here = tile.GetEdge(i) == type;
-                bool before = tile.GetEdge((i + HexDirections.Count - 1) % HexDirections.Count) == type;
+                bool before = tile.GetEdge((i + CellEdges.Count - 1) % CellEdges.Count) == type;
                 if (here && !before)
                 {
                     runs++;
                 }
             }
-            return runs == 0 && tile.CountOf(type) == HexDirections.Count ? 1 : runs;
+            return runs == 0 && tile.CountOf(type) == CellEdges.Count ? 1 : runs;
         }
     }
 }

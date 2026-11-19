@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
@@ -21,11 +21,11 @@ namespace MarsRomantik.Game.Play
         // Karonun üst yüzünün az üstünde (semboller ve enerji zikzağı bunun altında kalmasın diye en üstte).
         private const float Clearance = 0.02f;
 
-        private readonly List<(HexCoord cell, HexDirection edge)> _edges = new List<(HexCoord, HexDirection)>();
-        private readonly Dictionary<HexCoord, int> _masks = new Dictionary<HexCoord, int>();
+        private readonly List<(CellCoord cell, CellEdge edge)> _edges = new List<(CellCoord, CellEdge)>();
+        private readonly Dictionary<CellCoord, int> _masks = new Dictionary<CellCoord, int>();
         private readonly List<GameObject> _objects = new List<GameObject>();
         private readonly List<Mesh> _meshes = new List<Mesh>();
-        private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
+        private readonly EdgeFit[] _fits = new EdgeFit[CellEdges.Count];
 
         /// <summary>Vurgulanan kenar sayısı.</summary>
         public int HighlightedEdges { get; private set; }
@@ -34,7 +34,7 @@ namespace MarsRomantik.Game.Play
         public int QuestId { get; private set; } = -1;
 
         /// <summary>Görevin açık kenarlarını vurgular (öncekini siler).</summary>
-        public void Show(HexMap map, Quest quest)
+        public void Show(CellMap map, Quest quest)
         {
             if (map == null)
             {
@@ -51,7 +51,7 @@ namespace MarsRomantik.Game.Play
             }
 
             _masks.Clear();
-            foreach ((HexCoord cell, HexDirection edge) in _edges)
+            foreach ((CellCoord cell, CellEdge edge) in _edges)
             {
                 _masks.TryGetValue(cell, out int mask);
                 _masks[cell] = mask | (1 << (int)edge);
@@ -59,7 +59,7 @@ namespace MarsRomantik.Game.Play
             var mapView = GetComponent<MapView>();
             float size = mapView.HexSize;
             float top = mapView.Palette.Thickness + Mathf.Max(mapView.Palette.SymbolHeight, mapView.Palette.TrackHeight) + Clearance;
-            foreach (KeyValuePair<HexCoord, int> pair in _masks)
+            foreach (KeyValuePair<CellCoord, int> pair in _masks)
             {
                 for (int i = 0; i < _fits.Length; i++)
                 {

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
 using UnityEngine;
@@ -116,7 +116,7 @@ namespace MarsRomantik.Game.Play
         private int _toastQuests;
         // İhtiyaç önizlemesi: yalnızca eldeki karo başka hücreye geçince ya da dönünce yeniden hesaplanır.
         private bool _hoverActive;
-        private HexCoord _hoverCell;
+        private CellCoord _hoverCell;
         private int _hoverRotation;
         private int _hoverPlaced;
         private int _hoverLeft;
@@ -1540,7 +1540,7 @@ namespace MarsRomantik.Game.Play
                 _finishing.Clear();
                 return changed;
             }
-            HexCoord cell = controller.HoverCell;
+            CellCoord cell = controller.HoverCell;
             if (_hoverActive && cell == _hoverCell && _hoverRotation == _session.HandRotation
                 && _hoverPlaced == _session.PlacedCount && _hoverLeft == _session.TilesLeft)
             {

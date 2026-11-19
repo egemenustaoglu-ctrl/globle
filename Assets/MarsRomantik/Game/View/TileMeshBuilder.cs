@@ -13,7 +13,7 @@ namespace MarsRomantik.Game.View
     /// birleşen mürekkep şeritlerle çizilir.
     /// <para>
     /// Yalnızca çizer; kural kararı vermez. Örtüler (halka, ⊘, ışıldama, enerji) <see cref="OverlayMeshBuilder"/>'da. Aynı karo, aynı paletle her zaman aynı mesh'i verir.
-    /// Mesh altıgen boyutu 1 için üretilir; görünüm nesnesi boyuta göre ölçeklenir.
+    /// Mesh hücre boyutu 1 için üretilir; görünüm nesnesi boyuta göre ölçeklenir.
     /// </para>
     /// </summary>
     public static class TileMeshBuilder
@@ -50,7 +50,7 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Karonun verilen hücre şeklindeki mesh'i (organik altıgen; şekil boyut 1 için, boşluksuz). Düzenli şekil
+        /// Karonun verilen hücre şeklindeki mesh'i (organik beşgen; şekil boyut 1 için, boşluksuz). Düzenli şekil
         /// <see cref="BuildMesh(Tile, TilePalette)"/> ile aynı mesh'i verir. Çağıran mesh'i işi bitince yok etmelidir.
         /// </summary>
         public static Mesh BuildMesh(Tile tile, TilePalette palette, CellShape shape)
@@ -68,6 +68,34 @@ namespace MarsRomantik.Game.View
         public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette)
         {
             Build(buffer, tile, palette, CellShape.Regular);
+        }
+
+        /// <summary>
+        /// Eldeki karonun döndürme anı (Kahire: beşgenin dönme simetrisi yoktur, döndürme içeriği kenar boyunca kaydırır):
+        /// her sembol, <paramref name="steps"/> adım önceki diliminden yeni dilimine doğru <paramref name="t"/> (0..1)
+        /// kadar ilerlemiş çizilir. Dilim çizgileri kayma bitince görünür. Çağıran mesh'i işi bitince yok etmelidir.
+        /// </summary>
+        public static Mesh BuildSlidingMesh(Tile tile, TilePalette palette, CellShape shape, int steps, float t)
+        {
+            RequirePalette(palette);
+            var buffer = new MeshBuffer();
+            CellShape body = shape.Inset(palette.Gap);
+            AddBaseBody(buffer, tile, palette, body);
+            const int n = TileGeometry.SliceCount;
+            for (int i = 0; i < n; i++)
+            {
+                EdgeType type = tile.GetEdge(i);
+                if (!SymbolShapes.HasSymbol(type))
+                {
+                    continue;
+                }
+                int from = ((i - steps) % n + n) % n;
+                PlaceRunSymbol(null, tile, type, i, 1, palette, body, out Vector3 target, out float size);
+                PlaceRunSymbol(null, tile, type, from, 1, palette, body, out Vector3 start, out float startSize);
+                AddSymbolAt(buffer, type, Vector3.Lerp(start, target, t), Mathf.Lerp(startSize, size, t), palette);
+            }
+            AddTrackBody(buffer, tile, palette, body);
+            return buffer.ToMesh("Kayan karo");
         }
 
         /// <summary>Karonun tamamını verilen hücre şekliyle (boyut 1, boşluksuz) biriktiriciye ekler.</summary>
@@ -661,32 +689,17 @@ namespace MarsRomantik.Game.View
                 {
                     continue;
                 }
-                if (body.IsRegular)
-                {
-                    // Düzenli şekil bugünkü kutuyu birebir korur (kenar yöne dik olduğu için uç kenara paralel).
-                    Vector3 direction = TileGeometry.EdgeDirection(i);
-                    float apothem = body.PortDistance(i);
-                    Vector3 center = direction * (apothem * 0.5f) + Up(thickness + palette.TrackHeight * 0.5f);
-                    PrimitiveShapes.Box(buffer, center, TileGeometry.EdgeTangent(i), Vector3.up, direction,
-                        new Vector3(halfWidth, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Ink);
-                    // Ray: ortada kâğıt şerit; hat iki mürekkep çizgi olarak okunur, karolar arası siyah dikişle
-                    // karışmaz (gözden geçirme C2). Göbek ortadaki şeridin ucunu örter.
-                    PrimitiveShapes.Box(buffer, center + Up(RailLift), TileGeometry.EdgeTangent(i), Vector3.up, direction,
-                        new Vector3(halfWidth * RailGap, palette.TrackHeight * 0.5f, apothem * 0.5f), InkSurface.Paper);
-                    AddTies(buffer, direction, TileGeometry.EdgeTangent(i), apothem, halfWidth, palette, radius);
-                }
-                else
-                {
-                    AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight, InkSurface.Ink);
-                    AddOrganicTrackStrip(buffer, body, i, halfWidth * RailGap, thickness + RailLift, palette.TrackHeight,
-                        InkSurface.Paper);
-                    Vector3 portDirection = body.PortDirection(i);
-                    AddTies(buffer, portDirection, new Vector3(portDirection.z, 0f, -portDirection.x), body.PortDistance(i),
-                        halfWidth, palette, radius);
-                }
+                // Beşgende kenar, merkezden kenar ortasına bakan yöne dik değildir: şerit her zaman ucu kenar doğrusunda biten
+                // genel yoldan çizilir. Ray: ortada kâğıt şerit; hat iki mürekkep çizgi olarak okunur (gözden geçirme C2).
+                AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight, InkSurface.Ink);
+                AddOrganicTrackStrip(buffer, body, i, halfWidth * RailGap, thickness + RailLift, palette.TrackHeight,
+                    InkSurface.Paper);
+                Vector3 portDirection = body.PortDirection(i);
+                AddTies(buffer, portDirection, new Vector3(portDirection.z, 0f, -portDirection.x), body.PortDistance(i),
+                    halfWidth, palette, radius);
             }
 
-            PrimitiveShapes.ConvexPrism(buffer, HexPolygon(palette.HubRadius * radius), Up(thickness), 1f,
+            PrimitiveShapes.ConvexPrism(buffer, HubPolygon(palette.HubRadius * radius), Up(thickness), 1f,
                 palette.TrackHeight + 0.01f, InkSurface.Ink, InkSurface.Ink);
         }
 
@@ -770,14 +783,15 @@ namespace MarsRomantik.Game.View
 
         private static float Cross2(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
 
-        /// <summary>Karonun köşeleriyle aynı yönde duran (sivri uçlu) altıgen; x doğu, y kuzey.</summary>
-        private static Vector2[] HexPolygon(float cornerRadius)
+        /// <summary>Hat göbeği: yönelimden bağımsız sekizgen (beşgenin dört yönelimi aynı göbeği görür); x doğu, y kuzey.</summary>
+        private static Vector2[] HubPolygon(float radius)
         {
-            var points = new Vector2[TileGeometry.SliceCount];
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            const int sides = 8;
+            var points = new Vector2[sides];
+            for (int i = 0; i < sides; i++)
             {
-                Vector3 corner = TileGeometry.CornerBefore(i, cornerRadius);
-                points[i] = new Vector2(corner.x, corner.z);
+                float angle = -2f * Mathf.PI * (i + 0.5f) / sides; // saat yönünde
+                points[i] = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
             }
             return points;
         }

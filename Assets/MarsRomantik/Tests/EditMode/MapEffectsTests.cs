@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Game.Play;
 using NUnit.Framework;
 using UnityEngine;
@@ -40,13 +40,17 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Distance_CountsHexSteps()
+        public void Distance_CountsRings()
         {
-            Assert.AreEqual(0, MapEffects.Distance(HexCoord.Origin, HexCoord.Origin));
-            Assert.AreEqual(1, MapEffects.Distance(HexCoord.Origin, new HexCoord(1, 0)));
-            Assert.AreEqual(1, MapEffects.Distance(HexCoord.Origin, new HexCoord(1, -1)));
-            Assert.AreEqual(2, MapEffects.Distance(HexCoord.Origin, new HexCoord(1, 1)));
-            Assert.AreEqual(3, MapEffects.Distance(new HexCoord(-1, 2), new HexCoord(2, -1)));
+            Assert.AreEqual(0, MapEffects.Distance(CellCoord.Origin, CellCoord.Origin));
+            // Kahire'de halka sayısı merkezler arası uzaklıktan: komşular 1, komşunun komşuları çoğunlukla 2.
+            foreach (CellCoord neighbor in CellCoord.Origin.Neighbors())
+            {
+                Assert.AreEqual(1, MapEffects.Distance(CellCoord.Origin, neighbor), neighbor.ToString());
+            }
+            Assert.AreEqual(2, MapEffects.Distance(CellCoord.Origin, CellCoord.Origin.Neighbor(CellEdge.LowerRight).Neighbor(CellEdge.LowerLeft)));
+            Assert.Greater(MapEffects.Distance(CellCoord.Origin, new CellCoord(3, 3, 0)), 8);
+            Assert.AreEqual(MapEffects.Distance(new CellCoord(1, 2, 3), CellCoord.Origin), MapEffects.Distance(CellCoord.Origin, new CellCoord(1, 2, 3)), "Simetrik.");
         }
 
         [Test]
@@ -57,9 +61,9 @@ namespace MarsRomantik.Tests.EditMode
             try
             {
                 var effects = host.AddComponent<MapEffects>();
-                Assert.AreEqual(0f, effects.PlayWave(HexCoord.Origin, 0f));
-                Assert.AreEqual(0f, effects.PlayCollapse(HexCoord.Origin, 0f));
-                Assert.AreEqual(0f, effects.PlayDrop(HexCoord.Origin, 0f));
+                Assert.AreEqual(0f, effects.PlayWave(CellCoord.Origin, 0f));
+                Assert.AreEqual(0f, effects.PlayCollapse(CellCoord.Origin, 0f));
+                Assert.AreEqual(0f, effects.PlayDrop(CellCoord.Origin, 0f));
                 Assert.IsFalse(effects.IsPlaying);
             }
             finally

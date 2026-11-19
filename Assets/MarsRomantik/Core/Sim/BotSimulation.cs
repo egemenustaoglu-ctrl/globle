@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -108,7 +108,7 @@ namespace MarsRomantik.Core.Sim
     /// birbirinden bağımsızdır, paralel oynanabilir (çekirdekte paylaşılan değişken durum yok; ScoreRules tamponları
     /// iş parçacığına özel).
     /// <para>
-    /// Hamle: bot, eldeki karonun altı dönüşü × bütün sınır hücreleri içinden konabilenleri değerlendirir. Hiçbiri yoksa
+    /// Hamle: bot, eldeki karonun beş dönüşü × bütün sınır hücreleri içinden konabilenleri değerlendirir. Hiçbiri yoksa
     /// karo "konamayan" sayılır ve alta gönderilir; gönderilemiyorsa oyun biter.
     /// </para>
     /// </summary>
@@ -132,8 +132,8 @@ namespace MarsRomantik.Core.Sim
             var result = new GameResult { Seed = seed };
             CountStartingDeck(seed, config, result);
             var needs = new int[ScoreRules.Needs.Count];
-            var candidates = new List<(HexCoord cell, int rotation)>();
-            var ranked = new List<(long key, HexCoord cell, int rotation)>();
+            var candidates = new List<(CellCoord cell, int rotation)>();
+            var ranked = new List<(long key, CellCoord cell, int rotation)>();
             var appeared = new Dictionary<int, int>(); // görev kimliği → haritaya çıktığı hamle
             bool evaluating = false; // planlayıcı koyup geri alırken olaylar sayılmaz
 
@@ -181,10 +181,10 @@ namespace MarsRomantik.Core.Sim
             {
                 result.Moves++;
                 candidates.Clear();
-                HexCoord[] frontier = session.Map.GetFrontierSorted();
+                CellCoord[] frontier = session.Map.GetFrontierSorted();
                 var fits = new bool[frontier.Length];
                 result.FrontierCellChecks += frontier.Length;
-                for (int rotation = 0; rotation < HexDirections.Count; rotation++)
+                for (int rotation = 0; rotation < CellEdges.Count; rotation++)
                 {
                     for (int i = 0; i < frontier.Length; i++)
                     {
@@ -225,7 +225,7 @@ namespace MarsRomantik.Core.Sim
                     continue;
                 }
 
-                (HexCoord cell, int rotation) choice;
+                (CellCoord cell, int rotation) choice;
                 Quest handQuest = default;
                 switch (bot)
                 {
@@ -313,9 +313,9 @@ namespace MarsRomantik.Core.Sim
             var deck = new TileDeck(seed, config);
             for (int i = 0; deck.TryPeek(i, out Tile tile); i++)
             {
-                for (int e = 0; e < HexDirections.Count; e++)
+                for (int e = 0; e < CellEdges.Count; e++)
                 {
-                    EdgeType type = tile[(HexDirection)e];
+                    EdgeType type = tile[(CellEdge)e];
                     int need = IndexOfNeed(type);
                     if (need >= 0) result.StartingNeedEdges[need]++;
                     else if (type == EdgeType.Bolt) result.StartingBoltEdges++;
@@ -339,10 +339,10 @@ namespace MarsRomantik.Core.Sim
 
         // Planlayıcı: sıralamanın başındaki seçenekleri koyup geri alır, en çok karo kazandıranı seçer. Deste boşken
         // (koymak oyunu bitirebilir, bitmiş oyun geri alınamaz) denemez.
-        private static (HexCoord, int) Plan(PlacementSession session, List<(long key, HexCoord cell, int rotation)> ranked,
+        private static (CellCoord, int) Plan(PlacementSession session, List<(long key, CellCoord cell, int rotation)> ranked,
             ref bool evaluating)
         {
-            (HexCoord, int) best = (ranked[0].cell, ranked[0].rotation);
+            (CellCoord, int) best = (ranked[0].cell, ranked[0].rotation);
             if (session.DeckRemaining == 0)
             {
                 return best;
@@ -424,17 +424,17 @@ namespace MarsRomantik.Core.Sim
         }
 
         // Seçenekleri anahtarına göre sıralar (büyük önce; eşitlikte tohumlu rastgele sıra).
-        private static void Rank(PlacementSession session, List<(HexCoord cell, int rotation)> candidates,
-            int energyPercent, int[] needs, Random random, bool matchFirst, List<(long key, HexCoord cell, int rotation)> into)
+        private static void Rank(PlacementSession session, List<(CellCoord cell, int rotation)> candidates,
+            int energyPercent, int[] needs, Random random, bool matchFirst, List<(long key, CellCoord cell, int rotation)> into)
         {
             into.Clear();
-            var fits = new EdgeFit[HexDirections.Count];
+            var fits = new EdgeFit[CellEdges.Count];
             Tile hand = session.Hand;
             int handRotation = session.HandRotation;
-            var order = new List<(long key, int tie, HexCoord cell, int rotation)>(candidates.Count);
-            foreach ((HexCoord cell, int rotation) in candidates)
+            var order = new List<(long key, int tie, CellCoord cell, int rotation)>(candidates.Count);
+            foreach ((CellCoord cell, int rotation) in candidates)
             {
-                Tile tile = hand.RotatedClockwise((rotation - handRotation + HexDirections.Count) % HexDirections.Count);
+                Tile tile = hand.RotatedClockwise((rotation - handRotation + CellEdges.Count) % CellEdges.Count);
                 if (!ScoreRules.TryPreviewNeeds(session.Map, cell, tile, energyPercent, needs))
                 {
                     continue;

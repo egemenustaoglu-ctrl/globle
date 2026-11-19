@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.View;
@@ -18,21 +18,21 @@ namespace MarsRomantik.Game.Play
     [DisallowMultipleComponent]
     public sealed class EnergyView : MonoBehaviour
     {
-        private readonly Dictionary<HexCoord, GameObject> _objects = new Dictionary<HexCoord, GameObject>();
-        private readonly Dictionary<HexCoord, int> _masks = new Dictionary<HexCoord, int>();
+        private readonly Dictionary<CellCoord, GameObject> _objects = new Dictionary<CellCoord, GameObject>();
+        private readonly Dictionary<CellCoord, int> _masks = new Dictionary<CellCoord, int>();
         private readonly Dictionary<int, Mesh> _meshes = new Dictionary<int, Mesh>();
         private readonly CellMeshCache _cellMeshes = new CellMeshCache(); // organik: hücreye özel
-        private readonly HashSet<HexCoord> _stale = new HashSet<HexCoord>();
+        private readonly HashSet<CellCoord> _stale = new HashSet<CellCoord>();
         private int _shapeVersion = int.MinValue;
 
         /// <summary>İşaretli (enerjili gruba ait) kenar sayısı.</summary>
         public int MarkedEdges { get; private set; }
 
         /// <summary>Hücredeki işaretin kenar maskesi (bit i = kenar i); işaret yoksa 0.</summary>
-        public int MaskAt(HexCoord cell) => _masks.TryGetValue(cell, out int mask) ? mask : 0;
+        public int MaskAt(CellCoord cell) => _masks.TryGetValue(cell, out int mask) ? mask : 0;
 
         /// <summary>Haritadaki enerjili grupların kenarlarını yeniden işaretler.</summary>
-        public void Refresh(HexMap map)
+        public void Refresh(CellMap map)
         {
             var mapView = GetComponent<MapView>();
             if (mapView.ShapeVersion != _shapeVersion)
@@ -43,12 +43,12 @@ namespace MarsRomantik.Game.Play
             int marked = 0;
             _stale.Clear();
             _stale.UnionWith(_masks.Keys);
-            foreach (HexCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in map.OccupiedCells)
             {
                 int mask = 0;
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    if (map.Groups.TryGetGroup(cell, (HexDirection)i, out ElementGroup group) && group.IsEnergized
+                    if (map.Groups.TryGetGroup(cell, (CellEdge)i, out ElementGroup group) && group.IsEnergized
                         && EdgeTypes.IsNeed(group.Type))
                     {
                         mask |= 1 << i;
@@ -66,7 +66,7 @@ namespace MarsRomantik.Game.Play
                 }
                 Show(mapView, cell, mask);
             }
-            foreach (HexCoord cell in _stale)
+            foreach (CellCoord cell in _stale)
             {
                 ViewObjects.Destroy(_objects[cell]);
                 _objects.Remove(cell);
@@ -76,7 +76,7 @@ namespace MarsRomantik.Game.Play
             MarkedEdges = marked;
         }
 
-        private void Show(MapView mapView, HexCoord cell, int mask)
+        private void Show(MapView mapView, CellCoord cell, int mask)
         {
             Mesh mesh;
             if (mapView.IsOrganic)

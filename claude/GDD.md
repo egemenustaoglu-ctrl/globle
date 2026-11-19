@@ -1,6 +1,8 @@
-# MarsRomantik — Oyun Tasarım Dokümanı (v1.0)
+# MarsRomantik — Oyun Tasarım Dokümanı (v1.1)
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
+
+**v1.1 değişikliği (Ege'nin kararı, 2026-11-19):** Altıgen ızgara tamamen kalktı; oyun **Kahire beşgen döşemesinde** oynanır (kar kare duali, kısa tabanlı biçim; ayna yok; organik kıvrım beşgene uyarlandı). Karo beş kenarlıdır, her hücrenin beş komşusu vardır. Kurallar aynıdır; yalnızca kenar sayısına bağlı sayılar değişti (bölüm 4, 5, 6, 9). Ar-Ge: `claude/Arastirma/2026-11-18-kahire-besgen.md` ve `2026-11-19-kahire-prototip.md`; teslim notu: `claude/Teslim/Kahire.md`. Aşağıdaki eski sürüm notları altıgen dönemine aittir.
 
 **v1.0 değişikliği (Ege'nin kararı, 2026-11-15):** Mars teması kaldırıldı; oyun soyut ve minimalisttir. Kenar tipleri sembolleriyle anılır: Barınma → Daire, Gıda → Üçgen, Oksijen → Kare, Su → Artı, Elektrik → Şimşek, Yürüyen bant → Hat, Regolit → Nötr, iniş modülü → başlangıç karosu, nüfus → skor. Görsel stil Minit gibi 1-bit siyah-beyazdır (bölüm 1). Kurallar ve sayılar değişmedi. Konsey tavsiyesi: `claude/Konsey/2026-11-14-soyut-tema.md`. Aşağıdaki eski sürüm notları kendi dönemlerinin adlarını kullanır.
 
@@ -20,11 +22,11 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 ## 1. Özet
 
-- Dorfromantik benzeri, tek oyunculu, altıgen karo yerleştirme oyunu. Tema yok: oyun soyut ve minimalisttir; kenarlar sembollerle ayrılır.
+- Dorfromantik benzeri, tek oyunculu, beşgen (Kahire döşemesi) karo yerleştirme oyunu. Tema yok: oyun soyut ve minimalisttir; kenarlar sembollerle ayrılır.
 - Platform: PC. Motor: Unity.
 - Harita sonsuz. Amaç highscore.
 - Ton: cozy, rahatlatıcı ama strateji gerektiren.
-- Görsel: Minit gibi 1-bit; yalnızca iki renk (siyah ve beyaz), gri ton yok. Kamera düşük çözünürlükte (640×360) çizer, görüntü keskin piksellerle büyütülür. Karolar kalınlığı olan altıgen prizmalardır. Renk yerine piksel deseni kullanılır: her kenar dilimi tipinin desenini taşır (grubu uzaktan bir bölge olarak gösterir) ve üstünde tipinin sembolü durur (tipi yakından doğrular). Semboller karoyla dönmez. Hat, merkezde birleşen siyah şerittir. Dış model ve doku dosyası yok; her şey kodla üretilir.
+- Görsel: Minit gibi 1-bit; yalnızca iki renk (siyah ve beyaz), gri ton yok. Kamera düşük çözünürlükte (640×360) çizer, görüntü keskin piksellerle büyütülür. Karolar kalınlığı olan beşgen prizmalardır. Renk yerine piksel deseni kullanılır: her kenar dilimi tipinin desenini taşır (grubu uzaktan bir bölge olarak gösterir) ve üstünde tipinin sembolü durur (tipi yakından doğrular). Semboller karoyla dönmez. Hat, merkezde birleşen siyah şerittir. Dış model ve doku dosyası yok; her şey kodla üretilir.
 
 **Dorfromantik eşlemesi:** Çayır → Nötr. Köy, Tarla, Orman → beş element (Daire, Üçgen, Kare, Artı, Şimşek) bu üçü gibi davranır. Ray → Hat. Nehir → karşılığı yok.
 
@@ -40,13 +42,13 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 **Kurulum**
 
-- Harita, (0, 0) hücresinde altı kenarı da Nötr olan başlangıç karosuyla başlar.
+- Harita, başlangıç hücresinde beş kenarı da Nötr olan başlangıç karosuyla başlar.
 - Deste 45 karodur (denge Paket G, 2026-11-17; önceden 40). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
 
 **Tur**
 
 1. Destenin en üstündeki karo ele gelir. Oyuncu eldeki karoyu ve sıradaki iki karoyu görür.
-2. Oyuncu karoyu döndürür: her sağ tık saat yönünde 60°.
+2. Oyuncu karoyu döndürür: her sağ tık kenar içeriğini saat yönünde bir kenar kaydırır (beş durum). Beşgenin dönme simetrisi olmadığından şekil yerinde kalır, semboller kenarlar boyunca kayar.
 3. Oyuncu karoyu sol tıkla, bölüm 5'teki kurala uyan boş bir hücreye yerleştirir. İsterse yerleştirmek yerine karoyu alta gönderir.
 4. Kenar uyumları, gruplar, üretim, skor ve görevler yeniden hesaplanır.
 5. Deste 0 olduğunda ve elde karo kalmadığında oyun biter; skor gösterilir.
@@ -70,7 +72,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 ## 4. Kenar modeli
 
-Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip taşır**. Karonun kendi tipi yoktur; karoyu tanımlayan şey altı kenarının dizilişidir. Yedi kenar tipi vardır:
+Bir karo beş kenardan oluşur ve **her kenar diğerlerinden bağımsız bir tip taşır**. Karonun kendi tipi yoktur; karoyu tanımlayan şey beş kenarının dizilişidir. Yedi kenar tipi vardır:
 
 | Kenar tipi | Sınıf | Sembol | Dilim deseni | İşlev | Dorfromantik'te benzediği |
 |---|---|---|---|---|---|
@@ -84,10 +86,12 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 **Bir karoda olabilecek dizilişler**
 
-- Altı kenarın hepsi farklı tipte olabilir.
-- Altı kenarın hepsi aynı element ya da Nötr olabilir.
+- Beş kenarın hepsi farklı tipte olabilir.
+- Beş kenarın hepsi aynı element ya da Nötr olabilir.
 - Herhangi bir karışım olabilir.
-- Tek istisna: **altı kenarı da hat olan karo üretilmez** (bkz. bölüm 9).
+- Tek istisna: **beş kenarı da hat olan karo üretilmez** (bkz. bölüm 9).
+
+**Izgara (v1.1):** Kahire beşgeni dört yönelimde döşenir (90°'lik dönüşler); karo hücreden hücreye geçerken yönelimi değişir. Kenar 0 kısa tabandır, diğer dördü uzundur; kenarlar hücrenin kendi çerçevesinde saat yönünde numaralanır. Karşılıklı kenarlar her yönelimde aynıdır: taban tabana (0 ↔ 0), sol alt sol üste (1 ↔ 2), sağ üst sağ alta (3 ↔ 4). Karşı kenar olmadığından düz hat yoktur; hatlar kıvrılarak ilerler.
 
 ## 5. Yerleştirme ve uyum
 
@@ -108,7 +112,7 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 **Kusursuz yerleştirme**
 
-- Altı komşusu da dolu ve altı kenarı da uyumlu olan karo kusursuzdur. Tek kenar uyuşmazsa kusursuzluk gelmez.
+- Beş komşusu da dolu ve beş kenarı da uyumlu olan karo kusursuzdur. Tek kenar uyuşmazsa kusursuzluk gelmez.
 - Ödül, karonun son açık kenarı kapandığı anda verilir. Kusursuz olan çoğu zaman yeni konan karo değil, onun komşusudur.
 - Tek hamle birden çok karoyu kusursuz yapabilir; her biri ayrı ödül verir.
 - Bir karo en fazla bir kez ödül verir. Ödül: desteye +1 karo.
@@ -117,10 +121,10 @@ Bir karo altı kenardan oluşur ve **her kenar diğerlerinden bağımsız bir ti
 
 **Element blokları** (Daire, Üçgen, Kare, Artı, Şimşek) — beşi de aynı kuralla çalışır:
 
-- Bir karoda yalnızca **bitişik** duran aynı tipten kenarlar blok oluşturur. Kenar 5 ile kenar 0 bitişiktir.
+- Bir karoda yalnızca **bitişik** duran aynı tipten kenarlar blok oluşturur. Kenar 4 ile kenar 0 bitişiktir.
 - Üç bitişik Üçgen kenarı tek bir 3'lük bloktur.
 - Bitişik olmayan aynı tipten kenarlar ayrı bloklardır (ör. 0, 2 ve 4 numaralı Artı kenarları üç ayrı 1'lik blok).
-- Altı kenarı aynı tipte olan karo tek bir 6'lık bloktur.
+- Beş kenarı aynı tipte olan karo tek bir 5'lik bloktur.
 
 **Element grubu** — uyumlu kenarlar üzerinden birbirine bağlanan blokların tamamı. Tek başına duran bir blok da bir gruptur.
 
@@ -171,13 +175,13 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 
 1. Karodaki tip sayısı seçilir (Nötr hariç): 0 tip %10, 1 tip %50, 2 tip %27, 3 tip %10, 4 ve üzeri %3.
 2. Tipler ağırlıkla seçilir: Daire 21, Üçgen 21, Kare 21, Artı 21, Şimşek 10, Hat 6.
-3. Her element tipine 1 ile 6 arasında bitişik bir kenar yayı verilir. %10 olasılıkla bir yay ikiye bölünür (aynı tipten aralıklı kenarlar oluşur).
+3. Her element tipine 1 ile 5 arasında bitişik bir kenar yayı verilir. %10 olasılıkla bir yay ikiye bölünür (aynı tipten aralıklı kenarlar oluşur).
 4. Hat seçildiyse karoya 1 ile 3 arasında hat kenarı verilir; konumları rastgeledir ve bitişik olmak zorunda değildir (düz, kavisli ve çatallı hatlar).
 5. Kalan kenarlar Nötr olur.
 
-**Uygulamadaki yorumlar (Parça 7; Ege onayladı, 2026-11-15):** "4 ve üzeri" 4, 5 ya da 6 tiptir (eşit olasılık). Yay bölünmesi her element yayı için ayrı ayrı denenir ve parçalar arasında en az bir kenar kalır; yer yoksa parçalar birleşir, bu yüzden gerçekleşen bölünme oranı %10'dan biraz düşüktür (5–6 kenarlık yay bölünemez). Yay uzunlukları elementlere rastgele sırayla verilir. Hat kenarları yaylardan boş kalan kenarlardan seçilir; beş element ve hat birlikte gelirse hat 1 kenara kırpılır.
+**Uygulamadaki yorumlar (Parça 7; Ege onayladı, 2026-11-15):** "4 ve üzeri" 4 ya da 5 tiptir (eşit olasılık; v1.1: altı tip beş kenara sığmaz). Yay bölünmesi her element yayı için ayrı ayrı denenir ve parçalar arasında en az bir kenar kalır; yer yoksa parçalar birleşir, bu yüzden gerçekleşen bölünme oranı %10'dan biraz düşüktür (4–5 kenarlık yay bölünemez). Yay uzunlukları elementlere rastgele sırayla verilir. Hat kenarları yaylardan boş kalan kenarlardan seçilir; dört element ve hat birlikte gelirse hat 1 kenara kırpılır. Hat kenarı en çok 4'tür.
 
-**Kısıt:** bir karoda en az bir kenar hat dışı olmalıdır; altı kenarı hat olan karo üretilmez. Bu, hat kısıtına rağmen karonun oynanabilmesi içindir.
+**Kısıt:** bir karoda en az bir kenar hat dışı olmalıdır; beş kenarı hat olan karo üretilmez. Bu, hat kısıtına rağmen karonun oynanabilmesi içindir.
 
 ## 10. Görevler
 
@@ -214,7 +218,7 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 ## 11. Kontroller (PC)
 
 - Sol tık: karoyu yerleştirir.
-- Sağ tık: karoyu saat yönünde 60° döndürür.
+- Sağ tık: karonun kenar içeriğini saat yönünde bir kenar kaydırır (beş durum).
 - Alta gönder butonu: eldeki karoyu destenin altına gönderir (5 ücretsiz hak, sonra kullanım başına 1 karo).
 - Sol altta **Menü** ve **Geri al** düğmeleri. Geri al son eylemi geri alır (tek adım); geri alınacak bir şey yoksa düğme kapalıdır (noktalı çerçeve). Oyun bitince geri alma yoktur.
 - Menüde **Devam et**, **Oyunu bitir**, **Yeni oyun** düğmeleri; oyun sonunda **Yeni oyun**.

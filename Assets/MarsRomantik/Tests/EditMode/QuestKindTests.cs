@@ -1,5 +1,5 @@
 using System.Linq;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -25,9 +25,19 @@ namespace MarsRomantik.Tests.EditMode
             return quest;
         }
 
-        private static void Place(PlacementSession session, int q, int r)
+        // Kahire hücreleri: P = At(4) (başlangıca kenar 3'üyle bakar); R1 = P'nin kenar 1 komşusu (P'ye kenar 2'siyle bakar);
+        // R2 = R1'in kenar 1 komşusu (R1'e kenar 2'siyle bakar); Q = P'nin kenar 0 komşusu; S2 = P'nin kenar 4 komşusu
+        // (P'ye kenar 3'üyle bakar); Far = At(3) (P'ye komşu değil).
+        private static readonly CellCoord P = At(4);
+        private static readonly CellCoord R1 = At(4, 1);
+        private static readonly CellCoord R2 = At(4, 1, 1);
+        private static readonly CellCoord Q = At(4, 0);
+        private static readonly CellCoord S2 = At(4, 4);
+        private static readonly CellCoord Far = At(3);
+
+        private static void Place(PlacementSession session, CellCoord cell)
         {
-            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(new HexCoord(q, r)), $"({q},{r})");
+            Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell), cell.ToString());
         }
 
         [Test]
@@ -49,23 +59,23 @@ namespace MarsRomantik.Tests.EditMode
         public void TrackQuest_TargetIsOwnLinePlusBase_CompletesAtNTiles()
         {
             // Ege'nin kararı (2026-11-17): hedef görevin kendi hattına göre. Elde göreli (+taban), konunca mutlak.
-            var session = new PlacementSession(Source("HNNNNN", "HNNHNN", "HNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
+            var session = new PlacementSession(Source("NHNNN", "NHHNN", "NNHNH", "NNNNN", "NNNNN"), quests: Rules(trackBase: 2));
             Quest a = HandQuest(session);
             Assert.AreEqual(QuestKind.Track, a.Kind);
             Assert.AreEqual(2, a.Target, "Elde göreli hedef: hattı 2 karo uzat.");
-            Place(session, 1, 0); // 1 karoluk hat, Doğu ucu açık
+            Place(session, P); // 1 karoluk hat, R1 ucu açık
             Quest openA = session.Quests.OpenQuests.Single(q => q.Id == a.Id);
             Assert.AreEqual(1 + 2, openA.Target, "Konunca: kendi hattı 1 + taban 2.");
             Assert.AreEqual(1, QuestBook.Progress(session.Map, openA));
 
             Quest b = HandQuest(session);
             Assert.AreEqual(2, b.Target, "Başka hatların uzunluğu elde hedefi etkilemez.");
-            Place(session, 2, 0); // hat 2 karo
+            Place(session, R1); // hat 2 karo
             Assert.AreEqual(2 + 2, session.Quests.OpenQuests.Single(q => q.Id == b.Id).Target, "Kendi hattı 2 + taban 2.");
 
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 3, 0); // hat 3 karo: A tamam (3), B sürüyor (4)
+            Place(session, R2); // hat 3 karo: A tamam (3), B sürüyor (4)
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == a.Id), "Hat 3 karoya ulaştı: A tamam.");
             Assert.IsFalse(report.CompletedQuests.Any(q => q.Id == b.Id));
             Assert.IsTrue(session.Quests.OpenQuests.Any(q => q.Id == b.Id), "B hedefe ulaşmadı, hat açık: sürer.");
@@ -78,7 +88,7 @@ namespace MarsRomantik.Tests.EditMode
             for (int seed = 0; seed < 2000; seed++)
             {
                 var rules = new QuestRules(seed, chancePercent: 100, energyPercent: 0);
-                var session = new PlacementSession(Source("THNNNN", "NNNNNN"), quests: rules);
+                var session = new PlacementSession(Source("THNNN", "NNNNN"), quests: rules);
                 if (HandQuest(session).Kind == QuestKind.Track)
                 {
                     tracks++;
@@ -97,18 +107,18 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void EnergyQuest_CompletesWhenTheGroupIsEnergized_ByAnotherTile()
         {
-            // (1,0) Üçgen (Enerji görevi), (2,0) Üçgen gruba katılır ve Kuzeydoğusunda Şimşek taşır; (3,-1)'deki Şimşek onunla
-            // eşleşince (2,0) enerjilenir; grubun tamamı (görevin bloğu dahil) enerjili olur.
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNB", "NNBNNN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            // P Üçgen (Enerji görevi), R1 Üçgen gruba katılır ve kenar 1'inde Şimşek taşır; R2'deki Şimşek onunla eşleşince R1
+            // enerjilenir; grubun tamamı (görevin bloğu dahil) enerjili olur.
+            var session = new PlacementSession(Source("NTNNN", "NBTNN", "NNBNN", "NNNNN"), quests: Rules(growBase: 50, energy: 100));
             Quest quest = HandQuest(session);
             Assert.AreEqual(QuestKind.Energy, quest.Kind);
             Assert.AreEqual(EdgeType.Triangle, quest.Type);
-            Place(session, 1, 0);
-            Place(session, 2, 0);
+            Place(session, P);
+            Place(session, R1);
             Assert.IsTrue(session.Quests.OpenQuests.Any(q => q.Id == quest.Id), "Henüz enerjisiz.");
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 3, -1);
+            Place(session, R2);
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == quest.Id), "Grup enerjilenince tamam.");
             Assert.AreEqual(GameConfig.DefaultQuestReward * report.CompletedQuests.Count, report.QuestTilesGained);
         }
@@ -117,15 +127,15 @@ namespace MarsRomantik.Tests.EditMode
         public void EnergyQuest_JoiningAnAlreadyEnergizedGroup_BecomesAGrowQuest()
         {
             // Ege'nin kararı (2026-11-17): zaten enerjili gruba konan Enerji görevi bedava +5 vermez, Büyütme olur.
-            // (1,0) Üçgen + Kuzeydoğusunda Şimşek; (2,-1) Şimşek onunla eşleşir: Üçgen grubu enerjili, Doğu ucu açık.
-            var session = new PlacementSession(Source("TNNNNB", "NNBNNN", "NNTTNN", "NNNNNN"), quests: Rules(growBase: 3, energy: 100));
-            Place(session, 1, 0);
-            Place(session, 2, -1);
+            // P Üçgen (kenar 1) + kenar 4'ünde Şimşek; S2 Şimşek onunla eşleşir: Üçgen grubu enerjili, R1 ucu açık.
+            var session = new PlacementSession(Source("NTNNB", "NNNBN", "NTTNN", "NNNNN"), quests: Rules(growBase: 3, energy: 100));
+            Place(session, P);
+            Place(session, S2);
             Quest quest = HandQuest(session);
             Assert.AreEqual(QuestKind.Energy, quest.Kind, "Şimşeksiz karonun ihtiyaç bloğu: Enerji görevi.");
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 2, 0); // Batı Üçgeni enerjili gruba katılır; Güneybatı ucu açık kalır
+            Place(session, R1); // kenar 2 Üçgeni enerjili gruba katılır; kenar 1 ucu açık kalır
             Assert.IsFalse(report.CompletedQuests.Any(q => q.Id == quest.Id), "Bedava +5 yok.");
             Quest open = session.Quests.OpenQuests.Single(q => q.Id == quest.Id);
             Assert.AreEqual(QuestKind.Grow, open.Kind);
@@ -136,9 +146,9 @@ namespace MarsRomantik.Tests.EditMode
         public void NeedsPanel_ShowsTheEnergyShare()
         {
             // Gözden geçirme B2: elektriğin payı ihtiyaç satırında görünür.
-            var session = new PlacementSession(Source("TNNNNB", "NNBNNN", "NNNNNN"), quests: Rules());
-            Place(session, 1, 0);
-            Place(session, 2, -1); // Şimşek eşleşir: Üçgen grubu enerjili
+            var session = new PlacementSession(Source("NTNNB", "NNNBN", "NNNNN"), quests: Rules());
+            Place(session, P);
+            Place(session, S2); // Şimşek eşleşir: Üçgen grubu enerjili
             string triangle = HudText.NeedsPanel(session, null).Single(r => r.text.StartsWith("Triangle")).text;
             StringAssert.Contains("power)", triangle);
             StringAssert.StartsWith("Triangle 2 (+1 power)", triangle, "1 kenar × %200 = 2, elektriksiz 1.");
@@ -148,13 +158,13 @@ namespace MarsRomantik.Tests.EditMode
         public void GrowQuest_CountsItsOwnBlock_NoFreeRewardWithoutAnOpenGroup()
         {
             // Ege'nin kararı (2026-11-17): o tipte açık grup yokken 4'lü blok hedefi tek başına tutturamaz.
-            var session = new PlacementSession(Source("TTTTNN", "NNNNNN"), quests: Rules(growBase: 2));
+            var session = new PlacementSession(Source("TTTTN", "NNNNN"), quests: Rules(growBase: 2));
             Quest quest = HandQuest(session);
             Assert.AreEqual(QuestKind.Grow, quest.Kind);
             Assert.AreEqual(0 + 4 + 2, quest.Target, "Açık grup 0 + kendi bloğu 4 + taban 2.");
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 1, 0);
+            Place(session, P);
             Assert.AreEqual(0, report.CompletedQuests.Count, "Konduğu hamlede bedava tamamlanmaz.");
         }
 
@@ -166,12 +176,12 @@ namespace MarsRomantik.Tests.EditMode
             int differs = 0, quests = 0;
             for (int seed = 0; seed < 200; seed++)
             {
-                var session = new PlacementSession(Source("CNNNNN", "TCNNNN", "XTNNNN", "NNNNNN"),
+                var session = new PlacementSession(Source("CNNNN", "TCNNN", "XTNNN", "NNNNN"),
                     quests: new QuestRules(seed, chancePercent: 50, decayPercent: 100, energyPercent: 50));
-                Place(session, 1, 0);
+                Place(session, P);
                 string first = HandDice(session);
                 Assert.IsTrue(session.TryUndo());
-                Place(session, -1, 0);
+                Place(session, Far);
                 string second = HandDice(session);
                 if (first != second) differs++;
                 if (first != "-") quests++;
@@ -186,14 +196,14 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void EnergyQuest_ComesOnlyOnNeedBlocks_OfTilesWithoutABolt()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: Rules(energy: 100));
+            var session = new PlacementSession(Source("TNNNN", "NNNNN"), quests: Rules(energy: 100));
             Assert.AreEqual(QuestKind.Energy, HandQuest(session).Kind);
-            var bolt = new PlacementSession(Source("BNNNNN", "NNNNNN"), quests: Rules(energy: 100));
+            var bolt = new PlacementSession(Source("BNNNN", "NNNNN"), quests: Rules(energy: 100));
             Assert.AreEqual(QuestKind.Grow, HandQuest(bolt).Kind, "Şimşek bloğuna Enerji görevi gelmez.");
             // Ege'nin kararı (2026-11-16): Şimşek taşıyan karoya hiç Enerji görevi gelmez (kendi kendini enerjilemesin).
             for (int seed = 0; seed < 200; seed++)
             {
-                var mixed = new PlacementSession(Source("TNNNNB", "NNNNNN"),
+                var mixed = new PlacementSession(Source("TNNNB", "NNNNN"),
                     quests: new QuestRules(seed, chancePercent: 100, energyPercent: 100));
                 Assert.AreNotEqual(QuestKind.Energy, HandQuest(mixed).Kind, "tohum " + seed);
             }
@@ -206,7 +216,7 @@ namespace MarsRomantik.Tests.EditMode
             const int runs = 2000;
             for (int seed = 0; seed < runs; seed++)
             {
-                var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: new QuestRules(seed, chancePercent: 100));
+                var session = new PlacementSession(Source("TNNNN", "NNNNN"), quests: new QuestRules(seed, chancePercent: 100));
                 if (HandQuest(session).Kind == QuestKind.Energy)
                 {
                     energy++;
@@ -219,18 +229,18 @@ namespace MarsRomantik.Tests.EditMode
         public void EnergyQuest_DropsWhenTheClosedGroupCanNoLongerBeEnergized_ButNotWhileABoltEdgeIsOpen()
         {
             // Ege'nin kararı (2026-11-16): grup kapandı ve gruptaki karolarda boşa bakan Şimşek kenarı yoksa görev düşer.
-            var dead = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            var dead = new PlacementSession(Source("NTNNN", "NNTNN", "NNNNN"), quests: Rules(growBase: 50, energy: 100));
             Quest quest = HandQuest(dead);
             MoveReport report = null;
             dead.MoveCompleted += r => report = r;
-            Place(dead, 1, 0);
-            Place(dead, 2, 0); // 2'lik Üçgen grubu kapandı, hiçbir yerde Şimşek yok
+            Place(dead, P);
+            Place(dead, R1); // 2'lik Üçgen grubu kapandı, hiçbir yerde Şimşek yok
             Assert.IsTrue(report.DroppedQuests.Any(q => q.Id == quest.Id), "Artık enerjilenemez: düşer.");
 
-            var alive = new PlacementSession(Source("TNNNNN", "NNNTBN", "NNNNNN"), quests: Rules(growBase: 50, energy: 100));
+            var alive = new PlacementSession(Source("NTNNN", "NNTNB", "NNNNN"), quests: Rules(growBase: 50, energy: 100));
             Quest stays = HandQuest(alive);
-            Place(alive, 1, 0);
-            Place(alive, 2, 0); // grup kapandı ama (2,0)'ın Kuzeybatı Şimşek kenarı boşa bakıyor
+            Place(alive, P);
+            Place(alive, R1); // grup kapandı ama R1'in kenar 4 Şimşeği boşa bakıyor
             Assert.IsTrue(alive.Quests.OpenQuests.Any(q => q.Id == stays.Id), "Hâlâ enerjilenebilir: açık kalır.");
         }
         // ---------- M3-2 Kapatma görevi (bayrak) ----------
@@ -238,18 +248,18 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Flag_IsBornWhenAGrowQuestCompletes_AndPaysWhenTheGroupCloses()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 0, flag: 100));
+            var session = new PlacementSession(Source("NTNNN", "NNTNN", "NNNNN", "NNNNN"), quests: Rules(growBase: 0, flag: 100));
             Quest a = HandQuest(session);
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam, bayrak doğar; grup açık
+            Place(session, P); // 1'lik grup ≥ 1: Büyütme tamam, bayrak doğar; grup açık
             Assert.AreEqual(a.Id, report.CompletedQuests.Single().Id);
             Quest flag = session.Quests.OpenQuests.Single();
             Assert.AreEqual(QuestKind.Close, flag.Kind, "Bayrak aynı grup için.");
             Assert.AreEqual(report.CompletedQuests.Single().Anchor, flag.Anchor, "Aynı bloğa bağlı.");
             Assert.AreEqual(1, QuestBook.Progress(session.Map, flag), "Bir açık kenar kaldı.");
 
-            Place(session, 2, 0); // grup kapanır
+            Place(session, R1); // grup kapanır
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == flag.Id), "Grup kapanınca bayrak ödenir.");
             Assert.AreEqual(GameConfig.DefaultQuestReward * report.CompletedQuests.Count, report.QuestTilesGained);
             Assert.AreEqual(0, session.Quests.OpenQuests.Count);
@@ -259,15 +269,15 @@ namespace MarsRomantik.Tests.EditMode
         public void SeveralFlags_OnOneGroup_AreEachPaid()
         {
             // İki Büyütme görevi aynı gruba bağlanır ve tamamlanır; iki bayrak doğar, grup kapanınca ikisi de ödenir.
-            var session = new PlacementSession(Source("TTNNNN", "NNNNTN", "NNNNNN", "NNNNNN"), quests: Rules(growBase: 0, flag: 100));
-            Place(session, 1, 0);  // Doğu ve Güneydoğu Üçgen; görev tamam, bayrak 1
-            Place(session, 1, 1);  // Kuzeybatı Üçgen (1,0)'ın Güneydoğusuyla uyumlu; görev tamam, bayrak 2
+            var session = new PlacementSession(Source("TTNNN", "NNTNN", "NNNNN", "NNNNN"), quests: Rules(growBase: 0, flag: 100));
+            Place(session, P);  // kenar 0 ve 1 Üçgen; görev tamam, bayrak 1
+            Place(session, R1); // kenar 2 Üçgen P'nin kenar 1'iyle uyumlu; görev tamam, bayrak 2
             Assert.AreEqual(2, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close));
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
             int before = session.QuestTilesGained;
-            // (2,0): Batı kenarı Nötr, (1,0)'ın Doğu Üçgen kenarını kapatır (uyumsuz da olsa kenar artık boşa bakmıyor).
-            Place(session, 2, 0);
+            // Q: kenar 0'ı Nötr, P'nin kenar 0 Üçgen kenarını kapatır (uyumsuz da olsa kenar artık boşa bakmıyor).
+            Place(session, Q);
             Assert.AreEqual(2, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "İki bayrak ayrı ayrı ödenir.");
             Assert.AreEqual(before + 2 * GameConfig.DefaultQuestReward, session.QuestTilesGained);
         }
@@ -275,13 +285,13 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Undo_RestoresFlagsAndTheirRandomRolls()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: new QuestRules(4, chancePercent: 100,
+            var session = new PlacementSession(Source("NTNNN", "NNTNN", "NNNNN"), quests: new QuestRules(4, chancePercent: 100,
                 decayPercent: 100, growBase: 0, energyPercent: 0, flagPercent: 100));
-            Place(session, 1, 0);
+            Place(session, P);
             Assert.AreEqual(1, session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close), "Bayrak doğdu.");
             string after = Describe(session);
             Assert.IsTrue(session.TryUndo());
-            Place(session, 1, 0);
+            Place(session, P);
             Assert.AreEqual(after, Describe(session), "Bayrak zarı geri almada geri sarılır: aynı sonuç.");
         }
 
@@ -294,23 +304,23 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TrackQuest_ShortClosedLine_Drops()
         {
-            var session = new PlacementSession(Source("HNNNNN", "NNNHNN", "NNNNNN", "NNNNNN"), quests: Rules(trackBase: 2));
+            var session = new PlacementSession(Source("NHNNN", "NNHNN", "NNNNN", "NNNNN"), quests: Rules(trackBase: 2));
             Quest a = HandQuest(session);
-            Place(session, 1, 0); // hedef 1 + 2 = 3
+            Place(session, P); // hedef 1 + 2 = 3
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 2, 0); // hat 2 karoda kapanır
+            Place(session, R1); // hat 2 karoda kapanır
             Assert.IsTrue(report.DroppedQuests.Any(q => q.Id == a.Id), "Hat hedefe ulaşmadan kapandı: düşer.");
         }
 
         [Test]
         public void Flag_BornOnAnAlreadyClosedGroup_IsPaidAtOnce()
         {
-            var session = new PlacementSession(Source("TNNNNN", "NNNTNN", "NNNNNN"), quests: Rules(growBase: 1, flag: 100));
-            Place(session, 1, 0);
+            var session = new PlacementSession(Source("NTNNN", "NNTNN", "NNNNN"), quests: Rules(growBase: 1, flag: 100));
+            Place(session, P);
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 2, 0); // grup 2'ye ulaşır ve aynı hamlede kapanır
+            Place(session, R1); // grup 2'ye ulaşır ve aynı hamlede kapanır
             Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Grow));
             Assert.AreEqual(1, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close), "Doğan bayrak hemen ödenir.");
             Assert.AreEqual(2 * GameConfig.DefaultQuestReward, report.QuestTilesGained);
@@ -320,15 +330,15 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TrackFlags_ArePaidWhenTheLineHasNoOpenEnds()
         {
-            var session = new PlacementSession(Source("HNNNNN", "NNNHHN", "NHNNNN", "NNNNNN"), quests: Rules(trackBase: 1, flag: 100));
-            Place(session, 1, 0);
-            Place(session, 2, 0); // hat 2 karo, Kuzeybatı ucu açık: ilk Hat görevi tamam, bayrak doğar
+            var session = new PlacementSession(Source("NHNNN", "NHHNN", "NNHNN", "NNNNN"), quests: Rules(trackBase: 1, flag: 100));
+            Place(session, P);
+            Place(session, R1); // hat 2 karo, kenar 1 ucu açık: ilk Hat görevi tamam, bayrak doğar
             Quest flag = session.Quests.OpenQuests.Single(q => q.Kind == QuestKind.Close);
             Assert.IsTrue(flag.IsTrack);
             Assert.AreEqual(1, QuestBook.Progress(session.Map, flag), "Bir açık uç kaldı.");
             MoveReport report = null;
             session.MoveCompleted += r => report = r;
-            Place(session, 2, -1); // hat kapanır (3 karo): ikinci Hat görevi tamam, iki bayrak da ödenir
+            Place(session, R2); // hat kapanır (3 karo): ikinci Hat görevi tamam, iki bayrak da ödenir
             Assert.IsTrue(report.CompletedQuests.Any(q => q.Id == flag.Id));
             Assert.AreEqual(2, report.CompletedQuests.Count(q => q.Kind == QuestKind.Close && q.IsTrack));
         }
@@ -340,9 +350,9 @@ namespace MarsRomantik.Tests.EditMode
             const int runs = 2000;
             for (int seed = 0; seed < runs; seed++)
             {
-                var session = new PlacementSession(Source("TNNNNN", "NNNNNN"), quests: new QuestRules(seed, chancePercent: 100,
+                var session = new PlacementSession(Source("NTNNN", "NNNNN"), quests: new QuestRules(seed, chancePercent: 100,
                     growBase: 0, energyPercent: 0));
-                Place(session, 1, 0); // 1'lik grup ≥ 1: Büyütme tamam
+                Place(session, P); // 1'lik grup ≥ 1: Büyütme tamam
                 flags += session.Quests.OpenQuests.Count(q => q.Kind == QuestKind.Close);
             }
             Assert.AreEqual(GameConfig.DefaultFlagPercent / 100.0, flags / (double)runs, 0.05);

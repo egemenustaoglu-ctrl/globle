@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 
@@ -27,7 +27,7 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Her ihtiyacın değeri (o tipteki grupların üretimleri toplamı), <see cref="Needs"/> sırasıyla.</summary>
-        public static int[] NeedValues(HexMap map, int energyPercent)
+        public static int[] NeedValues(CellMap map, int energyPercent)
         {
             var values = new int[Needs.Count];
             NeedValues(map, energyPercent, values);
@@ -38,8 +38,8 @@ namespace MarsRomantik.Core.Play
         [System.ThreadStatic] private static List<ElementGroup> _groupBuffer;
         [System.ThreadStatic] private static long[] _totalBuffer;
 
-        /// <summary><see cref="NeedValues(HexMap, int)"/>'in bellek ayırmayan biçimi: sonuç 4 elemanlı diziye yazılır.</summary>
-        public static void NeedValues(HexMap map, int energyPercent, int[] into)
+        /// <summary><see cref="NeedValues(CellMap, int)"/>'in bellek ayırmayan biçimi: sonuç 4 elemanlı diziye yazılır.</summary>
+        public static void NeedValues(CellMap map, int energyPercent, int[] into)
         {
             GameConfig.ValidateEnergyPercent(energyPercent, nameof(energyPercent));
             if (into == null || into.Length != Needs.Count)
@@ -66,7 +66,7 @@ namespace MarsRomantik.Core.Play
         /// ve geri alma kaydı değişmez: yalnızca grupların günlüğünde bir deneme çerçevesi açılır ve hemen geri sarılır.
         /// Karo oraya konamıyorsa false.
         /// </summary>
-        public static bool TryPreviewNeeds(HexMap map, HexCoord cell, Tile tile, int energyPercent, int[] into)
+        public static bool TryPreviewNeeds(CellMap map, CellCoord cell, Tile tile, int energyPercent, int[] into)
         {
             if (map.CheckPlacement(cell, tile) != PlacementResult.Ok)
             {
@@ -85,7 +85,7 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Skor: dört ihtiyacın en düşüğü.</summary>
-        public static int Score(HexMap map, int energyPercent)
+        public static int Score(CellMap map, int energyPercent)
         {
             return Min(NeedValues(map, energyPercent));
         }

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -21,16 +21,54 @@ namespace MarsRomantik.Tests.EditMode
         /// <summary>Verilen karoları sırayla veren sınırlı kaynak.</summary>
         public static ListSource Source(params string[] tiles) => new ListSource(tiles.Select(TileText.Parse).ToArray());
 
-        /// <summary>Merkezden <paramref name="radius"/> adımlık altıgen alandaki hücreler.</summary>
-        public static IEnumerable<HexCoord> Area(int radius)
+        /// <summary>Başlangıç hücresinden en çok <paramref name="radius"/> komşu adımındaki hücreler (genişleyen sırayla).</summary>
+        public static IEnumerable<CellCoord> Area(int radius)
         {
-            for (int q = -radius; q <= radius; q++)
+            var seen = new HashSet<CellCoord> { CellMap.StartCell };
+            var ring = new List<CellCoord> { CellMap.StartCell };
+            var all = new List<CellCoord> { CellMap.StartCell };
+            for (int step = 0; step < radius; step++)
             {
-                for (int r = Math.Max(-radius, -q - radius); r <= Math.Min(radius, -q + radius); r++)
+                var next = new List<CellCoord>();
+                foreach (CellCoord cell in ring)
                 {
-                    yield return new HexCoord(q, r);
+                    foreach (CellCoord neighbor in cell.Neighbors())
+                    {
+                        if (seen.Add(neighbor))
+                        {
+                            next.Add(neighbor);
+                        }
+                    }
                 }
+                all.AddRange(next);
+                ring = next;
             }
+            return all;
+        }
+
+        /// <summary>Başlangıç hücresinden verilen kenarlardan sırayla geçilerek varılan hücre: <c>At(4, 3)</c>.</summary>
+        public static CellCoord At(params int[] edges)
+        {
+            CellCoord cell = CellMap.StartCell;
+            foreach (int edge in edges)
+            {
+                cell = cell.Neighbor((CellEdge)edge);
+            }
+            return cell;
+        }
+
+        /// <summary>Komşunun bu kenara bakan kenarı (karşı kenar).</summary>
+        public static int Back(int edge) => (int)CellEdges.Opposite((CellEdge)edge);
+
+        /// <summary>Beş harfli karo yazımında yalnızca verilen kenar(lar)ı verilen harf, gerisi N.</summary>
+        public static string Only(char letter, params int[] edges)
+        {
+            var chars = new[] { 'N', 'N', 'N', 'N', 'N' };
+            foreach (int edge in edges)
+            {
+                chars[edge] = letter;
+            }
+            return new string(chars);
         }
 
         /// <summary>
@@ -42,7 +80,7 @@ namespace MarsRomantik.Tests.EditMode
             for (int move = 0; move < moves && session.HasHand && !session.IsOver; move++)
             {
                 bool placed = false;
-                foreach (HexCoord cell in session.Map.GetFrontierSorted())
+                foreach (CellCoord cell in session.Map.GetFrontierSorted())
                 {
                     if (session.TryPlaceHand(cell) == PlacementResult.Ok)
                     {

@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -102,7 +102,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             _scores.SaveTable(new[] { new HighScoreEntry(999, 1, 10, "2026-11-01") });
             _scores.Save(new HighScore(999, 1)); // tablo ve en yüksek skor oyunda hep birlikte tutulur
-            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            _controller.HoverAt(_mapView.Layout.CellToWorld(CellCoord.Origin.Neighbor(CellEdge.LowerRight)));
             Assert.IsTrue(_controller.PlaceAtHover());
             _controller.Session.EndGame();
             Assert.AreEqual(2, _controller.LastRank, "999'un arkasına girer");
@@ -163,7 +163,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void ConfirmLabels_DoNotLinger()
         {
-            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            _controller.HoverAt(_mapView.Layout.CellToWorld(CellCoord.Origin.Neighbor(CellEdge.LowerRight)));
             Assert.IsTrue(_controller.PlaceAtHover());
             _hud.TogglePause();
             Assert.IsTrue(_hud.Press(HudButton.MainMenu)); // onay ister
@@ -221,7 +221,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void MenuDemo_DrawsASampleColony_AndPlayStartsARealGame()
         {
-            HexMap demo = PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30);
+            CellMap demo = PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30);
             Assert.Greater(demo.Count, 25, "Örnek koloni");
             Assert.AreEqual(demo.Count, PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30).Count,
                 "Her açılışta aynı");
@@ -276,7 +276,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             var session = new PlacementSession(new FixedTileSource(Tile.Uniform(EdgeType.Circle)));
             var plain = new PlacementPreview(1, 2, 0);
-            var perfect = new PlacementPreview(6, 6, 1);
+            var perfect = new PlacementPreview(5, 5, 1);
             Assert.AreEqual(string.Empty, HudText.Hint(session, null, false, true), "İpuçları kapalı");
             Assert.AreEqual("Match 1/2", HudText.Hint(session, plain, false, true));
             Assert.AreEqual(string.Empty, HudText.Hint(session, plain, false, false), "Uyum satırı kapalı");
@@ -327,7 +327,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void MainMenu_FromAGameInProgress_AsksFirst_AndStartsAFreshGame()
         {
-            _controller.HoverAt(_mapView.Layout.CellToWorld(new HexCoord(1, 0)));
+            _controller.HoverAt(_mapView.Layout.CellToWorld(CellCoord.Origin.Neighbor(CellEdge.LowerRight)));
             Assert.IsTrue(_controller.PlaceAtHover());
             _hud.TogglePause();
             Assert.IsTrue(_hud.Press(HudButton.MainMenu));

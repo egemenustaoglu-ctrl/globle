@@ -46,7 +46,7 @@ namespace MarsRomantik.Tests.EditMode
             var session = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
                 MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             session.RotateHandCounterClockwise();
-            Assert.AreEqual(5, session.HandRotation);
+            Assert.AreEqual(4, session.HandRotation);
             session.RotateHandClockwise();
             session.RotateHandClockwise();
             Assert.AreEqual(1, session.HandRotation);
@@ -120,9 +120,7 @@ namespace MarsRomantik.Tests.EditMode
             int room = 2 * (PixelDisplay.DefaultWidth / 2 - 6 - 196 - 4) - 8;
             var session = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
                 MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
-            var cells = new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0), new MarsRomantik.Core.Hex.HexCoord(-1, 0),
-                new MarsRomantik.Core.Hex.HexCoord(0, 1), new MarsRomantik.Core.Hex.HexCoord(0, -1),
-                new MarsRomantik.Core.Hex.HexCoord(-1, 1) };
+            var cells = MarsRomantik.Core.Grid.CellCoord.Origin.Neighbors();
             for (int i = 0; i <= cells.Length; i++)
             {
                 string hint = HudText.Hint(session);
@@ -175,11 +173,23 @@ namespace MarsRomantik.Tests.EditMode
                     MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
                 Assert.IsNotNull(cameraController.MapFrame, "Denetleyici haritayı kameraya bildirir");
                 var session = controller.Session;
-                var cell = new MarsRomantik.Core.Hex.HexCoord(1, 0);
+                // Doğuya uzanan bir zincir: her adımda dünyada en doğudaki boş komşu.
+                var cell = MarsRomantik.Core.Grid.CellCoord.Origin;
                 for (int i = 0; i < 4; i++)
                 {
+                    MarsRomantik.Core.Grid.CellCoord next = cell;
+                    double best = double.MinValue;
+                    foreach (var neighbor in cell.Neighbors())
+                    {
+                        double x = mapView.Layout.CellToWorld(neighbor).X;
+                        if (!session.Map.IsOccupied(neighbor) && x > best)
+                        {
+                            best = x;
+                            next = neighbor;
+                        }
+                    }
+                    cell = next;
                     Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
-                    cell = new MarsRomantik.Core.Hex.HexCoord(cell.Q + 1, cell.R);
                 }
                 Assert.IsTrue(controller.TryGetMapFrame(out Vector2 min, out Vector2 max));
 
@@ -224,8 +234,8 @@ namespace MarsRomantik.Tests.EditMode
                 for (int move = 0; move < 40 && session.HasHand; move++)
                 {
                     var frontier = session.Map.GetFrontierSorted();
-                    var options = new System.Collections.Generic.List<(MarsRomantik.Core.Hex.HexCoord cell, int rotation, int gained)>();
-                    for (int r = 0; r < 6; r++)
+                    var options = new System.Collections.Generic.List<(MarsRomantik.Core.Grid.CellCoord cell, int rotation, int gained)>();
+                    for (int r = 0; r < 5; r++)
                     {
                         foreach (var cell in frontier)
                         {
@@ -262,15 +272,16 @@ namespace MarsRomantik.Tests.EditMode
             // Belirli durum: aynı karolarla başlangıcın çevresini doldurmak, son karoda başlangıcı kusursuz yapar.
             var ring = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
                 MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Neutral)));
-            var origin = MarsRomantik.Core.Hex.HexCoord.Origin;
-            for (int d = 0; d < 5; d++)
+            var origin = MarsRomantik.Core.Grid.CellCoord.Origin;
+            for (int d = 0; d < 4; d++)
             {
-                Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, ring.TryPlaceHand(origin.Neighbor((MarsRomantik.Core.Hex.HexDirection)d)));
+                Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, ring.TryPlaceHand(origin.Neighbor((MarsRomantik.Core.Grid.CellEdge)d)));
             }
-            var last = origin.Neighbor((MarsRomantik.Core.Hex.HexDirection)5);
+            var last = origin.Neighbor((MarsRomantik.Core.Grid.CellEdge)4);
             Assert.IsTrue(ring.TryPreviewPlacement(last, out MarsRomantik.Core.Play.PlacementPreview final));
-            Assert.AreEqual(3, final.Neighbors);
-            Assert.AreEqual(3, final.Matches);
+            int filled = System.Linq.Enumerable.Count(last.Neighbors(), n => ring.Map.IsOccupied(n));
+            Assert.AreEqual(filled, final.Neighbors);
+            Assert.AreEqual(filled, final.Matches, "Hepsi Nötr: her dolu komşu uyar.");
             int start = ring.TilesGained;
             ring.TryPlaceHand(last);
             Assert.Greater(final.TilesGained, 0, "Başlangıç kusursuz olur");
@@ -284,19 +295,17 @@ namespace MarsRomantik.Tests.EditMode
             var session = new MarsRomantik.Core.Play.PlacementSession(new MarsRomantik.Core.Play.FixedTileSource(
                 MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             var plain = new MarsRomantik.Core.Play.PlacementPreview(1, 1, 0);
-            var perfect = new MarsRomantik.Core.Play.PlacementPreview(6, 6, 2);
+            var perfect = new MarsRomantik.Core.Play.PlacementPreview(5, 5, 2);
             Assert.AreEqual("Perfect! +2 tiles", HudText.Hint(session, perfect), "Ödül ipucundan önce");
             Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, plain), "İlk hamlelerde ipucu");
             Assert.AreEqual(HudText.Hint(session), HudText.Hint(session, null));
-            foreach (var cell in new[] { new MarsRomantik.Core.Hex.HexCoord(1, 0), new MarsRomantik.Core.Hex.HexCoord(-1, 0),
-                         new MarsRomantik.Core.Hex.HexCoord(0, 1), new MarsRomantik.Core.Hex.HexCoord(0, -1),
-                         new MarsRomantik.Core.Hex.HexCoord(-1, 1) })
+            foreach (var cell in MarsRomantik.Core.Grid.CellCoord.Origin.Neighbors())
             {
                 session.TryPlaceHand(cell);
             }
             Assert.AreEqual("Match 1/1", HudText.Hint(session, plain), "İpucu bitince uyum");
             Assert.AreEqual(string.Empty, HudText.Hint(session, new MarsRomantik.Core.Play.PlacementPreview(0, 0, 0)));
-            foreach (string line in new[] { "Perfect! +12 tiles", "Match 6/6" })
+            foreach (string line in new[] { "Perfect! +12 tiles", "Match 5/5" })
             {
                 foreach (char c in line)
                 {

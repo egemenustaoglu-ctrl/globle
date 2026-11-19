@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Tiles;
 
@@ -9,7 +9,7 @@ namespace MarsRomantik.Core.Play
     /// <summary>Bir yerleştirmenin sonucu (Backlog M1-4: "sonuç olaylarla bildirilir").</summary>
     public sealed class MoveReport
     {
-        public MoveReport(HexCoord cell, Tile placed, IReadOnlyList<HexCoord> perfectCells, int tilesGained, bool endedGame,
+        public MoveReport(CellCoord cell, Tile placed, IReadOnlyList<CellCoord> perfectCells, int tilesGained, bool endedGame,
             IReadOnlyList<Quest> completedQuests = null, int questTilesGained = 0, IReadOnlyList<Quest> droppedQuests = null)
         {
             Cell = cell;
@@ -32,13 +32,13 @@ namespace MarsRomantik.Core.Play
         public int QuestTilesGained { get; }
 
         /// <summary>Karonun konduğu hücre.</summary>
-        public HexCoord Cell { get; }
+        public CellCoord Cell { get; }
 
         /// <summary>Konan karo (dönüşü uygulanmış haliyle).</summary>
         public Tile Placed { get; }
 
         /// <summary>Bu hamleyle kusursuz olan hücreler (yeni karo ya da komşuları); her biri bir kez ödül verir.</summary>
-        public IReadOnlyList<HexCoord> PerfectCells { get; }
+        public IReadOnlyList<CellCoord> PerfectCells { get; }
 
         /// <summary>Bu hamlede desteye eklenen karo sayısı.</summary>
         public int TilesGained { get; }
@@ -80,7 +80,7 @@ namespace MarsRomantik.Core.Play
     /// <summary>Bir geri almanın sonucu: hangi eylem geri alındı ve görünümün neyi yenilemesi gerektiği.</summary>
     public sealed class UndoReport
     {
-        public UndoReport(UndoKind kind, HexCoord cell, IReadOnlyList<HexCoord> revokedPerfectCells, int tilesRevoked)
+        public UndoReport(UndoKind kind, CellCoord cell, IReadOnlyList<CellCoord> revokedPerfectCells, int tilesRevoked)
         {
             Kind = kind;
             Cell = cell;
@@ -91,13 +91,13 @@ namespace MarsRomantik.Core.Play
         public UndoKind Kind { get; }
 
         /// <summary>Boşalan hücre; yalnızca <see cref="HasCell"/> true ise (yerleştirme) anlamlıdır.</summary>
-        public HexCoord Cell { get; }
+        public CellCoord Cell { get; }
 
         /// <summary>Geri alınan eylem bir hücreyi boşalttı mı (yalnızca yerleştirme).</summary>
         public bool HasCell => Kind == UndoKind.Place;
 
         /// <summary>Kusursuzluk ödülü geri alınan hücreler.</summary>
-        public IReadOnlyList<HexCoord> RevokedPerfectCells { get; }
+        public IReadOnlyList<CellCoord> RevokedPerfectCells { get; }
 
         /// <summary>Desteden geri çıkan ödül karosu sayısı (kusursuz ve görev ödülleri).</summary>
         public int TilesRevoked { get; }
@@ -118,15 +118,15 @@ namespace MarsRomantik.Core.Play
         public const int PerfectReward = 1;
 
         private readonly ITileSource _source;
-        private readonly HashSet<HexCoord> _rewarded = new HashSet<HexCoord>();
-        private readonly EdgeFit[] _scratch = new EdgeFit[HexDirections.Count];
+        private readonly HashSet<CellCoord> _rewarded = new HashSet<CellCoord>();
+        private readonly EdgeFit[] _scratch = new EdgeFit[CellEdges.Count];
         private Tile _drawn;
         private int _rotation;
         private UndoRecord _undo;
 
         /// <summary>
         /// Oturumun haritası dışındaki bütün değişebilir durumu (gözden geçirme D4: geri alma tek yerde). Harita kendi
-        /// günlüğüyle geri alınır (<see cref="HexMap.TryRemove"/>); kusursuz ödüllü hücreler eyleme özgü listede tutulur.
+        /// günlüğüyle geri alınır (<see cref="CellMap.TryRemove"/>); kusursuz ödüllü hücreler eyleme özgü listede tutulur.
         /// </summary>
         private readonly struct Checkpoint
         {
@@ -175,8 +175,8 @@ namespace MarsRomantik.Core.Play
         {
             public UndoKind Kind;
             public Checkpoint Before;
-            public HexCoord Cell;
-            public HexCoord[] RewardedCells;
+            public CellCoord Cell;
+            public CellCoord[] RewardedCells;
         }
 
         /// <param name="source">Karo kaynağı (deste).</param>
@@ -213,7 +213,7 @@ namespace MarsRomantik.Core.Play
             _source = source;
             FreeSendsLeft = freeSends;
             Quests = quests == null ? null : new QuestBook(quests);
-            Map = new HexMap();
+            Map = new CellMap();
             Draw();
             if (!HasHand)
             {
@@ -237,7 +237,7 @@ namespace MarsRomantik.Core.Play
         public event Action<int> GameEnded;
 
         /// <summary>Harita; başlangıç karosuyla başlar.</summary>
-        public HexMap Map { get; }
+        public CellMap Map { get; }
 
         /// <summary>Elde karo var mı. Deste bitince ya da oyun bitince false olur.</summary>
         public bool HasHand { get; private set; }
@@ -298,7 +298,7 @@ namespace MarsRomantik.Core.Play
         /// hücreye konsaydı kaç kenarı komşusuyla uyardı ve kaç hücre kusursuz olup desteye karo kazandırırdı (yeni karo
         /// ve ödülü henüz verilmemiş komşuları). Harita değişmez. Elde karo yoksa ya da oraya konamıyorsa false.
         /// </summary>
-        public bool TryPreviewPlacement(HexCoord cell, out PlacementPreview preview)
+        public bool TryPreviewPlacement(CellCoord cell, out PlacementPreview preview)
         {
             return TryPreviewPlacement(cell, out preview, null);
         }
@@ -307,7 +307,7 @@ namespace MarsRomantik.Core.Play
         /// Önizleme; <paramref name="finished"/> verilirse bu hamleyle tamamlanacak görevlerin kimlikleri eklenir (eldeki
         /// görev de olabilir). Görevler hamle denenip geri sarılarak bulunur: harita, görevler ve oturum değişmez.
         /// </summary>
-        public bool TryPreviewPlacement(HexCoord cell, out PlacementPreview preview, List<int> finished)
+        public bool TryPreviewPlacement(CellCoord cell, out PlacementPreview preview, List<int> finished)
         {
             preview = default;
             if (!HasHand || IsOver || Map.CheckPlacement(cell, Hand) != PlacementResult.Ok)
@@ -315,7 +315,7 @@ namespace MarsRomantik.Core.Play
                 return false;
             }
             Tile hand = Hand;
-            var fits = new EdgeFit[HexDirections.Count];
+            var fits = new EdgeFit[CellEdges.Count];
             Map.GetEdgeFits(cell, hand, fits);
             int matches = 0, neighbors = 0;
             foreach (EdgeFit fit in fits)
@@ -323,11 +323,11 @@ namespace MarsRomantik.Core.Play
                 if (fit != EdgeFit.Open) neighbors++;
                 if (fit == EdgeFit.Match) matches++;
             }
-            int perfect = matches == HexDirections.Count ? 1 : 0;
-            var neighborFits = new EdgeFit[HexDirections.Count];
-            for (int d = 0; d < HexDirections.Count; d++)
+            int perfect = matches == CellEdges.Count ? 1 : 0;
+            var neighborFits = new EdgeFit[CellEdges.Count];
+            for (int d = 0; d < CellEdges.Count; d++)
             {
-                HexCoord neighbor = cell.Neighbor((HexDirection)d);
+                CellCoord neighbor = cell.Neighbor((CellEdge)d);
                 if (fits[d] != EdgeFit.Match || _rewarded.Contains(neighbor) || !Map.TryGetTile(neighbor, out Tile tile))
                 {
                     continue;
@@ -335,8 +335,8 @@ namespace MarsRomantik.Core.Play
                 // Komşunun bu hücreye bakan kenarı şimdi açık; karo konunca uyumu fits[d]'dir (uyum simetrik).
                 Map.GetEdgeFits(neighbor, tile, neighborFits);
                 bool all = true;
-                int toward = (int)HexDirections.Opposite((HexDirection)d);
-                for (int k = 0; k < HexDirections.Count && all; k++)
+                int toward = (int)CellEdges.Opposite((CellEdge)d);
+                for (int k = 0; k < CellEdges.Count && all; k++)
                 {
                     all = k == toward || neighborFits[k] == EdgeFit.Match;
                 }
@@ -351,7 +351,7 @@ namespace MarsRomantik.Core.Play
         }
 
         // Görev önizlemesi: karo haritaya konur, görevler değerlendirilir, sonra hepsi geri sarılır (geri almadaki gibi).
-        private void PreviewQuests(HexCoord cell, Tile hand, List<int> finished, out int count, out int tiles)
+        private void PreviewQuests(CellCoord cell, Tile hand, List<int> finished, out int count, out int tiles)
         {
             count = 0;
             tiles = 0;
@@ -383,7 +383,7 @@ namespace MarsRomantik.Core.Play
         /// Önizleme (Backlog M2-5): eldeki karo (şimdiki dönüşüyle) hücreye konsaydı dört ihtiyaç ne olurdu. Oturum ve
         /// harita değişmez. Elde karo yoksa ya da oraya konamıyorsa false.
         /// </summary>
-        public bool TryPreviewNeeds(HexCoord cell, int[] into)
+        public bool TryPreviewNeeds(CellCoord cell, int[] into)
         {
             return HasHand && !IsOver && ScoreRules.TryPreviewNeeds(Map, cell, Hand, EnergyPercent, into);
         }
@@ -423,7 +423,7 @@ namespace MarsRomantik.Core.Play
         public bool HasFiniteDeck => DeckRemaining != TileSources.Unlimited;
 
         /// <summary>Hücre kusursuzluk ödülünü almış mı.</summary>
-        public bool IsRewarded(HexCoord cell) => _rewarded.Contains(cell);
+        public bool IsRewarded(CellCoord cell) => _rewarded.Contains(cell);
 
         /// <summary>
         /// Oturumun durum sürümü: her yerleştirme, geri alma, alta gönderme ve oyun sonunda 1 artar (döndürme haritayı
@@ -436,7 +436,7 @@ namespace MarsRomantik.Core.Play
         {
             if (HasHand)
             {
-                _rotation = (_rotation + 1) % HexDirections.Count;
+                _rotation = (_rotation + 1) % CellEdges.Count;
             }
         }
 
@@ -445,7 +445,7 @@ namespace MarsRomantik.Core.Play
         {
             if (HasHand)
             {
-                _rotation = (_rotation + HexDirections.Count - 1) % HexDirections.Count;
+                _rotation = (_rotation + CellEdges.Count - 1) % CellEdges.Count;
             }
         }
 
@@ -454,7 +454,7 @@ namespace MarsRomantik.Core.Play
         /// olanlar bir kez ödül verir (desteye +1), sonra desteden yeni karo ele gelir. Aynı hamlede kazanılan karo bu
         /// yüzden oyun sonunu önler. Deste ve el boşalırsa oyun biter. Reddedilirse hiçbir şey değişmez.
         /// </summary>
-        public PlacementResult TryPlaceHand(HexCoord cell)
+        public PlacementResult TryPlaceHand(CellCoord cell)
         {
             if (!HasHand || IsOver)
             {
@@ -468,7 +468,7 @@ namespace MarsRomantik.Core.Play
                 return result;
             }
 
-            var perfect = new List<HexCoord>();
+            var perfect = new List<CellCoord>();
             var completed = new List<Quest>();
             var dropped = new List<Quest>();
             int gained;
@@ -477,9 +477,9 @@ namespace MarsRomantik.Core.Play
             {
                 PlacedCount++;
                 CheckPerfect(cell, perfect);
-                for (int i = 0; i < HexDirections.Count; i++)
+                for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    CheckPerfect(cell.Neighbor((HexDirection)i), perfect);
+                    CheckPerfect(cell.Neighbor((CellEdge)i), perfect);
                 }
                 gained = perfect.Count * PerfectReward;
                 if (gained > 0)
@@ -514,7 +514,7 @@ namespace MarsRomantik.Core.Play
                 try
                 {
                     Map.TryRemove(cell);
-                    foreach (HexCoord rewarded in perfect)
+                    foreach (CellCoord rewarded in perfect)
                     {
                         _rewarded.Remove(rewarded);
                     }
@@ -588,7 +588,7 @@ namespace MarsRomantik.Core.Play
             {
                 Kind = UndoKind.SendToBottom,
                 Before = before,
-                RewardedCells = Array.Empty<HexCoord>(),
+                RewardedCells = Array.Empty<CellCoord>(),
             };
             Version++;
             HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
@@ -624,7 +624,7 @@ namespace MarsRomantik.Core.Play
                     {
                         throw new InvalidOperationException("Geri alınacak karo haritada yok; oturum tutarsız.");
                     }
-                    foreach (HexCoord rewarded in undo.RewardedCells)
+                    foreach (CellCoord rewarded in undo.RewardedCells)
                     {
                         _rewarded.Remove(rewarded);
                     }
@@ -660,18 +660,18 @@ namespace MarsRomantik.Core.Play
         /// Eldeki karonun (mevcut dönüşüyle) hücreye konup konamayacağını haritayı değiştirmeden söyler; vurgu
         /// için. Elde karo yoksa <see cref="PlacementResult.NoHand"/>.
         /// </summary>
-        public PlacementResult CheckHand(HexCoord cell)
+        public PlacementResult CheckHand(CellCoord cell)
         {
             return HasHand ? Map.CheckPlacement(cell, Hand) : PlacementResult.NoHand;
         }
 
         /// <summary>Eldeki karo hücreye konsaydı kenarlarının komşularıyla durumu. Elde karo yoksa null.</summary>
-        public EdgeFit[] GetHandEdgeFits(HexCoord cell)
+        public EdgeFit[] GetHandEdgeFits(CellCoord cell)
         {
             return HasHand ? Map.GetEdgeFits(cell, Hand) : null;
         }
 
-        private void CheckPerfect(HexCoord cell, List<HexCoord> found)
+        private void CheckPerfect(CellCoord cell, List<CellCoord> found)
         {
             // Başlangıç karosu da kusursuz olabilir (GDD bir istisna koymaz); ödül hücreye bağlıdır, bir kez verilir.
             if (!_rewarded.Contains(cell) && Map.IsPerfect(cell, _scratch))

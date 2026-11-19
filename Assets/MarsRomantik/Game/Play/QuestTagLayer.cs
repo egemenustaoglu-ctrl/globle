@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
 using UnityEngine;
@@ -26,8 +26,8 @@ namespace MarsRomantik.Game.Play
         private MeshFilter _tagFilter;
         private Mesh _tagMesh;
         private readonly List<QuestTag> _tags = new List<QuestTag>();
-        private readonly List<(int questId, HexCoord cell, Vector2Int anchor, string text)> _tagSources =
-            new List<(int, HexCoord, Vector2Int, string)>();
+        private readonly List<(int questId, CellCoord cell, Vector2Int anchor, string text)> _tagSources =
+            new List<(int, CellCoord, Vector2Int, string)>();
         private int _hoveredQuest = -1;
         private int _tagHovered = -1;
         private readonly List<RectInt> _tagAvoid = new List<RectInt>();
@@ -128,7 +128,7 @@ namespace MarsRomantik.Game.Play
             // Metinler yalnızca değişince üretilir.
             for (int i = 0; i < _tagSources.Count; i++)
             {
-                (int questId, HexCoord cell, Vector2Int anchor, string _) = _tagSources[i];
+                (int questId, CellCoord cell, Vector2Int anchor, string _) = _tagSources[i];
                 string text = questId == QuestTags.HandTag
                     ? (_session.Quests.TryGetHandQuest(out Quest hand) ? QuestTags.HandText(hand) : string.Empty)
                     : QuestTags.Text(_session, FindQuest(questId));
@@ -240,7 +240,7 @@ namespace MarsRomantik.Game.Play
 
         // Hücrenin (karonun üst yüzünün kuzey ucu) oyun kamerasındaki yeri, arayüz pikselinde (merkez 0). Oyun kamerası piksel ekranın
         // hedef dokusuna çizer; arayüz de aynı boyuttadır.
-        private static Vector2Int AnchorOf(Camera viewCamera, MapView mapView, HexCoord cell)
+        private static Vector2Int AnchorOf(Camera viewCamera, MapView mapView, CellCoord cell)
         {
             // Karonun üst (kuzey) köşesinin biraz içi: etiket karonun üst kenarında durur, ortadaki sembolleri örtmez.
             Vector3 local = mapView.CellToLocalPosition(cell)

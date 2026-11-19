@@ -1,5 +1,5 @@
 using System;
-using MarsRomantik.Core.Hex;
+using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -36,9 +36,9 @@ namespace MarsRomantik.Game.Play
         [SerializeField] private int seed = DefaultSeed;
         [Tooltip("Oyun çalışırken her yeni oyun yeni bir tohumla başlar (aynı desteyi ezberlemek olmasın). Kapalıysa hep yukarıdaki tohum.")]
         [SerializeField] private bool newSeedEachGame = true;
-        [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (altıgen boyutu 1 iken).")]
+        [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (hücre boyutu 1 iken).")]
         [SerializeField, Range(0f, 1f)] private float handLift = 0.18f;
-        [Tooltip("İmleç bir boş hücrenin merkezine en çok bu kadar uzaktayken el o hücreye oturur (altıgen boyutu 1 iken).")]
+        [Tooltip("İmleç bir boş hücrenin merkezine en çok bu kadar uzaktayken el o hücreye oturur (hücre boyutu 1 iken).")]
         [SerializeField, Range(1f, 3f)] private float snapDistance = 1.25f;
         [Tooltip("Bir yerleştirmeden sonra yeni tıklamanın kabul edilmesi için imlecin kaç piksel oynaması gerektiği.")]
         [SerializeField, Min(0f)] private float rearmPixels = 6f;
@@ -50,13 +50,13 @@ namespace MarsRomantik.Game.Play
 
         private int _lastGained;
         private bool _shownHover;
-        private HexCoord _shownCell;
+        private CellCoord _shownCell;
         private int _shownHandKey = -1;
 
         // Uyum ışıldamasının eldeki karonun üst yüzünden yüksekliği.
         private const float GlowClearance = 0.006f;
 
-        private readonly EdgeFit[] _fits = new EdgeFit[HexDirections.Count];
+        private readonly EdgeFit[] _fits = new EdgeFit[CellEdges.Count];
         private EdgeGlowView _glow;
         private EnergyView _energy;
         private QuestHighlightView _questHighlight;
@@ -67,7 +67,7 @@ namespace MarsRomantik.Game.Play
         private GameObject _handObject;
         private MeshFilter _handFilter;
         private bool _hasHover;
-        private HexCoord _hoverCell;
+        private CellCoord _hoverCell;
         private bool _armed = true;
         private Vector2 _lastPlacementScreen;
 
@@ -77,6 +77,11 @@ namespace MarsRomantik.Game.Play
         public const float SpinSeconds = 0.11f;
         /// <summary>Konan karonun yerine inme süresi (saniye).</summary>
         public const float DropSeconds = 0.14f;
+        /// <summary>Döndürmede sembollerin kenar boyunca kayma süresi (saniye).</summary>
+        public const float SlideSeconds = 0.16f;
+        private int _slideSteps;      // kayan döndürme: sembollerin geldiği adım (0: kayma yok)
+        private float _slideStart;
+        private Mesh _slideMesh;      // kayma sürerken elin mesh'i (denetleyiciye ait)
         private float _wheelRotation; // Shift + tekerlek birikimi (RotationInput.AccumulateWheel)
         private float _spinFrom;      // derece; geçişin başındaki fark (0: dönüş yok)
         private float _spinStart;
@@ -86,7 +91,7 @@ namespace MarsRomantik.Game.Play
         private float _dropStart;
 
         private MapEffects _effects;
-        private HexCoord _lastPlacedCell = HexMap.StartCell;
+        private CellCoord _lastPlacedCell = CellMap.StartCell;
 
         /// <summary>Haritanın toplu hareketleri (görev dalgası, açılış, çöküş; aynı nesnede, Begin'de yoksa eklenir).</summary>
         public MapEffects Effects => _effects;
@@ -131,7 +136,7 @@ namespace MarsRomantik.Game.Play
         public bool HasHover => _hasHover;
 
         /// <summary>Eldeki karonun üstünde durduğu hücre; <see cref="HasHover"/> false ise anlamsız.</summary>
-        public HexCoord HoverCell => _hoverCell;
+        public CellCoord HoverCell => _hoverCell;
 
         /// <summary>Eldeki karonun sahnedeki nesnesi; el gösterilmiyorsa null ya da kapalı.</summary>
         public GameObject HandObject => _handObject;
@@ -228,7 +233,7 @@ namespace MarsRomantik.Game.Play
             LastWaveSeconds = 0f;
             LastCollapseSeconds = 0f;
             LastIntroSeconds = 0f;
-            _lastPlacedCell = HexMap.StartCell;
+            _lastPlacedCell = CellMap.StartCell;
             if (_session != null)
             {
                 _session.GameEnded -= OnGameEnded;
@@ -251,7 +256,7 @@ namespace MarsRomantik.Game.Play
             InputEnabled = true;
 
             // Organik hücre şekilleri oyun tohumundan türer: aynı oyun aynı haritayı verir, deste karışımından bağımsız.
-            _mapView.SetShapeSeed(OrganicHexField.DeriveSeed(seed));
+            _mapView.SetShapeSeed(OrganicField.DeriveSeed(seed));
             _mapView.Rebuild(_session.Map);
             _effects.Bind(_mapView, _session.Map);
             _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
@@ -280,7 +285,7 @@ namespace MarsRomantik.Game.Play
             }
             CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
             float swoop = cameraController != null ? cameraController.PlayIntro() : 0f;
-            LastIntroSeconds = Mathf.Max(swoop, _effects.PlayDrop(HexMap.StartCell, IntroDropDelay));
+            LastIntroSeconds = Mathf.Max(swoop, _effects.PlayDrop(CellMap.StartCell, IntroDropDelay));
         }
 
         /// <summary>Başlangıç karosunun inişe başlamadan önce beklediği süre (kamera süzülürken).</summary>
@@ -304,8 +309,8 @@ namespace MarsRomantik.Game.Play
             {
                 _mapView = GetComponent<MapView>();
             }
-            HexMap map = BuildDemoMap(GameConfig.Default, DemoSeed, DemoTiles);
-            _mapView.SetShapeSeed(OrganicHexField.DeriveSeed(DemoSeed));
+            CellMap map = BuildDemoMap(GameConfig.Default, DemoSeed, DemoTiles);
+            _mapView.SetShapeSeed(OrganicField.DeriveSeed(DemoSeed));
             _mapView.Rebuild(map);
             if (_energy != null)
             {
@@ -321,18 +326,18 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Örnek harita: her karo, komşularıyla en çok kenarı uyan yere (eşitlikte ilk sıradaki) konur.</summary>
-        public static HexMap BuildDemoMap(GameConfig config, int seed, int tiles)
+        public static CellMap BuildDemoMap(GameConfig config, int seed, int tiles)
         {
             PlacementSession demo = PlacementSession.ForGame(config, seed);
-            var fits = new EdgeFit[HexDirections.Count];
+            var fits = new EdgeFit[CellEdges.Count];
             for (int move = 0; move < tiles && demo.HasHand && !demo.IsOver; move++)
             {
-                HexCoord bestCell = default;
+                CellCoord bestCell = default;
                 int bestRotation = -1, bestMatches = -1;
-                HexCoord[] frontier = demo.Map.GetFrontierSorted();
-                for (int rotation = 0; rotation < HexDirections.Count; rotation++)
+                CellCoord[] frontier = demo.Map.GetFrontierSorted();
+                for (int rotation = 0; rotation < CellEdges.Count; rotation++)
                 {
-                    foreach (HexCoord cell in frontier)
+                    foreach (CellCoord cell in frontier)
                     {
                         if (demo.CheckHand(cell) != PlacementResult.Ok)
                         {
@@ -372,7 +377,7 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>
         /// Haritanın zeminde (dünya X, Z) kapladığı alan: konan karolar ve çevrelerindeki sınır hücreleri (karo
-        /// merkezlerinin çevresinde iki altıgen boyu pay). Oturum yoksa false.
+        /// merkezlerinin çevresinde iki hücre boyu pay). Oturum yoksa false.
         /// </summary>
         public bool TryGetMapFrame(out Vector2 min, out Vector2 max)
         {
@@ -382,7 +387,7 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
             bool first = true;
-            foreach (HexCoord cell in _session.Map.OccupiedCells)
+            foreach (CellCoord cell in _session.Map.OccupiedCells)
             {
                 Vector3 world = transform.TransformPoint(_mapView.CellToLocalPosition(cell));
                 var point = new Vector2(world.x, world.z);
@@ -552,7 +557,7 @@ namespace MarsRomantik.Game.Play
         {
             RequireSession();
             // Deste bitince elde karo yoktur; el gösterilmez ve tıklama karo koymaz.
-            // Organik altıgende görünen hücre seçilir; boşluğun üstünde en yakın sınır hücresine yapışılır.
+            // Organik beşgende görünen hücre seçilir; boşluğun üstünde en yakın sınır hücresine yapışılır.
             _hasHover = _session.HasHand && FrontierPicker.TryPick(_session.Map, _mapView.Field, mapPoint,
                 snapDistance * _mapView.HexSize, out _hoverCell);
             RefreshHand();
@@ -595,10 +600,11 @@ namespace MarsRomantik.Game.Play
             }
             if (Application.isPlaying && GameSettings.Current.Animations)
             {
-                // Yeni mesh dönmüş hâliyle çizilir; nesne eski açıdan başlayıp 0'a döner. Üst üste basışlar birikir.
-                // Unity'de +Y açısı yukarıdan bakınca saat yönüdür: saat yönü dönüşte nesne −60°'den başlar.
-                _spinFrom = Mathf.Clamp(CurrentSpin() - 60f * steps, -180f, 180f);
-                _spinStart = Time.unscaledTime;
+                // Kahire beşgeni dönmez (dönme simetrisi yok): semboller kenar boyunca yeni yerlerine kayar (Ege'nin
+                // beğendiği prototip, 2026-11-19). Üst üste basışlar birikir.
+                bool sliding = _slideSteps != 0 && Time.unscaledTime - _slideStart < SlideSeconds;
+                _slideSteps = Mathf.Clamp((sliding ? _slideSteps : 0) + steps, -2, 2);
+                _slideStart = Time.unscaledTime;
             }
             RefreshHighlight(); // kapalı hücreler dönüşe göre değişir
             RefreshHand();
@@ -611,6 +617,7 @@ namespace MarsRomantik.Game.Play
 
         private void LateUpdate()
         {
+            UpdateSlide();
             if (_handObject != null)
             {
                 float spin = _spinFrom == 0f ? 0f : CurrentSpin();
@@ -631,8 +638,42 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        // Kayan döndürme: süre boyunca elin mesh'i her karede ara konumla yeniden üretilir (tek karo; ucuz).
+        private void UpdateSlide()
+        {
+            if (_slideSteps == 0)
+            {
+                return;
+            }
+            float u = (Time.unscaledTime - _slideStart) / SlideSeconds;
+            if (u >= 1f || !_hasHover || _handObject == null || !_handObject.activeSelf || _session == null || !_session.HasHand)
+            {
+                EndSlide();
+                return;
+            }
+            ViewObjects.Destroy(_slideMesh);
+            _slideMesh = TileMeshBuilder.BuildSlidingMesh(_session.Hand, _mapView.Palette, _mapView.ShapeOf(_hoverCell),
+                _slideSteps, ViewEasing.EaseOutCubic(u));
+            _handFilter.sharedMesh = _slideMesh;
+        }
+
+        private void EndSlide()
+        {
+            if (_slideSteps == 0 && _slideMesh == null)
+            {
+                return;
+            }
+            _slideSteps = 0;
+            if (_handFilter != null && _handFilter.sharedMesh == _slideMesh && _session != null && _session.HasHand && _hasHover)
+            {
+                _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, _hoverCell);
+            }
+            ViewObjects.Destroy(_slideMesh);
+            _slideMesh = null;
+        }
+
         // Konan karo elin yüksekliğinden yerine iner (yalnızca oyun çalışırken; testler anında yerinde görür).
-        private void StartDrop(HexCoord cell)
+        private void StartDrop(CellCoord cell)
         {
             FinishDrop();
             if (!Application.isPlaying || !GameSettings.Current.Animations || !_mapView.TryGetTileObject(cell, out GameObject tileObject))
@@ -667,7 +708,7 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
 
-            HexCoord cell = _hoverCell;
+            CellCoord cell = _hoverCell;
             PlacementResult result = _session.TryPlaceHand(cell);
             if (result != PlacementResult.Ok || !_session.Map.TryGetTile(cell, out Tile placed))
             {
@@ -712,6 +753,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnHandSent(SendReport report)
         {
+            EndSlide();
             _hasHover = false; // yeni karo bir sonraki karede imlecin altına yeniden yerleşir
             _armed = true;
             RefreshHighlight(); // yeni karonun hat kenarlarına göre kapalı hücreler değişir
@@ -727,6 +769,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnMoveCompleted(MoveReport report)
         {
+            EndSlide();
             _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
             StartDrop(report.Cell);
             _lastPlacedCell = report.Cell;
@@ -742,6 +785,7 @@ namespace MarsRomantik.Game.Play
         private void OnMoveUndone(UndoReport report)
         {
             FinishDrop(); // geri alınan karo inerken kalkabilir
+            EndSlide();
             _effects.StopAll();
             LastWaveSeconds = 0f;
             _spinFrom = 0f;
@@ -773,6 +817,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Eldeki karo nesnesini bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
         public void ReleaseResources()
         {
+            ViewObjects.Destroy(_slideMesh);
+            _slideMesh = null;
+            _slideSteps = 0;
             ViewObjects.Destroy(_handObject);
             _handObject = null;
             _handFilter = null;

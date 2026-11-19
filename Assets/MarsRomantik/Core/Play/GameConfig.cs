@@ -14,7 +14,7 @@ namespace MarsRomantik.Core.Play
         public const int TypeCountBuckets = 5;
 
         /// <summary>Bir karoda hat dışında en az bir kenar kalmalı (GDD 9 kısıtı).</summary>
-        public const int MaxTrackEdges = 5;
+        public const int MaxTrackEdges = 4; // beş kenarlı karoda tamamı hat olamaz
 
         /// <summary>Tek bir ağırlığın üst sınırı; toplamın taşmaması için.</summary>
         public const int MaxWeight = 10000;
@@ -129,8 +129,9 @@ namespace MarsRomantik.Core.Play
         /// 4: denge Paket G (deste 45, deste dengesi %50, görev ödülü 4, bayrak %25; claude/Denge/Denge-Analizi.md).
         /// 5: kural paketi 1 (Enerji görevi: grubun karosunda herhangi bir Şimşek kenarı yeter; bayrak ödülü 2).
         /// 6: eğri paketi (Hat görevi tabanı her 80, Büyütme tabanı her 40 karoda +1).
+        /// 7: Kahire beşgeni (beş kenarlı karo, beş komşu; skor ölçeği değişti, ayarlar aynı).
         /// </summary>
-        public const int RulesVersion = 6;
+        public const int RulesVersion = 7;
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

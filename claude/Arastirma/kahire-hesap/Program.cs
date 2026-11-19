@@ -33,6 +33,12 @@ static class P
         // Kar kare döşemesinin duali (en düzgün Kahire biçimi): açılar 120,120,90,120,90; 4 uzun kenar (1) + 1 kısa (√3−1).
         double b = (Math.Sqrt(3) - 1) / 2, c = Math.Sqrt(3) / 2, d = Math.Sqrt(3) / 2, h = d + 0.5;
         P0 = new[] { new V(-b, 0), new V(b, 0), new V(c, d), new V(0, h), new V(-c, d) };
+        if (Environment.GetCommandLineArgs().Contains("lattice"))
+        {
+            double a0 = Area(P0), s = Math.Sqrt(3 * Math.Sqrt(3) / 2 / a0);
+            Lattice.Print(P0.Select(p => new[] { p.X * s, p.Y * s }).ToArray());
+            return;
+        }
         Console.WriteLine("== Beşgen (kar kare duali) ==");
         for (int i = 0; i < 5; i++)
         {
