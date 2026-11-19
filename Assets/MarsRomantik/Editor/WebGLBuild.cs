@@ -1,0 +1,81 @@
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+namespace MarsRomantik.EditorTools
+{
+    /// <summary>
+    /// Tarayıcı (WebGL) çıktısı (Ege'nin isteği, 2026-11-19). Menü: MarsRomantik → WebGL çıktısı al. Çıktı proje kökünde
+    /// <c>Builds/WebGL</c> klasörüne gider (git'e girmez). Komut satırından:
+    /// <c>Unity -batchmode -projectPath ... -executeMethod MarsRomantik.EditorTools.WebGLBuild.RunAfterSetup -quit</c>
+    /// <para>
+    /// Sıkıştırma Gzip ve "decompression fallback" açık: sunucu Content-Encoding başlığı vermese de (itch.io, GitHub
+    /// Pages, basit yerel sunucu) oyun açılır. Dosyayı çift tıklayıp (file://) açmak çalışmaz; bir sunucudan açılmalı.
+    /// </para>
+    /// </summary>
+    public static class WebGLBuild
+    {
+        public const string OutputFolder = "Builds/WebGL";
+
+        [MenuItem("MarsRomantik/WebGL çıktısı al")]
+        public static void RunFromMenu()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("WebGL çıktısı", "Play modundan çıkın.", "Tamam");
+                return;
+            }
+            if (Run())
+            {
+                EditorUtility.RevealInFinder(Path.Combine(OutputFolder, "index.html"));
+            }
+        }
+
+        /// <summary>Komut satırı için: önce Main sahnesini kurar, sonra çıktıyı alır; hata olursa çıkış kodu 1.</summary>
+        public static void RunAfterSetup()
+        {
+            if (!MainSceneSetup.Build() || !Run())
+            {
+                EditorApplication.Exit(1);
+            }
+        }
+
+        /// <summary>WebGL ayarlarını uygular ve yalnızca Main sahnesini derler.</summary>
+        public static bool Run()
+        {
+            ApplySettings();
+            var options = new BuildPlayerOptions
+            {
+                scenes = new[] { MainSceneSetup.ScenePath },
+                locationPathName = OutputFolder,
+                target = BuildTarget.WebGL,
+                targetGroup = BuildTargetGroup.WebGL,
+                options = BuildOptions.None,
+            };
+            BuildReport report = BuildPipeline.BuildPlayer(options);
+            BuildSummary summary = report.summary;
+            if (summary.result != BuildResult.Succeeded)
+            {
+                Debug.LogError("WebGL çıktısı alınamadı: " + summary.result + ", " + summary.totalErrors + " hata.");
+                return false;
+            }
+            Debug.Log("WebGL çıktısı hazır: " + Path.GetFullPath(OutputFolder) + " (" + (summary.totalSize / (1024 * 1024)) + " MB, "
+                + summary.totalTime.TotalSeconds.ToString("0") + " sn)");
+            return true;
+        }
+
+        /// <summary>Tarayıcı ayarları: her sunucuda açılan sıkıştırma, pencereyi dolduran tuval.</summary>
+        public static void ApplySettings()
+        {
+            PlayerSettings.productName = "MarsRomantik";
+            // Assets/WebGLTemplates/MarsRomantik: tuval pencereyi doldurur (Unity'nin varsayılanı sabit 960x600 kutu).
+            PlayerSettings.WebGL.template = "PROJECT:MarsRomantik";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+            PlayerSettings.WebGL.decompressionFallback = true;
+            PlayerSettings.WebGL.dataCaching = true;
+            PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
+            PlayerSettings.runInBackground = false; // sekme arkadayken müzik ve döngü dursun
+        }
+    }
+}

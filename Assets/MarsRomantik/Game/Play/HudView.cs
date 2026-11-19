@@ -275,16 +275,44 @@ namespace MarsRomantik.Game.Play
             _confirmClear = false;
         }
 
+        private void Awake()
+        {
+            // Bütün Awake'ler Start'lardan önce koşar: denetleyici ilk oturumu sessiz kursun (menü gezegeni dönsün).
+            if (Application.isPlaying && startInMainMenu && controller != null)
+            {
+                controller.StartsInMenu = true;
+            }
+        }
+
         private void Start()
         {
             if (Application.isPlaying)
             {
-                UnityEngine.Screen.fullScreen = GameSettings.Current.Fullscreen;
+                // Tarayıcıda (WebGL) tam ekran yalnızca oyuncunun tıklamasıyla açılabilir; açılışta istemek ilk tıklamada
+                // sayfayı habersizce tam ekrana alırdı. Orada Ayarlar'daki düğmeyle açılır.
+                if (Application.platform != RuntimePlatform.WebGLPlayer)
+                {
+                    UnityEngine.Screen.fullScreen = GameSettings.Current.Fullscreen;
+                }
                 if (startInMainMenu)
                 {
-                    ShowMainMenu();
+                    StartInMenu();
                 }
             }
+        }
+
+        /// <summary>
+        /// Açılışta ana menü (Ege, 2026-11-19: ilk açılışta menü gezegeni dönmüyordu). Start'ların sırası tanımsızdır:
+        /// denetleyicinin Start'ı sonra koşup oyunu başlatırsa menünün örnek gezegenini ve dönmesini siliyordu. Bu yüzden
+        /// oturum burada, menüden önce ve sessizce kurulur; denetleyicinin Start'ı da artık yeniden başlatmaz.
+        /// </summary>
+        public void StartInMenu()
+        {
+            if (controller != null && controller.Session == null)
+            {
+                controller.Begin(false);
+            }
+            ShowMainMenu();
         }
 
         private IHighScoreTableStore TableStore => controller != null ? controller.HighScoreStoreForDisplay as IHighScoreTableStore : null;
@@ -664,7 +692,7 @@ namespace MarsRomantik.Game.Play
                         Refresh();
                         return true;
                     }
-                    controller?.Begin(); // ana menünün arkasında yeni, boş bir oyun beklesin
+                    controller?.Begin(false); // ana menünün arkasında yeni, boş bir oyun sessizce beklesin
                     ShowMainMenu();
                     return true;
                 case HudButton.ToggleFullscreen:

@@ -206,6 +206,18 @@ Ege nasıl dener:
 3. Gezegen tamamlanınca ses yeterince "kutlama" mı?
 4. Beğenmediğin sesi söyle: başka bir Kenney sesiyle değiştirmek tek satır (`GameAudio.ClipNames`).
 
+## Menü gezegeni ve WebGL (2026-11-19, altıncı tur)
+
+- **Hata:** Oyun ilk açıldığında ana menüdeki gezegen dönmüyordu (menüye sonradan dönünce dönüyordu).
+  - Neden: `HudView.Start` menüyü ve dönen örnek gezegeni kuruyordu. Ardından `PlacementController.Start` gerçek oyunu başlatıp kamerayı başlangıç karosuna çeviriyor ve dönmeyi sıfırlıyordu. İki Start'ın sırası Unity'de tanımsız.
+  - Düzeltme: açılışta menü gösterilecekse oturum menüden önce ve sessizce kurulur (`Begin(false)`: oyun müziği ve açılış gösterisi yok). Denetleyicinin Start'ı artık yeniden başlatmaz.
+  - "Main menu" düğmesi de arkadaki yeni oyunu sessiz kurar. Önceden menünün arkasında açılış iniş sesi ve efekti oynuyordu.
+  - Test: `MenuTests.StartInMenu_BeginsQuietly_AndThePlanetSpins`.
+- **WebGL çıktısı:** menü MarsRomantik → **WebGL çıktısı al** (`Editor/WebGLBuild.cs`). Çıktı proje kökünde `Builds/WebGL` klasörüne gider, git'e girmez.
+  - Gzip sıkıştırma ve "decompression fallback" açık. Bu sayede itch.io, GitHub Pages ya da basit bir yerel sunucuda ek ayar gerekmez.
+  - `index.html` çift tıklayarak (file://) açılmaz, bir sunucudan açılmalı. Örneğin klasörde `python -m http.server 8000`, sonra http://localhost:8000.
+  - Tarayıcıda Quit düğmesi yok. Açılışta tam ekran istenmez, çünkü tarayıcı tam ekranı yalnızca tıklamayla açar. Settings → Fullscreen ile açılır.
+
 ## Bilinen sınırlar
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.

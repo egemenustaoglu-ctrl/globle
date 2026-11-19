@@ -181,8 +181,20 @@ namespace MarsRomantik.Game.Play
             return value == 0 ? DefaultSeed : value;
         }
 
-        /// <summary>Tohumlu desteyle yeni bir oturum başlatır.</summary>
-        public void Begin()
+        /// <summary>Tohumlu desteyle yeni bir oturum başlatır (oyun müziği ve açılış gösterisiyle).</summary>
+        public void Begin() => Begin(true);
+
+        /// <summary>
+        /// Açılışta ana menü gösterilecek mi (HudView, Awake'te söyler). Öyleyse ilk oturum sessiz kurulur: açılış gösterisi,
+        /// oyun müziği ve kamera sıfırlaması menünün dönen gezegenini bozmasın (Ege, 2026-11-19: ilk açılışta dönmüyordu).
+        /// </summary>
+        public bool StartsInMenu { get; set; }
+
+        /// <summary>
+        /// Tohumlu desteyle yeni bir oturum başlatır. <paramref name="playIntro"/> false ise oturum ana menünün arkasında
+        /// sessizce bekler: müzik değişmez, açılış gösterisi oynamaz (Oyna, <see cref="Begin()"/> ile yenisini başlatır).
+        /// </summary>
+        public void Begin(bool playIntro)
         {
             GameConfig gameConfig = GameConfig.Default;
             if (config != null)
@@ -207,8 +219,11 @@ namespace MarsRomantik.Game.Play
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
-            GameAudio.PlayMusic(Music.Game);
-            PlayIntro();
+            if (playIntro)
+            {
+                GameAudio.PlayMusic(Music.Game);
+                PlayIntro();
+            }
             LogDeck();
         }
 
@@ -532,7 +547,7 @@ namespace MarsRomantik.Game.Play
         {
             if (_session == null)
             {
-                Begin();
+                Begin(!StartsInMenu);
             }
             if (viewCamera == null)
             {

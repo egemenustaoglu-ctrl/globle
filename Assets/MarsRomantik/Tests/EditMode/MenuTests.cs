@@ -219,6 +219,49 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void StartInMenu_BeginsQuietly_AndThePlanetSpins()
+        {
+            // Ege (2026-11-19): ilk açılışta menü gezegeni dönmüyordu; denetleyicinin Start'ı oyunu sonradan başlatıp
+            // dönmeyi sıfırlıyordu. Artık oturum menüden önce kurulur, dönme kalır.
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            _created.Add(palette);
+            var cameraObject = new GameObject("Menü kamerası");
+            _created.Add(cameraObject);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            CameraController orbit = cameraObject.AddComponent<CameraController>();
+            var host = new GameObject("Açılış testi");
+            _created.Add(host);
+            var map = host.AddComponent<MapView>();
+            map.Configure(palette, null, 1f);
+            var controller = host.AddComponent<PlacementController>();
+            controller.HighScores = new MemoryHighScoreStore();
+            controller.Configure(camera, null, 7);
+            var hud = host.AddComponent<HudView>();
+            hud.Configure(controller, null, null);
+            hud.Bind();
+            try
+            {
+                hud.SetMenuDemo(true);
+                hud.StartInMenu();
+                Assert.IsNotNull(controller.Session, "Oturum menüden önce kuruldu (Start yeniden başlatmaz)");
+                Assert.IsTrue(controller.IsShowingDemo, "Arkada örnek gezegen");
+                Assert.AreEqual(MenuScreen.Main, hud.Screen);
+                Assert.AreEqual(PlacementController.MenuSpinDegreesPerSecond, orbit.IdleSpinDegreesPerSecond, "Gezegen döner");
+
+                Assert.IsTrue(hud.Press(HudButton.Play));
+                Assert.AreEqual(0f, orbit.IdleSpinDegreesPerSecond, "Oyunda durur");
+            }
+            finally
+            {
+                hud.Unbind();
+                hud.ReleaseResources();
+                controller.ReleaseResources();
+                map.ReleaseResources();
+            }
+        }
+
+        [Test]
         public void MenuDemo_DrawsASampleColony_AndPlayStartsARealGame()
         {
             CellMap demo = PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30);
