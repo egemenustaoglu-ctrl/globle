@@ -1,6 +1,8 @@
-# MarsRomantik — Oyun Tasarım Dokümanı (v1.2)
+# MarsRomantik — Oyun Tasarım Dokümanı (v1.3)
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
+
+**v1.3 değişikliği (Ege'nin kararı, 2026-11-19):** Üç gezegen üç **seviyedir**: seviye 1 (96 hücre) baştan açıktır; bir seviyenin gezegeni tamamen kaplanınca sıradaki açılır (216, sonra 384). Seviye ana menüde Play'in altından seçilir; Ayarlar'da gezegen boyu yoktur. Başlangıç destesi gezegenin doldurulacak hücrelerinin %45'idir (43 / 97 / 172), görev ödülü 6 karodur: görevlerin çoğunu başaran oyuncu kazandığı karolarla gezegeni tamamlayabilir. Kural sürümü 10.
 
 **v1.2 değişikliği (Ege'nin kararı, 2026-11-19):** Harita artık sonsuz değil: Kahire beşgenleri bir **gezegeni** (küreyi) kaplar. Hücre sayısı sınırlıdır: 96, 216 ya da 384 (Ayarlar'dan seçilir; varsayılan 96). Kural takımı "deste ve gezegen birlikte": deste ekonomisi aynen sürer, gezegen tamamen kaplanırsa oyun biter ve skor ×1,5 olur. Delik kuralı: en az dört komşusu dolu bir hücrede hat kısıtı aranmaz. Gezegende bayrak (Kapatma) görevi doğmaz. Deste gezegenin boyuna göredir (96: 52, 216: 118, 384: 215). Kural sürümü 9. Organik titreme kalktı (gezegende hücreler zaten eşit değil). Kamera gezegenin çevresinde döner; oyun başında gezegen bir buçuk tur dönüp başlangıç noktasında durur, her karo konunca hücreden halka yayılır, arka planda seyrek yıldızlar vardır. Ar-Ge: `claude/Arastirma/2026-11-19-kure-prototip.md`; teslim notu: `claude/Teslim/Gezegen.md`.
 
@@ -45,7 +47,7 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 **Kurulum**
 
 - Harita, gezegenin başlangıç hücresinde beş kenarı da Nötr olan başlangıç karosuyla başlar.
-- Deste gezegenin boyuna göredir: 96 hücrede 52, 216 hücrede 118, 384 hücrede 215 karo (v1.2; denge laboratuvarında güçlü oyuncu gezegeni oyunların üçte birinde tamamen kaplar). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
+- Deste gezegenin doldurulacak hücrelerinin %45'idir: 96 hücrede 43, 216 hücrede 97, 384 hücrede 172 karo (v1.3; görev ödülü 6 ile görevlerin çoğunu başaran güçlü oyuncu gezegeni oyunların yaklaşık dörtte üçünde tamamlar, azını başaran hiç tamamlayamaz). Önce: 52 / 118 / 215 (v1.2; denge laboratuvarında güçlü oyuncu gezegeni oyunların üçte birinde tamamen kaplar). Karo tipleri deste dengesiyle seçilir: bir oyunda az gelmiş ihtiyaç tipi sonraki karolarda öne alınır (%50).
 
 **Tur**
 
@@ -202,9 +204,9 @@ Deste yalnızca kusursuz yerleştirme ve görevlerle büyür.
 
 | Tür | Koşul | Ödül |
 |---|---|---|
-| **Büyütme** ("N+") | Göreve bağlı element grubu en az N kenara ulaşır | +4 karo |
-| **Hat** ("N+") | Göreve bağlı hat en az N karoya ulaşır | +4 karo |
-| **Enerji** | Göreve bağlı grubun kenarı bulunan karolardan birinde Şimşek kenarı olur (aktif olması gerekmez; kural paketi 1, 2026-11-17: önceden grubun enerjilenmesi gerekiyordu, başarı %19 idi) | +4 karo |
+| **Büyütme** ("N+") | Göreve bağlı element grubu en az N kenara ulaşır | +6 karo (v1.3; önce 4) |
+| **Hat** ("N+") | Göreve bağlı hat en az N karoya ulaşır | +6 karo (v1.3; önce 4) |
+| **Enerji** | Göreve bağlı grubun kenarı bulunan karolardan birinde Şimşek kenarı olur (aktif olması gerekmez; kural paketi 1, 2026-11-17: önceden grubun enerjilenmesi gerekiyordu, başarı %19 idi) | +6 karo (v1.3; önce 4) |
 | **Kapatma** (bayrak) | Göreve bağlı grubun açık kenarı ya da hattın açık ucu kalmaz | +2 karo (kural paketi 1: kolay görev, küçük ek ödül) |
 
 **Kurallar**

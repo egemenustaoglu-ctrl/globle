@@ -12,14 +12,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6b371f905ea34354bcac562dc795ba0a, type: 3}
   m_Name: GameConfig
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.Play.GameConfigAsset
-  startingDeckSize: 52
+  startingDeckSize: 43
   freeSends: 5
   energyPercent: 200
   questChancePercent: 20
   questDecayPercent: 85
   growBase: 4
   growBaseStep: 40
-  questReward: 4
+  questReward: 6
   trackQuestBase: 2
   trackQuestBaseStep: 80
   energyQuestPercent: 20

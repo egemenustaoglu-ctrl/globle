@@ -70,6 +70,10 @@ namespace MarsRomantik.Game.Play
         private bool _hasHover;
         private CellCoord _hoverCell;
         private bool _armed = true;
+        private Vector2 _leftPress;
+        private bool _menuZoomed;   // menü arkasında kamera bütün gezegeni gösteriyor
+        private float _playSize;    // menüden önceki oyun yakınlığı
+        private bool _leftDragged;
         private Vector2 _lastPlacementScreen;
 
         // UX turu: görüntü geçişleri (oyun durumu anında değişir; yalnızca oyun çalışırken). El dönüşü kalan açıyı
@@ -197,9 +201,9 @@ namespace MarsRomantik.Game.Play
             {
                 seed = NewSeed();
             }
-            // Gezegen boyu Ayarlar'dan (Ege'nin kararı, 2026-11-19); destesi boya göre.
-            gameConfig = gameConfig.WithPlanet(GameSettings.Current.PlanetSize,
-                GameSettings.Current.PlanetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize : 0);
+            // Gezegen boyu seçili seviyeden (Ege'nin kararı, 2026-11-19: üç gezegen üç seviye); destesi boya göre.
+            int planetSize = LevelProgress.Current.SelectedPlanetSize;
+            gameConfig = gameConfig.WithPlanet(planetSize, planetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize : 0);
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
@@ -261,6 +265,7 @@ namespace MarsRomantik.Game.Play
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
+            LastUnlockedLevel = 0;
             HasHighScoreResult = false;
             _recordHighScore = false; // özel kaynakla (test, QA, hata ayıklama) kurulan oyun rekora girmez
             _hasHover = false;
@@ -280,6 +285,13 @@ namespace MarsRomantik.Game.Play
             if (cameraController != null)
             {
                 cameraController.PlanetRadius = () => _mapView.PlanetRadius * transform.lossyScale.x;
+                cameraController.LeftDragAllowed = screen => PointerBlocked == null || !PointerBlocked(screen);
+                cameraController.IdleSpinDegreesPerSecond = 0f;
+                if (_menuZoomed)
+                {
+                    viewCamera.orthographicSize = _playSize; // menünün uzak görünümünden oyun yakınlığına dön
+                    _menuZoomed = false;
+                }
                 cameraController.Face(transform.TransformDirection(_mapView.CellNormal(_session.Map.StartCell)));
                 cameraController.RememberHome();
             }
@@ -324,6 +336,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ana menünün arkasında örnek harita gösteriliyor mu (Oyna yeni oyun başlatır).</summary>
         public bool IsShowingDemo { get; private set; }
 
+        /// <summary>Ana menünün arkasındaki gezegenin dönme hızı (derece/saniye).</summary>
+        public const float MenuSpinDegreesPerSecond = 5f;
+
         /// <summary>Örnek haritanın tohumu ve karo sayısı (ana menü arka planı).</summary>
         public const int DemoSeed = 20261117;
         public const int DemoTiles = 60;
@@ -340,7 +355,7 @@ namespace MarsRomantik.Game.Play
                 _mapView = GetComponent<MapView>();
             }
             // Ayarlardaki gezegen boyunda; büyük gezegende karo sayısı hücreyle orantılı (koloni aynı oranda kaplasın).
-            int size = GameSettings.Current.PlanetSize;
+            int size = LevelProgress.Current.SelectedPlanetSize;
             int tiles = DemoTiles * Planet.CellCountFor(size) / Planet.CellCountFor(Planet.DefaultSize);
             CellMap map = BuildDemoMap(GameConfig.Default.WithPlanet(size, tiles + 20), DemoSeed, tiles);
             _mapView.Rebuild(map);
@@ -358,6 +373,20 @@ namespace MarsRomantik.Game.Play
             }
             _grid.Refresh(map);
             ShowStars();
+            // Menünün arkasında bütün gezegen görünür ve yavaşça döner.
+            CameraController menuCamera = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            if (menuCamera != null)
+            {
+                menuCamera.PlanetRadius = () => _mapView.PlanetRadius * transform.lossyScale.x;
+                menuCamera.Face(transform.TransformDirection(_mapView.CellNormal(map.StartCell)) + Vector3.up * 0.6f);
+                if (!_menuZoomed)
+                {
+                    _playSize = viewCamera.orthographicSize;
+                    _menuZoomed = true;
+                }
+                viewCamera.orthographicSize = CameraMath.PlanetFrameSize(_mapView.PlanetRadius * transform.lossyScale.x, viewCamera.aspect) * 1.05f;
+                menuCamera.IdleSpinDegreesPerSecond = MenuSpinDegreesPerSecond;
+            }
             if (highlight != null)
             {
                 highlight.Show(map);
@@ -438,10 +467,30 @@ namespace MarsRomantik.Game.Play
         /// <summary>Destenin tohumu (rekorla birlikte saklanır).</summary>
         public int Seed => seed;
 
+        /// <summary>Son biten oyun bir seviyenin kilidini açtıysa o seviye; yoksa 0.</summary>
+        public int LastUnlockedLevel { get; private set; }
+
         private void OnGameEnded(int score)
         {
-            // Oyun sonu (Ege, 2026-11-18): son karodan yayılan çöküş dalgası; oyun sonu kutusu ardından iner (HudView).
-            LastCollapseSeconds = _effects != null ? _effects.PlayCollapse(_lastPlacedCell, DropSeconds) : 0f;
+            // Oyun sonu (Ege, 2026-11-18): son karodan yayılan çöküş dalgası; gezegen tamamen kaplandıysa onun yerine kutlama:
+            // büyük halka ve bütün gezegenden geçen dalga (2026-11-19). Kamera uzaklaşıp bütün gezegeni gösterir; oyun sonu
+            // kutusu ardından iner (HudView).
+            bool full = _session.Map.IsFull;
+            LastCollapseSeconds = _effects == null ? 0f : full
+                ? Mathf.Max(_effects.PlayPlace(_lastPlacedCell, DropSeconds, MapEffects.IntroBurstScale),
+                    _effects.PlayWave(_lastPlacedCell, DropSeconds))
+                : _effects.PlayCollapse(_lastPlacedCell, DropSeconds);
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            if (cameraController != null && Application.isPlaying)
+            {
+                cameraController.FlyHome();
+            }
+            LastUnlockedLevel = 0;
+            if (full && _recordHighScore)
+            {
+                // Seviye (Ege'nin kararı, 2026-11-19): gezegeni tamamen kaplamak sıradaki seviyenin kilidini açar.
+                LastUnlockedLevel = LevelProgress.Current.Complete(LevelProgress.LevelOf(_session.Map.Planet.Size));
+            }
             IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore ? new PlayerPrefsHighScoreStore(_session.Map.Planet.Size) : null);
             if (store != null)
             {
@@ -553,8 +602,18 @@ namespace MarsRomantik.Game.Play
                 _armed = true;
             }
 
+            // Sol tuş: bırakınca karo konur; basılıyken sürüklenirse gezegen döner (CameraController), karo konmaz.
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                _leftPress = screen;
+                _leftDragged = false;
+            }
+            if (mouse.leftButton.isPressed && !PointerRules.IsClick(_leftPress, screen))
+            {
+                _leftDragged = true;
+            }
             PointerAction action = PointerRules.Decide(mouse.rightButton.wasPressedThisFrame,
-                mouse.leftButton.wasPressedThisFrame, mouse.middleButton.isPressed, _armed);
+                mouse.leftButton.wasReleasedThisFrame && !_leftDragged, mouse.middleButton.isPressed, _armed);
             if (action == PointerAction.Rotate)
             {
                 RotateHand();

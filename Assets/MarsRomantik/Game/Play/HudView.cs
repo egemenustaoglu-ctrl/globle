@@ -32,7 +32,7 @@ namespace MarsRomantik.Game.Play
         ToggleHints = 16,
         ToggleFitLine = 17,
         ClearScores = 18,
-        CyclePlanet = 19,
+        CycleLevel = 19,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -282,16 +282,24 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
-            bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true)
+            bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null)
         {
             lines.Clear();
             buttons.Clear();
+            progress = progress ?? LevelProgress.Current;
             switch (screen)
             {
                 case MenuScreen.Main:
                     lines.Add("MARSROMANTIK"); // marka adı: Türkçe büyük harf "İ" üretmesin
-                    lines.Add(table != null && table.Count > 0 ? "High score " + table[0].Score : "A quiet tile-laying game");
+                    lines.Add(table != null && table.Count > 0 ? "Level " + progress.Selected + " high score " + table[0].Score : "A quiet tile-laying game");
+                    if (progress.UnlockHint.Length > 0)
+                    {
+                        lines.Add(progress.UnlockHint);
+                    }
                     buttons.Add(new HudButtonSlot(HudButton.Play, "Play", true, default));
+                    // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
+                    buttons.Add(new HudButtonSlot(HudButton.CycleLevel, LevelProgress.Label(progress.Selected)
+                        + (progress.Unlocked > 1 ? "  >" : ""), progress.Unlocked > 1, default));
                     buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
                     if (canQuit)
@@ -301,18 +309,16 @@ namespace MarsRomantik.Game.Play
                     break;
                 case MenuScreen.Settings:
                     lines.Add("Settings");
-                    lines.Add("Planet size applies to the next game");
                     lines.Add("Shift + wheel does the other job");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.CyclePlanet, settings.PlanetLabel, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
-                    lines.Add("High scores");
+                    lines.Add("High scores · " + LevelProgress.Label(progress.Selected));
                     lines.Add("Rules v" + GameConfig.RulesVersion + " (new table when the balance changes)");
                     if (table == null || table.Count == 0)
                     {
@@ -639,8 +645,12 @@ namespace MarsRomantik.Game.Play
                     GameSettings.Current.Toggle(GameSetting.FitLine);
                     Refresh();
                     return true;
-                case HudButton.CyclePlanet:
-                    GameSettings.Current.CyclePlanetSize(); // bir sonraki yeni oyunda geçerli
+                case HudButton.CycleLevel:
+                    LevelProgress.Current.CycleSelected();
+                    if (controller != null && (_session == null || _session.PlacedCount == 0 || _session.IsOver))
+                    {
+                        controller.ShowMenuDemo(); // arkadaki gezegen seçilen seviyenin boyunda
+                    }
                     Refresh();
                     return true;
                 case HudButton.ClearScores:
@@ -952,6 +962,10 @@ namespace MarsRomantik.Game.Play
             bool hasHighScore = controller != null && controller.HasHighScoreResult;
             List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0, hasHighScore,
                 hasHighScore ? controller.LastHighScore : default, hasHighScore ? controller.LastRank : 0);
+            if (_session != null && _session.IsOver && controller != null && controller.LastUnlockedLevel > 0)
+            {
+                lines.Insert(Mathf.Min(3, lines.Count), "Level " + controller.LastUnlockedLevel + " unlocked!");
+            }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null)
@@ -1347,10 +1361,11 @@ namespace MarsRomantik.Game.Play
             return "Planet " + map.Count + "/" + map.Planet.CellCount;
         }
 
-        /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Planet 31/96".</summary>
+        /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Level 1 · 31/96".</summary>
         public static string PlanetCounter(PlacementSession session)
         {
-            return "Planet " + session.Map.Count + "/" + session.Map.Planet.CellCount;
+            int level = LevelProgress.LevelOf(session.Map.Planet.Size);
+            return (level > 0 ? "Level " + level + " · " : "Planet ") + session.Map.Count + "/" + session.Map.Planet.CellCount;
         }
 
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>

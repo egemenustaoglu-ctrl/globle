@@ -478,24 +478,56 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Ayarlar ve rekorlar ----------
 
         [Test]
-        public void Settings_PlanetSizeCycles_AndPersists()
+        public void Levels_StartWithOne_UnlockByCoveringThePlanet_AndPersist()
         {
             var store = new MemorySettingsStore();
-            var settings = new GameSettings(store);
-            Assert.AreEqual(Planet.DefaultSize, settings.PlanetSize);
-            StringAssert.Contains("96", settings.PlanetLabel);
-            settings.CyclePlanetSize();
-            Assert.AreEqual(3, settings.PlanetSize);
-            settings.CyclePlanetSize();
-            Assert.AreEqual(4, settings.PlanetSize);
-            StringAssert.Contains("384", settings.PlanetLabel);
-            Assert.AreEqual(4, new GameSettings(store).PlanetSize, "Saklanır");
-            settings.CyclePlanetSize();
-            Assert.AreEqual(2, settings.PlanetSize, "Başa döner");
-            store.Set("MarsRomantik.Settings.PlanetSize", 9);
-            Assert.AreEqual(Planet.DefaultSize, new GameSettings(store).PlanetSize, "Geçersiz değer varsayılana döner");
+            var progress = new LevelProgress(store);
+            Assert.AreEqual(1, progress.Unlocked);
+            Assert.AreEqual(1, progress.Selected);
+            Assert.AreEqual(Planet.DefaultSize, progress.SelectedPlanetSize);
+            Assert.IsFalse(progress.Select(2), "Kilitli seviye seçilemez");
+            progress.CycleSelected();
+            Assert.AreEqual(1, progress.Selected, "Tek açık seviyede döngü yerinde kalır");
+            StringAssert.Contains("level 2", progress.UnlockHint);
+
+            Assert.AreEqual(2, progress.Complete(1), "Seviye 1 kaplanınca seviye 2 açılır");
+            Assert.AreEqual(2, progress.Selected, "Açılan seviye seçilir");
+            Assert.AreEqual(0, progress.Complete(1), "Yeniden kaplamak bir şey açmaz");
+            Assert.AreEqual(3, progress.Complete(2));
+            Assert.AreEqual(0, progress.Complete(3), "Son seviyeden sonrası yok");
+            Assert.AreEqual(string.Empty, progress.UnlockHint);
+            Assert.AreEqual(4, progress.SelectedPlanetSize);
+            progress.CycleSelected();
+            Assert.AreEqual(1, progress.Selected, "Son seviyeden başa döner");
+
+            var reloaded = new LevelProgress(store);
+            Assert.AreEqual(3, reloaded.Unlocked, "Saklanır");
+            Assert.AreEqual(1, reloaded.Selected);
+            Assert.AreEqual(1, LevelProgress.LevelOf(2));
+            Assert.AreEqual(3, LevelProgress.LevelOf(4));
+            Assert.AreEqual("Level 2: 216 cells", LevelProgress.Label(2));
+            store.Set("MarsRomantik.Progress.Unlocked", 9);
+            Assert.AreEqual(3, new LevelProgress(store).Unlocked, "Geçersiz değer sınırlanır");
         }
 
+        [Test]
+        public void MainMenu_ShowsTheLevelUnderPlay()
+        {
+            var lines = new List<string>();
+            var buttons = new List<HudButtonSlot>();
+            var progress = new LevelProgress(new MemorySettingsStore());
+            HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
+            Assert.AreEqual(HudButton.Play, buttons[0].Id);
+            Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
+            Assert.IsFalse(buttons[1].Enabled, "Tek açık seviyede değiştirilemez");
+            Assert.IsTrue(lines.Exists(l => l.Contains("unlock")), "Kilit ipucu görünür");
+            progress.Complete(1);
+            HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
+            Assert.IsTrue(buttons[1].Enabled);
+            StringAssert.Contains("216", buttons[1].Label);
+            HudView.ScreenContent(MenuScreen.Settings, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
+            Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.CycleLevel), "Gezegen boyu Ayarlar'da değil");
+        }
         [Test]
         public void HighScores_AreKeptPerPlanetSize()
         {

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
 
@@ -127,7 +127,7 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>
         /// İlk hamlelerde alt ortada gösterilen tek satırlık ipucu (gözden geçirme B1); öğretici değildir, bir şey
-        /// istemez. Üç hamleden sonra boştur.
+        /// istemez. Beş hamleden sonra boştur.
         /// </summary>
         public static string Hint(PlacementSession session)
         {
@@ -140,8 +140,8 @@ namespace MarsRomantik.Game.Play
                 case 0: return "Right click: rotate · Left click: place";
                 case 1: return "Score = your lowest need";
                 case 2: return "Esc: menu · Z: undo";
-                case 3: return "Q / E or Shift+wheel: rotate";
-                case 4: return "Home: whole map · Wheel: zoom";
+                case 3: return "Q / E: rotate · Drag: turn planet";
+                case 4: return "Cover the whole planet: score x1.5";
                 default: return string.Empty;
             }
         }

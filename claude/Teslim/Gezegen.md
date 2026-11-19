@@ -114,15 +114,67 @@ Ege nasıl dener:
 2. Karo koyunca halka ve zıplama hoş mu, çok mu az ya da çok mu fazla?
 3. Yıldızlar göz yoruyor mu? (Önceki "kırçıllı istemiyorum" isteğine dikkat ettim: sayıca seyrek, gezegenin üstüne binmez.)
 
+## Seviyeler, polish ve denge (2026-11-19, üçüncü tur)
+
+Ege'nin isteği:
+- genel bir polish turu;
+- üç gezegen boyu üç seviye olsun, ilk gezegeni tamamlayan bir sonrakini açsın, seçim Ayarlar'dan çıkıp Play'in altına gelsin;
+- deste gezegenin ihtiyacının bir kısmı olsun, görevlerin çoğunu başaran kazandığı karolarla gezegeni tamamlayabilsin.
+
+**Seviyeler**
+- Seviye 1 = 96 hücre (baştan açık), seviye 2 = 216, seviye 3 = 384.
+- Bir seviyenin gezegeni tamamen kaplanınca sıradaki açılır ve seçilir. Oyun sonu kutusunda "Level 2 unlocked!" yazar.
+- Ana menü:
+  - Play'in hemen altında "Level 1: 96 cells" düğmesi var; açık seviyeler arasında döner.
+  - Kilitliyken düğme soluktur; üstte "Cover all of level 1 to unlock level 2" yazar.
+  - Ana menüde en yüksek skor seçili seviyenindir.
+- Rekor tablosu seviye başına ayrı ("High scores · Level 1: 96 cells").
+- Ayarlar'dan gezegen boyu çıkarıldı.
+- İlerleme kural sürümünden bağımsız saklanır; denge değişince açılan seviyeler kapanmaz.
+
+**Denge (kural sürümü 10)**
+- Deste, doldurulacak hücrelerin %45'i: 43 / 97 / 172 karo (önce 52 / 118 / 215).
+- Görev ödülü 6 karo (önce 4).
+- Laboratuvara yeni bir ölçü eklendi: görevlerin çoğunu (≥%50) ve azını (<%30) başaran oyunlarda gezegen kaplama oranı. Planlayıcı bot, 400 oyun:
+
+| | Kural 9 (deste 52, ödül 4) | Kural 10 (deste %45, ödül 6) |
+|---|---|---|
+| Görevlerin çoğunu başaran oyunlarda gezegen kaplandı | %44 | **%73** |
+| Görevlerin azını başaran oyunlarda gezegen kaplandı | %0 | %0 |
+| Bütün oyunlarda gezegen kaplandı | %32 | %41 |
+| Skor | 72,9 | 73,9 |
+| Beceri farkı | ×2,38 | ×2,96 |
+| Denetimler | 13/1/0 | 12/2/0 |
+
+- Kalan iki uyarı:
+  - D10: skor yayılımı biraz geniş, çünkü gezegen bonusu skoru ikiye ayırıyor;
+  - D12: geç oyunda Büyütme görevi başarısı %35'in hemen altında.
+- Seviye 2 ve 3'te gezegen kaplama %45 ve %33; görevlerin çoğunu başaranlarda %82 ve %70. Bütün denetimler geçiyor.
+- Gezegenin yolu artık görevlerden geçiyor: görevleri başaramayan oyuncu karosuz kalır.
+
+**Polish**
+- **Sol tuşla sürükleme gezegeni çevirir.** Tıklayıp bırakmak karo koyar; karo artık bırakınca konuyor, basınca değil. Arayüz düğmesinin üstünde başlayan sürükleme gezegeni çevirmez.
+- **Oyun sonu:**
+  - kamera uzaklaşıp bütün gezegeni gösterir;
+  - gezegen tamamlandıysa çöküş yerine kutlama oynar: büyük halka ve bütün gezegenden geçen dalga.
+- **Ana menü:** arkadaki gezegen bütünüyle görünür, seçili seviyenin boyundadır ve yavaşça döner. Play'e basınca kamera oyun yakınlığına döner ve açılış oynar.
+- **Sayaç:** deste kutusunun üstünde "Level 1 · 31/96".
+- **İpuçları:** "Q / E: rotate · Drag: turn planet" ve "Cover the whole planet: score x1.5".
+
+Ege nasıl dener:
+1. Ana menü: arkada dönen gezegen, Play'in altındaki seviye düğmesi ve kilit ipucu anlaşılıyor mu?
+2. Sol tuşla sürükleyerek çevirmek ve tıklayıp bırakarak koymak rahat mı? Yanlışlıkla koyma oluyor mu?
+3. Seviye 1'i görevleri kovalayarak bitirmek ulaşılabilir mi? 43 karoyla başlamak sıkışık mı?
+4. Gezegeni bitirince kutlama, kameranın uzaklaşması ve "Level 2 unlocked!" yeterince ödüllendirici mi?
+
 ## Bilinen sınırlar
 
 - Organik görünüm (titreme, kıvrım) gezegende yok.
-- Kamera sol tuşla çevrilmiyor (sol tık karo koyar); orta tuş ya da tuşlar gerekli.
-- Play'de denenmedi; EditMode testleri (394/394) ve QA görüntüleri var.
+- Play'de denenmedi; EditMode testleri (395/395) ve QA görüntüleri var.
 
 ## Testler
 
-EditMode 394/394.
+EditMode 395/395.
 - **Yeni `PlanetTests`:** hücre sayısı, komşuluk ve karşı kenar tablosu, Euler ve köşe dereceleri, başlangıç hücresi, alan, yerel çerçeve, ışınla seçim, delik kuralı, gezegen dolunca oyun sonu ve bonus, ayarlar.
 - **Yeni `PlanetViewTests`:** karonun hücre düzlemine oturması, hücreye özel mesh'ler, el, örtüler, kamera, rekor anahtarları, ızgara.
 - Kahire düzlemine ve organik titremeye bağlı testler (`CellCoordTests`, `OrganicCairoTests`, `OrganicViewTests`) kaldırıldı; diğerleri gezegene uyarlandı.

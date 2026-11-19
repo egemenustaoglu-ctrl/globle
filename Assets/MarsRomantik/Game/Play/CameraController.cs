@@ -128,6 +128,12 @@ namespace MarsRomantik.Game.Play
         private float _flySeconds = HomeSeconds;
         private Vector3 _flyFrom, _flyTo; // (yaw, pitch, boyut)
         private bool _intro;
+        private Vector2 _leftPress;
+        private bool _leftAllowed;
+        private bool _leftDragging;
+
+        /// <summary>Sol tuşla sürükleme bu ekran noktasından başlayabilir mi (arayüz düğmesinin üstünde başlamasın).</summary>
+        public System.Func<Vector2, bool> LeftDragAllowed { get; set; }
 
         /// <summary>Gezegenin dünya yarıçapı (yerleştirme denetleyicisi ayarlar); yoksa 0.</summary>
         public System.Func<float> PlanetRadius { get; set; }
@@ -253,8 +259,19 @@ namespace MarsRomantik.Game.Play
             return Mathf.Clamp(scroll, -MaxNotchesPerFrame, MaxNotchesPerFrame);
         }
 
+        /// <summary>
+        /// Boşta dönme hızı (derece/saniye): ana menünün arkasında gezegen yavaşça döner (polish turu, 2026-11-19). 0 kapalı;
+        /// Animasyonlar kapalıyken dönmez.
+        /// </summary>
+        public float IdleSpinDegreesPerSecond { get; set; }
+
         private void Update()
         {
+            if (IdleSpinDegreesPerSecond > 0f && !_flying && GameSettings.Current.Animations)
+            {
+                _yaw += IdleSpinDegreesPerSecond * Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
+                ApplyOrbit();
+            }
             if (InputBlocked != null && InputBlocked())
             {
                 return;
@@ -286,6 +303,28 @@ namespace MarsRomantik.Game.Play
             if (mouse == null)
             {
                 return;
+            }
+
+            // Sol tuşla sürükleme de gezegeni çevirir (polish turu, 2026-11-19): eşiği aşınca başlar; tıklama karo koyar.
+            Vector2 screen = mouse.position.ReadValue();
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                _leftPress = screen;
+                _leftAllowed = LeftDragAllowed == null || LeftDragAllowed(screen);
+                _leftDragging = false;
+            }
+            if (mouse.leftButton.isPressed && _leftAllowed)
+            {
+                if (!_leftDragging && !PointerRules.IsClick(_leftPress, screen))
+                {
+                    _leftDragging = true;
+                }
+                if (_leftDragging)
+                {
+                    _flying = false;
+                    float leftViewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
+                    Pan(-CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, leftViewHeight));
+                }
             }
 
             if (mouse.middleButton.isPressed)
@@ -397,6 +436,7 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public float PlayIntro()
         {
+            IdleSpinDegreesPerSecond = 0f;
             if (!_hasHome || !Application.isPlaying || !GameSettings.Current.Animations)
             {
                 return 0f;

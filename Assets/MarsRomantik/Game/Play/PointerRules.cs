@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace MarsRomantik.Game.Play
 {
@@ -33,6 +33,15 @@ namespace MarsRomantik.Game.Play
             }
             return leftPressed && armed ? PointerAction.Place : PointerAction.None;
         }
+
+        /// <summary>
+        /// Sol tuşla sürükleme eşiği (ekran pikseli): basılı tuşla bu kadar oynayan imleç gezegeni çevirir; bırakınca karo
+        /// konmaz. Daha az oynayan bırakış tıklamadır (Ege, 2026-11-19: polish turu).
+        /// </summary>
+        public const float DragPixels = 6f;
+
+        /// <summary>Sol tuşla yapılan hareket tıklama mı (sürükleme eşiğini aşmadı).</summary>
+        public static bool IsClick(Vector2 pressed, Vector2 released) => !HasMovedEnough(released, pressed, DragPixels);
 
         /// <summary>İmleç son yerleştirmeden bu yana en az verilen piksel kadar oynadı mı.</summary>
         public static bool HasMovedEnough(Vector2 current, Vector2 last, float pixels)

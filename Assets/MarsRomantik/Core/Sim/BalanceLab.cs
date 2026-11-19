@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -19,6 +19,8 @@ namespace MarsRomantik.Core.Sim
         public int P99Length, MaxLength;
         public double PlanetFullRate;       // gezegeni tamamen kaplayan oyun oranı
         public double MeanEmptyCells;       // oyun sonunda boş kalan hücre, ortalama
+        public double QuestsGoodShare, FullIfQuestsGood;  // görevlerin çoğunu (≥%50) başaran oyunlar: oranı ve gezegen kaplama oranı
+        public double QuestsPoorShare, FullIfQuestsPoor;  // görevlerin azını (<%30) başaran oyunlar
         public double PerfectRate;          // kusursuz hücre / konan karo
         public double TilesFromPerfect;     // oyun başına
         public double TilesFromQuests;      // oyun başına
@@ -75,6 +77,22 @@ namespace MarsRomantik.Core.Sim
         public double OpenRate(int kind) => QuestSpawned[kind] > 0 ? (double)QuestOpen[kind] / QuestSpawned[kind] : 0;
         public double InstantRate(int kind) => QuestCompleted[kind] > 0 ? (double)QuestInstant[kind] / QuestCompleted[kind] : 0;
 
+        /// <summary>Görev başarısı eşikleri (oyun başına tamamlanan / doğan görev).</summary>
+        public const double GoodQuests = 0.5, PoorQuests = 0.3;
+
+        /// <summary>Oyunun görev başarısı: tamamlanan / doğan (görev doğmadıysa 0).</summary>
+        public static double QuestSuccess(GameResult game)
+        {
+            int spawned = game.QuestSpawned.Sum();
+            return spawned > 0 ? (double)game.QuestCompleted.Sum() / spawned : 0;
+        }
+
+        private static double FullRate(IEnumerable<GameResult> games)
+        {
+            var list = games.ToList();
+            return list.Count > 0 ? list.Count(g => g.PlanetFull) / (double)list.Count : 0;
+        }
+
         public static LabBotSummary Of(BotKind bot, IReadOnlyList<GameResult> games)
         {
             if (games == null || games.Count == 0)
@@ -106,6 +124,10 @@ namespace MarsRomantik.Core.Sim
                 MaxLength = lengths[lengths.Count - 1],
                 PlanetFullRate = games.Count(g => g.PlanetFull) / (double)games.Count,
                 MeanEmptyCells = games.Average(g => g.EmptyCells),
+                QuestsGoodShare = games.Count(g => QuestSuccess(g) >= GoodQuests) / (double)games.Count,
+                FullIfQuestsGood = FullRate(games.Where(g => QuestSuccess(g) >= GoodQuests)),
+                QuestsPoorShare = games.Count(g => QuestSuccess(g) < PoorQuests) / (double)games.Count,
+                FullIfQuestsPoor = FullRate(games.Where(g => QuestSuccess(g) < PoorQuests)),
                 PerfectRate = placed > 0 ? games.Sum(g => (double)g.Perfect) / placed : 0,
                 TilesFromPerfect = games.Average(g => g.TilesFromPerfect),
                 TilesFromQuests = games.Average(g => g.TilesFromQuests),
@@ -519,6 +541,8 @@ namespace MarsRomantik.Core.Sim
             Row(md, "Skor en düşük–en yüksek", bots, b => $"{b.MinScore}–{b.MaxScore}");
             Row(md, "Uzunluk ort. (%99 / en çok)", bots, b => $"{F1(b.MeanLength)} ({b.P99Length} / {b.MaxLength})");
             Row(md, "Gezegen kaplandı (oyun) · sonda boş hücre", bots, b => $"{P(b.PlanetFullRate)} · {F1(b.MeanEmptyCells)}");
+            Row(md, "Görevlerin çoğunu başaran oyun (≥%50): payı · gezegen kaplandı", bots, b => $"{P(b.QuestsGoodShare)} · {P(b.FullIfQuestsGood)}");
+            Row(md, "Görevlerin azını başaran oyun (<%30): payı · gezegen kaplandı", bots, b => $"{P(b.QuestsPoorShare)} · {P(b.FullIfQuestsPoor)}");
             Row(md, "Kusursuz oranı", bots, b => P(b.PerfectRate));
             Row(md, "Oyun başına kazanılan karo: kusursuz / görev", bots, b => $"{F1(b.TilesFromPerfect)} / {F1(b.TilesFromQuests)}");
             Row(md, "10 karoda doğan görev", bots, b => F2(b.QuestsPer10Tiles));

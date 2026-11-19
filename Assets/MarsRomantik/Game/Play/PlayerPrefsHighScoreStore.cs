@@ -15,10 +15,10 @@ namespace MarsRomantik.Game.Play
         public readonly string SeedKey;
         public readonly string TableKey;
 
-        /// <param name="planetSize">Gezegen boyu; verilmezse Ayarlar'daki boy.</param>
+        /// <param name="planetSize">Gezegen boyu; verilmezse seçili seviyenin boyu.</param>
         public PlayerPrefsHighScoreStore(int planetSize = 0)
         {
-            int size = planetSize > 0 ? planetSize : GameSettings.Current.PlanetSize;
+            int size = planetSize > 0 ? planetSize : LevelProgress.Current.SelectedPlanetSize;
             string suffix = ".v" + GameConfig.RulesVersion + ".p" + size;
             ScoreKey = "MarsRomantik.HighScore" + suffix;
             SeedKey = "MarsRomantik.HighScoreSeed" + suffix;
