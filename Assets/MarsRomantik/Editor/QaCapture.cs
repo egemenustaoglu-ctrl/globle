@@ -398,7 +398,7 @@ namespace MarsRomantik.EditorTools
             Capture(camera, PixelDisplay.DefaultHeight * 0.5f, name, snap: false);
         }
 
-        private static void Capture(Camera camera, float orthographicSize, string name, bool snap = true, int width = 0)
+        internal static void Capture(Camera camera, float orthographicSize, string name, bool snap = true, int width = 0)
         {
             camera.orthographicSize = orthographicSize;
             var target = new RenderTexture(width > 0 ? width : PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24,

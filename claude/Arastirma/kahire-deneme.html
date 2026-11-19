@@ -1,0 +1,279 @@
+<title>Kahire Döndürme Deneyi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Düzen: üstte kısa başlık ve ayarlar, ortada siyah oyun alanı (SVG), altta sorular. Tek görünüm: oyunun 1-bit dünyası. */
+:root {
+  --ink: #000;
+  --paper: #fff;
+  --dim: #8a8a8a;
+  --line: #2a2a2a;
+  --accent: #fff;
+  --font-ui: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { background: var(--ink); color: var(--paper); }
+body { font-family: var(--font-ui); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 16px 32px; }
+.wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 14px; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin: 0; text-wrap: balance; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-family: var(--font-mono); font-size: 13px; }
+.bar button { font: inherit; background: var(--ink); color: var(--paper); border: 2px solid var(--paper); padding: 6px 10px; cursor: pointer; }
+.bar button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.bar button:focus-visible { outline: 2px dashed var(--paper); outline-offset: 2px; }
+.keys { color: var(--dim); }
+.stage { border: 2px solid var(--paper); overflow: hidden; touch-action: none; }
+svg#board { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: var(--ink); cursor: crosshair; user-select: none; }
+.status { font-family: var(--font-mono); font-size: 14px; min-height: 1.4em; }
+.status b { background: var(--paper); color: var(--ink); padding: 0 6px; font-weight: 600; }
+.notes { color: #cfcfcf; font-size: 15px; line-height: 1.6; max-width: 70ch; display: grid; gap: 6px; }
+.notes p { margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+
+<div class="wrap">
+  <h1>Kahire döndürme deneyi</h1>
+  <div class="bar" role="group" aria-label="Ayarlar">
+    <button id="form-a" aria-pressed="true">Kar kare (kısa kenarlı)</button>
+    <button id="form-b" aria-pressed="false">Eşkenar</button>
+    <button id="anim" aria-pressed="true">Kayma animasyonu</button>
+    <button id="reset">Yeni tahta</button>
+    <span class="keys">Sağ tık / R / tekerlek: döndür · Shift+R: ters · F: ayna · Sol tık: koy</span>
+  </div>
+  <div class="stage"><svg id="board" viewBox="0 0 1600 900" role="img" aria-label="Kahire tahtası ve eldeki karo"></svg></div>
+  <div class="status" id="status" aria-live="polite">Karoyu boş bir hücreye götür.</div>
+  <div class="notes">
+    <p>Bu bir his denemesi: oyunun kuralları sade (uyan kenar sayılır, beş komşusu dolu ve hepsi uyan hücre kusursuzdur). Hat ve görev yok.</p>
+    <p>Döndürme karoyu çevirmez: beşgenin dönme simetrisi yok. Kenarların içeriği beşgenin çevresinde bir adım kayar. İmleç başka yönelimli bir hücreye geçince karo o hücrenin biçimini alır.</p>
+    <p>Bakmanı istediğim şey: bu, döndürmek gibi hissettiriyor mu? Kısa kenarlı biçim mi, eşkenar mı daha doğal?</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const TYPES = ['N', 'C', 'T', 'S', 'X', 'B'];
+  let form = 'a', animate = true;
+
+  // ---- Geometri ----
+  function pentagon(kind) {
+    let p;
+    if (kind === 'a') { const b = (Math.sqrt(3) - 1) / 2, c = Math.sqrt(3) / 2, h = c + 0.5; p = [[-b, 0], [b, 0], [c, c], [0, h], [-c, c]]; }
+    else { const c = (1 + Math.sqrt(7)) / 4, h = 2 * c - 0.5; p = [[-0.5, 0], [0.5, 0], [c, c], [0, h], [-c, c]]; }
+    let area = 0; for (let i = 0; i < 5; i++) { const a = p[i], n = p[(i + 1) % 5]; area += a[0] * n[1] - n[0] * a[1]; }
+    const s = Math.sqrt((3 * Math.sqrt(3) / 2) / (Math.abs(area) / 2));
+    return p.map(v => [v[0] * s, v[1] * s]);
+  }
+  const ap = (g, p) => [Math.cos(g.t) * p[0] - Math.sin(g.t) * p[1] + g.x, Math.sin(g.t) * p[0] + Math.cos(g.t) * p[1] + g.y];
+  const rotAbout = (cx, cy, a) => { const r = ap({ t: a, x: 0, y: 0 }, [cx, cy]); return { t: a, x: cx - r[0], y: cy - r[1] }; };
+  const then = (g, after) => { const T = ap(after, [g.x, g.y]); return { t: g.t + after.t, x: T[0], y: T[1] }; };
+  const centroid = poly => poly.reduce((s, p) => [s[0] + p[0] / poly.length, s[1] + p[1] / poly.length], [0, 0]);
+  const side = (a, n, p) => Math.sign((n[0] - a[0]) * (p[1] - a[1]) - (n[1] - a[1]) * (p[0] - a[0]));
+
+  function build(kind, steps) {
+    const P0 = pentagon(kind), cen = centroid(P0);
+    const isRight = v => { const i = P0.findIndex(q => Math.hypot(q[0] - v[0], q[1] - v[1]) < 1e-9); const u = [P0[(i + 4) % 5][0] - v[0], P0[(i + 4) % 5][1] - v[1]], w = [P0[(i + 1) % 5][0] - v[0], P0[(i + 1) % 5][1] - v[1]]; return Math.abs(u[0] * w[0] + u[1] * w[1]) < 1e-6; };
+    const N = [];
+    for (let i = 0; i < 5; i++) {
+      const a = P0[i], n = P0[(i + 1) % 5];
+      const cands = i === 0 ? [rotAbout((a[0] + n[0]) / 2, (a[1] + n[1]) / 2, Math.PI)]
+        : (v => [rotAbout(v[0], v[1], Math.PI / 2), rotAbout(v[0], v[1], -Math.PI / 2)])(isRight(a) ? a : n);
+      for (const g of cands) {
+        const img = P0.map(p => ap(g, p));
+        const shares = img.some(q => Math.hypot(q[0] - a[0], q[1] - a[1]) < 1e-9) && img.some(q => Math.hypot(q[0] - n[0], q[1] - n[1]) < 1e-9);
+        if (shares && side(a, n, cen) * side(a, n, centroid(img)) < 0) { N[i] = g; break; }
+      }
+    }
+    const key = p => Math.round(p[0] * 1000) + ',' + Math.round(p[1] * 1000);
+    const tiles = [{ g: { t: 0, x: 0, y: 0 }, d: 0 }], idx = { [key(cen)]: 0 }, adj = [], q = [0];
+    while (q.length) {
+      const t = q.shift(); adj[t] = [-1, -1, -1, -1, -1];
+      for (let i = 0; i < 5; i++) {
+        const g = then(N[i], tiles[t].g), k = key(ap(g, cen));
+        let j = idx[k];
+        if (j === undefined) { if (tiles[t].d >= steps) continue; j = tiles.length; tiles.push({ g, d: tiles[t].d + 1 }); idx[k] = j; q.push(j); }
+        adj[t][i] = j;
+      }
+    }
+    for (let t = 0; t < tiles.length; t++) if (!adj[t]) adj[t] = [-1, -1, -1, -1, -1];
+    const polys = tiles.map(T => P0.map(p => { const w = ap(T.g, p); return [w[0] - cen[0], w[1] - cen[1]]; }));
+    return { polys, adj, depth: tiles.map(T => T.d) };
+  }
+
+  // ---- Karo üretimi (oyundaki gibi bitişik yaylar) ----
+  function randomTile() {
+    const pool = ['N', 'N', 'C', 'T', 'S', 'X', 'C', 'T', 'S', 'X', 'B'];
+    const e = []; while (e.length < 5) { const t = pool[Math.floor(Math.random() * pool.length)], len = 1 + Math.floor(Math.random() * 3); for (let k = 0; k < len && e.length < 5; k++) e.push(t); }
+    const shift = Math.floor(Math.random() * 5); return e.map((_, i) => e[(i + shift) % 5]);
+  }
+
+  // ---- Durum ----
+  const S = 120, OX = 800, OY = 470; // dünya → ekran
+  let grid, placed, hand, hover = -1, lastCursor = [800, 450], anims = null, perfect = new Set();
+  const toScreen = p => [OX + p[0] * S, OY - p[1] * S];
+  function reset() {
+    grid = build(form, 7);
+    placed = new Map([[0, ['N', 'N', 'N', 'N', 'N']]]);
+    perfect = new Set();
+    hand = randomTile(); hover = -1; anims = null;
+    draw(); say('Karoyu boş bir hücreye götür.');
+  }
+  const say = html => { statusEl.innerHTML = html; };
+
+  function frontier() {
+    const f = new Set();
+    for (const t of placed.keys()) for (const n of grid.adj[t]) if (n >= 0 && !placed.has(n)) f.add(n);
+    return f;
+  }
+
+  function fitAt(cell, edges) {
+    let m = 0, n = 0;
+    for (let i = 0; i < 5; i++) { const nb = grid.adj[cell][i]; if (nb < 0 || !placed.has(nb)) continue; n++; const back = grid.adj[nb].indexOf(cell); if (placed.get(nb)[back] === edges[i]) m++; }
+    return { m, n };
+  }
+
+  // ---- Çizim ----
+  function insetPoly(poly, d) {
+    const c = centroid(poly);
+    const nrm = (a, b) => { const e = [b[0] - a[0], b[1] - a[1]], L = Math.hypot(...e); let n = [-e[1] / L, e[0] / L]; if (n[0] * (c[0] - a[0]) + n[1] * (c[1] - a[1]) < 0) n = [-n[0], -n[1]]; return n; };
+    return poly.map((at, i) => {
+      const prev = poly[(i + 4) % 5], next = poly[(i + 1) % 5];
+      const n1 = nrm(prev, at), n2 = nrm(at, next);
+      const a1 = [prev[0] + n1[0] * d, prev[1] + n1[1] * d], d1 = [at[0] - prev[0], at[1] - prev[1]];
+      const a2 = [at[0] + n2[0] * d, at[1] + n2[1] * d], d2 = [next[0] - at[0], next[1] - at[1]];
+      const cr = d1[0] * d2[1] - d1[1] * d2[0];
+      const s = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / cr;
+      return [a1[0] + d1[0] * s, a1[1] + d1[1] * s];
+    });
+  }
+  function sliceAnchor(poly, i) {
+    const c = centroid(poly), a = poly[i], b = poly[(i + 1) % 5];
+    const la = Math.hypot(b[0] - c[0], b[1] - c[1]), lb = Math.hypot(a[0] - c[0], a[1] - c[1]), lc = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const area = Math.abs((a[0] - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (a[1] - c[1])) / 2;
+    return { p: [(c[0] * lc + a[0] * la + b[0] * lb) / (la + lb + lc), (c[1] * lc + a[1] * la + b[1] * lb) / (la + lb + lc)], r: 2 * area / (la + lb + lc) };
+  }
+  function symbol(type, x, y, r, fill) {
+    const s = r * 0.62;
+    switch (type) {
+      case 'C': return `<circle cx="${x}" cy="${y}" r="${s * 0.78}" fill="none" stroke="${fill}" stroke-width="${s * 0.34}"/>`;
+      case 'T': return `<polygon points="${x},${y - s} ${x + s * 0.95},${y + s * 0.62} ${x - s * 0.95},${y + s * 0.62}" fill="${fill}"/>`;
+      case 'S': return `<rect x="${x - s * 0.7}" y="${y - s * 0.7}" width="${s * 1.4}" height="${s * 1.4}" fill="${fill}"/>`;
+      case 'X': return `<path d="M${x - s * 0.95} ${y - s * 0.27}h${s * 1.9}v${s * 0.54}h${-s * 1.9}z M${x - s * 0.27} ${y - s * 0.95}h${s * 0.54}v${s * 1.9}h${-s * 0.54}z" fill="${fill}"/>`;
+      case 'B': return `<polygon points="${x - s * 0.1},${y - s} ${x + s * 0.45},${y - s} ${x + s * 0.05},${y - s * 0.05} ${x + s * 0.5},${y - s * 0.05} ${x - s * 0.15},${y + s} ${x - s * 0.05},${y + s * 0.2} ${x - s * 0.5},${y + s * 0.2}" fill="${fill}"/>`;
+      default: return '';
+    }
+  }
+  function tileSvg(poly, edges, opts = {}) {
+    const body = insetPoly(poly, 0.07).map(toScreen);
+    const c = toScreen(centroid(poly));
+    let out = `<polygon points="${body.map(p => p.join(',')).join(' ')}" fill="${opts.fill || '#fff'}" ${opts.stroke ? `stroke="${opts.stroke}" stroke-width="4" stroke-dasharray="${opts.dash || ''}"` : ''}/>`;
+    for (let k = 0; k < 5; k++) {
+      const before = edges[(k + 4) % 5], after = edges[k];
+      if (before === after || (before === 'N' && after === 'N')) continue;
+      const corner = body[k];
+      const a = [c[0] + (corner[0] - c[0]) * 0.14, c[1] + (corner[1] - c[1]) * 0.14], b = [c[0] + (corner[0] - c[0]) * 0.93, c[1] + (corner[1] - c[1]) * 0.93];
+      out += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#000" stroke-width="4"/>`;
+    }
+    const inset = insetPoly(poly, 0.07);
+    for (let i = 0; i < 5; i++) {
+      if (edges[i] === 'N') continue;
+      let { p, r } = sliceAnchor(inset, i);
+      if (opts.from) { const f = opts.from[i]; if (f) { const u = opts.t; p = [f[0] + (p[0] - f[0]) * u, f[1] + (p[1] - f[1]) * u]; } }
+      const w = toScreen(p);
+      out += symbol(edges[i], w[0], w[1], r * S, '#000');
+    }
+    return out;
+  }
+
+  function draw() {
+    let s = '';
+    const front = frontier();
+    grid.polys.forEach((poly, t) => {
+      if (placed.has(t)) {
+        s += tileSvg(poly, placed.get(t));
+        if (perfect.has(t)) { const c = toScreen(centroid(poly)); s += `<circle cx="${c[0]}" cy="${c[1]}" r="9" fill="#000" stroke="#fff" stroke-width="3"/>`; }
+      } else if (front.has(t)) {
+        const body = insetPoly(poly, 0.12).map(toScreen);
+        s += `<polygon points="${body.map(p => p.join(',')).join(' ')}" fill="none" stroke="#fff" stroke-width="2"/>`;
+      }
+    });
+    // El: hücrenin üstünde o hücrenin biçimiyle; değilse imleçte ilk yönelimle.
+    let handPoly;
+    if (hover >= 0) handPoly = grid.polys[hover];
+    else { const base = grid.polys[0], c = centroid(base); const w = [(lastCursor[0] - OX) / S, -(lastCursor[1] - OY) / S]; handPoly = base.map(p => [p[0] - c[0] + w[0], p[1] - c[1] + w[1]]); }
+    let opts = {};
+    if (anims) { const u = Math.min(1, (performance.now() - anims.start) / anims.ms); opts = { from: anims.from, t: easeOut(u) }; }
+    const ok = hover >= 0;
+    s += `<g opacity="${ok ? 1 : 0.75}">${tileSvg(handPoly, hand, { stroke: '#fff', dash: ok ? '' : '10 8', fill: '#fff', ...opts })}</g>`;
+    svg.innerHTML = s;
+    if (anims && performance.now() - anims.start < anims.ms) requestAnimationFrame(draw); else anims = null;
+  }
+  const easeOut = u => 1 - Math.pow(1 - u, 3);
+
+  // ---- Döndürme: içerik bir kenar kayar (ayna: sıra ters döner) ----
+  function anchorsOf(poly) { const inset = insetPoly(poly, 0.07); return [0, 1, 2, 3, 4].map(i => sliceAnchor(inset, i).p); }
+  function currentPoly() { if (hover >= 0) return grid.polys[hover]; const base = grid.polys[0], c = centroid(base); const w = [(lastCursor[0] - OX) / S, -(lastCursor[1] - OY) / S]; return base.map(p => [p[0] - c[0] + w[0], p[1] - c[1] + w[1]]); }
+  function rotate(step, mirror) {
+    const poly = currentPoly(), anchors = anchorsOf(poly);
+    const old = hand.slice(), from = [];
+    if (mirror) { hand = [0, 1, 2, 3, 4].map(i => old[(5 - i) % 5]); for (let i = 0; i < 5; i++) from[i] = anchors[(5 - i) % 5]; }
+    else { hand = [0, 1, 2, 3, 4].map(i => old[(i - step + 5) % 5]); for (let i = 0; i < 5; i++) from[i] = anchors[(i - step + 5) % 5]; }
+    anims = animate ? { start: performance.now(), ms: 160, from } : null;
+    draw(); report();
+  }
+  function report() {
+    if (hover < 0) { say('Karoyu boş bir hücreye götür.'); return; }
+    const { m, n } = fitAt(hover, hand);
+    say(n === 5 && m === 5 ? '<b>Kusursuz!</b> 5/5 uyuyor' : `Uyum ${m}/${n}`);
+  }
+
+  // ---- Girdi ----
+  function svgPoint(ev) { const r = svg.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * 1600, (ev.clientY - r.top) / r.height * 900]; }
+  function pointInPoly(pt, poly) { let inside = false; for (let i = 0, j = 4; i < 5; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < (b[0] - a[0]) * (pt[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
+  svg.addEventListener('pointermove', ev => {
+    lastCursor = svgPoint(ev);
+    const w = [(lastCursor[0] - OX) / S, -(lastCursor[1] - OY) / S];
+    const front = frontier(); let h = -1;
+    for (const t of front) if (pointInPoly(w, grid.polys[t])) { h = t; break; }
+    if (h !== hover) { hover = h; report(); }
+    if (!anims) draw();
+  });
+  svg.addEventListener('contextmenu', ev => { ev.preventDefault(); rotate(1, false); });
+  svg.addEventListener('wheel', ev => { ev.preventDefault(); rotate(ev.deltaY > 0 ? 1 : -1, false); }, { passive: false });
+  svg.addEventListener('click', () => {
+    if (hover < 0) return;
+    const cell = hover; placed.set(cell, hand.slice());
+    const { m, n } = fitAt(cell, hand);
+    for (const c of [cell, ...grid.adj[cell]]) {
+      if (c < 0 || !placed.has(c) || perfect.has(c)) continue;
+      let all = true; for (let i = 0; i < 5 && all; i++) { const nb = grid.adj[c][i]; all = nb >= 0 && placed.has(nb) && placed.get(nb)[grid.adj[nb].indexOf(c)] === placed.get(c)[i]; }
+      if (all) perfect.add(c);
+    }
+    hand = randomTile(); hover = -1; anims = null;
+    say(`Kondu: uyum ${m}/${n}. Toplam ${placed.size - 1} karo, kusursuz ${perfect.size}.`);
+    draw();
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'r' || ev.key === 'R') rotate(ev.shiftKey ? -1 : 1, false);
+    else if (ev.key === 'q' || ev.key === 'Q') rotate(-1, false);
+    else if (ev.key === 'e' || ev.key === 'E') rotate(1, false);
+    else if (ev.key === 'f' || ev.key === 'F') rotate(0, true);
+  });
+  const setForm = f => { form = f; document.getElementById('form-a').setAttribute('aria-pressed', f === 'a'); document.getElementById('form-b').setAttribute('aria-pressed', f === 'b'); reset(); };
+  document.getElementById('form-a').addEventListener('click', () => setForm('a'));
+  document.getElementById('form-b').addEventListener('click', () => setForm('b'));
+  document.getElementById('anim').addEventListener('click', ev => { animate = !animate; ev.currentTarget.setAttribute('aria-pressed', animate); });
+  document.getElementById('reset').addEventListener('click', reset);
+
+  // Açılışta dolu görünsün: birkaç karo uyumlu yerleştirilmiş örnek başlangıç.
+  reset();
+  for (let k = 0; k < 9; k++) {
+    let best = null;
+    for (const c of frontier()) for (let r = 0; r < 5; r++) { const e = hand.map((_, i) => hand[(i - r + 5) % 5]); const { m } = fitAt(c, e); if (!best || m > best.m) best = { c, e, m }; }
+    placed.set(best.c, best.e); hand = randomTile();
+  }
+  hover = -1; draw();
+})();
+</script>

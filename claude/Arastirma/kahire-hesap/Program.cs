@@ -1,4 +1,4 @@
-﻿// Kahire beşgen döşemesi Ar-Ge hesapları (oyuna dokunmaz). Altıgen ızgarayla karşılaştırma.
+// Kahire beşgen döşemesi Ar-Ge hesapları (oyuna dokunmaz). Altıgen ızgarayla karşılaştırma.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -141,6 +141,8 @@ static class P
                 Console.WriteLine($"        Kahire dolu komşu dağılımı: {cs.hist}   Altıgen: {hs.hist}");
             }
         }
+
+        Sim.Report(Sim.Hex(30), Sim.Cairo(adj), 300);
 
         Console.WriteLine("\n== Kusursuz olasılığı q^k (q: bir kenarın uyma olasılığı, k: dolu komşu) ==");
         foreach (double q in new[] { 0.4, 0.5, 0.6, 0.7 })
