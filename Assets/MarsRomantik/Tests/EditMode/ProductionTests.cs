@@ -483,7 +483,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void EnergyMesh_IsDrawnInTwoColours_InsideTheTile()
+        public void EnergyMesh_IsOneSolidColour_InsideTheTile()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             try
@@ -503,7 +503,7 @@ namespace MarsRomantik.Tests.EditMode
                     {
                         surfaces.Add(MeshBuffer.Decode(color));
                     }
-                    CollectionAssert.AreEquivalent(new[] { InkSurface.Ink, InkSurface.Paper }, surfaces, "Siyah çerçeve, beyaz zikzak.");
+                    CollectionAssert.AreEquivalent(new[] { InkSurface.Ink }, surfaces, "Bauhaus (2026-11-20): tek renk kömür zikzak.");
                 }
                 finally
                 {

@@ -1,6 +1,14 @@
-# MarsRomantik — Oyun Tasarım Dokümanı (v1.4)
+# MarsRomantik — Oyun Tasarım Dokümanı (v1.5)
 
 Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge ayarında değişir.
+
+**v1.5 değişikliği (Ege'nin kararı, 2026-11-20):** Görsel dil 1-bit siyah-beyazdan **yumuşak Bauhaus** paletine geçti:
+- kum zemin, kırık beyaz ve kömür;
+- Kandinsky eşlemesiyle mavi Daire, sarı Üçgen, kırmızı Kare; Artı adaçayı yeşili; Şimşek kömür;
+- düz renkler, desen yok; gezegen koyu arduvaz bir gövde;
+- yerel çözünürlükte ve kenar yumuşatmalı çizim (piksel görünüm kalktı).
+
+Kurallar değişmedi. Araştırma ve kararlar: `claude/Arastirma/2026-11-20-bauhaus.md`. Bölüm 1'deki 1-bit tarifi bu sürümle geçersizdir.
 
 **v1.4 değişikliği (Ege'nin kararı, 2026-11-19):** Oyunun görünen adı **Globle**. Skor artık biriken puandır: karo, uyan ve değen kenarlar, kusursuzluk ve görevler puan verir (bölüm 8). İhtiyaçlar gösterge olarak kalır. Kural sürümü 11. Ana menüdeki kilit ipucu, fare seviye düğmesinin üstüne gelince açılır kutuda görünür.
 

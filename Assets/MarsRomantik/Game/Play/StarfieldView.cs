@@ -60,19 +60,27 @@ namespace MarsRomantik.Game.Play
                 double r = Math.Sqrt(1.0 - z * z);
                 var direction = new Vector3((float)(r * Math.Cos(angle)), (float)z, (float)(r * Math.Sin(angle)));
                 float distance = Radius * (0.92f + 0.08f * (float)random.NextDouble());
-                float size = random.NextDouble() < 0.12 ? 0.11f : 0.06f; // birkaç parlak yıldız
-                AddStar(buffer, direction * distance, size * 0.5f);
+                float size = random.NextDouble() < 0.12 ? 0.11f : 0.06f; // birkaç iri nokta
+                // Bauhaus (2026-11-20): kum zeminde soluk noktalar; yüzde 4'ü üç birincil renkten biri (oyunun imzası).
+                double tint = random.NextDouble();
+                InkSurface surface = tint < 0.013 ? InkSurface.CircleColor
+                    : tint < 0.026 ? InkSurface.TriangleColor
+                    : tint < 0.04 ? InkSurface.SquareColor
+                    : InkSurface.Muted;
+                AddStar(buffer, direction * distance, size * 0.5f, surface);
             }
             return buffer.ToMesh("Yıldızlar");
         }
 
-        private static void AddStar(MeshBuffer buffer, Vector3 center, float half)
+        private static void AddStar(MeshBuffer buffer, Vector3 center, float half, InkSurface surface)
         {
             Vector3 normal = center.normalized;
             Vector3 u = Vector3.Cross(normal, Mathf.Abs(normal.y) < 0.9f ? Vector3.up : Vector3.right).normalized * half;
             Vector3 v = Vector3.Cross(normal, u).normalized * half;
-            // Ön yüz merkeze (kameranın baktığı yere) dönük: içteki nokta gezegenin tersinde.
-            buffer.AddQuadOutward(center - u - v, center + u - v, center + u + v, center - u + v, InkSurface.Paper, center * 2f);
+            // Ön yüz merkeze (kameranın baktığı yere) dönük: içteki nokta gezegenin tersinde. İki üçgenlik eşkenar dörtgen
+            // (45° dönük kare): yerel çözünürlükte bu boyda küçük bir nokta gibi okunur, test sözleşmesi (yıldız başına iki üçgen) aynı.
+            Vector3 a = center - u, b = center + v, c = center + u, d = center - v;
+            buffer.AddQuadOutward(a, b, c, d, surface, center * 2f);
         }
         /// <summary>Nesneyi ve mesh'i bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>
         public void ReleaseResources()

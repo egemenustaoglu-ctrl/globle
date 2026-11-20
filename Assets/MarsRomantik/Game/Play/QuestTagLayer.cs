@@ -60,9 +60,9 @@ namespace MarsRomantik.Game.Play
             bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null, bool finisher = false)
         {
             _session = session;
+            _display = display; // ToUi bunu kullanır: QUEST FINISHER yazısından önce kurulsun
             UpdateFinisher(finisher && viewCamera != null && controller != null && controller.HasHover, viewCamera);
             _controller = controller;
-            _display = display;
             if (session == null || session.Quests == null || controller == null)
             {
                 viewCamera = null; // görev yok ya da oyun sürmüyor: etiket ve vurgu kalkar
@@ -229,7 +229,7 @@ namespace MarsRomantik.Game.Play
             if (_display != null && _display.IsActive && viewCamera.orthographic)
             {
                 viewCamera.transform.position = PixelMath.SnapToTexel(_anchorCameraPosition, viewCamera.transform.rotation,
-                    PixelMath.TexelWorldSize(viewCamera.orthographicSize, _display.Height));
+                    PixelMath.TexelWorldSize(viewCamera.orthographicSize, _display.RenderHeight));
             }
         }
 
@@ -251,16 +251,24 @@ namespace MarsRomantik.Game.Play
             return mapView.transform.InverseTransformDirection(viewCamera.transform.up);
         }
 
-        // Hücrenin (karonun üst yüzünün ekranda üst ucu) oyun kamerasındaki yeri, arayüz pikselinde (merkez 0). Oyun kamerası
-        // piksel ekranın hedef dokusuna çizer; arayüz de aynı boyuttadır.
-        private static Vector2Int AnchorOf(Camera viewCamera, MapView mapView, CellCoord cell)
+        // Hücrenin (karonun üst yüzünün ekranda üst ucu) oyun kamerasındaki yeri, arayüz biriminde (merkez 0). Kameranın
+        // hedefi yerel çözünürlükte olabilir (Bauhaus, 2026-11-20); arayüz mantıksal 640×360 birimdir: görüş alanı oranıyla çevrilir.
+        private Vector2Int AnchorOf(Camera viewCamera, MapView mapView, CellCoord cell)
         {
             // Karonun ekranda üst ucunun biraz içi: etiket karonun üst kenarında durur, ortadaki sembolleri örtmez.
             Vector3 local = mapView.CellPoint(cell, mapView.Palette.Thickness * mapView.HexSize)
                 + ScreenUp(viewCamera, mapView) * (0.75f * mapView.HexSize);
-            Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
-            return new Vector2Int(Mathf.RoundToInt(screen.x) - viewCamera.pixelWidth / 2,
-                Mathf.RoundToInt(screen.y) - viewCamera.pixelHeight / 2);
+            return ToUi(viewCamera, mapView.transform.TransformPoint(local));
+        }
+
+        // Dünya noktası → arayüz birimi (merkez 0).
+        private Vector2Int ToUi(Camera viewCamera, Vector3 world)
+        {
+            Vector3 viewport = viewCamera.WorldToViewportPoint(world);
+            bool logical = _display != null && _display.IsActive;
+            int uiWidth = logical ? _display.Width : viewCamera.pixelWidth;
+            int uiHeight = logical ? _display.Height : viewCamera.pixelHeight;
+            return new Vector2Int(Mathf.RoundToInt((viewport.x - 0.5f) * uiWidth), Mathf.RoundToInt((viewport.y - 0.5f) * uiHeight));
         }
 
 
@@ -293,12 +301,11 @@ namespace MarsRomantik.Game.Play
             BeginAnchors(viewCamera);
             Vector3 local = mapView.CellPoint(_controller.HoverCell, mapView.Palette.Thickness * mapView.HexSize)
                 - ScreenUp(viewCamera, mapView) * (0.95f * mapView.HexSize);
-            Vector3 screen = viewCamera.WorldToScreenPoint(mapView.transform.TransformPoint(local));
+            Vector2Int point = ToUi(viewCamera, mapView.transform.TransformPoint(local));
             EndAnchors(viewCamera);
             int bob = Application.isPlaying && GameSettings.Current.Animations
                 ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * 9f)) : 0;
-            var anchor = new Vector2Int(Mathf.RoundToInt(screen.x) - viewCamera.pixelWidth / 2,
-                Mathf.RoundToInt(screen.y) - viewCamera.pixelHeight / 2 + bob);
+            var anchor = new Vector2Int(point.x, point.y + bob);
             if (anchor == _finisherShown && _finisherObject != null && _finisherObject.activeSelf)
             {
                 return;

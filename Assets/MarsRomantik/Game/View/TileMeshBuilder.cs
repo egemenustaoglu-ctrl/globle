@@ -37,11 +37,6 @@ namespace MarsRomantik.Game.View
         private const float BlockSymbolSize = 1.5f;
         private const float FullBlockSymbolSize = 2.2f;
         private const float TrackClearance = 0.04f;
-        private const float RailGap = 0.38f;   // ray arası kâğıt şeridin hat genişliğine oranı
-        private const float RailLift = 0.002f; // kâğıt şerit mürekkebin az üstünde
-        private const float TieSpacing = 0.12f;  // traversler arası (görsel tur 2: hat ray gibi okunsun)
-        private const float TieHalfLength = 0.014f; // traversin hat boyunca yarı kalınlığı
-        private const float DarkEdgeRadius = 0.95f; // koyu dilimin kâğıt kenarı: gövdenin %95'i ile kendisi arası
 
         /// <summary>Karonun mesh'ini üretir. Çağıran mesh'i işi bitince yok etmelidir.</summary>
         public static Mesh BuildMesh(Tile tile, TilePalette palette)
@@ -106,7 +101,7 @@ namespace MarsRomantik.Game.View
 
             CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
             AddBaseBody(buffer, tile, palette, body);
-            AddDarkSliceEdges(buffer, tile, palette, body);
+            // 1-bit döneminin koyu dilim şeridi (siyah zeminde siluet için) Bauhaus'ta yok: zemin açık, yan yüz kömür.
             AddSliceDividers(buffer, tile, palette, body);
             AddSymbolsBody(buffer, tile, palette, body);
             AddTrackBody(buffer, tile, palette, body);
@@ -127,32 +122,6 @@ namespace MarsRomantik.Game.View
             RequireBuffer(buffer);
             RequirePalette(palette);
             AddBaseBody(buffer, tile, palette, shape.Inset(palette.Gap));
-        }
-
-        /// <summary>
-        /// Koyu dilimlerin (Şimşek) dış kenarında ince kâğıt şerit: koyu karo siyah zeminde erimesin, silueti seçilsin
-        /// (gözden geçirme C5, Görsel Tasarımcı).
-        /// </summary>
-        private static void AddDarkSliceEdges(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
-        {
-            CellShape inner = body.WithRadius(DarkEdgeRadius);
-            Vector3 lift = Up(palette.Thickness + 0.001f);
-            for (int i = 0; i < TileGeometry.SliceCount; i++)
-            {
-                if (!IsDark(TopSurface(tile.GetEdge(i))))
-                {
-                    continue;
-                }
-                for (int s = 0; s + 1 < body.EdgePointCount; s++)
-                {
-                    buffer.AddQuadOutward(
-                        body.EdgePoint(i, s) + lift,
-                        body.EdgePoint(i, s + 1) + lift,
-                        inner.EdgePoint(i, s + 1) + lift,
-                        inner.EdgePoint(i, s) + lift,
-                        InkSurface.Paper, lift + Vector3.down);
-                }
-            }
         }
 
         /// <summary>Dilim ayırıcısının yarı genişliği (dünya birimi).</summary>
@@ -182,13 +151,13 @@ namespace MarsRomantik.Game.View
                 {
                     continue; // aynı tip komşular arasında çizgi yok (Ege, 2026-11-18): semboller yine ayrı
                 }
-                bool darkBefore = IsDark(TopSurface(before));
-                bool darkAfter = IsDark(TopSurface(after));
-                if (darkBefore != darkAfter)
+                // Bauhaus (2026-11-20): iki renkli dilim arasında ince kırık beyaz çizgi; bir yanı kırık beyazsa renk farkı
+                // yeterli, çizgi yok.
+                if (!IsColored(TopSurface(before)) || !IsColored(TopSurface(after)))
                 {
                     continue;
                 }
-                InkSurface color = darkBefore ? InkSurface.Paper : InkSurface.Ink;
+                InkSurface color = InkSurface.Paper;
                 Vector3 corner = body.CornerBefore(k);
                 Vector3 start = corner * DividerHubGap;
                 Vector3 end = corner * DividerEnd; // köşede gövdenin dışına taşmasın
@@ -221,14 +190,13 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Dilimin üst yüzünün deseni: her dilim düz kâğıt (Ege, 2026-11-18). Kenar başına sembol geldiğinden minik sembol
-        /// desenleri yalnızca kırıntı bırakıyordu; regolit benekleri kaldırıldı ("kırçıllı görüntü"); Şimşek beyaz zeminde
-        /// siyah sembol. Tipi sembol ve dilim ayırıcıları gösterir. Desen eşlemesi (<see cref="TilePalette.SliceSurface"/>) yerinde durur.
+        /// Dilimin üst yüzünün rengi (<see cref="TilePalette.SliceSurface"/>). 1-bit döneminde her dilim düz kâğıttı; Bauhaus
+        /// paletinde (2026-11-20) tipin rengidir.
         /// </summary>
         public static InkSurface TopSurface(EdgeType type)
         {
-            TilePalette.SliceSurface(type); // tipi doğrular
-            return InkSurface.Paper;
+            // Bauhaus paleti (2026-11-20): dilim tipinin düz rengiyle dolar.
+            return TilePalette.SliceSurface(type);
         }
 
         // Gövde: boşluğu açılmış şekil.
@@ -620,9 +588,11 @@ namespace MarsRomantik.Game.View
                 return;
             }
 
-            bool darkSlice = IsDark(TopSurface(type));
-            InkSurface face = darkSlice ? InkSurface.Paper : InkSurface.Ink;
-            InkSurface halo = darkSlice ? InkSurface.Ink : InkSurface.Paper;
+            // Bauhaus (2026-11-20): sembol dilimin ortasında düz, kontursuz bir biçimdir. Hale dilimin renginde (görünmez),
+            // yüz koyu dilimde kırık beyaz, açık dilimde (hardal, kırık beyaz) kömür.
+            InkSurface slice = TopSurface(type);
+            InkSurface face = IsDark(slice) ? InkSurface.Paper : InkSurface.Ink;
+            InkSurface halo = slice;
 
             float scale = SymbolScale(palette) * size;
             Vector3 anchor = anchorOnTop + Up(palette.Thickness);
@@ -640,10 +610,30 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Yüzey çoğunlukla mürekkep mi (sembol üstünde kâğıt olmalı).</summary>
+        /// <summary>
+        /// Yüzey koyu mu: üstündeki sembol kırık beyaz olmalı (kobalt, kırmızı, yeşil, kömür). Açık yüzeylerde (kırık beyaz,
+        /// hardal) sembol kömürdür: sarı üstünde beyaz okunmaz.
+        /// </summary>
         public static bool IsDark(InkSurface surface)
         {
-            return surface == InkSurface.Ink || surface == InkSurface.InkDots;
+            switch (surface)
+            {
+                case InkSurface.Ink:
+                case InkSurface.InkDots:
+                case InkSurface.CircleColor:
+                case InkSurface.SquareColor:
+                case InkSurface.PlusColor:
+                case InkSurface.Planet:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Yüzey renkli ya da koyu mu (kırık beyaz değil): iki böyle dilim arasına ayırıcı çizgi gelir.</summary>
+        public static bool IsColored(InkSurface surface)
+        {
+            return surface != InkSurface.Paper;
         }
         /// <summary>Birim sembol noktalarını dünya ölçüsüne çeviren çarpan.</summary>
         public static float SymbolScale(TilePalette palette)
@@ -690,13 +680,9 @@ namespace MarsRomantik.Game.View
                     continue;
                 }
                 // Beşgende kenar, merkezden kenar ortasına bakan yöne dik değildir: şerit her zaman ucu kenar doğrusunda biten
-                // genel yoldan çizilir. Ray: ortada kâğıt şerit; hat iki mürekkep çizgi olarak okunur (gözden geçirme C2).
+                // genel yoldan çizilir. Bauhaus (2026-11-20): tek kalın kömür çubuk; 1-bit dönemin iç kâğıt şeridi ve
+                // traversleri kalktı (sadelik; çubuk ve göbek ray olarak okunur).
                 AddOrganicTrackStrip(buffer, body, i, halfWidth, thickness, palette.TrackHeight, InkSurface.Ink);
-                AddOrganicTrackStrip(buffer, body, i, halfWidth * RailGap, thickness + RailLift, palette.TrackHeight,
-                    InkSurface.Paper);
-                Vector3 portDirection = body.PortDirection(i);
-                AddTies(buffer, portDirection, new Vector3(portDirection.z, 0f, -portDirection.x), body.PortDistance(i),
-                    halfWidth, palette, radius);
             }
 
             PrimitiveShapes.ConvexPrism(buffer, HubPolygon(palette.HubRadius * radius), Up(thickness), 1f,
@@ -731,21 +717,6 @@ namespace MarsRomantik.Game.View
                 new Vector2(-side.x, -side.z),
             };
             PrimitiveShapes.ConvexPrism(buffer, polygon, Up(thickness), 1f, height, surface, surface);
-        }
-
-        // Traversler (görsel tur 2): göbekten kapıya, ray arasındaki kâğıt şeridi düzenli aralıklarla kesen kısa mürekkep
-        // çizgiler. Hat düz bir yol değil ray gibi okunur. Ucu kenara değmez (kenardan bir aralık içeride biter).
-        private static void AddTies(MeshBuffer buffer, Vector3 direction, Vector3 tangent, float portDistance, float halfWidth,
-            TilePalette palette, float radius)
-        {
-            float start = palette.HubRadius * radius + TieSpacing * 0.6f;
-            float end = portDistance - TieSpacing * 0.4f;
-            Vector3 height = Up(palette.Thickness + palette.TrackHeight * 0.5f + 2f * RailLift);
-            for (float d = start; d <= end; d += TieSpacing)
-            {
-                PrimitiveShapes.Box(buffer, direction * d + height, tangent, Vector3.up, direction,
-                    new Vector3(halfWidth * RailGap, palette.TrackHeight * 0.5f, TieHalfLength), InkSurface.Ink);
-            }
         }
 
         // Kıvrımlı kenarda şerit kapıda (orta noktada) kırılır: sol yarısı köşe → orta parçasında, sağ yarısı orta → köşe

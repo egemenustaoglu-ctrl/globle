@@ -63,6 +63,22 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
+        /// Görüntünün ekranı dolduran yeri (Bauhaus görünümü, 2026-11-20: yerel çözünürlük): oran korunur, ölçek kesirlidir,
+        /// ortalanır; boyut ve konum tam piksele yuvarlanır. Ekran boyutu geçersizse boş dikdörtgen döner.
+        /// </summary>
+        public static Rect FillRect(float screenWidth, float screenHeight, int width, int height)
+        {
+            if (!(screenWidth > 0f) || !(screenHeight > 0f) || width <= 0 || height <= 0)
+            {
+                return new Rect(0f, 0f, 0f, 0f);
+            }
+            float scale = Mathf.Min(screenWidth / width, screenHeight / height);
+            float w = Mathf.Floor(width * scale);
+            float h = Mathf.Floor(height * scale);
+            return new Rect(Mathf.Floor((screenWidth - w) * 0.5f), Mathf.Floor((screenHeight - h) * 0.5f), w, h);
+        }
+
+        /// <summary>
         /// Ekran pikselini (sol alt köşe 0) düşük çözünürlüklü görüntünün pikseline çevirir. Nokta görüntünün
         /// dışındaysa false döner.
         /// </summary>

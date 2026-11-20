@@ -19,7 +19,8 @@ namespace MarsRomantik.EditorTools
     public static class QaCapture
     {
         public const string OutputFolder = "QA-Captures";
-        private const int Upscale = 3;
+        private const int Upscale = 1; // Bauhaus (2026-11-20): doğrudan yerel çözünürlükte çekilir
+        private const int RenderScale = 3; // mantıksal 640×360 → 1920×1080
 
         /// <summary>Komut satırı için: önce Main sahnesini kurar, sonra görüntüleri alır.</summary>
         public static void RunAfterSetup()
@@ -85,11 +86,11 @@ namespace MarsRomantik.EditorTools
             var camera = cameraObject.AddComponent<Camera>();
             camera.orthographic = true;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.black;
+            camera.backgroundColor = BauhausPalette.Background;
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.allowHDR = false;
-            camera.allowMSAA = false;
+            camera.allowMSAA = true;
             Face(camera, view, map.StartCell);
 
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
@@ -227,19 +228,22 @@ namespace MarsRomantik.EditorTools
             var panelObject = new GameObject("QA paneli", typeof(MeshFilter), typeof(MeshRenderer)) { layer = Game.Play.HudView.UiLayer };
             panelObject.transform.position = new Vector3(0f, -500f, 0f);
             panelObject.GetComponent<MeshFilter>().sharedMesh = panelMesh;
-            panelObject.GetComponent<MeshRenderer>().sharedMaterial = material;
+            var panelMaterial = new Material(material); // arayüz renkleri (mürekkep ve kâğıt yer değiştirir)
+            BauhausPalette.ApplyUi(panelMaterial);
+            panelObject.GetComponent<MeshRenderer>().sharedMaterial = panelMaterial;
             var uiCameraObject = new GameObject("QA arayüz kamerası");
             var uiCamera = uiCameraObject.AddComponent<Camera>();
             uiCamera.orthographic = true;
             uiCamera.cullingMask = 1 << Game.Play.HudView.UiLayer;
             uiCamera.clearFlags = CameraClearFlags.SolidColor;
-            uiCamera.backgroundColor = Color.black;
+            uiCamera.backgroundColor = BauhausPalette.Background;
             uiCamera.nearClipPlane = 0.1f;
             uiCamera.farClipPlane = 20f;
             uiCameraObject.transform.position = new Vector3(0f, -500f, -10f);
             CaptureFlat(uiCamera, "7-oyun-sonu");
             Object.DestroyImmediate(panelObject);
             Object.DestroyImmediate(panelMesh);
+            Object.DestroyImmediate(panelMaterial);
 
             // Oyun sürerken arayüz: sol altta ipucu, sağ altta kalan karo ve sıradaki iki karo (gerçek HudView).
             var playObject = new GameObject("QA oyun");
@@ -379,10 +383,10 @@ namespace MarsRomantik.EditorTools
         {
             camera.orthographicSize = orthographicSize;
             uiCamera.orthographicSize = PixelDisplay.DefaultHeight * 0.5f;
-            var target = new RenderTexture(PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24, RenderTextureFormat.ARGB32)
+            var target = new RenderTexture(PixelDisplay.DefaultWidth * RenderScale, PixelDisplay.DefaultHeight * RenderScale, 24, RenderTextureFormat.ARGB32)
             {
-                filterMode = FilterMode.Point,
-                antiAliasing = 1,
+                filterMode = FilterMode.Bilinear,
+                antiAliasing = PixelDisplay.Msaa,
             };
             target.Create();
             camera.targetTexture = target;
@@ -438,11 +442,11 @@ namespace MarsRomantik.EditorTools
         internal static void Capture(Camera camera, float orthographicSize, string name, bool snap = true, int width = 0)
         {
             camera.orthographicSize = orthographicSize;
-            var target = new RenderTexture(width > 0 ? width : PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, 24,
+            var target = new RenderTexture((width > 0 ? width : PixelDisplay.DefaultWidth) * RenderScale, PixelDisplay.DefaultHeight * RenderScale, 24,
                 RenderTextureFormat.ARGB32)
             {
-                filterMode = FilterMode.Point,
-                antiAliasing = 1,
+                filterMode = FilterMode.Bilinear,
+                antiAliasing = PixelDisplay.Msaa,
             };
             target.Create();
 

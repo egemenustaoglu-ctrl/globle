@@ -68,48 +68,77 @@ namespace MarsRomantik.Tests.EditMode
             _created.Clear();
         }
 
-        // ---------- Desenler (renk yerine) ----------
+        // ---------- Bauhaus renkleri (2026-11-20) ----------
 
         [Test]
-        public void Surfaces_FourNeeds_HaveFourDifferentPatterns_AndBoltIsDark()
+        public void Surfaces_FourNeeds_HaveFourDifferentColors_KandinskyMapping()
         {
-            // Sembolden desen (Ege'nin kararı, 2026-11-15): her ihtiyacın deseni kendi sembolünün minik tekrarı.
-            Assert.AreEqual(InkSurface.Dots, TilePalette.SliceSurface(EdgeType.Circle));
-            Assert.AreEqual(InkSurface.MicroTriangles, TilePalette.SliceSurface(EdgeType.Triangle));
-            Assert.AreEqual(InkSurface.MicroSquares, TilePalette.SliceSurface(EdgeType.Square));
-            Assert.AreEqual(InkSurface.MicroPluses, TilePalette.SliceSurface(EdgeType.Cross));
+            // Kandinsky eşlemesi (claude/Arastirma/2026-11-20-bauhaus.md): mavi daire, sarı üçgen, kırmızı kare; Artı yeşil.
+            Assert.AreEqual(InkSurface.CircleColor, TilePalette.SliceSurface(EdgeType.Circle));
+            Assert.AreEqual(InkSurface.TriangleColor, TilePalette.SliceSurface(EdgeType.Triangle));
+            Assert.AreEqual(InkSurface.SquareColor, TilePalette.SliceSurface(EdgeType.Square));
+            Assert.AreEqual(InkSurface.PlusColor, TilePalette.SliceSurface(EdgeType.Cross));
             // Sayısal değerler shader'daki dallarla ve OneBit.shader başlık yorumuyla aynı (değiştirilirse ikisi birlikte).
-            CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }, new[]
+            CollectionAssert.AreEqual(new[] { 0, 1, 10, 11, 12, 13, 14, 15, 16, 17 }, new[]
             {
-                (int)InkSurface.Paper, (int)InkSurface.Ink, (int)InkSurface.Dots, (int)InkSurface.MicroTriangles,
-                (int)InkSurface.MicroSquares, (int)InkSurface.MicroPluses, (int)InkSurface.Checker, (int)InkSurface.InkDots,
+                (int)InkSurface.Paper, (int)InkSurface.Ink, (int)InkSurface.CircleColor, (int)InkSurface.TriangleColor,
+                (int)InkSurface.SquareColor, (int)InkSurface.PlusColor, (int)InkSurface.Planet, (int)InkSurface.Grid,
+                (int)InkSurface.Muted, (int)InkSurface.Accent,
             });
-            var patterns = new HashSet<InkSurface>();
+            var colors = new HashSet<InkSurface>();
             foreach (EdgeType need in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
             {
                 InkSurface surface = TilePalette.SliceSurface(need);
-                Assert.AreNotEqual(InkSurface.Paper, surface, need + " düz kâğıt olmamalı; grubu desen gösterir.");
+                Assert.AreNotEqual(InkSurface.Paper, surface, need + " düz kâğıt olmamalı; grubu renk gösterir.");
                 Assert.AreNotEqual(InkSurface.Ink, surface);
-                Assert.IsTrue(patterns.Add(surface), need + " deseni başka bir ihtiyaçla aynı.");
+                Assert.IsTrue(colors.Add(surface), need + " rengi başka bir ihtiyaçla aynı.");
             }
-            Assert.AreEqual(InkSurface.InkDots, TilePalette.SliceSurface(EdgeType.Bolt), "Şimşek koyu ama siyah zeminden ayrı olmalı.");
-            Assert.AreEqual(InkSurface.Regolith, TilePalette.SliceSurface(EdgeType.Neutral)); // görsel tur 2: regolit benekleri
-            Assert.IsFalse(patterns.Contains(TilePalette.SideSurface), "Yan yüz deseni bir ihtiyaçla karışmamalı.");
+            Assert.AreEqual(InkSurface.Ink, TilePalette.SliceSurface(EdgeType.Bolt), "Şimşek kömür dilim.");
+            Assert.AreEqual(InkSurface.Paper, TilePalette.SliceSurface(EdgeType.Neutral), "Nötr kırık beyaz.");
+            Assert.IsFalse(colors.Contains(TilePalette.SideSurface), "Yan yüz bir ihtiyacın rengiyle karışmamalı.");
         }
 
         [Test]
-        public void TopSurface_IsPlainPaper_ForEveryType()
+        public void TopSurface_IsTheTypeColor_ForEveryType()
         {
-            // Ege (2026-11-18): zemindeki kırçıllı görüntü (regolit benekleri, desenler) kalktı; Şimşek beyaz zeminde siyah.
             foreach (EdgeType type in AllTypes)
             {
-                Assert.AreEqual(InkSurface.Paper, TileMeshBuilder.TopSurface(type), type.ToString());
+                Assert.AreEqual(TilePalette.SliceSurface(type), TileMeshBuilder.TopSurface(type), type.ToString());
             }
             var buffer = new MeshBuffer();
-            TileMeshBuilder.AddBase(buffer, Tile.Uniform(EdgeType.Bolt), _palette);
+            TileMeshBuilder.AddBase(buffer, Tile.Uniform(EdgeType.Square), _palette);
             for (int i = 0; i < TileMeshBuilder.TopTriangleCount * 3; i++)
             {
-                Assert.AreEqual(InkSurface.Paper, buffer.SurfaceAt(i), "Şimşek dilimi beyaz.");
+                Assert.AreEqual(InkSurface.SquareColor, buffer.SurfaceAt(i), "Kare dilimi kırmızı.");
+            }
+        }
+
+        [Test]
+        public void Palette_SymbolsReadOnTheirSlice_AndColorsAreSoft()
+        {
+            // Sembol koyu dilimde kırık beyaz, açık dilimde (hardal, kırık beyaz) kömür: en az 2,5:1 parlaklık kontrastı.
+            var colorOf = new Dictionary<InkSurface, Color>
+            {
+                { InkSurface.Paper, BauhausPalette.Paper }, { InkSurface.Ink, BauhausPalette.Ink },
+                { InkSurface.CircleColor, BauhausPalette.Circle }, { InkSurface.TriangleColor, BauhausPalette.Triangle },
+                { InkSurface.SquareColor, BauhausPalette.Square }, { InkSurface.PlusColor, BauhausPalette.Plus },
+            };
+            foreach (EdgeType type in AllTypes)
+            {
+                InkSurface slice = TileMeshBuilder.TopSurface(type);
+                InkSurface symbol = TileMeshBuilder.IsDark(slice) ? InkSurface.Paper : InkSurface.Ink;
+                float a = RelativeLuminance(colorOf[slice]);
+                float b = RelativeLuminance(colorOf[symbol]);
+                float contrast = (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
+                Assert.GreaterOrEqual(contrast, 2.5f, type + ": sembol dilimde okunmuyor (" + contrast + ")");
+            }
+            // Yumuşak ton: saf siyah ve saf beyaz yok; renkler aşırı doygun değil.
+            Assert.Greater(BauhausPalette.Ink.r + BauhausPalette.Ink.g + BauhausPalette.Ink.b, 0.1f);
+            Assert.Less(BauhausPalette.Paper.b, 0.99f);
+            foreach (Color c in new[] { BauhausPalette.Circle, BauhausPalette.Triangle, BauhausPalette.Square, BauhausPalette.Plus })
+            {
+                Color.RGBToHSV(c, out _, out float s, out _);
+                Assert.Less(s, 0.8f, "Renk aşırı doygun: " + c);
             }
         }
 
@@ -280,14 +309,15 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Symbols_FaceContrastsWithItsSlice_AndIsRaised()
         {
-            // Açık dilimde sembol yüzü mürekkep, hale kâğıt; koyu dilimde (Şimşek) tersi. En üstteki yüz sembolün yüzüdür.
+            // Bauhaus (2026-11-20): koyu dilimde sembol yüzü kırık beyaz, açık dilimde kömür; hale dilimin renginde (kontursuz
+            // düz biçim). En üstteki yüz sembolün yüzüdür.
             foreach (EdgeType type in SymbolTypes)
             {
                 var buffer = new MeshBuffer();
                 TileMeshBuilder.AddSymbol(buffer, type, 2, _palette);
-                bool dark = TileMeshBuilder.IsDark(TileMeshBuilder.TopSurface(type)); // 2026-11-18: hepsi kâğıt, Şimşek de siyah sembol
+                bool dark = TileMeshBuilder.IsDark(TileMeshBuilder.TopSurface(type));
                 InkSurface expectedFace = dark ? InkSurface.Paper : InkSurface.Ink;
-                InkSurface expectedHalo = dark ? InkSurface.Ink : InkSurface.Paper;
+                InkSurface expectedHalo = TileMeshBuilder.TopSurface(type);
 
                 float top = float.MinValue;
                 InkSurface topSurface = InkSurface.Paper;

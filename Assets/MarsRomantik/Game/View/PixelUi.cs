@@ -52,6 +52,66 @@ namespace MarsRomantik.Game.View
             buffer.AddQuadOutward(a, b, c, d, surface, new Vector3(rect.center.x, rect.center.y, 1f));
         }
 
+        /// <summary>Dışbükey dolu çokgen (arayüz biriminde; köşe sırası önemsiz).</summary>
+        public static void AddPolygon(MeshBuffer buffer, IReadOnlyList<Vector2> points, InkSurface surface)
+        {
+            if (points == null || points.Count < 3)
+            {
+                return;
+            }
+            Vector2 center = Vector2.zero;
+            foreach (Vector2 p in points)
+            {
+                center += p;
+            }
+            center /= points.Count;
+            var interior = new Vector3(center.x, center.y, 1f);
+            for (int i = 1; i + 1 < points.Count; i++)
+            {
+                buffer.AddTriangleOutward(points[0], points[i], points[i + 1], surface, interior);
+            }
+        }
+
+        /// <summary>Dolu daire (arayüz biriminde); kenar sayısı yarıçapla artar, yerel çözünürlükte yuvarlak okunur.</summary>
+        public static void AddCircle(MeshBuffer buffer, Vector2 center, float radius, InkSurface surface)
+        {
+            int segments = Mathf.Clamp(Mathf.CeilToInt(radius * 3f), 16, 64);
+            var points = new Vector2[segments];
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                points[i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+            AddPolygon(buffer, points, surface);
+        }
+
+        /// <summary>
+        /// Bauhaus imzası (2026-11-20): yan yana mavi daire, sarı üçgen, kırmızı kare (Kandinsky eşlemesi); ortası
+        /// <paramref name="center"/>, her biçim <paramref name="size"/> birim. Ana menünün başlığının üstünde durur.
+        /// </summary>
+        public static void AddBauhausMark(MeshBuffer buffer, Vector2 center, float size)
+        {
+            float gap = size * 0.5f;
+            float step = size + gap;
+            float half = size * 0.5f;
+            AddCircle(buffer, center + new Vector2(-step, 0f), half, InkSurface.CircleColor);
+            Vector2 t = center;
+            AddPolygon(buffer, new[]
+            {
+                t + new Vector2(-half, -half),
+                t + new Vector2(half, -half),
+                t + new Vector2(0f, half),
+            }, InkSurface.TriangleColor);
+            Vector2 s = center + new Vector2(step, 0f);
+            AddPolygon(buffer, new[]
+            {
+                s + new Vector2(-half, -half),
+                s + new Vector2(half, -half),
+                s + new Vector2(half, half),
+                s + new Vector2(-half, half),
+            }, InkSurface.SquareColor);
+        }
+
         /// <summary>Kenarlıklı kutu: içi <paramref name="fill"/>, çerçevesi <paramref name="border"/>.</summary>
         public static void AddPanel(MeshBuffer buffer, RectInt rect, int borderWidth, InkSurface fill, InkSurface border)
         {

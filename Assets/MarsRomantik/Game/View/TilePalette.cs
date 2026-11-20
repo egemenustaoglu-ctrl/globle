@@ -5,9 +5,9 @@ using UnityEngine;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Karo görünümünün tek ayar kaynağı (Backlog M0-4, M0-7). Görünüm 1-bit'tir: renk yoktur, her kenar
-    /// tipi bir dolgu deseni ve bir sembolle ayrılır. Ölçüler hücre boyutu 1 kabul edilerek verilir.
-    /// İki rengin kendisi malzemede durur (OneBit shader'ının mürekkep ve kâğıt renkleri).
+    /// Karo görünümünün tek ayar kaynağı (Backlog M0-4, M0-7). Görünüm düz renkli Bauhaus dilidir (2026-11-20): her kenar
+    /// tipi bir dilim rengi ve bir sembolle ayrılır. Ölçüler hücre boyutu 1 kabul edilerek verilir. Renklerin kendisi
+    /// malzemede durur (<see cref="BauhausPalette"/>).
     /// </summary>
     [CreateAssetMenu(fileName = "TilePalette", menuName = "MarsRomantik/Karo Paleti")]
     public sealed class TilePalette : ScriptableObject
@@ -50,28 +50,27 @@ namespace MarsRomantik.Game.View
         public float HubRadius => hubRadius;
 
         /// <summary>
-        /// Kenar tipinin dilim deseni. Dört ihtiyacın deseni kendi sembolünün minik tekrarıdır (Daire seyrek nokta,
-        /// Üçgen minik üçgenler, Kare minik kareler, Artı minik artılar; Ege'nin kararı, 2026-11-15). Şimşek noktalı
-        /// mürekkep (koyu), Nötr ve Hat düz kâğıttır (Hat şeridiyle ayrılır). Desen, grubu uzaktan bir bölge olarak
-        /// gösterir; sembol tipi yakından doğrular.
+        /// Kenar tipinin dilim rengi (Bauhaus paleti, Ege'nin kararı 2026-11-20): Kandinsky eşlemesiyle Daire kobalt, Üçgen
+        /// hardal, Kare kırmızı; Artı adaçayı yeşili; Şimşek kömür; Nötr ve Hat kırık beyaz (Hat kömür çubuğuyla ayrılır).
+        /// Renk grubu uzaktan bir bölge olarak gösterir; sembol tipi yakından doğrular (renk körlüğünde de).
         /// </summary>
         public static InkSurface SliceSurface(EdgeType type)
         {
             switch (type)
             {
-                case EdgeType.Neutral: return InkSurface.Regolith;
-                case EdgeType.Circle: return InkSurface.Dots;
-                case EdgeType.Triangle: return InkSurface.MicroTriangles;
-                case EdgeType.Square: return InkSurface.MicroSquares;
-                case EdgeType.Cross: return InkSurface.MicroPluses;
-                case EdgeType.Bolt: return InkSurface.InkDots;
-                case EdgeType.Track: return InkSurface.Regolith;
+                case EdgeType.Neutral: return InkSurface.Paper;
+                case EdgeType.Circle: return InkSurface.CircleColor;
+                case EdgeType.Triangle: return InkSurface.TriangleColor;
+                case EdgeType.Square: return InkSurface.SquareColor;
+                case EdgeType.Cross: return InkSurface.PlusColor;
+                case EdgeType.Bolt: return InkSurface.Ink;
+                case EdgeType.Track: return InkSurface.Paper;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Geçersiz kenar tipi.");
             }
         }
 
-        /// <summary>Karonun yan yüzleri: düz siyah; karo siyah zeminde temiz beyaz bir altıgen olarak okunur.</summary>
-        public static InkSurface SideSurface => InkSurface.Ink; // düz siyah (Ege, 2026-11-18: kırçıllı görüntü yok, göz yorulmasın)
+        /// <summary>Karonun yan yüzleri: kömür; karo kum zeminde ve koyu gezegende net bir siluetle durur.</summary>
+        public static InkSurface SideSurface => InkSurface.Ink;
     }
 }

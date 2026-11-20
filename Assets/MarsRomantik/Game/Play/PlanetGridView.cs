@@ -46,6 +46,15 @@ namespace MarsRomantik.Game.Play
             {
                 var cell = new CellCoord(planet.Size, index);
                 bool empty = !map.IsOccupied(cell);
+                // Gezegen gövdesi (Bauhaus, 2026-11-20): her hücre koyu arduvaz bir beşgenle dolar. Gezegen kum zeminde
+                // koyu bir daire olarak durur; karolar onun üstünde renk lekeleridir, aralarındaki boşluk koyu derz olur.
+                Vector3 center = ToVector(layout.CellToWorld(cell));
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    Vector3 c0 = ToVector(layout.Corner(cell, e));
+                    Vector3 c1 = ToVector(layout.Corner(cell, (e + 1) % CellEdges.Count));
+                    buffer.AddTriangleOutward(center, c0, c1, InkSurface.Planet, Vector3.zero);
+                }
                 for (int e = 0; e < CellEdges.Count; e++)
                 {
                     CellCoord neighbor = cell.Neighbor((CellEdge)e);
@@ -60,7 +69,7 @@ namespace MarsRomantik.Game.Play
                     Vector3 lift = up * (Lift * size);
                     a += lift;
                     b += lift;
-                    buffer.AddQuadOutward(a - side, b - side, b + side, a + side, InkSurface.Paper, Vector3.zero);
+                    buffer.AddQuadOutward(a - side, b - side, b + side, a + side, InkSurface.Grid, Vector3.zero);
                     edges++;
                 }
             }
@@ -78,7 +87,7 @@ namespace MarsRomantik.Game.Play
             }
             _object.GetComponent<MeshRenderer>().sharedMaterial = mapView.TileMaterial;
             _object.GetComponent<MeshFilter>().sharedMesh = _mesh;
-            _object.SetActive(edges > 0);
+            _object.SetActive(true); // gövde her zaman görünür (gezegen dolu olsa da karoların arası koyu derz)
         }
 
         private static Vector3 ToVector(Vec3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);

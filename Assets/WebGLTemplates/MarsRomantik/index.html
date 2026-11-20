@@ -5,18 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>{{{ PRODUCT_NAME }}}</title>
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
-    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; outline: none; }
+    /* Bauhaus paleti (2026-11-20; BauhausPalette.cs ile aynı): kum zemin, kömür yazı, üç birincil renk. */
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #EAE2D1; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #EAE2D1; outline: none; }
     #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 16px; color: #fff; font: 14px/1.4 monospace; letter-spacing: 2px; }
-    #bar { width: 240px; height: 10px; border: 2px solid #fff; box-sizing: border-box; }
-    #fill { width: 0; height: 100%; background: #fff; }
-    #error { color: #fff; max-width: 480px; text-align: center; padding: 0 16px; }
+      gap: 18px; color: #2B2926; font: 600 14px/1.4 "Helvetica Neue", Arial, sans-serif; letter-spacing: 4px; }
+    #mark { display: flex; gap: 10px; align-items: center; }
+    #mark .c { width: 18px; height: 18px; border-radius: 50%; background: #3F6FA0; }
+    #mark .t { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 18px solid #E2B23F; }
+    #mark .s { width: 18px; height: 18px; background: #CF5A3F; }
+    #bar { width: 240px; height: 10px; border: 2px solid #2B2926; box-sizing: border-box; }
+    #fill { width: 0; height: 100%; background: #2B2926; }
+    #error { color: #2B2926; max-width: 480px; text-align: center; padding: 0 16px; }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading">
+    <div id="mark"><div class="c"></div><div class="t"></div><div class="s"></div></div>
     <div>LOADING</div>
     <div id="bar"><div id="fill"></div></div>
     <div id="error"></div>

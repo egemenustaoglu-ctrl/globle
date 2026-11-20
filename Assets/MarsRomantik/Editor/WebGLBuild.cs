@@ -76,6 +76,9 @@ namespace MarsRomantik.EditorTools
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.runInBackground = false; // sekme arkadayken müzik ve döngü dursun
+            // Unity açılış ekranı Bauhaus zemininde (2026-11-20): kum zemin, koyu logo.
+            PlayerSettings.SplashScreen.backgroundColor = Game.View.BauhausPalette.Background;
+            PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.DarkOnLight;
         }
     }
 }

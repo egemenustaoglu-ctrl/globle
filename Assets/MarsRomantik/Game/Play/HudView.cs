@@ -323,6 +323,9 @@ namespace MarsRomantik.Game.Play
             return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
         }
 
+        /// <summary>Ana menüdeki Bauhaus imzasının (daire, üçgen, kare) her biçiminin boyu (arayüz birimi).</summary>
+        public const int BauhausMarkSize = 18;
+
         /// <summary>Oyunun görünen adı (Ege, 2026-11-19: "MarsRomantik" hiçbir yerde yazmasın, "Globle" yazsın).</summary>
         public const string GameTitle = "GLOBLE";
 
@@ -417,6 +420,28 @@ namespace MarsRomantik.Game.Play
             controller = newController;
             display = newDisplay;
             material = newMaterial;
+            ViewObjects.Destroy(_uiMaterial);
+            _uiMaterial = null;
+        }
+
+        private Material _uiMaterial;
+
+        /// <summary>
+        /// Arayüz malzemesi (Bauhaus, 2026-11-20): karo malzemesinin kopyası, mürekkep ve kâğıt yer değiştirmiş
+        /// (<see cref="BauhausPalette.ApplyUi"/>). Arayüz kodu "mürekkep zemin, kâğıt yazı" diye çizer; böylece paneller kırık
+        /// beyaz, yazı kömür olur. Sıradaki karolar dünya renklerinde kalır (karo malzemesi).
+        /// </summary>
+        public Material UiMaterial
+        {
+            get
+            {
+                if (_uiMaterial == null && material != null)
+                {
+                    _uiMaterial = new Material(material) { name = "Arayüz malzemesi" };
+                    BauhausPalette.ApplyUi(_uiMaterial);
+                }
+                return _uiMaterial;
+            }
         }
 
         private void OnEnable()
@@ -793,7 +818,8 @@ namespace MarsRomantik.Game.Play
         private bool TryScreenToUi(Vector2 screen, out Vector2Int pixel)
         {
             pixel = default;
-            if (display == null || !display.IsActive || !display.TryScreenToTarget(screen, out Vector2 target))
+            // Arayüz mantıksal birimde (640×360) yerleşir; hedefin gerçek çözünürlüğü (Bauhaus: yerel) bundan bağımsızdır.
+            if (display == null || !display.IsActive || !display.TryScreenToLogical(screen, out Vector2 target))
             {
                 return false;
             }
@@ -973,7 +999,7 @@ namespace MarsRomantik.Game.Play
         {
             if (_tagLayer == null)
             {
-                _tagLayer = new QuestTagLayer(transform, material, UiLayer);
+                _tagLayer = new QuestTagLayer(transform, UiMaterial, UiLayer);
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
@@ -985,6 +1011,8 @@ namespace MarsRomantik.Game.Play
         public void ReleaseResources()
         {
             _tagLayer?.Release();
+            ViewObjects.Destroy(_uiMaterial);
+            _uiMaterial = null;
             ViewObjects.Destroy(_panelObject);
             ViewObjects.Destroy(_panelMesh);
             for (int i = 0; i < UpcomingCount; i++)
@@ -1213,8 +1241,13 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                AddMenu(buffer, lines, buttons, Highlighted, _slots, _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1,
-                    highlightLine);
+                RectInt menu = AddMenu(buffer, lines, buttons, Highlighted, _slots,
+                    _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1, highlightLine);
+                if (_screen == MenuScreen.Main)
+                {
+                    // Bauhaus imzası (2026-11-20): başlık kutusunun üstünde mavi daire, sarı üçgen, kırmızı kare.
+                    PixelUi.AddBauhausMark(buffer, new Vector2(0f, menu.yMax + 2 + 6 + BauhausMarkSize * 0.5f), BauhausMarkSize);
+                }
                 if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
                 {
                     AddLevelPopup(buffer, LevelProgress.Current.UnlockHint, _slots, width);
@@ -1930,7 +1963,7 @@ namespace MarsRomantik.Game.Play
             _panelObject.transform.SetParent(transform, false);
             _panelFilter = _panelObject.AddComponent<MeshFilter>();
             var meshRenderer = _panelObject.AddComponent<MeshRenderer>();
-            meshRenderer.sharedMaterial = material;
+            meshRenderer.sharedMaterial = UiMaterial;
             meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
             meshRenderer.receiveShadows = false;
         }

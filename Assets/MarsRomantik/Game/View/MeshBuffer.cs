@@ -44,6 +44,32 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Karo yan yüzü (görsel tur 2): üstte dama, alt bantta daha koyu (%75) — derinlik.</summary>
         SideShade = 9,
+
+        // ---------- Bauhaus paleti (2026-11-20): düz renkler, BauhausPalette ----------
+
+        /// <summary>Daire dilimi: yumuşak kobalt.</summary>
+        CircleColor = 10,
+
+        /// <summary>Üçgen dilimi: hardal.</summary>
+        TriangleColor = 11,
+
+        /// <summary>Kare dilimi: yumuşak kırmızı.</summary>
+        SquareColor = 12,
+
+        /// <summary>Artı dilimi: adaçayı yeşili.</summary>
+        PlusColor = 13,
+
+        /// <summary>Gezegenin gövdesi (boş hücreler): koyu arduvaz.</summary>
+        Planet = 14,
+
+        /// <summary>Boş hücrelerin kenar çizgisi.</summary>
+        Grid = 15,
+
+        /// <summary>Soluk kum: zemindeki küçük daireler.</summary>
+        Muted = 16,
+
+        /// <summary>Vurgu (koyu kırmızı).</summary>
+        Accent = 17,
     }
 
     /// <summary>
@@ -53,7 +79,7 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 10;
+        public const int SurfaceCount = 18;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 

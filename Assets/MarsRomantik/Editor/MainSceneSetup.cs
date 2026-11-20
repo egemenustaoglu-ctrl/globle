@@ -132,8 +132,9 @@ namespace MarsRomantik.EditorTools
             else if (material.shader != shader)
             {
                 material.shader = shader;
-                EditorUtility.SetDirty(material);
             }
+            BauhausPalette.Apply(material); // renkler tek yerden (2026-11-20)
+            EditorUtility.SetDirty(material);
             return material;
         }
 
@@ -144,11 +145,11 @@ namespace MarsRomantik.EditorTools
             camera.orthographic = true;
             camera.orthographicSize = CameraOrthographicSize;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = Color.black; // 1-bit: zemin mürekkep
+            camera.backgroundColor = BauhausPalette.Background; // Bauhaus (2026-11-20): kum zemin
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.allowHDR = false;
-            camera.allowMSAA = false;
+            camera.allowMSAA = true; // yerel çözünürlükte 4× kenar yumuşatma (PixelDisplay.Msaa)
             cameraObject.AddComponent<AudioListener>();
 
             Transform cameraTransform = cameraObject.transform;

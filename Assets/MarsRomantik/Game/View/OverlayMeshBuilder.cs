@@ -121,12 +121,11 @@ namespace MarsRomantik.Game.View
         public const int EnergyZigCount = 5;
         private const float EnergyInner = 0.84f; // gözden geçirme C5: zikzak kenara yakın, sembollerden uzak
         private const float EnergyOuter = 0.92f; // dar organik köşede gövdeyi aşmasın
-        private const float EnergyFrameHalfWidth = 0.05f; // desenli dilimde de seçilsin (konsey, desen incelemesi)
-        private const float EnergyCoreHalfWidth = 0.015f;
+        private const float EnergyFrameHalfWidth = 0.028f; // Bauhaus (2026-11-20): tek renk ince zikzak; düz renkli dilimde seçilir
 
         /// <summary>
-        /// Enerjili grup işareti (Backlog M2-3; 1-bit: renk değil desen): enerjili grubun her kenarının diliminde, kenar
-        /// boyunca siyah çerçeveli beyaz bir zikzak (kıvılcım). <paramref name="edgeMask"/> bit i = kenar i. Zikzak dilimin
+        /// Enerjili grup işareti (Backlog M2-3): enerjili grubun her kenarının diliminde, kenar boyunca ince kömür bir zikzak
+        /// (kıvılcım; Bauhaus 2026-11-20: tek renk). <paramref name="edgeMask"/> bit i = kenar i. Zikzak dilimin
         /// dış kenarına yakın durur; sembole ve kenar çizgisindeki uyum ışıldamasına değmez. Karonun üst yüzünün az üstünde.
         /// </summary>
         public static Mesh BuildEnergyMesh(TilePalette palette, int edgeMask)
@@ -148,7 +147,6 @@ namespace MarsRomantik.Game.View
             // sembolü ezmez (gözden geçirme C5, Görsel Tasarımcı).
             float top = palette.Thickness;
             Vector3 frameLift = Up(top + 0.001f);
-            Vector3 coreLift = Up(top + 0.002f);
             CellShape inner = shape.WithRadius(radius * EnergyInner);
             CellShape outer = shape.WithRadius(radius * EnergyOuter);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
@@ -161,8 +159,8 @@ namespace MarsRomantik.Game.View
                 for (int k = 1; k <= EnergyZigCount + 1; k++)
                 {
                     Vector3 next = ZigPoint(inner, outer, i, k);
+                    // Bauhaus (2026-11-20): kömür tek çizgi; 1-bit dönemin beyaz çekirdeği kalktı (sade, kalabalık değil).
                     AddThickSegment(buffer, previous, next, EnergyFrameHalfWidth * radius, frameLift, InkSurface.Ink);
-                    AddThickSegment(buffer, previous, next, EnergyCoreHalfWidth * radius, coreLift, InkSurface.Paper);
                     previous = next;
                 }
             }
