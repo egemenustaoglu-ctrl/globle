@@ -61,3 +61,9 @@ desktop.ini
 /Tools/**/obj/
 !/Tools/**/*.csproj
 
+# Claude Code'un yerel ayarları (tarayıcı önizleme sunucusu vb.; makineye özgü yollar)
+/.claude/
+
+# Proje klasörünün içindeki ikinci kopya (GitHub Desktop'ta ayrı depo olarak kayıtlı); asıl depoya girmesin
+/marsromantik/
+
