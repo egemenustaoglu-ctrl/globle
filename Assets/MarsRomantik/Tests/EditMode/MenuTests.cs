@@ -347,6 +347,22 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Demo_LevelButtonShowsNotAvailable_AndInGameHasRestartAndExit()
+        {
+            // Ege (2026-11-20): demoda Globle 2'ye geçilemez, tıklayana uyarı; oyun içinde Restart ve Exit.
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_hud.Press(HudButton.CycleLevel));
+            Assert.IsTrue(_hud.ShowsDemoNotice);
+            Assert.AreEqual(1, LevelProgress.Current.Selected, "Seviye değişmez");
+
+            List<HudButtonSlot> inGame = HudView.Buttons(_controller.Session, false);
+            Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.NewGame && b.Label == "Restart"));
+            Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.MainMenu && b.Label == "Exit"));
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+        }
+
+        [Test]
         public void LevelPopup_ShowsTheUnlockHint_NextToTheLevelButton()
         {
             var slots = new List<HudButtonSlot>

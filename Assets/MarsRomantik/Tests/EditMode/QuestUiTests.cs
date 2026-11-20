@@ -163,16 +163,20 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     continue;
                 }
+                // Rozet (Ege, 2026-11-20): yazı yok, yalnızca ilerleme sayısı; tür ve tip simgeyle gösterilir.
                 string text = QuestTags.Text(session, quest);
-                int progress = QuestBook.Progress(session.Map, quest);
+                int progress = session.Quests.ProgressNow(session.Map, quest);
                 switch (quest.Kind)
                 {
-                    case QuestKind.Grow: Assert.AreEqual("Grow " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target, text); break;
-                    case QuestKind.Track: Assert.AreEqual("Rail " + progress + "/" + quest.Target, text); break;
-                    case QuestKind.Energy: Assert.AreEqual("Power " + HudText.NeedName(quest.Type), text); break;
-                    default: Assert.AreEqual("Close " + HudText.NeedName(quest.Type) + " (" + progress + " open)", text); break;
+                    case QuestKind.Grow:
+                    case QuestKind.Track: Assert.AreEqual(progress + "/" + quest.Target, text); break;
+                    case QuestKind.Energy: Assert.AreEqual(string.Empty, text); break;
+                    default: Assert.AreEqual(progress.ToString(), text); break;
                 }
-                Assert.LessOrEqual(PixelFont.Measure(text), PixelFont.Measure("Büyüt Şimşek 99/99"), "Etiket kısa kalmalı");
+                Assert.LessOrEqual(QuestTags.BadgeWidth(quest.Kind, text), QuestTags.BadgeWidth(QuestKind.Grow, "99/99"),
+                    "Rozet küçük kalmalı");
+                Assert.Less(QuestTags.BadgeWidth(QuestKind.Grow, "99/99"), PixelUi.ButtonWidth("Grow Circle 9/99", 1) / 2,
+                    "Eski yazılı etiketin yarısından dar");
                 seen++;
             }
             Assert.Greater(seen, 0);

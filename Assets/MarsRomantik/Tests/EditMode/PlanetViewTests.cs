@@ -514,26 +514,26 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(progress.Select(2), "Kilitli seviye seçilemez");
             progress.CycleSelected();
             Assert.AreEqual(1, progress.Selected, "Tek açık seviyede döngü yerinde kalır");
-            StringAssert.Contains("level 2", progress.UnlockHint);
+            Assert.IsTrue(LevelProgress.IsDemo, "Bu sürüm demo (Ege, 2026-11-20)");
+            StringAssert.Contains("finish the demo", progress.UnlockHint);
+            Assert.IsFalse(progress.DemoCompleted);
 
-            Assert.AreEqual(2, progress.Complete(1), "Seviye 1 kaplanınca seviye 2 açılır");
-            Assert.AreEqual(2, progress.Selected, "Açılan seviye seçilir");
-            Assert.AreEqual(0, progress.Complete(1), "Yeniden kaplamak bir şey açmaz");
-            Assert.AreEqual(3, progress.Complete(2));
-            Assert.AreEqual(0, progress.Complete(3), "Son seviyeden sonrası yok");
-            Assert.AreEqual(string.Empty, progress.UnlockHint);
-            Assert.AreEqual(4, progress.SelectedPlanetSize);
-            progress.CycleSelected();
-            Assert.AreEqual(1, progress.Selected, "Son seviyeden başa döner");
+            // Demo: Globle 1'i kaplamak sıradaki seviyeyi açmaz, "End of demo" işaretlenir ve saklanır.
+            Assert.AreEqual(0, progress.Complete(1), "Demoda Globle 2 açılmaz");
+            Assert.AreEqual(1, progress.Unlocked);
+            Assert.AreEqual(1, progress.Selected);
+            Assert.IsTrue(progress.DemoCompleted);
+            StringAssert.Contains("Demo complete", progress.UnlockHint);
 
             var reloaded = new LevelProgress(store);
-            Assert.AreEqual(3, reloaded.Unlocked, "Saklanır");
-            Assert.AreEqual(1, reloaded.Selected);
+            Assert.IsTrue(reloaded.DemoCompleted, "Saklanır");
+            Assert.AreEqual(1, reloaded.Unlocked);
             Assert.AreEqual(1, LevelProgress.LevelOf(2));
             Assert.AreEqual(3, LevelProgress.LevelOf(4));
-            Assert.AreEqual("Level 2: 216 cells", LevelProgress.Label(2));
+            Assert.AreEqual("Globle 2: 216 cells", LevelProgress.Label(2));
+            StringAssert.Contains("not available in demo version", LevelProgress.DemoLockedText);
             store.Set("MarsRomantik.Progress.Unlocked", 9);
-            Assert.AreEqual(3, new LevelProgress(store).Unlocked, "Geçersiz değer sınırlanır");
+            Assert.AreEqual(LevelProgress.DemoLevels, new LevelProgress(store).Unlocked, "Demoda daha üstü açılamaz");
         }
 
         [Test]
@@ -545,13 +545,13 @@ namespace MarsRomantik.Tests.EditMode
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
             Assert.AreEqual(HudButton.Play, buttons[0].Id);
             Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
-            Assert.IsFalse(buttons[1].Enabled, "Tek açık seviyede değiştirilemez");
-            Assert.IsFalse(lines.Exists(l => l.Contains("unlock")), "Kilit ipucu menüde yazmaz; seviye düğmesinin açılır kutusunda");
-            StringAssert.Contains("unlock level 2", progress.UnlockHint);
+            // Demo (Ege, 2026-11-20): düğme basılabilir (tıklayana "not available in demo version"), seviye Globle 1 kalır.
+            Assert.IsTrue(buttons[1].Enabled, "Demoda basılabilir: uyarı gösterir");
+            StringAssert.StartsWith("Globle 1", buttons[1].Label);
+            Assert.IsFalse(lines.Exists(l => l.Contains("unlock") || l.Contains("demo")), "İpucu menüde yazmaz; açılır kutuda");
             progress.Complete(1);
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
-            Assert.IsTrue(buttons[1].Enabled);
-            StringAssert.Contains("216", buttons[1].Label);
+            StringAssert.Contains("96", buttons[1].Label, "Demoda Globle 2 açılmaz");
             HudView.ScreenContent(MenuScreen.Settings, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
             Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.CycleLevel), "Gezegen boyu Ayarlar'da değil");
         }

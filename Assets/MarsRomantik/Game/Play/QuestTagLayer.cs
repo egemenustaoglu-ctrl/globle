@@ -26,15 +26,17 @@ namespace MarsRomantik.Game.Play
         private MeshFilter _tagFilter;
         private Mesh _tagMesh;
         private readonly List<QuestTag> _tags = new List<QuestTag>();
-        private readonly List<(int questId, CellCoord cell, Vector2Int anchor, string text)> _tagSources =
-            new List<(int, CellCoord, Vector2Int, string)>();
+        private readonly List<(int questId, CellCoord cell, Vector2Int anchor, string text, QuestKind kind)> _tagSources =
+            new List<(int, CellCoord, Vector2Int, string, QuestKind)>();
+        private readonly Dictionary<int, QuestChange> _changes = new Dictionary<int, QuestChange>();
         private int _hoveredQuest = -1;
         private int _tagHovered = -1;
         private readonly List<RectInt> _tagAvoid = new List<RectInt>();
         private int _highlightVersion;
         private QuestHighlightView _questHighlight;
-        private readonly List<(int, int, int, int, int, int)> _tagState = new List<(int, int, int, int, int, int)>();
-        private readonly List<(int, int, int, int, int, int)> _tagStateNow = new List<(int, int, int, int, int, int)>();
+        // Rozet durumu: görev, tür/tip, ilerleme, hedef, çapa (x, y) ve görünüm (önizleme değişimi + kıpırtı).
+        private readonly List<(int, int, int, int, int, int, int)> _tagState = new List<(int, int, int, int, int, int, int)>();
+        private readonly List<(int, int, int, int, int, int, int)> _tagStateNow = new List<(int, int, int, int, int, int, int)>();
         private Vector3 _anchorCameraPosition;
 
 
@@ -57,12 +59,23 @@ namespace MarsRomantik.Game.Play
         /// Her karede çağrılır; görev, ilerleme, kamera ya da üzerine gelinen etiket değişmedikçe mesh üretmez.
         /// </summary>
         public void Update(PlacementSession session, PlacementController controller, PixelDisplay display, Camera viewCamera,
-            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null, bool finisher = false)
+            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null, bool finisher = false,
+            bool breaker = false, IReadOnlyList<QuestChange> changes = null)
         {
             _session = session;
             _display = display; // ToUi bunu kullanır: QUEST FINISHER yazısından önce kurulsun
-            UpdateFinisher(finisher && viewCamera != null && controller != null && controller.HasHover, viewCamera);
             _controller = controller;
+            bool hover = viewCamera != null && controller != null && controller.HasHover;
+            // Bozan hamle uyarısı önceliklidir (Ege, 2026-11-20): aynı hamle hem bitirip hem bozuyorsa önce bozma söylenir.
+            UpdateFinisher(hover && (finisher || breaker), viewCamera, breaker);
+            _changes.Clear();
+            if (changes != null)
+            {
+                foreach (QuestChange change in changes)
+                {
+                    _changes[change.QuestId] = change;
+                }
+            }
             if (session == null || session.Quests == null || controller == null)
             {
                 viewCamera = null; // görev yok ya da oyun sürmüyor: etiket ve vurgu kalkar
@@ -90,14 +103,14 @@ namespace MarsRomantik.Game.Play
                     }
                     Vector2Int anchor = AnchorOf(viewCamera, mapView, quest.Cell);
                     _tagStateNow.Add((quest.Id, (int)quest.Kind * 16 + (int)quest.Type, _session.Quests.ProgressNow(_session.Map, quest),
-                        quest.Target, anchor.x, anchor.y));
-                    _tagSources.Add((quest.Id, quest.Cell, anchor, null));
+                        quest.Target, anchor.x, anchor.y, LookOf(quest.Id)));
+                    _tagSources.Add((quest.Id, quest.Cell, anchor, null, quest.Kind));
                 }
                 if (_controller.HasHover && _session.HasHand && _session.Quests.TryGetHandQuest(out Quest hand))
                 {
                     Vector2Int anchor = AnchorOf(viewCamera, mapView, _controller.HoverCell);
-                    _tagStateNow.Add((QuestTags.HandTag, (int)hand.Kind * 16 + (int)hand.Type, hand.Id, hand.Target, anchor.x, anchor.y));
-                    _tagSources.Add((QuestTags.HandTag, _controller.HoverCell, anchor, null));
+                    _tagStateNow.Add((QuestTags.HandTag, (int)hand.Kind * 16 + (int)hand.Type, hand.Id, hand.Target, anchor.x, anchor.y, 0));
+                    _tagSources.Add((QuestTags.HandTag, _controller.HoverCell, anchor, null, hand.Kind));
                 }
                 EndAnchors(viewCamera);
             }
@@ -125,14 +138,24 @@ namespace MarsRomantik.Game.Play
             _tagState.Clear();
             _tagState.AddRange(_tagStateNow);
 
-            // Metinler yalnızca değişince üretilir.
+            // Metinler yalnızca değişince üretilir. Önizlemede ilerlemesi artan görevin sayısı hamleden sonraki değeridir
+            // (Ege, 2026-11-20: "sayıyı arttırır gibi göstersin").
             for (int i = 0; i < _tagSources.Count; i++)
             {
-                (int questId, CellCoord cell, Vector2Int anchor, string _) = _tagSources[i];
-                string text = questId == QuestTags.HandTag
-                    ? (_session.Quests.TryGetHandQuest(out Quest hand) ? QuestTags.HandText(hand) : string.Empty)
-                    : QuestTags.Text(_session, FindQuest(questId));
-                _tagSources[i] = (questId, cell, anchor, text);
+                (int questId, CellCoord cell, Vector2Int anchor, string _, QuestKind kind) = _tagSources[i];
+                string text;
+                if (questId == QuestTags.HandTag)
+                {
+                    text = _session.Quests.TryGetHandQuest(out Quest hand) ? QuestTags.HandText(hand) : string.Empty;
+                }
+                else
+                {
+                    Quest quest = FindQuest(questId);
+                    text = _changes.TryGetValue(questId, out QuestChange change) && change.Grows
+                        ? QuestTags.Text(quest, change.After)
+                        : QuestTags.Text(_session, quest);
+                }
+                _tagSources[i] = (questId, cell, anchor, text, kind);
             }
             _tagAvoid.Clear();
             if (avoid.HasValue)
@@ -158,10 +181,18 @@ namespace MarsRomantik.Game.Play
             var buffer = new MeshBuffer();
             foreach (QuestTag tag in _tags)
             {
-                // 1 piksellik siyah dış çizgi: beyaz (üzerine gelinmiş) etiket açık karonun üstünde de seçilsin.
-                RectInt rect = tag.Rect;
-                PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), InkSurface.Ink);
-                PixelUi.AddButton(buffer, rect, tag.Text, 1, tag.QuestId == _hoveredQuest ? ButtonState.Hover : ButtonState.Normal);
+                Quest quest;
+                bool hand = tag.QuestId == QuestTags.HandTag;
+                if (hand)
+                {
+                    _session.Quests.TryGetHandQuest(out quest);
+                }
+                else
+                {
+                    quest = FindQuest(tag.QuestId);
+                }
+                _changes.TryGetValue(tag.QuestId, out QuestChange change);
+                AddBadge(buffer, tag, quest, hand, tag.QuestId == _hoveredQuest, hand ? default : change);
             }
             _tagMesh = buffer.ToMesh("Görev etiketleri");
             if (_tagObject == null)
@@ -273,8 +304,192 @@ namespace MarsRomantik.Game.Play
 
 
 
+        // ---------- Rozet çizimi (Ege, 2026-11-20) ----------
+        // Arayüz malzemesinde mürekkep ve kâğıt yer değiştirmiştir (BauhausPalette.ApplyUi): InkSurface.Ink kırık beyaz,
+        // InkSurface.Paper kömür çizer.
+        private const InkSurface Cream = InkSurface.Ink;
+        private const InkSurface Charcoal = InkSurface.Paper;
+
+        // Önizleme görünümünün durum anahtarı: değişim türü ve "+n" kıpırtısı (değişince rozet yeniden çizilir).
+        private int LookOf(int questId)
+        {
+            if (!_changes.TryGetValue(questId, out QuestChange change))
+            {
+                return 0;
+            }
+            if (change.Breaks)
+            {
+                return 3;
+            }
+            if (change.Completes)
+            {
+                return 2;
+            }
+            return change.Grows ? 16 + BobStep() + 4 : 0;
+        }
+
+        private static int BobStep()
+        {
+            return Application.isPlaying && GameSettings.Current.Animations
+                ? Mathf.RoundToInt(1.5f * Mathf.Sin(Time.unscaledTime * 8f)) : 0;
+        }
+
+        /// <summary>
+        /// Görev rozeti: [simge][sayı].
+        /// <list type="bullet">
+        /// <item>Haritadaki görev kırık beyaz, kömür çerçeveli.</item>
+        /// <item>Eldeki karonun yeni görevi kalın kırmızı çerçeveli: haritadaki görevlerden ayrılır.</item>
+        /// <item>Üzerine gelinen kömür.</item>
+        /// <item>Önizlemede: artacak hardal, tamamlanacak yeşil, bozulacak kırmızı. Artışta rozetin üstünde "+n".</item>
+        /// </list>
+        /// </summary>
+        private static void AddBadge(MeshBuffer buffer, QuestTag tag, Quest quest, bool hand, bool hovered, QuestChange change)
+        {
+            RectInt r = tag.Rect;
+            InkSurface fill = Cream;
+            InkSurface text = Charcoal;
+            if (hovered)
+            {
+                fill = Charcoal;
+                text = Cream;
+            }
+            if (change.Breaks)
+            {
+                fill = InkSurface.SquareColor;
+                text = Cream;
+            }
+            else if (change.Completes)
+            {
+                fill = InkSurface.PlusColor;
+                text = Cream;
+            }
+            else if (change.Grows)
+            {
+                fill = InkSurface.TriangleColor;
+                text = Charcoal;
+            }
+
+            if (hand)
+            {
+                // Yeni görev getiren karo: kalın kırmızı çerçeve (vurgu rengi), içte ince kömür çizgi.
+                PixelUi.AddRect(buffer, new RectInt(r.x - 3, r.y - 3, r.width + 6, r.height + 6), InkSurface.Accent);
+                PixelUi.AddRect(buffer, new RectInt(r.x - 1, r.y - 1, r.width + 2, r.height + 2), Charcoal);
+            }
+            else
+            {
+                PixelUi.AddRect(buffer, new RectInt(r.x - 1, r.y - 1, r.width + 2, r.height + 2), Charcoal);
+            }
+            PixelUi.AddRect(buffer, r, fill);
+
+            var icon = new Vector2(r.x + QuestTags.BadgePadding, r.y + (r.height - QuestTags.IconSize) * 0.5f);
+            int x = r.x + QuestTags.BadgePadding;
+            if (quest.Kind == QuestKind.Track)
+            {
+                AddRailIcon(buffer, icon, fill == Charcoal ? Cream : Charcoal);
+            }
+            else
+            {
+                AddShapeIcon(buffer, quest.Type, icon, fill);
+            }
+            x += QuestTags.IconSize;
+            if (quest.Kind == QuestKind.Energy)
+            {
+                x += QuestTags.IconGap;
+                AddBoltIcon(buffer, new Vector2(x, icon.y), fill == Charcoal ? Cream : Charcoal);
+                x += QuestTags.IconSize;
+            }
+            if (!string.IsNullOrEmpty(tag.Text))
+            {
+                x += QuestTags.IconGap;
+                int baseline = r.y + (r.height - PixelFont.GlyphHeight) / 2;
+                PixelUi.AddText(buffer, tag.Text, new Vector2Int(x, baseline), 1, text);
+            }
+
+            if (change.Grows && !change.Completes && !change.Breaks)
+            {
+                // "+n": rozetin sağ üstünde, hafifçe zıplayan küçük etiket (sayı artıyor).
+                string plus = "+" + (change.After - change.Before);
+                int w = PixelFont.Measure(plus) + 4;
+                int h = PixelFont.GlyphHeight + 4;
+                var p = new RectInt(r.xMax - w + 2, r.yMax + 2 + BobStep(), w, h);
+                PixelUi.AddRect(buffer, new RectInt(p.x - 1, p.y - 1, p.width + 2, p.height + 2), Charcoal);
+                PixelUi.AddRect(buffer, p, InkSurface.TriangleColor);
+                PixelUi.AddText(buffer, plus, new Vector2Int(p.x + 2, p.y + 2), 1, Charcoal);
+            }
+        }
+
+        // İhtiyacın Bauhaus biçimi, kendi renginde (9×9 kutu). Zemin aynı renkteyse (hardal rozet üstünde hardal üçgen)
+        // biçim kömür çizilir, kaybolmasın.
+        private static void AddShapeIcon(MeshBuffer buffer, Core.Tiles.EdgeType type, Vector2 origin, InkSurface fill)
+        {
+            float s = QuestTags.IconSize;
+            Vector2 c = origin + new Vector2(s, s) * 0.5f;
+            InkSurface color;
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle: color = InkSurface.CircleColor; break;
+                case Core.Tiles.EdgeType.Triangle: color = InkSurface.TriangleColor; break;
+                case Core.Tiles.EdgeType.Square: color = InkSurface.SquareColor; break;
+                case Core.Tiles.EdgeType.Cross: color = InkSurface.PlusColor; break;
+                default: color = Charcoal; break;
+            }
+            if (color == fill)
+            {
+                color = fill == Charcoal ? Cream : Charcoal;
+            }
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle:
+                    PixelUi.AddCircle(buffer, c, s * 0.5f, color);
+                    break;
+                case Core.Tiles.EdgeType.Triangle:
+                    PixelUi.AddPolygon(buffer, new[] { origin, origin + new Vector2(s, 0f), origin + new Vector2(s * 0.5f, s) }, color);
+                    break;
+                case Core.Tiles.EdgeType.Cross:
+                    PixelUi.AddPolygon(buffer, Box(c, s * 0.5f, s * 0.17f), color);
+                    PixelUi.AddPolygon(buffer, Box(c, s * 0.17f, s * 0.5f), color);
+                    break;
+                default:
+                    PixelUi.AddPolygon(buffer, Box(c, s * 0.45f, s * 0.45f), color);
+                    break;
+            }
+        }
+
+        // Ray: kalın yatay çubuk ve ortada göbek.
+        private static void AddRailIcon(MeshBuffer buffer, Vector2 origin, InkSurface color)
+        {
+            float s = QuestTags.IconSize;
+            Vector2 c = origin + new Vector2(s, s) * 0.5f;
+            PixelUi.AddPolygon(buffer, Box(c, s * 0.5f, s * 0.16f), color);
+            PixelUi.AddCircle(buffer, c, s * 0.28f, color);
+        }
+
+        // Şimşek: iki dışbükey üçgen (üst ve alt yarım), 9×9 kutuda.
+        private static void AddBoltIcon(MeshBuffer buffer, Vector2 o, InkSurface color)
+        {
+            PixelUi.AddPolygon(buffer, new[] { o + new Vector2(6.5f, 9f), o + new Vector2(1f, 3.6f), o + new Vector2(5.4f, 3.6f) }, color);
+            PixelUi.AddPolygon(buffer, new[] { o + new Vector2(3.6f, 5.4f), o + new Vector2(8f, 5.4f), o + new Vector2(2.5f, 0f) }, color);
+        }
+
+        private static Vector2[] Box(Vector2 c, float halfWidth, float halfHeight)
+        {
+            return new[]
+            {
+                c + new Vector2(-halfWidth, -halfHeight), c + new Vector2(halfWidth, -halfHeight),
+                c + new Vector2(halfWidth, halfHeight), c + new Vector2(-halfWidth, halfHeight),
+            };
+        }
+
         /// <summary>QUEST FINISHER etiketinin yazısı.</summary>
         public const string FinisherText = "QUEST FINISHER!";
+
+        /// <summary>QUEST BREAKER etiketinin yazısı (Ege, 2026-11-20): hamle bir görevi hedefe ulaşmadan kapatıp bozacak.</summary>
+        public const string BreakerText = "QUEST BREAKER!";
+
+        /// <summary>QUEST BREAKER etiketi gösteriliyor mu (testler için).</summary>
+        public bool ShowsBreaker => ShowsFinisher && _shownBreaker;
+
+        private bool _shownBreaker;
 
         /// <summary>QUEST FINISHER etiketi gösteriliyor mu (testler için).</summary>
         public bool ShowsFinisher => _finisherObject != null && _finisherObject.activeSelf;
@@ -286,7 +501,7 @@ namespace MarsRomantik.Game.Play
 
         // QUEST FINISHER (Ege, 2026-11-18): eldeki karo bu hücreye bu dönüşle konursa görev tamamlanacaksa, karonun altında
         // büyük, ters renkli, hafifçe zıplayan bir etiket. Animasyonlar kapalıysa durur.
-        private void UpdateFinisher(bool show, Camera viewCamera)
+        private void UpdateFinisher(bool show, Camera viewCamera, bool breaker = false)
         {
             if (!show)
             {
@@ -306,21 +521,32 @@ namespace MarsRomantik.Game.Play
             int bob = Application.isPlaying && GameSettings.Current.Animations
                 ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * 9f)) : 0;
             var anchor = new Vector2Int(point.x, point.y + bob);
-            if (anchor == _finisherShown && _finisherObject != null && _finisherObject.activeSelf)
+            if (anchor == _finisherShown && breaker == _shownBreaker && _finisherObject != null && _finisherObject.activeSelf)
             {
                 return;
             }
             _finisherShown = anchor;
+            _shownBreaker = breaker;
             const int scale = 2;
-            int width = PixelUi.ButtonWidth(FinisherText, scale);
+            string label = breaker ? BreakerText : FinisherText;
+            int width = PixelUi.ButtonWidth(label, scale);
             int height = PixelUi.ButtonHeight(scale);
             var rect = new RectInt(anchor.x - width / 2, anchor.y - 8 - height, width, height);
             var buffer = new MeshBuffer();
-            // Çift çerçeve: dışta siyah, içte beyaz kutu, siyah yazı; açık karoların ve siyah zeminin üstünde seçilir.
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), InkSurface.Ink);
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), InkSurface.Paper);
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), InkSurface.Ink);
-            PixelUi.AddButton(buffer, rect, FinisherText, scale, ButtonState.Hover);
+            // Çift çerçeve (arayüz malzemesi: Ink kırık beyaz, Paper kömür). Bitirici kömür kutu, bozucu kırmızı kutu.
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), Charcoal);
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), Cream);
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), Charcoal);
+            if (breaker)
+            {
+                PixelUi.AddRect(buffer, rect, InkSurface.SquareColor);
+                PixelUi.AddCenteredText(buffer, label, rect.x + rect.width / 2,
+                    rect.y + PixelUi.ButtonPadding + 1 + PixelFont.Below * scale, scale, Cream);
+            }
+            else
+            {
+                PixelUi.AddButton(buffer, rect, label, scale, ButtonState.Hover);
+            }
             ViewObjects.Destroy(_finisherMesh);
             _finisherMesh = buffer.ToMesh("Quest finisher");
             if (_finisherObject == null)

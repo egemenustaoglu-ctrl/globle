@@ -154,6 +154,11 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public static string PreviewLine(PlacementPreview preview)
         {
+            if (preview.BreaksQuest)
+            {
+                // QUEST BREAKER (Ege, 2026-11-20): hamle bir görevi hedefe ulaşmadan kapatıp bozacak.
+                return preview.QuestsDropped == 1 ? "Quest breaker! A quest will fail" : "Quest breaker! " + preview.QuestsDropped + " quests will fail";
+            }
             if (preview.FinishesQuest)
             {
                 // QUEST FINISHER (Ege, 2026-11-18): koymadan önce bu hamlenin görevi bitirdiği görünsün.
@@ -186,7 +191,7 @@ namespace MarsRomantik.Game.Play
             {
                 return string.Empty;
             }
-            if (preview.HasValue && (preview.Value.TilesGained > 0 || preview.Value.FinishesQuest))
+            if (preview.HasValue && (preview.Value.TilesGained > 0 || preview.Value.FinishesQuest || preview.Value.BreaksQuest))
             {
                 return PreviewLine(preview.Value);
             }

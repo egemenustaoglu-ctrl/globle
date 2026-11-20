@@ -14,8 +14,21 @@ namespace MarsRomantik.Game.Play
         /// <summary>Seviye sayısı.</summary>
         public const int Count = 3;
 
+        /// <summary>
+        /// Demo sürümü (Ege'nin kararı, 2026-11-20): yalnızca Globle 1 oynanır. Globle 1'i tamamlayan "End of demo"
+        /// tebriğini görür; Globle 2 ve 3 açılmaz, seçilmeye çalışılınca "not available in demo version" yazar.
+        /// </summary>
+        public const bool IsDemo = true;
+
+        /// <summary>Demoda oynanabilen seviye sayısı.</summary>
+        public const int DemoLevels = 1;
+
+        /// <summary>Oynanabilen en yüksek seviye (demoda <see cref="DemoLevels"/>).</summary>
+        public static int PlayableLevels => IsDemo ? DemoLevels : Count;
+
         private const string UnlockedKey = "MarsRomantik.Progress.Unlocked";
         private const string SelectedKey = "MarsRomantik.Progress.Selected";
+        private const string DemoCompletedKey = "MarsRomantik.Progress.DemoCompleted";
 
         private static LevelProgress _current;
         private readonly ISettingsStore _store;
@@ -23,9 +36,13 @@ namespace MarsRomantik.Game.Play
         public LevelProgress(ISettingsStore store)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            Unlocked = _store.TryGet(UnlockedKey, out int unlocked) ? Mathf.Clamp(unlocked, 1, Count) : 1;
+            Unlocked = _store.TryGet(UnlockedKey, out int unlocked) ? Mathf.Clamp(unlocked, 1, PlayableLevels) : 1;
             Selected = _store.TryGet(SelectedKey, out int selected) ? Mathf.Clamp(selected, 1, Unlocked) : 1;
+            DemoCompleted = _store.TryGet(DemoCompletedKey, out int done) && done != 0;
         }
+
+        /// <summary>Demonun son seviyesi bir kez tamamen kaplandı mı.</summary>
+        public bool DemoCompleted { get; private set; }
 
         /// <summary>Oyunun ilerlemesi (oyunda PlayerPrefs; editör testlerinde bellek).</summary>
         public static LevelProgress Current
@@ -96,6 +113,16 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public int Complete(int level)
         {
+            if (level >= PlayableLevels && level >= 1)
+            {
+                // Demonun son seviyesi (ya da tam sürümün son seviyesi): açılacak seviye yok; demoda "End of demo".
+                if (IsDemo)
+                {
+                    DemoCompleted = true;
+                    _store.Set(DemoCompletedKey, 1);
+                }
+                return 0;
+            }
             if (level < 1 || level >= Count || level + 1 <= Unlocked)
             {
                 return 0;
@@ -106,10 +133,29 @@ namespace MarsRomantik.Game.Play
             return Unlocked;
         }
 
-        /// <summary>Menüdeki seviye düğmesinin yazısı: "Level 1: 96 cells".</summary>
-        public static string Label(int level) => "Level " + level + ": " + Planet.CellCountFor(PlanetSizeOf(level)) + " cells";
+        /// <summary>Seviyenin adı (Ege, 2026-11-20): "Globle 1".</summary>
+        public static string Name(int level) => HudView.GameTitleWord + " " + level;
 
-        /// <summary>Kilit ipucu: sıradaki kilitli seviye için "Cover the whole planet to unlock Level 2"; hepsi açıksa boş.</summary>
-        public string UnlockHint => Unlocked < Count ? "Cover all of level " + Unlocked + " to unlock level " + (Unlocked + 1) : string.Empty;
+        /// <summary>Menüdeki seviye düğmesinin yazısı: "Globle 1: 96 cells".</summary>
+        public static string Label(int level) => Name(level) + ": " + Planet.CellCountFor(PlanetSizeOf(level)) + " cells";
+
+        /// <summary>
+        /// Seviye düğmesinin açılır kutusu: demoda "Cover all of Globle 1 to finish the demo" (bitirdiyse "Demo complete!"),
+        /// tam sürümde "Cover all of Globle 1 to unlock Globle 2"; hepsi açıksa boş.
+        /// </summary>
+        public string UnlockHint
+        {
+            get
+            {
+                if (IsDemo)
+                {
+                    return DemoCompleted ? "Demo complete! Thanks for playing" : "Cover all of " + Name(DemoLevels) + " to finish the demo";
+                }
+                return Unlocked < Count ? "Cover all of " + Name(Unlocked) + " to unlock " + Name(Unlocked + 1) : string.Empty;
+            }
+        }
+
+        /// <summary>Demoda kilitli seviyeye geçilmeye çalışılınca gösterilen uyarı.</summary>
+        public static string DemoLockedText => Name(DemoLevels + 1) + ": not available in demo version";
     }
 }

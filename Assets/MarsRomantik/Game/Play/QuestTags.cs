@@ -9,12 +9,16 @@ namespace MarsRomantik.Game.Play
     /// <summary>Haritadaki bir görev etiketi (arayüz pikselinde).</summary>
     public readonly struct QuestTag
     {
-        public QuestTag(int questId, RectInt rect, string text)
+        public QuestTag(int questId, RectInt rect, string text, QuestKind kind = QuestKind.Grow)
         {
             QuestId = questId;
             Rect = rect;
             Text = text;
+            Kind = kind;
         }
+
+        /// <summary>Görevin türü (rozetin simgesi).</summary>
+        public QuestKind Kind { get; }
 
         /// <summary>Görevin kimliği; eldeki görevin etiketi için <see cref="QuestTags.HandTag"/>.</summary>
         public int QuestId { get; }
@@ -40,26 +44,71 @@ namespace MarsRomantik.Game.Play
         /// <summary>Yığındaki etiketler arası boşluk (piksel).</summary>
         public const int Gap = 1;
 
-        /// <summary>Haritadaki görevin etiketi: "Büyüt Üçgen 5/7", "Hat 2/5", "Enerji Kare", "Bayrak Daire 3 kaldı".</summary>
+        // ---------- Rozet (Ege, 2026-11-20: görevler karoları örtmesin; yazı az, sembol çok) ----------
+        // Rozet: [tip simgesi][kısa sayı]. Tip simgesi Bauhaus rengindeki biçim (daire, üçgen, kare, artı), hat için ray
+        // çubuğu; Enerji görevinde biçimin yanında şimşek. Sayı yalnızca ilerleme: "3/7". Tam ad sağ üstteki panelde durur.
+
+        /// <summary>Rozetin yüksekliği (arayüz birimi).</summary>
+        public const int BadgeHeight = 13;
+
+        /// <summary>Rozetin iç boşluğu.</summary>
+        public const int BadgePadding = 3;
+
+        /// <summary>Simgenin boyu.</summary>
+        public const int IconSize = 9;
+
+        /// <summary>Simge ile sayı arası.</summary>
+        public const int IconGap = 2;
+
+        /// <summary>Haritadaki görevin rozet sayısı: Büyüt ve Hat "5/7", Kapatma kalan açık kenar "3", Enerji boş (şimşek simgesi).</summary>
         public static string Text(PlacementSession session, Quest quest)
         {
-            int progress = session.Quests.ProgressNow(session.Map, quest);
+            return Text(quest, session.Quests.ProgressNow(session.Map, quest));
+        }
+
+        /// <summary>Verilen ilerlemeyle rozet sayısı (önizlemede hamleden sonraki ilerleme).</summary>
+        public static string Text(Quest quest, int progress)
+        {
             switch (quest.Kind)
             {
-                // Tip de yazılır: aynı karoda birden çok blok olabilir (gözden geçirme B4).
                 case QuestKind.Grow:
-                    return "Grow " + HudText.NeedName(quest.Type) + " " + progress + "/" + quest.Target;
                 case QuestKind.Track:
-                    return "Rail " + progress + "/" + quest.Target;
+                    return progress + "/" + quest.Target;
                 case QuestKind.Energy:
-                    return "Power " + HudText.NeedName(quest.Type);
+                    return string.Empty;
                 default:
-                    return "Close " + HudText.NeedName(quest.Type) + " (" + progress + " open)";
+                    return progress.ToString();
             }
         }
 
-        /// <summary>Eldeki görevin etiketi: "Elde Büyüt Üçgen 7+".</summary>
-        public static string HandText(Quest quest) => "Hand: " + HudText.QuestLabel(quest);
+        /// <summary>Eldeki görevin rozet sayısı: Büyüt "7+", Hat "+2" (hattı uzat), Enerji ve Kapatma boş.</summary>
+        public static string HandText(Quest quest)
+        {
+            switch (quest.Kind)
+            {
+                case QuestKind.Grow:
+                    return quest.Target + "+";
+                case QuestKind.Track:
+                    return quest.IsOnMap ? quest.Target + "+" : "+" + quest.Target;
+                default:
+                    return string.Empty;
+            }
+        }
+
+        /// <summary>Rozetin genişliği: kenar boşlukları, simge (Enerjide iki simge) ve sayı.</summary>
+        public static int BadgeWidth(QuestKind kind, string text)
+        {
+            int width = 2 * BadgePadding + IconSize;
+            if (kind == QuestKind.Energy)
+            {
+                width += IconGap + IconSize; // biçim + şimşek
+            }
+            if (!string.IsNullOrEmpty(text))
+            {
+                width += IconGap + PixelFont.Measure(text);
+            }
+            return width;
+        }
 
         /// <summary>
         /// Etiketleri yerleştirir: her biri çapasının (karonun ekrandaki yeri) üstünde ortalanır; aynı hücredekiler
@@ -79,14 +128,26 @@ namespace MarsRomantik.Game.Play
         public static void Layout(IReadOnlyList<(int questId, CellCoord cell, Vector2Int anchor, string text)> sources,
             List<QuestTag> into, IReadOnlyList<RectInt> avoid)
         {
+            var withKind = new List<(int, CellCoord, Vector2Int, string, QuestKind)>(sources.Count);
+            foreach ((int questId, CellCoord cell, Vector2Int anchor, string text) in sources)
+            {
+                withKind.Add((questId, cell, anchor, text, QuestKind.Grow));
+            }
+            Layout(withKind, into, avoid);
+        }
+
+        /// <summary>Rozetleri yerleştirir (türüyle: Enerji rozeti iki simgelidir).</summary>
+        public static void Layout(IReadOnlyList<(int questId, CellCoord cell, Vector2Int anchor, string text, QuestKind kind)> sources,
+            List<QuestTag> into, IReadOnlyList<RectInt> avoid)
+        {
             into.Clear();
             var stacked = new Dictionary<CellCoord, int>();
-            int height = PixelUi.ButtonHeight(1);
-            foreach ((int questId, CellCoord cell, Vector2Int anchor, string text) in sources)
+            int height = BadgeHeight;
+            foreach ((int questId, CellCoord cell, Vector2Int anchor, string text, QuestKind kind) in sources)
             {
                 stacked.TryGetValue(cell, out int level);
                 stacked[cell] = level + 1;
-                int width = PixelUi.ButtonWidth(text, 1);
+                int width = BadgeWidth(kind, text);
                 var rect = new RectInt(anchor.x - width / 2, anchor.y + Lift + level * (height + Gap), width, height);
                 for (int guard = 0; guard < 8 && OverlapsAny(rect, into); guard++)
                 {
@@ -96,7 +157,7 @@ namespace MarsRomantik.Game.Play
                 {
                     continue;
                 }
-                into.Add(new QuestTag(questId, rect, text));
+                into.Add(new QuestTag(questId, rect, text, kind));
             }
         }
 

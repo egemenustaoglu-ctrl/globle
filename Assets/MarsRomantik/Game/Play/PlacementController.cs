@@ -282,6 +282,7 @@ namespace MarsRomantik.Game.Play
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
             LastUnlockedLevel = 0;
+            CompletedDemo = false;
             HasHighScoreResult = false;
             _recordHighScore = false; // özel kaynakla (test, QA, hata ayıklama) kurulan oyun rekora girmez
             _hasHover = false;
@@ -487,6 +488,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Son biten oyun bir seviyenin kilidini açtıysa o seviye; yoksa 0.</summary>
         public int LastUnlockedLevel { get; private set; }
 
+        /// <summary>Son biten oyun demonun son seviyesini tamamen kapladı mı ("End of demo" ekranı).</summary>
+        public bool CompletedDemo { get; private set; }
+
         private void OnGameEnded(int score)
         {
             // Oyun sonu (Ege, 2026-11-18): son karodan yayılan çöküş dalgası; gezegen tamamen kaplandıysa onun yerine kutlama:
@@ -503,13 +507,17 @@ namespace MarsRomantik.Game.Play
                 cameraController.FlyHome();
             }
             LastUnlockedLevel = 0;
+            CompletedDemo = false;
             if (full && _recordHighScore)
             {
-                // Seviye (Ege'nin kararı, 2026-11-19): gezegeni tamamen kaplamak sıradaki seviyenin kilidini açar.
-                LastUnlockedLevel = LevelProgress.Current.Complete(LevelProgress.LevelOf(_session.Map.Planet.Size));
+                // Seviye (Ege'nin kararı, 2026-11-19): gezegeni tamamen kaplamak sıradaki seviyenin kilidini açar. Demoda
+                // (2026-11-20) son demo seviyesini kaplamak "End of demo" tebriğini getirir.
+                int level = LevelProgress.LevelOf(_session.Map.Planet.Size);
+                LastUnlockedLevel = LevelProgress.Current.Complete(level);
+                CompletedDemo = LevelProgress.IsDemo && level == LevelProgress.DemoLevels;
             }
             GameAudio.PlayDelayed(full ? Sound.PlanetComplete : Sound.GameOver, DropSeconds + 0.1f);
-            if (LastUnlockedLevel > 0)
+            if (LastUnlockedLevel > 0 || CompletedDemo)
             {
                 GameAudio.PlayDelayed(Sound.LevelUnlocked, DropSeconds + 1.3f);
             }

@@ -340,6 +340,15 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public bool TryPreviewPlacement(CellCoord cell, out PlacementPreview preview, List<int> finished)
         {
+            return TryPreviewPlacement(cell, out preview, finished, null);
+        }
+
+        /// <summary>
+        /// Önizleme; <paramref name="changes"/> verilirse ilerlemesi değişen, tamamlanan ya da bozulan her açık görev eklenir
+        /// (Ege, 2026-11-20: rozette artış ve QUEST BREAKER uyarısı). Harita, görevler ve oturum değişmez.
+        /// </summary>
+        public bool TryPreviewPlacement(CellCoord cell, out PlacementPreview preview, List<int> finished, List<QuestChange> changes)
+        {
             preview = default;
             if (!HasHand || IsOver || Map.CheckPlacement(cell, Hand) != PlacementResult.Ok)
             {
@@ -376,19 +385,33 @@ namespace MarsRomantik.Core.Play
                     perfect++;
                 }
             }
-            PreviewMove(cell, hand, fits, finished, out int questsDone, out int questTiles, out int movePoints);
+            PreviewMove(cell, hand, fits, finished, changes, out int questsDone, out int questTiles, out int movePoints,
+                out int questsDropped);
             int points = movePoints + perfect * ScoreRules.PerfectPoints;
-            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles, points);
+            preview = new PlacementPreview(matches, neighbors, perfect * PerfectReward, questsDone, questTiles, points, questsDropped);
             return true;
         }
 
         // Hamle önizlemesi: karo haritaya konur, yerleştirme puanı (enerji ve hat haritaya bağlı) ve görevler değerlendirilir,
         // sonra hepsi geri sarılır (geri almadaki gibi). points: yerleştirme ve görev puanı (kusursuz hariç).
-        private void PreviewMove(CellCoord cell, Tile hand, EdgeFit[] fits, List<int> finished, out int count, out int tiles, out int points)
+        private void PreviewMove(CellCoord cell, Tile hand, EdgeFit[] fits, List<int> finished, List<QuestChange> changes,
+            out int count, out int tiles, out int points, out int dropped)
         {
             count = 0;
             tiles = 0;
             points = 0;
+            dropped = 0;
+            // Açık görevler ve (istenirse) hamleden önceki ilerlemeleri (karo konmadan ölçülür). İlerleme yalnızca arayüz
+            // istediğinde ölçülür; botların önizlemesi hızlı kalsın.
+            List<(Quest quest, int before)> open = null;
+            if (Quests != null)
+            {
+                open = new List<(Quest, int)>(Quests.OpenQuests.Count);
+                foreach (Quest quest in Quests.OpenQuests)
+                {
+                    open.Add((quest, changes != null ? Quests.ProgressNow(Map, quest) : 0));
+                }
+            }
             if (Map.TryPlace(cell, hand) != PlacementResult.Ok)
             {
                 return;
@@ -402,8 +425,18 @@ namespace MarsRomantik.Core.Play
                     return;
                 }
                 var completed = new List<Quest>();
+                var broken = new List<Quest>();
                 Quests.OnPlaced(Map, cell, _rotation, PlacedCount);
-                Quests.Settle(Map, completed, new List<Quest>());
+                // Sonraki ilerleme Settle'dan önce: tamamlanan ve düşen görevler listeden çıkmadan ölçülür.
+                var after = new List<int>();
+                if (changes != null)
+                {
+                    foreach ((Quest quest, int _) in open)
+                    {
+                        after.Add(Quests.ProgressNow(Map, quest));
+                    }
+                }
+                Quests.Settle(Map, completed, broken);
                 foreach (Quest quest in completed)
                 {
                     tiles += Quests.Rules.RewardFor(quest, PlacedCount + 1);
@@ -411,6 +444,25 @@ namespace MarsRomantik.Core.Play
                     finished?.Add(quest.Id);
                 }
                 count = completed.Count;
+                // Yalnızca önceden açık olan görevler sayılır (eldeki görev konunca anında düşebilir; bozulan bir şey yok).
+                for (int i = 0; i < open.Count; i++)
+                {
+                    Quest quest = open[i].quest;
+                    bool breaks = broken.Exists(q => q.Id == quest.Id);
+                    if (breaks)
+                    {
+                        dropped++;
+                    }
+                    if (changes == null)
+                    {
+                        continue;
+                    }
+                    bool completes = completed.Exists(q => q.Id == quest.Id);
+                    if (completes || breaks || after[i] != open[i].before)
+                    {
+                        changes.Add(new QuestChange(quest.Id, open[i].before, after[i], completes, breaks));
+                    }
+                }
             }
             finally
             {

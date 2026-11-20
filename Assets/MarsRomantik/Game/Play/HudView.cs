@@ -139,6 +139,7 @@ namespace MarsRomantik.Game.Play
         private bool _hasPlacement;          // kusursuz önizlemesi (UX turu)
         private PlacementPreview _placement;
         private readonly List<int> _finishing = new List<int>(); // imleçteki hamleyle tamamlanacak görevler
+        private readonly List<QuestChange> _questChanges = new List<QuestChange>(); // imleçteki hamlenin görevlere etkisi (rozetler)
 
         // Animasyonlar (Ege, 2026-11-18): görev sonrası sayaç zıplaması, açılışta arayüzün kayarak gelişi, oyun sonu kutusunun inişi.
         /// <summary>Sayaç zıplamasının süresi (saniye).</summary>
@@ -323,11 +324,30 @@ namespace MarsRomantik.Game.Play
             return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
         }
 
+        /// <summary>Demo uyarısının ekranda kaldığı süre (saniye).</summary>
+        public const float DemoNoticeSeconds = 2.5f;
+
+        private float _demoNoticeUntil;
+        private bool _demoNotice;
+
+        /// <summary>"Globle 2: not available in demo version" uyarısı gösteriliyor mu.</summary>
+        public bool ShowsDemoNotice => _demoNotice;
+
+        private void ShowDemoNotice()
+        {
+            _demoNotice = true;
+            _demoNoticeUntil = Application.isPlaying ? Time.unscaledTime + DemoNoticeSeconds : 0f; // editör testinde kalır
+            Refresh();
+        }
+
         /// <summary>Ana menüdeki Bauhaus imzasının (daire, üçgen, kare) her biçiminin boyu (arayüz birimi).</summary>
         public const int BauhausMarkSize = 18;
 
         /// <summary>Oyunun görünen adı (Ege, 2026-11-19: "MarsRomantik" hiçbir yerde yazmasın, "Globle" yazsın).</summary>
         public const string GameTitle = "GLOBLE";
+
+        /// <summary>Oyunun adı metin içinde (seviye adları: "Globle 1").</summary>
+        public const string GameTitleWord = "Globle";
 
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
@@ -340,12 +360,14 @@ namespace MarsRomantik.Game.Play
             {
                 case MenuScreen.Main:
                     lines.Add(GameTitle);
-                    lines.Add(table != null && table.Count > 0 ? "Level " + progress.Selected + " high score " + table[0].Score : "A quiet tile-laying game");
+                    lines.Add(table != null && table.Count > 0 ? LevelProgress.Name(progress.Selected) + " high score " + table[0].Score : "A quiet tile-laying game");
                     // Kilit ipucu artık seviye düğmesinin açılır kutusunda (TryLevelPopupRect).
                     buttons.Add(new HudButtonSlot(HudButton.Play, "Play", true, default));
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
+                    // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
+                    bool canCycle = progress.Unlocked > 1 || LevelProgress.IsDemo;
                     buttons.Add(new HudButtonSlot(HudButton.CycleLevel, LevelProgress.Label(progress.Selected)
-                        + (progress.Unlocked > 1 ? "  >" : ""), progress.Unlocked > 1, default));
+                        + (canCycle ? "  >" : ""), canCycle, default));
                     buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
                     if (canQuit)
@@ -543,7 +565,13 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>QUEST FINISHER etiketi gösteriliyor mu.</summary>
-        public bool ShowsQuestFinisher => _tagLayer != null && _tagLayer.ShowsFinisher;
+        public bool ShowsQuestFinisher => _tagLayer != null && _tagLayer.ShowsFinisher && !_tagLayer.ShowsBreaker;
+
+        /// <summary>QUEST BREAKER uyarısı gösteriliyor mu (Ege, 2026-11-20).</summary>
+        public bool ShowsQuestBreaker => _tagLayer != null && _tagLayer.ShowsBreaker;
+
+        /// <summary>İmleçteki hamlenin görevlere etkisi (rozetler; testler için).</summary>
+        public IReadOnlyList<QuestChange> QuestChanges => _questChanges;
 
         /// <summary>Duraklatma menüsünü açar ya da kapatır (Esc). Bitmiş oyunda bir şey yapmaz.</summary>
         public void TogglePause()
@@ -748,6 +776,12 @@ namespace MarsRomantik.Game.Play
                 case HudButton.MusicVolume:
                     return true; // Enter: değeri değiştirmez (sol/sağ ok ve fare değiştirir)
                 case HudButton.CycleLevel:
+                    if (LevelProgress.IsDemo && LevelProgress.Current.Unlocked <= LevelProgress.DemoLevels)
+                    {
+                        // Demo (Ege, 2026-11-20): Globle 2 seçilemez; tıklayana kısa bir uyarı gösterilir.
+                        ShowDemoNotice();
+                        return true;
+                    }
                     LevelProgress.Current.CycleSelected();
                     if (controller != null && (_session == null || _session.PlacedCount == 0 || _session.IsOver))
                     {
@@ -965,6 +999,12 @@ namespace MarsRomantik.Game.Play
                 Refresh(); // animasyon karesi değişmedikçe mesh üretmez
             }
 
+            if (_demoNoticeUntil > 0f && Time.unscaledTime >= _demoNoticeUntil)
+            {
+                _demoNoticeUntil = 0f;
+                _demoNotice = false;
+                Refresh();
+            }
             if (_toastUntil > 0f && Time.unscaledTime >= _toastUntil)
             {
                 _toastUntil = 0f;
@@ -1003,9 +1043,11 @@ namespace MarsRomantik.Game.Play
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
+            bool previewing = playing && _hoverActive && _hasPlacement;
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
                 _hasNeedsRect ? _needsRect : (RectInt?)null, _hasQuestsRect ? _questsRect : (RectInt?)null,
-                playing && _hoverActive && _hasPlacement && _placement.FinishesQuest);
+                previewing && _placement.FinishesQuest, previewing && _placement.BreaksQuest,
+                previewing ? _questChanges : null);
         }
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
         public void ReleaseResources()
@@ -1093,7 +1135,14 @@ namespace MarsRomantik.Game.Play
                 hasHighScore ? controller.LastHighScore : default, hasHighScore ? controller.LastRank : 0);
             if (_session != null && _session.IsOver && controller != null && controller.LastUnlockedLevel > 0)
             {
-                lines.Insert(Mathf.Min(3, lines.Count), "Level " + controller.LastUnlockedLevel + " unlocked!");
+                lines.Insert(Mathf.Min(3, lines.Count), LevelProgress.Name(controller.LastUnlockedLevel) + " unlocked!");
+            }
+            if (_session != null && _session.IsOver && controller != null && controller.CompletedDemo && lines.Count > 0)
+            {
+                // Demo sonu (Ege, 2026-11-20): Globle 1'i tamamen kaplayana tebrik; başlık "End of demo".
+                lines[0] = "End of demo";
+                lines.Insert(Mathf.Min(2, lines.Count), "Congratulations! You covered all of " + LevelProgress.Name(LevelProgress.DemoLevels));
+                lines.Insert(Mathf.Min(3, lines.Count), "Thanks for playing the Globle demo");
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
@@ -1224,13 +1273,15 @@ namespace MarsRomantik.Game.Play
                     int hintWidth = PixelFont.Measure(hint);
                     // Kusursuz önizlemesinde şerit beyaz, yazı siyah: koymadan önce ödül göze çarpsın (UX turu).
                     var strip = new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8, PixelFont.LineHeight + 6);
-                    if (celebrate)
+                    // QUEST BREAKER (Ege, 2026-11-20): bozacak hamlede şerit kırmızı, yazı kırık beyaz.
+                    bool warn = hovering && _placement.BreaksQuest;
+                    if (celebrate || warn)
                     {
                         PixelUi.AddRect(buffer, new RectInt(strip.x - 1, strip.y - 1, strip.width + 2, strip.height + 2), InkSurface.Ink);
                     }
-                    PixelUi.AddRect(buffer, strip, celebrate ? InkSurface.Paper : InkSurface.Ink);
+                    PixelUi.AddRect(buffer, strip, warn ? InkSurface.SquareColor : celebrate ? InkSurface.Paper : InkSurface.Ink);
                     PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
-                        celebrate ? InkSurface.Ink : InkSurface.Paper);
+                        celebrate || warn ? InkSurface.Ink : InkSurface.Paper);
                 }
                 height = fullHeight;
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
@@ -1248,7 +1299,11 @@ namespace MarsRomantik.Game.Play
                     // Bauhaus imzası (2026-11-20): başlık kutusunun üstünde mavi daire, sarı üçgen, kırmızı kare.
                     PixelUi.AddBauhausMark(buffer, new Vector2(0f, menu.yMax + 2 + 6 + BauhausMarkSize * 0.5f), BauhausMarkSize);
                 }
-                if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
+                if (_screen == MenuScreen.Main && _demoNotice)
+                {
+                    AddLevelPopup(buffer, LevelProgress.DemoLockedText, _slots, width, true);
+                }
+                else if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
                 {
                     AddLevelPopup(buffer, LevelProgress.Current.UnlockHint, _slots, width);
                 }
@@ -1332,6 +1387,9 @@ namespace MarsRomantik.Game.Play
             {
                 buttons.Add(new HudButtonSlot(HudButton.Menu, "Menu", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.Undo, "Undo", session.CanUndo, default));
+                // Ege (2026-11-20): oyun içinde doğrudan yeniden başlat ve çık (ana menüye); oyun sürüyorsa bir kez onay ister.
+                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? ConfirmShortLabel : "Restart", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? ConfirmShortLabel : "Exit", true, default));
                 if (session.HasFiniteDeck)
                 {
                     buttons.Add(new HudButtonSlot(HudButton.SendToBottom, SendLabel(session), session.CanSendToBottom, default));
@@ -1342,6 +1400,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Menüde "Yeni oyun"un onay etiketi.</summary>
         public const string NewGameConfirmLabel = "Sure? Press again";
+
+        /// <summary>Oyun içi Restart ve Exit düğmelerinin kısa onay etiketi (sol alttaki sıra dar).</summary>
+        public const string ConfirmShortLabel = "Sure?";
 
         /// <summary>
         /// Alta gönder düğmesinin etiketi: haklar varken kalan hak ("Alta gönder 5"), bitince bedel
@@ -1603,11 +1664,11 @@ namespace MarsRomantik.Game.Play
             return "Planet " + map.Count + "/" + map.Planet.CellCount;
         }
 
-        /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Level 1 · 31/96".</summary>
+        /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Globle 1 · 31/96".</summary>
         public static string PlanetCounter(PlacementSession session)
         {
             int level = LevelProgress.LevelOf(session.Map.Planet.Size);
-            return (level > 0 ? "Level " + level + " · " : "Planet ") + session.Map.Count + "/" + session.Map.Planet.CellCount;
+            return (level > 0 ? LevelProgress.Name(level) + " · " : "Planet ") + session.Map.Count + "/" + session.Map.Planet.CellCount;
         }
 
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
@@ -1666,10 +1727,14 @@ namespace MarsRomantik.Game.Play
             if (pulse < 0f)
             {
                 // Gezegen sayacı (Ege'nin kararı, 2026-11-19): kaç hücre kaplandı; deste kutusunun hemen üstünde.
+                // "Globle 1 · 16/96" Skip tile düğmesiyle yan yana sığmıyor (2026-11-20): düğmenin üstüne, sağa hizalı.
                 string planet = PlanetCounter(_session);
                 int planetWidth = PixelFont.Measure(planet);
-                PixelUi.AddRect(buffer, new RectInt(rect.x, rect.yMax + 2, planetWidth + 8, PixelFont.LineHeight + 4), InkSurface.Ink);
-                PixelUi.AddText(buffer, planet, new Vector2Int(rect.x + 4, rect.yMax + 4 + PixelFont.Below), 1, InkSurface.Paper);
+                int planetY = rect.yMax - 2 + PixelUi.ButtonHeight(1) + 3;
+                int planetX = rect.xMax - planetWidth - 8;
+                PixelUi.AddRect(buffer, new RectInt(planetX - 1, planetY - 1, planetWidth + 10, PixelFont.LineHeight + 6), InkSurface.Paper);
+                PixelUi.AddRect(buffer, new RectInt(planetX, planetY, planetWidth + 8, PixelFont.LineHeight + 4), InkSurface.Ink);
+                PixelUi.AddText(buffer, planet, new Vector2Int(planetX + 4, planetY + 2 + PixelFont.Below), 1, InkSurface.Paper);
             }
 
             MapView mapView = controller != null ? controller.MapView : null;
@@ -1834,6 +1899,7 @@ namespace MarsRomantik.Game.Play
                 _hasPreview = false;
                 _hasPlacement = false;
                 _finishing.Clear();
+                _questChanges.Clear();
                 return changed;
             }
             CellCoord cell = controller.HoverCell;
@@ -1849,7 +1915,8 @@ namespace MarsRomantik.Game.Play
             _hoverLeft = _session.TilesLeft;
             _hasPreview = _session.TryPreviewNeeds(cell, _previewNeeds);
             _finishing.Clear();
-            _hasPlacement = _session.TryPreviewPlacement(cell, out _placement, _finishing);
+            _questChanges.Clear();
+            _hasPlacement = _session.TryPreviewPlacement(cell, out _placement, _finishing, _questChanges);
             return true;
         }
 
@@ -1888,15 +1955,16 @@ namespace MarsRomantik.Game.Play
             return false;
         }
 
-        private static void AddLevelPopup(MeshBuffer buffer, string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth)
+        private static void AddLevelPopup(MeshBuffer buffer, string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth,
+            bool warning = false)
         {
             if (!TryLevelPopupRect(hint, slots, screenWidth, out RectInt popup))
             {
                 return;
             }
-            // Beyaz kutu, siyah yazı: menünün siyah kutusundan ayrı, üstte duran bir ipucu olduğu okunsun.
+            // Arayüz malzemesinde Ink kırık beyaz, Paper kömür: ipucu kömür kutuda kırık beyaz yazı; demo uyarısı kırmızı kutu.
             PixelUi.AddRect(buffer, new RectInt(popup.x - 1, popup.y - 1, popup.width + 2, popup.height + 2), InkSurface.Ink);
-            PixelUi.AddRect(buffer, popup, InkSurface.Paper);
+            PixelUi.AddRect(buffer, popup, warning ? InkSurface.SquareColor : InkSurface.Paper);
             PixelUi.AddText(buffer, hint, new Vector2Int(popup.x + 4, popup.y + 4 + PixelFont.Below), 1, InkSurface.Ink);
         }
 
