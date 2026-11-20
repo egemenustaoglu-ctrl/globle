@@ -99,6 +99,30 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void VectorFont_DrawsEveryCharacter_InsideItsBox_AndRendersAtLeastFullHd()
+        {
+            // Bauhaus yazısı (2026-11-20): piksel yazının her karakterinin vektörel çizimi var, gövde kutusundan taşmaz.
+            foreach (char c in PixelFont.SupportedCharacters)
+            {
+                Assert.IsTrue(VectorFont.Supports(c), "Vektörel çizimi yok: " + c);
+                var buffer = new MeshBuffer();
+                VectorFont.AddText(buffer, c.ToString(), Vector2Int.zero, 1, InkSurface.Ink);
+                Assert.Greater(buffer.Vertices.Count, 0, c.ToString());
+                float width = PixelFont.CharWidth(c);
+                foreach (Vector3 v in buffer.Vertices)
+                {
+                    Assert.GreaterOrEqual(v.x, -0.3f, c + " solda taşıyor");
+                    Assert.LessOrEqual(v.x, width + 0.4f, c + " sağda taşıyor");
+                    Assert.GreaterOrEqual(v.y, -PixelFont.Below - 0.4f, c + " aşağıda taşıyor");
+                    Assert.LessOrEqual(v.y, PixelFont.GlyphHeight + PixelFont.Above + 0.4f, c + " yukarıda taşıyor");
+                }
+            }
+            // En az Full HD: küçük pencerede hedef 1080 satır, oran korunur; büyük ekranda yerel.
+            Assert.AreEqual(new Vector2Int(1920, 1080), PixelDisplay.RenderSize(960f, 540f, 640, 360));
+            Assert.AreEqual(new Vector2Int(3840, 2160), PixelDisplay.RenderSize(3840f, 2160f, 640, 360));
+        }
+
+        [Test]
         public void TopSurface_IsTheTypeColor_ForEveryType()
         {
             foreach (EdgeType type in AllTypes)

@@ -108,6 +108,9 @@ namespace MarsRomantik.Game.View
             return pixels;
         }
 
+        /// <summary>Karakterin genişliği (birim; büyük harfe çevrilmiş karakter). Vektörel yazı aynı ölçüyü kullanır.</summary>
+        public static int CharWidth(char c) => Width(UpperChar(c));
+
         private static int Width(char c)
         {
             if (Glyphs.TryGetValue(c, out string[] rows))
@@ -195,6 +198,7 @@ namespace MarsRomantik.Game.View
             Add(')', new[] { "#..", ".#.", "..#", "..#", "..#", ".#.", "#.." });
             Add('·', new[] { "...", "...", "...", ".#.", "...", "...", "..." });
             Add('=', new[] { "....", "....", "####", "....", "####", "....", "...." });
+            Add('>', new[] { "...", "#..", ".#.", "..#", ".#.", "#..", "..." }); // seviye düğmesindeki ok (2026-11-20: eksikti)
             return g;
         }
     }

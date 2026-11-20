@@ -324,6 +324,86 @@ namespace MarsRomantik.Game.Play
             return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
         }
 
+        /// <summary>Menü kutularının üstündeki Bauhaus üçlü şeridinin kalınlığı (arayüz birimi).</summary>
+        public const int MenuBarHeight = 4;
+
+        /// <summary>Köşe panellerinde satır simgesinin boyu ve simgeyle yazı arası.</summary>
+        public const int RowIconSize = 8;
+        public const int RowIconSpace = RowIconSize + 4;
+
+        /// <summary>Köşe paneli satır simgesi (0 yok): 1 Daire, 2 Üçgen, 3 Kare, 4 Artı, 5 ray, 6 şimşek.</summary>
+        public const int IconNone = 0, IconCircle = 1, IconTriangle = 2, IconSquare = 3, IconPlus = 4, IconRail = 5, IconBolt = 6;
+
+        /// <summary>İhtiyacın satır simgesi.</summary>
+        public static int IconOf(Core.Tiles.EdgeType type)
+        {
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle: return IconCircle;
+                case Core.Tiles.EdgeType.Triangle: return IconTriangle;
+                case Core.Tiles.EdgeType.Square: return IconSquare;
+                case Core.Tiles.EdgeType.Cross: return IconPlus;
+                default: return IconNone;
+            }
+        }
+
+        /// <summary>Görevin satır simgesi: Hat ray, Enerji şimşek, ötekiler ihtiyacın biçimi.</summary>
+        public static int IconOf(Quest quest)
+        {
+            switch (quest.Kind)
+            {
+                case QuestKind.Track: return IconRail;
+                case QuestKind.Energy: return IconBolt;
+                default: return IconOf(quest.Type);
+            }
+        }
+
+        private static void AddRowIcon(MeshBuffer buffer, int icon, Vector2 origin, InkSurface background)
+        {
+            InkSurface ink = background == PixelUi.UiCharcoal ? PixelUi.UiCream : PixelUi.UiCharcoal;
+            switch (icon)
+            {
+                case IconCircle: PixelUi.AddNeedIcon(buffer, Core.Tiles.EdgeType.Circle, origin, RowIconSize, background); break;
+                case IconTriangle: PixelUi.AddNeedIcon(buffer, Core.Tiles.EdgeType.Triangle, origin, RowIconSize, background); break;
+                case IconSquare: PixelUi.AddNeedIcon(buffer, Core.Tiles.EdgeType.Square, origin, RowIconSize, background); break;
+                case IconPlus: PixelUi.AddNeedIcon(buffer, Core.Tiles.EdgeType.Cross, origin, RowIconSize, background); break;
+                case IconRail: PixelUi.AddRailIcon(buffer, origin, RowIconSize, ink); break;
+                case IconBolt: PixelUi.AddBoltIcon(buffer, origin, RowIconSize, ink); break;
+            }
+        }
+
+        /// <summary>Sol üst panelin satır simgeleri: skor (yok), dört ihtiyaç, Rail, Power.</summary>
+        public static readonly int[] NeedsPanelIcons = { IconNone, IconCircle, IconTriangle, IconSquare, IconPlus, IconRail, IconBolt };
+
+        /// <summary>
+        /// Görev panelinin satır simgeleri, <see cref="HudText.QuestsPanel(PlacementSession)"/> satırlarıyla aynı sırada:
+        /// başlık (yok), eldeki görev, haritadaki açık görevler; "+n more" ve "None yet" simgesiz.
+        /// </summary>
+        public static List<int> QuestPanelIcons(PlacementSession session)
+        {
+            var icons = new List<int> { IconNone };
+            QuestBook quests = session?.Quests;
+            if (quests == null)
+            {
+                return icons;
+            }
+            if (session.HasHand && quests.TryGetHandQuest(out Quest hand))
+            {
+                icons.Add(IconOf(hand));
+            }
+            int shown = 0;
+            foreach (Quest open in quests.OpenQuests)
+            {
+                if (shown == HudText.MaxQuestRows)
+                {
+                    break;
+                }
+                icons.Add(IconOf(open));
+                shown++;
+            }
+            return icons;
+        }
+
         /// <summary>Demo uyarısının ekranda kaldığı süre (saniye).</summary>
         public const float DemoNoticeSeconds = 2.5f;
 
@@ -1240,12 +1320,14 @@ namespace MarsRomantik.Game.Play
                     x += rect.width + ButtonGap;
                 }
                 AddDeckPanel(buffer, width, height);
-                if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect, ScoreRowScale))
+                if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect, ScoreRowScale,
+                    NeedsPanelIcons))
                 {
                     _needsRect = needsRect;
                     _hasNeedsRect = true;
                 }
-                if (AddCornerPanel(buffer, questPanel, width, height, true, HudText.MinPanelTextWidth, out RectInt questsRect))
+                if (AddCornerPanel(buffer, questPanel, width, height, true, HudText.MinPanelTextWidth, out RectInt questsRect, 1,
+                    QuestPanelIcons(_session)))
                 {
                     _questsRect = questsRect;
                     _hasQuestsRect = true;
@@ -1469,6 +1551,8 @@ namespace MarsRomantik.Game.Play
             // Dışta 2 piksel siyah kontur: beyaz çerçeve açık karoların üstünde (ana menünün örnek haritası) kaybolmasın.
             PixelUi.AddRect(buffer, new RectInt(panel.x - 2, panel.y - 2, panel.width + 4, panel.height + 4), InkSurface.Ink);
             PixelUi.AddPanel(buffer, panel, 2, InkSurface.Ink, InkSurface.Paper);
+            // Bauhaus (2026-11-20): kutunun üst kenarında mavi-sarı-kırmızı şerit.
+            PixelUi.AddTricolorBar(buffer, new RectInt(panel.x + 2, panel.yMax - 2 - MenuBarHeight, panel.width - 4, MenuBarHeight));
 
             int top = panel.yMax - padding - titleTopPadding;
             for (int i = 0; i < lines.Count; i++)
@@ -1972,7 +2056,7 @@ namespace MarsRomantik.Game.Play
         public const int ScoreRowScale = 2;
 
         private static bool AddCornerPanel(MeshBuffer buffer, List<(string text, bool bottleneck)> rows, int width, int height,
-            bool right, int minTextWidth, out RectInt rect, int firstRowScale = 1)
+            bool right, int minTextWidth, out RectInt rect, int firstRowScale = 1, IReadOnlyList<int> icons = null)
         {
             rect = default;
             if (rows.Count == 0)
@@ -1987,7 +2071,8 @@ namespace MarsRomantik.Game.Play
             for (int i = 0; i < rows.Count; i++)
             {
                 int scale = i == 0 ? firstRowScale : 1;
-                textWidth = Mathf.Max(textWidth, PixelFont.Measure(rows[i].text) * scale);
+                int iconSpace = icons != null && i < icons.Count && icons[i] != IconNone ? RowIconSpace : 0;
+                textWidth = Mathf.Max(textWidth, PixelFont.Measure(rows[i].text) * scale + iconSpace);
                 panelHeight += PixelFont.LineHeight * scale + (i > 0 ? rowGap : 0);
             }
             if (firstRowScale > 1 && rows.Count > 1)
@@ -2009,7 +2094,17 @@ namespace MarsRomantik.Game.Play
                 {
                     PixelUi.AddRect(buffer, new RectInt(rect.x + 2, top - 1, rect.width - 4, rowHeight + 2), InkSurface.Paper);
                 }
-                PixelUi.AddText(buffer, text, new Vector2Int(rect.x + padding, top + PixelFont.Below * scale),
+                int textX = rect.x + padding;
+                int icon = icons != null && i < icons.Count ? icons[i] : IconNone;
+                if (icon != IconNone)
+                {
+                    // Bauhaus simgesi (2026-11-20): satırın tipi biçim ve renkle; yazı simgenin sağında.
+                    float bodyMiddle = top + PixelFont.Below * scale + PixelFont.GlyphHeight * scale * 0.5f;
+                    AddRowIcon(buffer, icon, new Vector2(textX, bodyMiddle - RowIconSize * 0.5f),
+                        bottleneck ? InkSurface.Paper : InkSurface.Ink);
+                    textX += RowIconSpace;
+                }
+                PixelUi.AddText(buffer, text, new Vector2Int(textX, top + PixelFont.Below * scale),
                     scale, bottleneck ? InkSurface.Ink : InkSurface.Paper);
                 top -= rowGap + (i == 0 && firstRowScale > 1 ? 2 : 0);
             }

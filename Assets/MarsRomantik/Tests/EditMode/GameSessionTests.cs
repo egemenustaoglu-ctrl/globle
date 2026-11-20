@@ -941,12 +941,13 @@ namespace MarsRomantik.Tests.EditMode
             RectInt rect = PixelUi.AddMessagePanel(buffer, new[] { "Oyun bitti", "Skor 12" }, 3, 1);
             Assert.Greater(buffer.TriangleCount, 0);
             Assert.LessOrEqual(Mathf.Abs(rect.center.x), 1f);
+            // Bauhaus (2026-11-20): yazı vektörel (köşeler tam birime oturmaz); kutu yine tam birimde, her şey kutunun içinde.
             foreach (Vector3 vertex in buffer.Vertices)
             {
-                Assert.AreEqual(Mathf.Round(vertex.x), vertex.x, 1e-5f, "Köşeler tam piksele oturmalı.");
-                Assert.AreEqual(Mathf.Round(vertex.y), vertex.y, 1e-5f);
-                Assert.IsTrue(rect.Contains(new Vector2Int((int)vertex.x, (int)vertex.y)) || vertex.x == rect.xMax || vertex.y == rect.yMax);
+                Assert.IsTrue(vertex.x >= rect.xMin - 1e-3f && vertex.x <= rect.xMax + 1e-3f
+                    && vertex.y >= rect.yMin - 1e-3f && vertex.y <= rect.yMax + 1e-3f, "Kutunun dışına taşmamalı.");
             }
+            Assert.AreEqual(Mathf.Round(rect.x), rect.x);
             foreach (Vector3 normal in buffer.Normals)
             {
                 Assert.Less(Vector3.Distance(Vector3.back, normal), 1e-4f, "Yüzler arayüz kamerasına (−Z) bakmalı.");
@@ -1098,11 +1099,11 @@ namespace MarsRomantik.Tests.EditMode
                 var rect = new RectInt(-20, -7, PixelUi.ButtonWidth("Geri al", 1), PixelUi.ButtonHeight(1));
                 PixelUi.AddButton(buffer, rect, "Geri al", 1, state);
                 Assert.Greater(buffer.TriangleCount, 0);
+                // Bauhaus (2026-11-20): yazı vektörel; düğmenin dışına taşmaz.
                 foreach (Vector3 vertex in buffer.Vertices)
                 {
-                    Assert.AreEqual(Mathf.Round(vertex.x), vertex.x, 1e-5f, state + ": köşeler tam piksele oturmalı.");
-                    Assert.AreEqual(Mathf.Round(vertex.y), vertex.y, 1e-5f);
-                    Assert.IsTrue(vertex.x >= rect.xMin && vertex.x <= rect.xMax && vertex.y >= rect.yMin && vertex.y <= rect.yMax,
+                    Assert.IsTrue(vertex.x >= rect.xMin - 1e-3f && vertex.x <= rect.xMax + 1e-3f
+                        && vertex.y >= rect.yMin - 1e-3f && vertex.y <= rect.yMax + 1e-3f,
                         state + ": düğmenin dışına taşmamalı.");
                 }
             }

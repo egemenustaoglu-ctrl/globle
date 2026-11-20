@@ -24,6 +24,13 @@ namespace MarsRomantik.Game.View
         /// </summary>
         public static void AddText(MeshBuffer buffer, string text, Vector2Int origin, int scale, InkSurface surface)
         {
+            // Bauhaus (Ege, 2026-11-20): pürüzsüz geometrik harfler; ölçüler piksel yazıyla aynı (VectorFont).
+            VectorFont.AddText(buffer, text, origin, scale, surface);
+        }
+
+        /// <summary>Metni eski piksel yazıyla ekler (karşılaştırma ve testler için).</summary>
+        public static void AddPixelText(MeshBuffer buffer, string text, Vector2Int origin, int scale, InkSurface surface)
+        {
             scale = Mathf.Max(1, scale);
             foreach (Vector2Int pixel in PixelFont.Pixels(text))
             {
@@ -83,6 +90,89 @@ namespace MarsRomantik.Game.View
                 points[i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
             }
             AddPolygon(buffer, points, surface);
+        }
+
+        // ---------- Bauhaus simgeleri (2026-11-20; arayüz malzemesinde Ink kırık beyaz, Paper kömür çizer) ----------
+
+        /// <summary>Arayüz malzemesinde kırık beyaz çizen yüzey (mürekkep ve kâğıt yer değiştirmiş).</summary>
+        public const InkSurface UiCream = InkSurface.Ink;
+
+        /// <summary>Arayüz malzemesinde kömür çizen yüzey.</summary>
+        public const InkSurface UiCharcoal = InkSurface.Paper;
+
+        /// <summary>
+        /// İhtiyacın Bauhaus biçimi kendi renginde (<paramref name="size"/> birimlik kutuda, sol alt köşesi
+        /// <paramref name="origin"/>): mavi daire, sarı üçgen, kırmızı kare, yeşil artı. Zemin aynı renkteyse biçim kömür
+        /// (kömür zeminde kırık beyaz) çizilir, kaybolmasın.
+        /// </summary>
+        public static void AddNeedIcon(MeshBuffer buffer, Core.Tiles.EdgeType type, Vector2 origin, float size, InkSurface background)
+        {
+            Vector2 c = origin + new Vector2(size, size) * 0.5f;
+            InkSurface color;
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle: color = InkSurface.CircleColor; break;
+                case Core.Tiles.EdgeType.Triangle: color = InkSurface.TriangleColor; break;
+                case Core.Tiles.EdgeType.Square: color = InkSurface.SquareColor; break;
+                case Core.Tiles.EdgeType.Cross: color = InkSurface.PlusColor; break;
+                default: color = UiCharcoal; break;
+            }
+            if (color == background)
+            {
+                color = background == UiCharcoal ? UiCream : UiCharcoal;
+            }
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle:
+                    AddCircle(buffer, c, size * 0.5f, color);
+                    break;
+                case Core.Tiles.EdgeType.Triangle:
+                    AddPolygon(buffer, new[] { origin, origin + new Vector2(size, 0f), origin + new Vector2(size * 0.5f, size) }, color);
+                    break;
+                case Core.Tiles.EdgeType.Cross:
+                    AddPolygon(buffer, Box(c, size * 0.5f, size * 0.17f), color);
+                    AddPolygon(buffer, Box(c, size * 0.17f, size * 0.5f), color);
+                    break;
+                default:
+                    AddPolygon(buffer, Box(c, size * 0.45f, size * 0.45f), color);
+                    break;
+            }
+        }
+
+        /// <summary>Ray simgesi: kalın yatay çubuk ve ortada göbek.</summary>
+        public static void AddRailIcon(MeshBuffer buffer, Vector2 origin, float size, InkSurface color)
+        {
+            Vector2 c = origin + new Vector2(size, size) * 0.5f;
+            AddPolygon(buffer, Box(c, size * 0.5f, size * 0.16f), color);
+            AddCircle(buffer, c, size * 0.28f, color);
+        }
+
+        /// <summary>Şimşek simgesi: iki dışbükey üçgen (üst ve alt yarım).</summary>
+        public static void AddBoltIcon(MeshBuffer buffer, Vector2 o, float size, InkSurface color)
+        {
+            float k = size / 9f;
+            AddPolygon(buffer, new[] { o + new Vector2(6.5f, 9f) * k, o + new Vector2(1f, 3.6f) * k, o + new Vector2(5.4f, 3.6f) * k }, color);
+            AddPolygon(buffer, new[] { o + new Vector2(3.6f, 5.4f) * k, o + new Vector2(8f, 5.4f) * k, o + new Vector2(2.5f, 0f) * k }, color);
+        }
+
+        /// <summary>
+        /// Bauhaus üçlü şeridi: kutunun üst kenarı boyunca mavi, sarı, kırmızı üç eşit blok (menü kutularının imzası).
+        /// </summary>
+        public static void AddTricolorBar(MeshBuffer buffer, RectInt bar)
+        {
+            int third = bar.width / 3;
+            AddRect(buffer, new RectInt(bar.x, bar.y, third, bar.height), InkSurface.CircleColor);
+            AddRect(buffer, new RectInt(bar.x + third, bar.y, third, bar.height), InkSurface.TriangleColor);
+            AddRect(buffer, new RectInt(bar.x + 2 * third, bar.y, bar.width - 2 * third, bar.height), InkSurface.SquareColor);
+        }
+
+        private static Vector2[] Box(Vector2 c, float halfWidth, float halfHeight)
+        {
+            return new[]
+            {
+                c + new Vector2(-halfWidth, -halfHeight), c + new Vector2(halfWidth, -halfHeight),
+                c + new Vector2(halfWidth, halfHeight), c + new Vector2(-halfWidth, halfHeight),
+            };
         }
 
         /// <summary>

@@ -418,66 +418,20 @@ namespace MarsRomantik.Game.Play
             }
         }
 
-        // İhtiyacın Bauhaus biçimi, kendi renginde (9×9 kutu). Zemin aynı renkteyse (hardal rozet üstünde hardal üçgen)
-        // biçim kömür çizilir, kaybolmasın.
+        // Simgeler PixelUi'de (rozet, ihtiyaç paneli ve görev paneli aynı dili kullanır).
         private static void AddShapeIcon(MeshBuffer buffer, Core.Tiles.EdgeType type, Vector2 origin, InkSurface fill)
         {
-            float s = QuestTags.IconSize;
-            Vector2 c = origin + new Vector2(s, s) * 0.5f;
-            InkSurface color;
-            switch (type)
-            {
-                case Core.Tiles.EdgeType.Circle: color = InkSurface.CircleColor; break;
-                case Core.Tiles.EdgeType.Triangle: color = InkSurface.TriangleColor; break;
-                case Core.Tiles.EdgeType.Square: color = InkSurface.SquareColor; break;
-                case Core.Tiles.EdgeType.Cross: color = InkSurface.PlusColor; break;
-                default: color = Charcoal; break;
-            }
-            if (color == fill)
-            {
-                color = fill == Charcoal ? Cream : Charcoal;
-            }
-            switch (type)
-            {
-                case Core.Tiles.EdgeType.Circle:
-                    PixelUi.AddCircle(buffer, c, s * 0.5f, color);
-                    break;
-                case Core.Tiles.EdgeType.Triangle:
-                    PixelUi.AddPolygon(buffer, new[] { origin, origin + new Vector2(s, 0f), origin + new Vector2(s * 0.5f, s) }, color);
-                    break;
-                case Core.Tiles.EdgeType.Cross:
-                    PixelUi.AddPolygon(buffer, Box(c, s * 0.5f, s * 0.17f), color);
-                    PixelUi.AddPolygon(buffer, Box(c, s * 0.17f, s * 0.5f), color);
-                    break;
-                default:
-                    PixelUi.AddPolygon(buffer, Box(c, s * 0.45f, s * 0.45f), color);
-                    break;
-            }
+            PixelUi.AddNeedIcon(buffer, type, origin, QuestTags.IconSize, fill);
         }
 
-        // Ray: kalın yatay çubuk ve ortada göbek.
         private static void AddRailIcon(MeshBuffer buffer, Vector2 origin, InkSurface color)
         {
-            float s = QuestTags.IconSize;
-            Vector2 c = origin + new Vector2(s, s) * 0.5f;
-            PixelUi.AddPolygon(buffer, Box(c, s * 0.5f, s * 0.16f), color);
-            PixelUi.AddCircle(buffer, c, s * 0.28f, color);
+            PixelUi.AddRailIcon(buffer, origin, QuestTags.IconSize, color);
         }
 
-        // Şimşek: iki dışbükey üçgen (üst ve alt yarım), 9×9 kutuda.
         private static void AddBoltIcon(MeshBuffer buffer, Vector2 o, InkSurface color)
         {
-            PixelUi.AddPolygon(buffer, new[] { o + new Vector2(6.5f, 9f), o + new Vector2(1f, 3.6f), o + new Vector2(5.4f, 3.6f) }, color);
-            PixelUi.AddPolygon(buffer, new[] { o + new Vector2(3.6f, 5.4f), o + new Vector2(8f, 5.4f), o + new Vector2(2.5f, 0f) }, color);
-        }
-
-        private static Vector2[] Box(Vector2 c, float halfWidth, float halfHeight)
-        {
-            return new[]
-            {
-                c + new Vector2(-halfWidth, -halfHeight), c + new Vector2(halfWidth, -halfHeight),
-                c + new Vector2(halfWidth, halfHeight), c + new Vector2(-halfWidth, halfHeight),
-            };
+            PixelUi.AddBoltIcon(buffer, o, QuestTags.IconSize, color);
         }
 
         /// <summary>QUEST FINISHER etiketinin yazısı.</summary>

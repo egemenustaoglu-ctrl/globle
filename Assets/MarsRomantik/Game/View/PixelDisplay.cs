@@ -166,8 +166,11 @@ namespace MarsRomantik.Game.View
             {
                 return;
             }
-            int renderWidth = Mathf.Max(width, Mathf.RoundToInt(_viewRect.width));
-            int renderHeight = Mathf.Max(height, Mathf.RoundToInt(_viewRect.height));
+            // En az Full HD (Ege, 2026-11-20): pencere küçükse hedef yine en az 1080 satır çizilir ve ekrana küçültülür
+            // (süper örnekleme: küçük pencerede de kenarlar pürüzsüz). Büyük ekranda yerel çözünürlük.
+            Vector2Int size = RenderSize(_viewRect.width, _viewRect.height, width, height);
+            int renderWidth = size.x;
+            int renderHeight = size.y;
             if (_target == null || _target.width != renderWidth || _target.height != renderHeight)
             {
                 ReleaseTarget();
@@ -184,6 +187,25 @@ namespace MarsRomantik.Game.View
             }
             _image.rectTransform.anchoredPosition = _viewRect.position;
             _image.rectTransform.sizeDelta = _viewRect.size;
+        }
+
+        /// <summary>Çizimin en az yüksekliği (Full HD).</summary>
+        public const int MinRenderHeight = 1080;
+
+        /// <summary>
+        /// Hedefin boyutu: görüntünün ekrandaki boyu, en az <see cref="MinRenderHeight"/> satır (oran korunur). Boyut
+        /// geçersizse mantıksal boyutun Full HD karşılığı.
+        /// </summary>
+        public static Vector2Int RenderSize(float viewWidth, float viewHeight, int logicalWidth, int logicalHeight)
+        {
+            if (!(viewWidth > 0f) || !(viewHeight > 0f))
+            {
+                viewWidth = logicalWidth;
+                viewHeight = logicalHeight;
+            }
+            float scale = Mathf.Max(1f, MinRenderHeight / viewHeight);
+            return new Vector2Int(Mathf.Max(logicalWidth, Mathf.RoundToInt(viewWidth * scale)),
+                Mathf.Max(logicalHeight, Mathf.RoundToInt(viewHeight * scale)));
         }
 
         private void ReleaseTarget()
