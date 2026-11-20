@@ -231,28 +231,6 @@ botlar = Uyumcu
         }
 
         [Test]
-        public void SoftEnergy_CompletesMoreEnergyQuests_AndRewardsFollowTheVariant()
-        {
-            GameConfig hard = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string> { { "enerjiKosul", "0" } }, "x");
-            GameConfig soft = BalanceConfigKeys.Apply(GameConfig.Default, new Dictionary<string, string> { { "enerjiKosul", "1" }, { "enerjiOdul", "7" } }, "x");
-            int hardDone = 0, softDone = 0;
-            for (int seed = 1; seed <= 30; seed++)
-            {
-                hardDone += BotSimulation.Play(BotKind.Planner, seed, hard).QuestCompleted[(int)QuestKind.Energy];
-                GameResult g = BotSimulation.Play(BotKind.Planner, seed, soft);
-                softDone += g.QuestCompleted[(int)QuestKind.Energy];
-                int expected = 0;
-                for (int k = 0; k < GameResult.QuestKinds; k++)
-                {
-                    expected += g.QuestCompleted[k] * (k == (int)QuestKind.Energy ? 7
-                        : k == (int)QuestKind.Close ? GameConfig.DefaultFlagReward : GameConfig.DefaultQuestReward);
-                }
-                Assert.AreEqual(expected, g.TilesFromQuests, "Enerji görevi kendi ödülünü verir");
-            }
-            Assert.Greater(softDone, hardDone * 2, "Yumuşak koşulda Enerji görevi belirgin daha sık tamamlanmalı");
-        }
-
-        [Test]
         public void RSquared_Basics()
         {
             Assert.AreEqual(1.0, BalanceLab.RSquared(new double[] { 1, 2, 3 }, new double[] { 2, 4, 6 }), 1e-12);
@@ -271,14 +249,14 @@ botlar = Uyumcu
             int scarce = TileGenerator.BalancedWeight(on, EdgeType.Circle, counts);
             int plenty = TileGenerator.BalancedWeight(on, EdgeType.Triangle, counts);
             int even = TileGenerator.BalancedWeight(on, EdgeType.Square, counts);
-            Assert.Greater(scarce, 2100);
-            Assert.Less(plenty, 2100);
-            Assert.AreEqual(2100, even, "Ortalamadaki tip değişmez (×100 ölçek)");
-            Assert.AreEqual(1000, TileGenerator.BalancedWeight(on, EdgeType.Bolt, counts), "İhtiyaç olmayan tip değişmez (×100 ölçek)");
-            Assert.AreEqual(21, TileGenerator.BalancedWeight(Config(0), EdgeType.Circle, counts), "Kapalıyken aynı");
-            Assert.AreEqual(21, TileGenerator.BalancedWeight(on, EdgeType.Circle, null), "Sayaç yoksa ölçeksiz");
+            Assert.Greater(scarce, 2300);
+            Assert.Less(plenty, 2300);
+            Assert.AreEqual(2300, even, "Ortalamadaki tip değişmez (×100 ölçek)");
+            Assert.AreEqual(600, TileGenerator.BalancedWeight(on, EdgeType.Track, counts), "İhtiyaç olmayan tip değişmez (×100 ölçek)");
+            Assert.AreEqual(23, TileGenerator.BalancedWeight(Config(0), EdgeType.Circle, counts), "Kapalıyken aynı");
+            Assert.AreEqual(23, TileGenerator.BalancedWeight(on, EdgeType.Circle, null), "Sayaç yoksa ölçeksiz");
             int[] extreme = { 0, 1000, 1000, 1000 };
-            Assert.LessOrEqual(TileGenerator.BalancedWeight(on, EdgeType.Circle, extreme), 8400, "En çok ×4");
+            Assert.LessOrEqual(TileGenerator.BalancedWeight(on, EdgeType.Circle, extreme), 9200, "En çok ×4");
             Assert.GreaterOrEqual(TileGenerator.BalancedWeight(on, EdgeType.Triangle, extreme), 1, "En az 1");
             Assert.Throws<ArgumentException>(() => Config(101));
         }

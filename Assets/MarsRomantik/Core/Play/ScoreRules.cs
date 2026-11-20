@@ -39,9 +39,6 @@ namespace MarsRomantik.Core.Play
         /// <summary>Görev hedefinin her birimi için ek puan (büyük hedef, zor görev, çok puan).</summary>
         public const int QuestPointsPerTarget = 5;
 
-        /// <summary>Enerjili gruba bağlanan uyan kenarın puan çarpanı (Ege'nin kararı, 2026-11-19: enerji puanı ikiye katlar).</summary>
-        public const int EnergizedMatchMultiplier = 2;
-
         /// <summary>Hat taşıyan karo konunca, hattın o anki uzunluğunun (karo) her birimi için puan.</summary>
         public const int RailPointsPerTile = 2;
 
@@ -50,7 +47,7 @@ namespace MarsRomantik.Core.Play
         /// uyumlarıdır):
         /// <list type="bullet">
         /// <item>taban <see cref="TilePoints"/>;</item>
-        /// <item>uyan element ya da hat kenarı <see cref="MatchPoints"/>; kenarın grubu enerjiliyse ×<see cref="EnergizedMatchMultiplier"/>;</item>
+        /// <item>uyan element ya da hat kenarı <see cref="MatchPoints"/> (enerji çarpanı 2026-11-20'de enerjiyle birlikte kalktı);</item>
         /// <item>uyan Nötr–Nötr kenarı ve uymayan değen kenar <see cref="TouchPoints"/>;</item>
         /// <item>karo hat taşıyorsa hattın uzunluğu × <see cref="RailPointsPerTile"/>.</item>
         /// </list>
@@ -71,8 +68,7 @@ namespace MarsRomantik.Core.Play
                     points += TouchPoints;
                     continue;
                 }
-                bool energized = map.Groups.TryGetGroup(cell, (CellEdge)i, out ElementGroup group) && group.IsEnergized;
-                points += energized ? MatchPoints * EnergizedMatchMultiplier : MatchPoints;
+                points += MatchPoints;
             }
             if (map.Tracks.TryGetLine(cell, out TrackLine line))
             {

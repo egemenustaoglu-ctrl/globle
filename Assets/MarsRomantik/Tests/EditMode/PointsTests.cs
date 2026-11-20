@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Grid;
+﻿using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -35,9 +35,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 if (fits[i] == EdgeFit.Match && tile[(CellEdge)i] != EdgeType.Neutral)
                 {
-                    bool energized = map.Groups.TryGetGroup(cell, (CellEdge)i, out ElementGroup group) && group.IsEnergized;
-                    energizedMatch |= energized;
-                    points += energized ? 10 : 5;
+                    points += 5; // enerji çarpanı 2026-11-20'de kalktı
                 }
                 else
                 {
@@ -98,12 +96,12 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void RealGames_EveryMoveMatchesTheRules_IncludingEnergyAndRail()
+        public void RealGames_EveryMoveMatchesTheRules_IncludingLines()
         {
             // Gerçek destelerle: her hamlenin puanı kurallara uyar, önizleme aynı puanı söyler; enerjili uyum ve hat puanı
             // gerçekten görülür (test boş geçmesin).
-            bool sawEnergy = false, sawRail = false;
-            for (int seed = 1; seed <= 12 && !(sawEnergy && sawRail); seed++)
+            bool sawRail = false, sawBolt = false;
+            for (int seed = 1; seed <= 12; seed++)
             {
                 PlacementSession session = PlacementSession.ForGame(GameConfig.Default, seed);
                 int sum = 0;
@@ -132,11 +130,11 @@ namespace MarsRomantik.Tests.EditMode
                             {
                                 questPoints += ScoreRules.QuestPoints(quest);
                             }
-                            int expected = Expected(session.Map, cell, hand, fits, out bool energized, out int rail)
+                            int expected = Expected(session.Map, cell, hand, fits, out bool _, out int rail)
                                 + report.PerfectCells.Count * ScoreRules.PerfectPoints + questPoints;
                             Assert.AreEqual(expected, report.PointsGained, "tohum " + seed + ", hamle " + move);
                             Assert.AreEqual(report.PointsGained, preview.Points, "önizleme, tohum " + seed + ", hamle " + move);
-                            sawEnergy |= energized;
+                            sawBolt |= hand.CountOf(EdgeType.Bolt) > 0;
                             sawRail |= rail > 1;
                             sum += report.PointsGained;
                             placed = true;
@@ -153,7 +151,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
                 Assert.AreEqual(sum, session.Points);
             }
-            Assert.IsTrue(sawEnergy, "Enerjili gruba bağlanan uyan kenar görülmedi");
+            Assert.IsFalse(sawBolt, "Enerji kalktı (2026-11-20): destede Şimşek kenarı yok");
             Assert.IsTrue(sawRail, "Uzayan hat görülmedi");
         }
     }

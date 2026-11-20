@@ -26,13 +26,13 @@ namespace MarsRomantik.Game.View
         [Tooltip("Sembolün çevresindeki mürekkep konturun genişliği.")]
         [SerializeField, Range(0.015f, 0.04f)] private float symbolBorder = 0.035f;
 
-        [Header("Hat")]
-        [Tooltip("Hat şeridinin yarı genişliği (hücre boyutu 1 iken).")]
-        [SerializeField, Range(0.05f, 0.14f)] private float trackHalfWidth = 0.09f;
-        [Tooltip("Hat şeridinin ve göbeğinin yüksekliği.")]
-        [SerializeField, Range(0.01f, 0.08f)] private float trackHeight = 0.035f;
-        [Tooltip("Merkezdeki göbeğin yarıçapı.")]
-        [SerializeField, Range(0.12f, 0.28f)] private float hubRadius = 0.18f;
+        [Header("Çizgi (hat)")]
+        [Tooltip("Çizginin yarı genişliği (hücre boyutu 1 iken). Ege (2026-11-20): ray yerine minimal ince çizgi.")]
+        [SerializeField, Range(0.02f, 0.14f)] private float trackHalfWidth = 0.035f;
+        [Tooltip("Çizginin ve göbeğinin yüksekliği.")]
+        [SerializeField, Range(0.01f, 0.08f)] private float trackHeight = 0.02f;
+        [Tooltip("Merkezdeki yuvarlak göbeğin yarıçapı.")]
+        [SerializeField, Range(0.05f, 0.28f)] private float hubRadius = 0.085f;
 
         public float Thickness => thickness;
 

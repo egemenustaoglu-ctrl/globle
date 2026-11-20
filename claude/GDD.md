@@ -10,6 +10,12 @@ Tarih: 2026-11-13. Sayıların tamamı **başlangıç değeridir**, M4 denge aya
 
 Kurallar değişmedi. Araştırma ve kararlar: `claude/Arastirma/2026-11-20-bauhaus.md`. Bölüm 1'deki 1-bit tarifi bu sürümle geçersizdir.
 
+Aynı gün (kural sürümü 12):
+- **Enerji kalktı:** Şimşek kenarı, Enerji görevi ve enerji puanı yok. Bu belgedeki Şimşek/Enerji/elektrik anlatımları tarihseldir.
+- **Hattın adı "Line":** İnce bir çizgidir.
+- **Görev etiketleri:** Simgeli küçük rozetler. Önizleme artışı, tamamlanmayı ve bozulmayı (QUEST BREAKER) gösterir.
+- **Seviyeler:** Adları Globle 1/2/3. Demoda yalnızca Globle 1; onu tamamen kaplayan "End of demo" görür.
+
 **v1.4 değişikliği (Ege'nin kararı, 2026-11-19):** Oyunun görünen adı **Globle**. Skor artık biriken puandır: karo, uyan ve değen kenarlar, kusursuzluk ve görevler puan verir (bölüm 8). İhtiyaçlar gösterge olarak kalır. Kural sürümü 11. Ana menüdeki kilit ipucu, fare seviye düğmesinin üstüne gelince açılır kutuda görünür.
 
 **v1.3 değişikliği (Ege'nin kararı, 2026-11-19):** Üç gezegen üç **seviyedir**: seviye 1 (96 hücre) baştan açıktır; bir seviyenin gezegeni tamamen kaplanınca sıradaki açılır (216, sonra 384). Seviye ana menüde Play'in altından seçilir; Ayarlar'da gezegen boyu yoktur. Başlangıç destesi gezegenin doldurulacak hücrelerinin %45'idir (43 / 97 / 172), görev ödülü 6 karodur: görevlerin çoğunu başaran oyuncu kazandığı karolarla gezegeni tamamlayabilir. Kural sürümü 10. Oyunun sesleri var: CC0 efektler (Kenney) ve iki CC0 müzik (ana menü, oyun); Ayarlar'dan kapatılabilir.

@@ -976,7 +976,11 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(hasFiveDifferent, "Beşi farklı karo yok.");
             foreach (EdgeType type in AllTypes)
             {
-                if (type != EdgeType.Track)
+                if (type == EdgeType.Bolt)
+                {
+                    Assert.IsFalse(uniform.Contains(type), "Enerji kalktı (2026-11-20): vitrinde Şimşek yok.");
+                }
+                else if (type != EdgeType.Track)
                 {
                     Assert.IsTrue(uniform.Contains(type), "Tek tipli " + type + " karosu yok.");
                 }

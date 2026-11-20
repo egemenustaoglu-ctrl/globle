@@ -19,6 +19,6 @@ MonoBehaviour:
   symbolScale: 1
   symbolHeight: 0.025
   symbolBorder: 0.035
-  trackHalfWidth: 0.09
-  trackHeight: 0.035
-  hubRadius: 0.18
+  trackHalfWidth: 0.035
+  trackHeight: 0.02
+  hubRadius: 0.085

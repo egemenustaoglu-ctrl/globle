@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -326,7 +326,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.Less(session.Map.Groups.GroupCount, session.Map.Groups.BlockCount, $"tohum {seed}: birleşme olmalı.");
             }
             Assert.Greater(multiMerges, 0, "Gerçek oyunlarda tek hamlede birden çok birleşme de denenmeli.");
-            Assert.Greater(energizedMoves, 0, "Gerçek oyunlarda enerji de baştan hesapla karşılaştırılmalı.");
+            // Enerji kalktı (2026-11-20): varsayılan destede Şimşek yok; enerji artımlı hesabı birim testlerde sınanır.
         }
 
         // En çok uyumlu kenar veren hücre ve dönüş (birleşmeleri çoğaltmak için).

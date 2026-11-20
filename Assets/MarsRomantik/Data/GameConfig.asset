@@ -22,14 +22,14 @@ MonoBehaviour:
   questReward: 6
   trackQuestBase: 2
   trackQuestBaseStep: 80
-  energyQuestPercent: 20
+  energyQuestPercent: 0
   flagPercent: 0
   typeCountWeights: 0a000000320000001b0000000a00000003000000
-  circleWeight: 21
-  triangleWeight: 21
-  squareWeight: 21
-  crossWeight: 21
-  boltWeight: 10
+  circleWeight: 23
+  triangleWeight: 23
+  squareWeight: 23
+  crossWeight: 23
+  boltWeight: 0
   trackWeight: 6
   arcSplitPercent: 10
   trackEdgesMin: 1

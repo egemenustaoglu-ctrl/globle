@@ -332,14 +332,22 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void BlockedMarker_IsSolidPaper_NoDither()
+        public void BlockedMarker_IsASmallRedNoSign()
         {
+            // Bauhaus (Ege, 2026-11-20): kırmızı daire ve içinde kırık beyaz kısa çizgi; hücrenin ortasında, küçük.
             Mesh mesh = OverlayMeshBuilder.BuildBlockedMarkerMesh(_palette);
             try
             {
+                var surfaces = new HashSet<InkSurface>();
                 foreach (Color32 color in mesh.colors32)
                 {
-                    Assert.AreEqual(MeshBuffer.Encode(InkSurface.Paper), color);
+                    surfaces.Add(MeshBuffer.Decode(color));
+                }
+                CollectionAssert.AreEquivalent(new[] { InkSurface.SquareColor, InkSurface.Paper }, surfaces);
+                foreach (Vector3 v in mesh.vertices)
+                {
+                    Assert.LessOrEqual(new Vector2(v.x, v.z).magnitude,
+                        _palette.CornerRadius * OverlayMeshBuilder.BlockedDiskRadius + 1e-4f, "Hücrenin ortasında küçük");
                 }
             }
             finally

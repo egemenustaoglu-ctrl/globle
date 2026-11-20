@@ -13,7 +13,6 @@ namespace MarsRomantik.Game.View
         private const float MarkerOuter = 0.9f;
         private const float MarkerInner = 0.84f;
         private const float MarkerLift = 0.02f;
-        private const float BlockedBarHalfWidth = 0.06f;
         private const float GlowFrameHalfWidth = 0.075f;
         private const float GlowCoreHalfWidth = 0.035f;
         /// <summary>
@@ -43,25 +42,35 @@ namespace MarsRomantik.Game.View
             return BuildBlockedMarkerMesh(palette, CellShape.Regular);
         }
 
+        /// <summary>Kapalı hücre işaretinin dairesinin yarıçapı (köşe yarıçapına oran).</summary>
+        public const float BlockedDiskRadius = 0.34f;
+
+        // Hücrenin düzleminde (XZ) yukarı bakan düz daire.
+        private static void AddFlatDisk(MeshBuffer buffer, float radius, Vector3 lift, InkSurface surface)
+        {
+            const int segments = 32;
+            Vector3 below = lift + Vector3.down;
+            Vector3 previous = new Vector3(radius, 0f, 0f) + lift;
+            for (int i = 1; i <= segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                Vector3 next = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius) + lift;
+                buffer.AddTriangleOutward(lift, previous, next, surface, below);
+                previous = next;
+            }
+        }
+
         /// <summary>Kapalı hücre işareti (⊘), hücrenin (organik) şeklinde.</summary>
         public static Mesh BuildBlockedMarkerMesh(TilePalette palette, CellShape shape)
         {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
             float radius = palette.CornerRadius;
-            // Gerçek ⊘: düz beyaz halka ve çapraz çizgi, dither yok (gözden geçirme C3: dama desenli hali "yasak"
-            // demiyordu, sönük bir hat parçası gibi okunuyordu).
-            AddHexRing(buffer, shape, radius, InkSurface.Paper);
-            float halfLength = radius * MarkerInner * 0.8f;
-            float halfWidth = radius * BlockedBarHalfWidth;
-            {
-                // Çizgi halkanın içinde kalsın: beşgen altıgen kadar yuvarlak değil, köşegen yönde yer şekle ve yönelime göre
-                // değişir (Kahire, 2026-11-19); içe kıvrılan kenar da halkayı çizginin ucuna yaklaştırabilir.
-                CellShape inner = shape.WithRadius(radius * MarkerInner);
-                Vector3 along = SlashDirection;
-                halfLength = Mathf.Min(halfLength, Mathf.Min(RayToOutline(inner, along), RayToOutline(inner, -along)) - halfWidth * 1.5f);
-            }
-            AddSlash(buffer, halfLength, halfWidth, Up(MarkerLift + 0.001f), InkSurface.Paper);
+            // Bauhaus (Ege, 2026-11-20): hücrenin ortasında küçük kırmızı bir daire ve içinde kısa kırık beyaz çapraz çizgi
+            // (yasak işareti). Hücreyi baştan başa kesen beyaz halka ve çizgi yerine sade, sembolik bir işaret.
+            float disk = radius * BlockedDiskRadius;
+            AddFlatDisk(buffer, disk, Up(MarkerLift), InkSurface.SquareColor);
+            AddSlash(buffer, disk * 0.62f, disk * 0.17f, Up(MarkerLift + 0.001f), InkSurface.Paper);
             return buffer.ToMesh("Kapalı hücre");
         }
 

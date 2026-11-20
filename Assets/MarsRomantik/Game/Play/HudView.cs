@@ -372,8 +372,8 @@ namespace MarsRomantik.Game.Play
             }
         }
 
-        /// <summary>Sol üst panelin satır simgeleri: skor (yok), dört ihtiyaç, Rail, Power.</summary>
-        public static readonly int[] NeedsPanelIcons = { IconNone, IconCircle, IconTriangle, IconSquare, IconPlus, IconRail, IconBolt };
+        /// <summary>Sol üst panelin satır simgeleri: skor (yok), dört ihtiyaç, Line.</summary>
+        public static readonly int[] NeedsPanelIcons = { IconNone, IconCircle, IconTriangle, IconSquare, IconPlus, IconRail };
 
         /// <summary>
         /// Görev panelinin satır simgeleri, <see cref="HudText.QuestsPanel(PlacementSession)"/> satırlarıyla aynı sırada:
@@ -645,7 +645,10 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>QUEST FINISHER etiketi gösteriliyor mu.</summary>
-        public bool ShowsQuestFinisher => _tagLayer != null && _tagLayer.ShowsFinisher && !_tagLayer.ShowsBreaker;
+        public bool ShowsQuestFinisher => _tagLayer != null && _tagLayer.ShowsFinisherLabel;
+
+        /// <summary>QUEST FINISHER / BREAKER etiketlerinin yerleri (arayüz birimi; birlikte çıkınca üst üste binmez).</summary>
+        public IReadOnlyList<RectInt> QuestLabelRects => _tagLayer != null ? _tagLayer.LabelRects : (IReadOnlyList<RectInt>)Array.Empty<RectInt>();
 
         /// <summary>QUEST BREAKER uyarısı gösteriliyor mu (Ege, 2026-11-20).</summary>
         public bool ShowsQuestBreaker => _tagLayer != null && _tagLayer.ShowsBreaker;
@@ -1934,7 +1937,7 @@ namespace MarsRomantik.Game.Play
                 lines.Add("Score " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
                 lines.Add(NeedLine(session));
                 // Kural sürümü 11: skor ihtiyaçlardan gelmez; darboğaz yerine ray ve enerji.
-                lines.Add("Longest rail " + ScoreRules.LongestRail(session.Map) + "   Powered groups " + ScoreRules.EnergizedGroups(session.Map));
+                lines.Add("Longest line " + ScoreRules.LongestRail(session.Map));
                 lines.Add(PlanetLine(session));
                 lines.Add("Tiles placed " + session.PlacedCount + (session.Quests != null ? "   Quests " + session.Quests.CompletedCount : ""));
                 lines.Add(HudText.EarnedLine(session));

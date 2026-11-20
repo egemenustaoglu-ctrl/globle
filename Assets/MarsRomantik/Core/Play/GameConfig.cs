@@ -173,7 +173,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Hat, Enerji ve Kapatma görevlerinin başlangıç değerleri (GDD bölüm 10).</summary>
         public const int DefaultTrackQuestBase = 2; // M4-2: 3'te hat görevi %10 tamamlanıyordu (Simulasyon-Raporu.md)
         public const int DefaultTrackQuestBaseStep = 80; // eğri paketi (Ege onayladı, 2026-11-17): geç oyunda Hat görevi %21 → %52
-        public const int DefaultEnergyQuestPercent = 20;
+        public const int DefaultEnergyQuestPercent = 0; // enerji kalktı (2026-11-20): Enerji görevi doğmaz
         public const int DefaultFlagPercent = 0; // gezegen (2026-11-19): gezegen dolarken her grup kendiliğinden kapanıyor, bayrak %98 başarıyla bedava karoydu
 
         /// <summary>Hat, Enerji ve Kapatma görevi sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
@@ -202,7 +202,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 11; // 11: skor biriken puan (karo, kenar, kusursuz, görev); eski rekorlar ayrı
+        public const int RulesVersion = 12; // 11: skor biriken puan; 12: enerji kalktı (Şimşek, Enerji görevi, enerji puanı); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
@@ -255,7 +255,8 @@ namespace MarsRomantik.Core.Play
         public static GameConfig Default { get; } = new GameConfig(
             startingDeckSize: DefaultDeckFor(Grid.Planet.DefaultSize), // gezegen 96 hücre (boy başına deste: DefaultDeckFor)
             typeCountWeights: new[] { 10, 50, 27, 10, 3 },
-            typeWeights: new[] { 0, 21, 21, 21, 21, 10, 6 },
+            // Enerji kalktı (Ege'nin kararı, 2026-11-20): Şimşek kenarı üretilmez; ağırlığı (10) dört ihtiyaca dağıtıldı.
+            typeWeights: new[] { 0, 23, 23, 23, 23, 0, 6 },
             arcSplitPercent: 10,
             trackEdgesMin: 1,
             trackEdgesMax: 3,

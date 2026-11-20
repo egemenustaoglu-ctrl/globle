@@ -64,7 +64,8 @@ namespace MarsRomantik.Tests.EditMode
             session.EndGame();
             string text = string.Join("\n", HudView.Lines(session, false, 0));
             StringAssert.DoesNotContain("Bottleneck", text, "Kural sürümü 11: skor ihtiyaçlardan gelmez");
-            StringAssert.Contains("Longest rail 0   Powered groups 0", text);
+            StringAssert.Contains("Longest line 0", text);
+            StringAssert.DoesNotContain("Power", text, "Enerji kalktı (2026-11-20)");
             StringAssert.Contains("Tiles earned +0 (perfect)", text, "Görevsiz oyunda görev yazmaz.");
             foreach (char c in text)
             {

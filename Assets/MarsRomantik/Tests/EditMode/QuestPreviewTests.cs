@@ -14,6 +14,21 @@ namespace MarsRomantik.Tests.EditMode
     public class QuestPreviewTests
     {
         [Test]
+        public void FinisherAndBreaker_Together_DoNotOverlap()
+        {
+            // Ege (2026-11-20): aynı hamle hem bitirip hem bozarsa iki etiket alt alta; çift çerçeveleri dahil binmez.
+            List<UnityEngine.RectInt> both = Game.Play.QuestTagLayer.StackLabels(new UnityEngine.Vector2Int(0, 0), true, true);
+            Assert.AreEqual(2, both.Count);
+            UnityEngine.RectInt a = both[0], b = both[1];
+            var grownA = new UnityEngine.RectInt(a.x - 3, a.y - 3, a.width + 6, a.height + 6);
+            var grownB = new UnityEngine.RectInt(b.x - 3, b.y - 3, b.width + 6, b.height + 6);
+            Assert.IsFalse(grownA.Overlaps(grownB), "Çerçeveler üst üste biniyor");
+            Assert.Less(b.yMax, a.y, "BREAKER FINISHER'ın altında");
+            Assert.AreEqual(1, Game.Play.QuestTagLayer.StackLabels(default, false, true).Count);
+            Assert.AreEqual(1, Game.Play.QuestTagLayer.StackLabels(default, true, false).Count);
+        }
+
+        [Test]
         public void Preview_MatchesTheRealMove_ForEveryQuest()
         {
             int grows = 0, completes = 0, breaks = 0;

@@ -23,18 +23,14 @@ namespace MarsRomantik.Game.Play
         {
             var rows = new List<(string, bool)>();
             int[] needs = session.NeedValues();
-            int[] withoutEnergy = ScoreRules.NeedValues(session.Map, 100); // %100 = elektrik etkisiz
             rows.Add(("Score " + session.Score + (pointsPreview > 0 ? " +" + pointsPreview : ""), false));
             for (int i = 0; i < needs.Length; i++)
             {
-                // Elektriğin payı görünür olsun (gözden geçirme B2): "Üçgen 12 (+4 enerji)".
-                string energy = needs[i] > withoutEnergy[i] ? " (+" + (needs[i] - withoutEnergy[i]) + " power)" : "";
-                rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + energy + Delta(needs[i], preview == null ? needs[i] : preview[i]),
+                rows.Add((NeedName(ScoreRules.Needs[i]) + " " + needs[i] + Delta(needs[i], preview == null ? needs[i] : preview[i]),
                     false));
             }
-            // Ray ve enerji (Ege, 2026-11-19): en uzun hat ve enerjili grup sayısı; ikisi de puanı büyütür.
-            rows.Add(("Rail " + ScoreRules.LongestRail(session.Map), false));
-            rows.Add(("Power " + ScoreRules.EnergizedGroups(session.Map), false));
+            // Çizgi (Ege, 2026-11-20: ray → Line; enerji kalktı): en uzun çizgi, karo sayısı.
+            rows.Add((LineName + " " + ScoreRules.LongestRail(session.Map), false));
             return rows;
         }
 
@@ -99,10 +95,8 @@ namespace MarsRomantik.Game.Play
                 case QuestKind.Grow:
                     return "Grow " + NeedName(quest.Type) + " " + quest.Target + "+";
                 case QuestKind.Track:
-                    // Elde göreli hedef (hattı N karo uzat); haritada mutlak hedef ilerlemesiyle QuestRow'da.
-                    return quest.IsOnMap ? "Rail " + quest.Target + "+" : "Extend rail +" + quest.Target;
-                case QuestKind.Energy:
-                    return "Power " + NeedName(quest.Type);
+                    // Elde göreli hedef (çizgiyi N karo uzat); haritada mutlak hedef ilerlemesiyle QuestRow'da.
+                    return quest.IsOnMap ? LineName + " " + quest.Target + "+" : "Extend line +" + quest.Target;
                 default:
                     return "Close " + NeedName(quest.Type);
             }
@@ -119,9 +113,7 @@ namespace MarsRomantik.Game.Play
                 case QuestKind.Grow:
                     return "Grow " + NeedName(quest.Type) + " " + progress + "/" + quest.Target;
                 case QuestKind.Track:
-                    return "Rail " + progress + "/" + quest.Target;
-                case QuestKind.Energy:
-                    return "Power " + NeedName(quest.Type);
+                    return LineName + " " + progress + "/" + quest.Target;
                 default:
                     return "Close " + NeedName(quest.Type) + " (" + progress + " open)";
             }
@@ -241,7 +233,10 @@ namespace MarsRomantik.Game.Play
         public static int MinPanelTextWidth => Game.View.PixelFont.Measure("Close Triangle (99 open)");
 
         /// <summary>İhtiyaç panelinin en dar metin genişliği (önizleme "+n" gelince kutu zıplamasın).</summary>
-        public static int MinNeedsTextWidth => Game.View.PixelFont.Measure("Triangle 99 (+9 power) +9");
+        public static int MinNeedsTextWidth => Game.View.PixelFont.Measure("Triangle 999 +99");
+
+        /// <summary>Hattın görünen adı (Ege, 2026-11-20: "Rail" yerine "Line"; minimalist çizgi).</summary>
+        public const string LineName = "Line";
 
         /// <summary>Kenar türünün Türkçe adı.</summary>
         public static string NeedName(EdgeType type)
@@ -253,7 +248,7 @@ namespace MarsRomantik.Game.Play
                 case EdgeType.Square: return "Square";
                 case EdgeType.Cross: return "Plus";
                 case EdgeType.Bolt: return "Bolt";
-                case EdgeType.Track: return "Rail";
+                case EdgeType.Track: return LineName;
                 default: return "Blank";
             }
         }

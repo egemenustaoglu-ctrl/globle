@@ -46,9 +46,9 @@ namespace MarsRomantik.Tests.EditMode
                 new[] { config.TypeCountWeight(0), config.TypeCountWeight(1), config.TypeCountWeight(2), config.TypeCountWeight(3), config.TypeCountWeight(4) });
             foreach (EdgeType need in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
             {
-                Assert.AreEqual(21, config.TypeWeight(need));
+                Assert.AreEqual(23, config.TypeWeight(need)); // enerji kalktı: Şimşek'in payı ihtiyaçlara (2026-11-20)
             }
-            Assert.AreEqual(10, config.TypeWeight(EdgeType.Bolt));
+            Assert.AreEqual(0, config.TypeWeight(EdgeType.Bolt), "Enerji kalktı: Şimşek üretilmez");
             Assert.AreEqual(6, config.TypeWeight(EdgeType.Track));
             Assert.AreEqual(0, config.TypeWeight(EdgeType.Neutral));
             Assert.AreEqual(10, config.ArcSplitPercent);
@@ -189,7 +189,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Generator_TypeWeights_ShowInSingleTypeTiles()
         {
-            // Tek tipli karolarda tip payı ağırlıklarla orantılı: dört ihtiyaç 21/100, Şimşek 10/100, Hat 6/100.
+            // Tek tipli karolarda tip payı ağırlıklarla orantılı: dört ihtiyaç 23/98, Hat 6/98 (Şimşek 0, enerji kalktı).
             var counts = new Dictionary<EdgeType, int>();
             int single = 0;
             foreach (Tile tile in Generate(14, Sample))
@@ -207,9 +207,9 @@ namespace MarsRomantik.Tests.EditMode
             }
             foreach (EdgeType need in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
             {
-                Assert.AreEqual(0.21, (double)counts[need] / single, 0.025, need.ToString());
+                Assert.AreEqual(23.0 / 98.0, (double)counts[need] / single, 0.025, need.ToString());
             }
-            Assert.AreEqual(0.10, (double)counts[EdgeType.Bolt] / single, 0.02, "Şimşek");
+            Assert.IsFalse(counts.ContainsKey(EdgeType.Bolt), "Enerji kalktı: Şimşek yok");
             Assert.AreEqual(0.06, (double)counts[EdgeType.Track] / single, 0.02, "Hat");
         }
 
@@ -313,7 +313,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(deck.TryDraw(out Tile tile));
                 keys[i] = tile.PackedKey;
             }
-            CollectionAssert.AreEqual(new[] { 260, 144, 0, 1768, 12571 }, keys, "Altın değerler: " + string.Join(", ", keys));
+            CollectionAssert.AreEqual(new[] { 195, 72, 0, 1760, 12571 }, keys, "Altın değerler: " + string.Join(", ", keys));
         }
         [Test]
         public void Generator_NullArguments_Throw()

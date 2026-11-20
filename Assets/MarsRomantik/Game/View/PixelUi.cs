@@ -139,12 +139,12 @@ namespace MarsRomantik.Game.View
             }
         }
 
-        /// <summary>Ray simgesi: kalın yatay çubuk ve ortada göbek.</summary>
+        /// <summary>Çizgi (Line) simgesi: ince yatay çizgi ve ortada küçük daire (karodaki çizgi gibi).</summary>
         public static void AddRailIcon(MeshBuffer buffer, Vector2 origin, float size, InkSurface color)
         {
             Vector2 c = origin + new Vector2(size, size) * 0.5f;
-            AddPolygon(buffer, Box(c, size * 0.5f, size * 0.16f), color);
-            AddCircle(buffer, c, size * 0.28f, color);
+            AddPolygon(buffer, Box(c, size * 0.5f, size * 0.08f), color);
+            AddCircle(buffer, c, size * 0.2f, color);
         }
 
         /// <summary>Şimşek simgesi: iki dışbükey üçgen (üst ve alt yarım).</summary>

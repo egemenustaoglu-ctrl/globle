@@ -46,7 +46,7 @@ namespace MarsRomantik.Tests.EditMode
             GameConfig config = GameConfig.Default;
             Assert.AreEqual(2, config.TrackQuestBase); // M4-2 denge ayarı (GDD 3 idi)
             Assert.AreEqual(80, config.TrackQuestBaseStep); // eğri paketi (GDD: 40)
-            Assert.AreEqual(20, config.EnergyQuestPercent);
+            Assert.AreEqual(0, config.EnergyQuestPercent, "Enerji kalktı (2026-11-20): Enerji görevi doğmaz");
             Assert.AreEqual(0, config.FlagPercent); // gezegen: bayrak yok (önce Paket G %25, GDD %50)
             var rules = QuestRules.From(config, 1);
             Assert.AreEqual(2, rules.TrackBaseAt(79));
@@ -143,18 +143,6 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void NeedsPanel_ShowsTheEnergyShare()
-        {
-            // Gözden geçirme B2: elektriğin payı ihtiyaç satırında görünür.
-            var session = new PlacementSession(Source("NTNNB", "NNNBN", "NNNNN"), quests: Rules());
-            Place(session, P);
-            Place(session, S2); // Şimşek eşleşir: Üçgen grubu enerjili
-            string triangle = HudText.NeedsPanel(session, null).Single(r => r.text.StartsWith("Triangle")).text;
-            StringAssert.Contains("power)", triangle);
-            StringAssert.StartsWith("Triangle 2 (+1 power)", triangle, "1 kenar × %200 = 2, elektriksiz 1.");
-        }
-
-        [Test]
         public void GrowQuest_CountsItsOwnBlock_NoFreeRewardWithoutAnOpenGroup()
         {
             // Ege'nin kararı (2026-11-17): o tipte açık grup yokken 4'lü blok hedefi tek başına tutturamaz.
@@ -210,7 +198,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void EnergyQuest_Rate_IsAbout20Percent()
+        public void EnergyQuest_NeverSpawns_ByDefault()
         {
             int energy = 0;
             const int runs = 2000;
@@ -222,7 +210,7 @@ namespace MarsRomantik.Tests.EditMode
                     energy++;
                 }
             }
-            Assert.AreEqual(0.20, energy / (double)runs, 0.04);
+            Assert.AreEqual(0, energy, "Enerji kalktı (2026-11-20): varsayılan kurallarda Enerji görevi yok");
         }
 
         [Test]
@@ -361,10 +349,9 @@ namespace MarsRomantik.Tests.EditMode
         public void Panel_NamesEveryQuestKind()
         {
             Assert.AreEqual("Grow Triangle 7+", HudText.QuestLabel(new Quest(1, QuestKind.Grow, EdgeType.Triangle, 7, 0, -1, default, -1)));
-            Assert.AreEqual("Extend rail +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
-            Assert.AreEqual("Power Square", HudText.QuestLabel(new Quest(1, QuestKind.Energy, EdgeType.Square, 0, 0, -1, default, -1)));
+            Assert.AreEqual("Extend line +5", HudText.QuestLabel(new Quest(1, QuestKind.Track, EdgeType.Track, 5, 0, -1, default, -1)), "Elde göreli hedef");
             Assert.AreEqual("Close Plus", HudText.QuestLabel(new Quest(1, QuestKind.Close, EdgeType.Cross, 0, 0, -1, default, -1)));
-            foreach (string text in new[] { "Grow Triangle 99/99", "Close Rail (9 open)", "Hand: Power Triangle" })
+            foreach (string text in new[] { "Grow Triangle 99/99", "Close Line (9 open)", "Hand: Line 9+" })
             {
                 foreach (char c in text)
                 {

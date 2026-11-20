@@ -12,7 +12,7 @@ namespace MarsRomantik.Game.Play
     /// Haritadaki görev etiketleri ve üzerine gelince açık kenar vurgusu (Backlog M3-4). HudView'dan ayrıldı (gözden
     /// geçirme D2): HudView her karede <see cref="Update"/> çağırır; etiketlerin mesh'i, yerleşimi ve vurgu burada.
     /// </summary>
-    internal sealed class QuestTagLayer
+    public sealed class QuestTagLayer
     {
         private readonly Transform _parent;
         private readonly Material _material;
@@ -66,8 +66,8 @@ namespace MarsRomantik.Game.Play
             _display = display; // ToUi bunu kullanır: QUEST FINISHER yazısından önce kurulsun
             _controller = controller;
             bool hover = viewCamera != null && controller != null && controller.HasHover;
-            // Bozan hamle uyarısı önceliklidir (Ege, 2026-11-20): aynı hamle hem bitirip hem bozuyorsa önce bozma söylenir.
-            UpdateFinisher(hover && (finisher || breaker), viewCamera, breaker);
+            // Aynı hamle hem bitirip hem bozuyorsa (Ege, 2026-11-20) iki etiket alt alta, üst üste binmeden gösterilir.
+            UpdateFinisher(hover && (finisher || breaker), viewCamera, breaker, finisher);
             _changes.Clear();
             if (changes != null)
             {
@@ -443,7 +443,44 @@ namespace MarsRomantik.Game.Play
         /// <summary>QUEST BREAKER etiketi gösteriliyor mu (testler için).</summary>
         public bool ShowsBreaker => ShowsFinisher && _shownBreaker;
 
+        /// <summary>QUEST FINISHER etiketi (bozucuyla birlikte de olabilir) gösteriliyor mu.</summary>
+        public bool ShowsFinisherLabel => ShowsFinisher && _shownFinisher;
+
+        /// <summary>Gösterilen etiketlerin yerleri (arayüz birimi; testler için: üst üste binmemeli).</summary>
+        public IReadOnlyList<RectInt> LabelRects => _labelRects;
+
+        /// <summary>QUEST FINISHER / BREAKER yazı ölçeği.</summary>
+        public const int LabelScale = 2;
+
+        /// <summary>İki etiket arası boşluk (çift çerçeve dışarıda 3 birim; aralarında da boşluk kalır).</summary>
+        public const int LabelStackGap = 10;
+
+        /// <summary>
+        /// Etiketlerin yerleri (Ege, 2026-11-20): biri ya da ikisi. İkisi birlikteyse FINISHER üstte, BREAKER hemen altında;
+        /// çift çerçeveleri dahil üst üste binmez. Her biri çapanın altında ortalanır.
+        /// </summary>
+        public static List<RectInt> StackLabels(Vector2Int anchor, bool finisher, bool breaker)
+        {
+            var rects = new List<RectInt>();
+            int height = PixelUi.ButtonHeight(LabelScale);
+            int y = anchor.y - 8 - height;
+            if (finisher)
+            {
+                int width = PixelUi.ButtonWidth(FinisherText, LabelScale);
+                rects.Add(new RectInt(anchor.x - width / 2, y, width, height));
+                y -= height + LabelStackGap;
+            }
+            if (breaker)
+            {
+                int width = PixelUi.ButtonWidth(BreakerText, LabelScale);
+                rects.Add(new RectInt(anchor.x - width / 2, y, width, height));
+            }
+            return rects;
+        }
+
         private bool _shownBreaker;
+        private bool _shownFinisher = true;
+        private readonly List<RectInt> _labelRects = new List<RectInt>();
 
         /// <summary>QUEST FINISHER etiketi gösteriliyor mu (testler için).</summary>
         public bool ShowsFinisher => _finisherObject != null && _finisherObject.activeSelf;
@@ -455,7 +492,7 @@ namespace MarsRomantik.Game.Play
 
         // QUEST FINISHER (Ege, 2026-11-18): eldeki karo bu hücreye bu dönüşle konursa görev tamamlanacaksa, karonun altında
         // büyük, ters renkli, hafifçe zıplayan bir etiket. Animasyonlar kapalıysa durur.
-        private void UpdateFinisher(bool show, Camera viewCamera, bool breaker = false)
+        private void UpdateFinisher(bool show, Camera viewCamera, bool breaker = false, bool finisher = true)
         {
             if (!show)
             {
@@ -464,6 +501,7 @@ namespace MarsRomantik.Game.Play
                     _finisherObject.SetActive(false);
                 }
                 _finisherShown = new Vector2Int(int.MinValue, 0);
+                _labelRects.Clear();
                 return;
             }
             MapView mapView = _controller.MapView;
@@ -475,31 +513,37 @@ namespace MarsRomantik.Game.Play
             int bob = Application.isPlaying && GameSettings.Current.Animations
                 ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * 9f)) : 0;
             var anchor = new Vector2Int(point.x, point.y + bob);
-            if (anchor == _finisherShown && breaker == _shownBreaker && _finisherObject != null && _finisherObject.activeSelf)
+            if (anchor == _finisherShown && breaker == _shownBreaker && finisher == _shownFinisher && _finisherObject != null
+                && _finisherObject.activeSelf)
             {
                 return;
             }
             _finisherShown = anchor;
             _shownBreaker = breaker;
-            const int scale = 2;
-            string label = breaker ? BreakerText : FinisherText;
-            int width = PixelUi.ButtonWidth(label, scale);
-            int height = PixelUi.ButtonHeight(scale);
-            var rect = new RectInt(anchor.x - width / 2, anchor.y - 8 - height, width, height);
+            _shownFinisher = finisher;
+            const int scale = LabelScale;
             var buffer = new MeshBuffer();
-            // Çift çerçeve (arayüz malzemesi: Ink kırık beyaz, Paper kömür). Bitirici kömür kutu, bozucu kırmızı kutu.
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), Charcoal);
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), Cream);
-            PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), Charcoal);
-            if (breaker)
+            _labelRects.Clear();
+            _labelRects.AddRange(StackLabels(anchor, finisher, breaker));
+            for (int i = 0; i < _labelRects.Count; i++)
             {
-                PixelUi.AddRect(buffer, rect, InkSurface.SquareColor);
-                PixelUi.AddCenteredText(buffer, label, rect.x + rect.width / 2,
-                    rect.y + PixelUi.ButtonPadding + 1 + PixelFont.Below * scale, scale, Cream);
-            }
-            else
-            {
-                PixelUi.AddButton(buffer, rect, label, scale, ButtonState.Hover);
+                RectInt rect = _labelRects[i];
+                bool isBreaker = breaker && (!finisher || i == 1);
+                string label = isBreaker ? BreakerText : FinisherText;
+                // Çift çerçeve (arayüz malzemesi: Ink kırık beyaz, Paper kömür). Bitirici kömür kutu, bozucu kırmızı kutu.
+                PixelUi.AddRect(buffer, new RectInt(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6), Charcoal);
+                PixelUi.AddRect(buffer, new RectInt(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), Cream);
+                PixelUi.AddRect(buffer, new RectInt(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), Charcoal);
+                if (isBreaker)
+                {
+                    PixelUi.AddRect(buffer, rect, InkSurface.SquareColor);
+                    PixelUi.AddCenteredText(buffer, label, rect.x + rect.width / 2,
+                        rect.y + PixelUi.ButtonPadding + 1 + PixelFont.Below * scale, scale, Cream);
+                }
+                else
+                {
+                    PixelUi.AddButton(buffer, rect, label, scale, ButtonState.Hover);
+                }
             }
             ViewObjects.Destroy(_finisherMesh);
             _finisherMesh = buffer.ToMesh("Quest finisher");

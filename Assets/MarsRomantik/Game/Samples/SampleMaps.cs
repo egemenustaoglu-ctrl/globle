@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -17,7 +17,6 @@ namespace MarsRomantik.Game.Samples
         private const EdgeType F = EdgeType.Triangle;
         private const EdgeType O = EdgeType.Square;
         private const EdgeType W = EdgeType.Cross;
-        private const EdgeType E = EdgeType.Bolt;
         private const EdgeType C = EdgeType.Track;
 
         /// <summary>Başlangıç karosu dahil vitrin haritasındaki karo sayısı.</summary>
@@ -31,18 +30,18 @@ namespace MarsRomantik.Game.Samples
             Tile.Uniform(F),
             Tile.Uniform(O),
             Tile.Uniform(W),
-            Tile.Uniform(E),
-            new Tile(H, F, O, W, E),
+            Tile.Uniform(R), // enerji kalktı (2026-11-20): Şimşek yerine boş karo
+            new Tile(H, F, O, W, R),
             new Tile(R, C, R, R, C),
             new Tile(H, H, H, R, R),
             new Tile(C, F, F, F, C),
             new Tile(W, W, O, O, R),
             Tile.Uniform(R),
-            new Tile(E, E, R, W, W),
+            new Tile(F, F, R, W, W),
             new Tile(H, C, H, H, C),
             new Tile(O, O, O, R, R),
             new Tile(W, R, R, R, W),
-            new Tile(E, H, H, E, R),
+            new Tile(O, H, H, O, R),
             new Tile(F, R, F, R, F),
             new Tile(O, F, F, O, O),
         };

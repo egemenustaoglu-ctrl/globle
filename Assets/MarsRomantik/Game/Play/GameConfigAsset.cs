@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Play;
+﻿using MarsRomantik.Core.Play;
 using UnityEngine;
 
 namespace MarsRomantik.Game.Play
@@ -49,11 +49,11 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Karodaki tip sayısının ağırlıkları (Nötr hariç): 0, 1, 2, 3 tip ve \"4 ve üzeri\" (4, 5 ya da 6).")]
         [SerializeField] private int[] typeCountWeights = { 10, 50, 27, 10, 3 };
         [Tooltip("Tip ağırlıkları: Daire, Üçgen, Kare, Artı, Şimşek, Hat.")]
-        [SerializeField] private int circleWeight = 21;
-        [SerializeField] private int triangleWeight = 21;
-        [SerializeField] private int squareWeight = 21;
-        [SerializeField] private int crossWeight = 21;
-        [SerializeField] private int boltWeight = 10;
+        [SerializeField] private int circleWeight = 23;
+        [SerializeField] private int triangleWeight = 23;
+        [SerializeField] private int squareWeight = 23;
+        [SerializeField] private int crossWeight = 23;
+        [SerializeField] private int boltWeight = 0; // enerji kalktı (2026-11-20)
         [SerializeField] private int trackWeight = 6;
         [Tooltip("Bir element yayının ikiye bölünme olasılığı (yüzde).")]
         [SerializeField, Range(0, 100)] private int arcSplitPercent = 10;

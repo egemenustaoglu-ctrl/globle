@@ -754,10 +754,13 @@ namespace MarsRomantik.Game.View
 
         private static float Cross2(Vector3 a, Vector3 b) => a.x * b.z - a.z * b.x;
 
-        /// <summary>Hat göbeği: yönelimden bağımsız sekizgen (beşgenin dört yönelimi aynı göbeği görür); x doğu, y kuzey.</summary>
+        /// <summary>
+        /// Çizgi göbeği: yuvarlak (Bauhaus, 2026-11-20: ince çizginin ucunda küçük bir daire; yerel çözünürlükte 24 kenar
+        /// yuvarlak okunur), yönelimden bağımsız; x doğu, y kuzey.
+        /// </summary>
         private static Vector2[] HubPolygon(float radius)
         {
-            const int sides = 8;
+            const int sides = 24;
             var points = new Vector2[sides];
             for (int i = 0; i < sides; i++)
             {

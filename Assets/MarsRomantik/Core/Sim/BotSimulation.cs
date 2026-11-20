@@ -446,15 +446,26 @@ namespace MarsRomantik.Core.Sim
                 {
                     sum += value;
                 }
-                long key = (long)ScoreRules.Min(needs) * 1_000_000L + sum;
+                // Kural sürümü 11'den beri skor puandır: açgözlü bot önce hamlenin kenar puanını (karo, uyan ve değen
+                // kenarlar) arar, eşitlikte dengeli ihtiyaçları (görevler onları kullanır).
+                session.Map.GetEdgeFits(cell, tile, fits);
+                int matches = 0;
+                int edgePoints = ScoreRules.TilePoints;
+                for (int i = 0; i < fits.Length; i++)
+                {
+                    if (fits[i] == EdgeFit.Match)
+                    {
+                        matches++;
+                        edgePoints += tile[(CellEdge)i] == EdgeType.Neutral ? ScoreRules.TouchPoints : ScoreRules.MatchPoints;
+                    }
+                    else if (fits[i] != EdgeFit.Open)
+                    {
+                        edgePoints += ScoreRules.TouchPoints;
+                    }
+                }
+                long key = edgePoints * 1_000_000_000L + (long)ScoreRules.Min(needs) * 1_000L + sum;
                 if (matchFirst)
                 {
-                    session.Map.GetEdgeFits(cell, tile, fits);
-                    int matches = 0;
-                    foreach (EdgeFit fit in fits)
-                    {
-                        matches += fit == EdgeFit.Match ? 1 : 0;
-                    }
                     key += matches * 1_000_000_000_000L;
                 }
                 order.Add((key, random.Next(), cell, rotation));
