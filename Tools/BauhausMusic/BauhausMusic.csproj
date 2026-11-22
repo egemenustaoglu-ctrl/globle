@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Globle'ın müziklerini üreten küçük sentezleyici (2026-11-20). Kayıt ya da indirme yok: notalar kodda yazılı, sesler
+    sinüs, üçgen ve kare dalgadan (Kandinsky eşlemesi: daire, üçgen, kare). Çıktı Assets/MarsRomantik/Game/Resources/Audio.
+    Kullanım: proje kökünde "dotnet run -c Release" ile, proje olarak Tools/BauhausMusic verilerek çalıştırılır.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>
