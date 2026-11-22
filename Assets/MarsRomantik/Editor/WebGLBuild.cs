@@ -79,6 +79,18 @@ namespace MarsRomantik.EditorTools
             // Unity açılış ekranı Bauhaus zemininde (2026-11-20): kum zemin, koyu logo.
             PlayerSettings.SplashScreen.backgroundColor = Game.View.BauhausPalette.Background;
             PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.DarkOnLight;
+            // Uygulama ikonu (2026-11-22): kum zeminde dört karo simgesi (daire, üçgen, kare, artı).
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (icon != null)
+            {
+                PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            }
+            else
+            {
+                Debug.LogWarning("Uygulama ikonu bulunamadı: " + IconPath);
+            }
         }
+
+        public const string IconPath = "Assets/MarsRomantik/Branding/globle_icon.png";
     }
 }

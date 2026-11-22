@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>{{{ PRODUCT_NAME }}}</title>
+  <!-- Sekme ikonu: uygulama ikonuyla aynı (Branding/globle_icon.png): kum zeminde daire, üçgen, kare, artı. -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23EAE2D1'/%3E%3Ccircle cx='9' cy='9' r='5.3' fill='%233F6FA0'/%3E%3Cpolygon points='17.7,14.3 28.3,14.3 23,3.7' fill='%23E2B23F'/%3E%3Crect x='3.7' y='17.7' width='10.6' height='10.6' fill='%23CF5A3F'/%3E%3Cpath d='M21.2 17.7h3.6v3.5h3.5v3.6h-3.5v3.5h-3.6v-3.5h-3.5v-3.6h3.5z' fill='%235D9479'/%3E%3C/svg%3E">
   <style>
     /* Bauhaus paleti (2026-11-20; BauhausPalette.cs ile aynı): kum zemin, kömür yazı, üç birincil renk. */
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #EAE2D1; }
@@ -28,7 +30,7 @@
     <div id="error"></div>
   </div>
   <script>
-    // MarsRomantik WebGL şablonu (2026-11-19): tuval pencereyi doldurur, siyah-beyaz yükleme çubuğu.
+    // Globle WebGL şablonu (2026-11-19, Bauhaus 2026-11-20): tuval pencereyi doldurur, kömür yükleme çubuğu.
     var canvas = document.getElementById("unity-canvas");
     var config = {
       dataUrl: "Build/{{{ DATA_FILENAME }}}",

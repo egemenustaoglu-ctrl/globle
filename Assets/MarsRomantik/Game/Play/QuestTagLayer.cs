@@ -59,7 +59,7 @@ namespace MarsRomantik.Game.Play
         /// Her karede çağrılır; görev, ilerleme, kamera ya da üzerine gelinen etiket değişmedikçe mesh üretmez.
         /// </summary>
         public void Update(PlacementSession session, PlacementController controller, PixelDisplay display, Camera viewCamera,
-            bool hasPointer, Vector2Int pointer, RectInt? avoid, RectInt? avoid2 = null, bool finisher = false,
+            bool hasPointer, Vector2Int pointer, IReadOnlyList<RectInt> avoid, bool finisher = false,
             bool breaker = false, IReadOnlyList<QuestChange> changes = null)
         {
             _session = session;
@@ -157,14 +157,11 @@ namespace MarsRomantik.Game.Play
                 }
                 _tagSources[i] = (questId, cell, anchor, text, kind);
             }
+            // Arayüz kutularının (paneller, deste, düğmeler) üstüne binen rozet gösterilmez (Ege, 2026-11-22).
             _tagAvoid.Clear();
-            if (avoid.HasValue)
+            if (avoid != null)
             {
-                _tagAvoid.Add(avoid.Value);
-            }
-            if (avoid2.HasValue)
-            {
-                _tagAvoid.Add(avoid2.Value);
+                _tagAvoid.AddRange(avoid);
             }
             QuestTags.Layout(_tagSources, _tags, _tagAvoid);
 
@@ -296,9 +293,10 @@ namespace MarsRomantik.Game.Play
         private Vector2Int ToUi(Camera viewCamera, Vector3 world)
         {
             Vector3 viewport = viewCamera.WorldToViewportPoint(world);
+            // Ekran yoksa (QA çekimi, testler) arayüz yine mantıksal 640×360'tır; kameranın hedef pikseli değil.
             bool logical = _display != null && _display.IsActive;
-            int uiWidth = logical ? _display.Width : viewCamera.pixelWidth;
-            int uiHeight = logical ? _display.Height : viewCamera.pixelHeight;
+            int uiWidth = logical ? _display.Width : PixelDisplay.DefaultWidth;
+            int uiHeight = logical ? _display.Height : PixelDisplay.DefaultHeight;
             return new Vector2Int(Mathf.RoundToInt((viewport.x - 0.5f) * uiWidth), Mathf.RoundToInt((viewport.y - 0.5f) * uiHeight));
         }
 

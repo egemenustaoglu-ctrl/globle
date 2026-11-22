@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -999,6 +1000,16 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(hud.TryGetDeckRect(out RectInt deckRect));
                 Assert.AreEqual(deckRect.yMax - 2, send.Rect.yMin, "Deste kutusuna yapışık: çerçeveler üst üste (gözden geçirme C7).");
                 Assert.AreEqual(deckRect.xMax, send.Rect.xMax, "Kutunun sağ kenarına hizalı.");
+                // Görev rozetleri hiçbir arayüz kutusuna binmez (Ege, 2026-11-22): deste, Skip, gezegen sayacı, alt düğmeler.
+                IReadOnlyList<RectInt> avoid = hud.TagAvoidRects();
+                foreach (RectInt box in new[] { deckRect, send.Rect, menu.Rect, undo.Rect })
+                {
+                    Assert.IsTrue(avoid.Any(a => a.xMin <= box.xMin && a.yMin <= box.yMin && a.xMax >= box.xMax && a.yMax >= box.yMax),
+                        "Rozetin kaçtığı alanlar şu kutuyu kapsar: " + box);
+                }
+                var counterBox = new RectInt(deckRect.xMax - 20, send.Rect.yMax + 4, 10, PixelFont.LineHeight);
+                Assert.IsTrue(avoid.Any(a => a.Contains(counterBox.position) && a.Contains(counterBox.max - Vector2Int.one)),
+                    "Skip düğmesinin üstündeki gezegen sayacı da kapsanır.");
                 Tile handBefore = controller.Session.Hand;
                 Assert.IsTrue(hud.Press(HudButton.SendToBottom));
                 Assert.IsTrue(hud.TryGetButton(HudButton.SendToBottom, out send));

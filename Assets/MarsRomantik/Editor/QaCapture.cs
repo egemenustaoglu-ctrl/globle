@@ -307,6 +307,9 @@ namespace MarsRomantik.EditorTools
             hud.Bind(); // harita yeniden kuruldu: arayüz önizleme karolarını yeni mesh'lerden alsın
             Face(camera, playController.MapView, questSession.Map.StartCell);
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
+            // Yakınlaştırmanın iki ucunda rozetler küreyi ne kadar örtüyor (Ege, 2026-11-22: kürenin görünürlüğü azalmasın).
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "13a-gorevler-yakin");
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMaxSize, hud, "13b-gorevler-uzak");
 
             // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
             bool finisherFound = false;

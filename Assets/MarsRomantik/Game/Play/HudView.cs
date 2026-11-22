@@ -111,6 +111,7 @@ namespace MarsRomantik.Game.Play
         private const int DeckPanelMargin = 6;
         private static readonly int[] UpcomingRadius = { 34, 27 };
         private static readonly int[] UpcomingOffsetX = { 94, 161 };
+        private const int DeckTrayLeft = 55; // koyu tepsinin sol kenarı (sayacın sağı)
         // Önizlemenin derinliği (panel z = 0'da): eğik karonun tamamı panelin önünde kalır.
         private const float UpcomingDepth = -50f;
         private const float UiCameraDistance = 100f;
@@ -1118,6 +1119,36 @@ namespace MarsRomantik.Game.Play
         /// Görev etiketlerini yeniler (her karede; ayrıntı <see cref="QuestTagLayer"/>). Oyun sürmüyorsa ya da piksel ekran
         /// kapalıysa etiket ve vurgu kalkar.
         /// </summary>
+        /// <summary>
+        /// Görev rozetlerinin binmeyeceği arayüz kutuları: köşe panelleri, deste kutusu (üstündeki Skip düğmesi ve gezegen
+        /// sayacıyla) ve alt düğmeler (Ege, 2026-11-22: yakın görünümde rozet deste kutusunun üstüne biniyordu).
+        /// </summary>
+        public IReadOnlyList<RectInt> TagAvoidRects()
+        {
+            _tagAvoidRects.Clear();
+            if (_hasNeedsRect)
+            {
+                _tagAvoidRects.Add(_needsRect);
+            }
+            if (_hasQuestsRect)
+            {
+                _tagAvoidRects.Add(_questsRect);
+            }
+            if (_hasDeckRect)
+            {
+                // Deste kutusundan gezegen sayacının üstüne dek (sayaç: Skip düğmesinin üstünde).
+                int top = _deckRect.yMax - 2 + PixelUi.ButtonHeight(1) + 3 + PixelFont.LineHeight + 6;
+                _tagAvoidRects.Add(new RectInt(_deckRect.x, _deckRect.y, _deckRect.width, top - _deckRect.y));
+            }
+            foreach (HudButtonSlot slot in _slots)
+            {
+                _tagAvoidRects.Add(slot.Rect);
+            }
+            return _tagAvoidRects;
+        }
+
+        private readonly List<RectInt> _tagAvoidRects = new List<RectInt>();
+
         public void UpdateQuestTags(bool hasPointer, Vector2Int pointer)
         {
             if (_tagLayer == null)
@@ -1128,8 +1159,7 @@ namespace MarsRomantik.Game.Play
                 && (display == null || display.IsActive); // piksel ekran kapalıysa arayüz pikseli bilinmez
             bool previewing = playing && _hoverActive && _hasPlacement;
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
-                _hasNeedsRect ? _needsRect : (RectInt?)null, _hasQuestsRect ? _questsRect : (RectInt?)null,
-                previewing && _placement.FinishesQuest, previewing && _placement.BreaksQuest,
+                TagAvoidRects(), previewing && _placement.FinishesQuest, previewing && _placement.BreaksQuest,
                 previewing ? _questChanges : null);
         }
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
@@ -1829,6 +1859,10 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
+            // Sıradaki karolar gezegen renginde bir tepside durur (2026-11-22): karonun boş (kırık beyaz) bölgeleri kutunun
+            // kırık beyaz zeminiyle karışıp kayboluyordu; haritadaki gibi koyu zeminde karonun biçimi okunur.
+            int trayX = rect.x + DeckTrayLeft;
+            PixelUi.AddRect(buffer, new RectInt(trayX, rect.y + 2, rect.xMax - 2 - trayX, rect.height - 4), InkSurface.Planet);
             int centerY = rect.y + rect.height / 2;
             for (int i = 0; i < UpcomingCount; i++)
             {
