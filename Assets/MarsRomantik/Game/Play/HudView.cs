@@ -141,6 +141,7 @@ namespace MarsRomantik.Game.Play
         private PlacementPreview _placement;
         private readonly List<int> _finishing = new List<int>(); // imleçteki hamleyle tamamlanacak görevler
         private readonly List<QuestChange> _questChanges = new List<QuestChange>(); // imleçteki hamlenin görevlere etkisi (rozetler)
+        private readonly List<QuestStripItem> _strip = new List<QuestStripItem>(); // sağ üstteki görev sütunu
 
         // Animasyonlar (Ege, 2026-11-18): görev sonrası sayaç zıplaması, açılışta arayüzün kayarak gelişi, oyun sonu kutusunun inişi.
         /// <summary>Sayaç zıplamasının süresi (saniye).</summary>
@@ -375,6 +376,104 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Sol üst panelin satır simgeleri: skor (yok), dört ihtiyaç, Line.</summary>
         public static readonly int[] NeedsPanelIcons = { IconNone, IconCircle, IconTriangle, IconSquare, IconPlus, IconRail };
+
+        /// <summary>Sağ üstteki görev sütununun bir rozeti.</summary>
+        public readonly struct QuestStripItem
+        {
+            public QuestStripItem(Quest quest, bool hand, string text, QuestChange change)
+            {
+                Quest = quest;
+                Hand = hand;
+                Text = text;
+                Change = change;
+            }
+
+            public Quest Quest { get; }
+            public bool Hand { get; }
+            public string Text { get; }
+            public QuestChange Change { get; }
+        }
+
+        /// <summary>Görev sütununda en çok kaç rozet (fazlası "+n" ile özetlenir).</summary>
+        public const int QuestStripMax = 7;
+
+        /// <summary>Sütundaki rozetler arası boşluk (arayüz birimi).</summary>
+        public const int QuestStripGap = 4;
+
+        /// <summary>
+        /// Görev sütunu (Ege, 2026-11-24: "questleri sağ üstte sembolize ederek, sade"): önce eldeki karonun yeni görevi
+        /// (kırmızı çerçeve, "7+"), sonra açık görevler sırasıyla; her biri [simge][ilerleme]. Önizlemede ilerleme hamleden
+        /// sonraki değerdir ve rozet haritadakiyle aynı renge döner (artar sarı, tamamlanır yeşil, bozulur mercan).
+        /// </summary>
+        public static List<QuestStripItem> QuestStrip(PlacementSession session, IReadOnlyList<QuestChange> changes)
+        {
+            var items = new List<QuestStripItem>();
+            if (session == null || session.Quests == null)
+            {
+                return items;
+            }
+            if (session.HasHand && session.Quests.TryGetHandQuest(out Quest hand))
+            {
+                items.Add(new QuestStripItem(hand, true, QuestTags.HandProgressText(hand), default));
+            }
+            foreach (Quest quest in session.Quests.OpenQuests)
+            {
+                QuestChange change = default;
+                if (changes != null)
+                {
+                    foreach (QuestChange c in changes)
+                    {
+                        if (c.QuestId == quest.Id)
+                        {
+                            change = c;
+                            break;
+                        }
+                    }
+                }
+                int progress = change.Grows ? change.After : session.Quests.ProgressNow(session.Map, quest);
+                items.Add(new QuestStripItem(quest, false, QuestTags.ProgressText(quest, progress), change));
+            }
+            return items;
+        }
+
+        /// <summary>
+        /// Görev sütununu sağ üst köşeye çizer: rozetler sağa yaslı, yukarıdan aşağı. <see cref="QuestStripMax"/>'tan fazlası
+        /// "+n" yazısıyla özetlenir. Çizilen alan (tıklama ve rozet kaçınması için) <paramref name="rect"/>.
+        /// </summary>
+        public static bool AddQuestStrip(MeshBuffer buffer, IReadOnlyList<QuestStripItem> items, int width, int height, out RectInt rect)
+        {
+            rect = default;
+            if (items == null || items.Count == 0)
+            {
+                return false;
+            }
+            int right = width / 2 - CornerMargin - 3; // kırmızı çerçeve de ekrana sığsın
+            int y = height / 2 - CornerMargin - 3;
+            int minX = right, minY = y;
+            int shown = Mathf.Min(items.Count, QuestStripMax);
+            for (int i = 0; i < shown; i++)
+            {
+                QuestStripItem item = items[i];
+                int w = QuestTags.BadgeWidth(item.Quest.Kind, item.Text);
+                var r = new RectInt(right - w, y - QuestTags.BadgeHeight, w, QuestTags.BadgeHeight);
+                QuestTagLayer.AddBadge(buffer, new QuestTag(item.Hand ? QuestTags.HandTag : item.Quest.Id, r, item.Text, item.Quest.Kind),
+                    item.Quest, item.Hand, false, item.Change);
+                minX = Mathf.Min(minX, r.x - 3);
+                y = r.y - QuestStripGap - (item.Hand ? 3 : 0);
+                minY = y;
+            }
+            if (items.Count > shown)
+            {
+                string more = "+" + (items.Count - shown);
+                int textWidth = PixelFont.Measure(more);
+                int baseline = y - PixelFont.GlyphHeight;
+                PixelUi.AddText(buffer, more, new Vector2Int(right - textWidth, baseline), 1, InkSurface.Paper);
+                minX = Mathf.Min(minX, right - textWidth);
+                minY = baseline - 2;
+            }
+            rect = new RectInt(minX, minY, right + 3 - minX, height / 2 - CornerMargin - minY);
+            return true;
+        }
 
         /// <summary>
         /// Görev panelinin satır simgeleri, <see cref="HudText.QuestsPanel(PlacementSession)"/> satırlarıyla aynı sırada:
@@ -1273,6 +1372,12 @@ namespace MarsRomantik.Game.Play
             {
                 questPanel.Clear();
             }
+            // Sağ üstte simgeli görev sütunu (Ege, 2026-11-24): yazılı panel yerine rozetler.
+            _strip.Clear();
+            if (playing && StylePrototype.HideQuestPanel)
+            {
+                _strip.AddRange(QuestStrip(_session, hovering ? _questChanges : null));
+            }
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
             bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
@@ -1284,6 +1389,12 @@ namespace MarsRomantik.Game.Play
             foreach ((string row, bool _) in questPanel)
             {
                 textBuilder.Append("\n#").Append(row); // "#": görev paneli satırı (yalnızca anahtar ve test için)
+            }
+            foreach (QuestStripItem item in _strip)
+            {
+                // "&": görev sütunu rozeti (yalnızca anahtar ve test için): kimlik, sayı, önizleme durumu.
+                textBuilder.Append("\n&").Append(item.Hand ? "H" : item.Quest.Id.ToString()).Append(' ').Append(item.Text)
+                    .Append(item.Change.Breaks ? " x" : item.Change.Completes ? " v" : item.Change.Grows ? " +" : "");
             }
             textBuilder.Append("\n%"); // görev panelinde ters renkli satırlar (QUEST FINISHER), yalnızca anahtar için
             foreach ((string _, bool marked) in questPanel)
@@ -1371,6 +1482,11 @@ namespace MarsRomantik.Game.Play
                     QuestPanelIcons(_session)))
                 {
                     _questsRect = questsRect;
+                    _hasQuestsRect = true;
+                }
+                else if (AddQuestStrip(buffer, _strip, width, height, out RectInt stripRect))
+                {
+                    _questsRect = stripRect;
                     _hasQuestsRect = true;
                 }
                 // Alta gönder: deste kutusunun hemen üstünde, sağ kenarına hizalı (GDD: destenin yanında).

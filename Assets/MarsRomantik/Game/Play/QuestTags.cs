@@ -97,6 +97,12 @@ namespace MarsRomantik.Game.Play
             {
                 return string.Empty; // en sade görünüm: yalnızca simge (kırmızı çerçeve yeni görevi ayırır)
             }
+            return HandProgressText(quest);
+        }
+
+        /// <summary>Eldeki görevin sayısı, görünümden bağımsız (sağ üstteki görev sütunu için).</summary>
+        public static string HandProgressText(Quest quest)
+        {
             switch (quest.Kind)
             {
                 case QuestKind.Grow:

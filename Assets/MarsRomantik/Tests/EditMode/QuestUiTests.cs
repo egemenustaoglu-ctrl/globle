@@ -182,6 +182,38 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(seen, 0);
         }
 
+        [Test]
+        public void QuestStrip_ShowsHandFirst_ThenOpenQuests_InTheTopRightCorner()
+        {
+            // Ege (2026-11-24): görevler sağ üstte simgeli, sade bir sütun; yazılı panel yok.
+            PlacementSession session = PlayedSession(11, 60, new QuestRules(11, chancePercent: 100, decayPercent: 100));
+            List<HudView.QuestStripItem> items = HudView.QuestStrip(session, null);
+            int open = session.Quests.OpenQuests.Count;
+            bool hasHand = session.HasHand && session.Quests.TryGetHandQuest(out _);
+            Assert.AreEqual(open + (hasHand ? 1 : 0), items.Count);
+            Assert.Greater(open, 0);
+            if (hasHand)
+            {
+                Assert.IsTrue(items[0].Hand, "Eldeki görev en üstte");
+            }
+            foreach (HudView.QuestStripItem item in items)
+            {
+                if (!item.Hand)
+                {
+                    Assert.AreEqual(QuestTags.ProgressText(item.Quest, session.Quests.ProgressNow(session.Map, item.Quest)), item.Text,
+                        "Sütun ilerlemeyi yazar (haritadaki rozetler yalnızca simge)");
+                }
+            }
+            var buffer = new MeshBuffer();
+            Assert.IsTrue(HudView.AddQuestStrip(buffer, items, PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight, out RectInt rect));
+            Assert.Greater(buffer.TriangleCount, 0);
+            Assert.LessOrEqual(rect.xMax, PixelDisplay.DefaultWidth / 2, "Ekrana sığar");
+            Assert.LessOrEqual(rect.yMax, PixelDisplay.DefaultHeight / 2);
+            Assert.Greater(rect.x, 0, "Sağ yarıda");
+            Assert.Greater(rect.y, 0, "Üst yarıda");
+            Assert.IsFalse(HudView.AddQuestStrip(new MeshBuffer(), new List<HudView.QuestStripItem>(), 640, 360, out _), "Görev yoksa çizilmez");
+        }
+
         private static void CheckClassicBadge(PlacementSession session, Quest quest)
         {
             {

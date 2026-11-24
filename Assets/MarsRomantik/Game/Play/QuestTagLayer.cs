@@ -365,7 +365,7 @@ namespace MarsRomantik.Game.Play
         /// <item>Önizlemede: artacak hardal, tamamlanacak yeşil, bozulacak kırmızı. Artışta rozetin üstünde "+n".</item>
         /// </list>
         /// </summary>
-        private static void AddBadge(MeshBuffer buffer, QuestTag tag, Quest quest, bool hand, bool hovered, QuestChange change)
+        internal static void AddBadge(MeshBuffer buffer, QuestTag tag, Quest quest, bool hand, bool hovered, QuestChange change)
         {
             RectInt r = tag.Rect;
             InkSurface fill = Cream;
