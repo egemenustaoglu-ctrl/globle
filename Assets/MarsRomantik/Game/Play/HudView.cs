@@ -1265,6 +1265,14 @@ namespace MarsRomantik.Game.Play
             bool hovering = playing && _hoverActive && _hasPlacement;
             List<(string text, bool bottleneck)> questPanel = playing
                 ? HudText.QuestsPanel(_session, hovering && _placement.FinishesQuest ? _finishing : null) : new List<(string, bool)>();
+            if (StylePrototype.ScoreOnly && panel.Count > 1)
+            {
+                panel.RemoveRange(1, panel.Count - 1); // sadeleştirme prototipi: yalnızca skor
+            }
+            if (StylePrototype.HideQuestPanel)
+            {
+                questPanel.Clear();
+            }
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
             bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
@@ -1503,8 +1511,11 @@ namespace MarsRomantik.Game.Play
                 buttons.Add(new HudButtonSlot(HudButton.Menu, "Menu", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.Undo, "Undo", session.CanUndo, default));
                 // Ege (2026-11-20): oyun içinde doğrudan yeniden başlat ve çık (ana menüye); oyun sürüyorsa bir kez onay ister.
-                buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? ConfirmShortLabel : "Restart", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? ConfirmShortLabel : "Exit", true, default));
+                if (!StylePrototype.LeanButtons)
+                {
+                    buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? ConfirmShortLabel : "Restart", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? ConfirmShortLabel : "Exit", true, default));
+                }
                 if (session.HasFiniteDeck)
                 {
                     buttons.Add(new HudButtonSlot(HudButton.SendToBottom, SendLabel(session), session.CanSendToBottom, default));

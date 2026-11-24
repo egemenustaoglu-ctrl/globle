@@ -372,7 +372,7 @@ namespace MarsRomantik.EditorTools
         }
 
         // QA kamerası hücreye gezegenin dışından tam karşıdan bakar (oyundaki yörünge kamerası gibi).
-        private static void Face(Camera camera, MapView view, CellCoord cell)
+        internal static void Face(Camera camera, MapView view, CellCoord cell)
         {
             Vector2 angles = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(cell)));
             camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(angles.x, angles.y);
@@ -381,7 +381,7 @@ namespace MarsRomantik.EditorTools
 
         // Oyun kamerası ve arayüz kamerası aynı dokuya: haritanın üstünde arayüz (görev etiketleri) birlikte görünür.
         // Etiketler oyun kamerasının dokudaki yerine göre konduğu için önce doku bağlanır, sonra etiketler hesaplanır.
-        private static void CaptureComposite(Camera camera, Camera uiCamera, float orthographicSize, Game.Play.HudView hud,
+        internal static void CaptureComposite(Camera camera, Camera uiCamera, float orthographicSize, Game.Play.HudView hud,
             string name)
         {
             camera.orthographicSize = orthographicSize;

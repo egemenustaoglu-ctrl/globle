@@ -163,6 +163,25 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     continue;
                 }
+                // En sade görünüm (Ege, 2026-11-24): rozette sayı yok, yalnızca simge.
+                Assert.AreEqual(string.Empty, QuestTags.Text(session, quest));
+                StylePrototype.UseClassic();
+                try
+                {
+                    CheckClassicBadge(session, quest);
+                }
+                finally
+                {
+                    StylePrototype.Reset();
+                }
+                seen++;
+            }
+            Assert.Greater(seen, 0);
+        }
+
+        private static void CheckClassicBadge(PlacementSession session, Quest quest)
+        {
+            {
                 // Rozet (Ege, 2026-11-20): yazı yok, yalnızca ilerleme sayısı; tür ve tip simgeyle gösterilir.
                 string text = QuestTags.Text(session, quest);
                 int progress = session.Quests.ProgressNow(session.Map, quest);
@@ -177,9 +196,7 @@ namespace MarsRomantik.Tests.EditMode
                     "Rozet küçük kalmalı");
                 Assert.Less(QuestTags.BadgeWidth(QuestKind.Grow, "99/99"), PixelUi.ButtonWidth("Grow Circle 9/99", 1) / 2,
                     "Eski yazılı etiketin yarısından dar");
-                seen++;
             }
-            Assert.Greater(seen, 0);
         }
 
         // ---------- Vurgu ----------

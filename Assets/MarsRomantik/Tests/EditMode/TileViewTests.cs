@@ -48,6 +48,7 @@ namespace MarsRomantik.Tests.EditMode
         [TearDown]
         public void TearDown()
         {
+            StylePrototype.Reset(); // klasik görünümü deneyen testlerden sonra varsayılana dön
             // Editör modunda OnDestroy çağrılmaz; mesh'ler elle bırakılır.
             foreach (MapView view in _views)
             {
@@ -378,6 +379,11 @@ namespace MarsRomantik.Tests.EditMode
         public void Symbols_OnePerEdge_SameSize_NeverMergedIntoABiggerOne()
         {
             // Ege (2026-11-18): yan yana aynı tip kenarlar birleşip büyük tek sembol olmaz; her kenarın kendi sembolü.
+            // Klasik görünümün kuralı (2026-11-24'ten beri varsayılanda sembol yok; aşağıda o da denenir).
+            var none = new MeshBuffer();
+            TileMeshBuilder.AddSymbols(none, Tile.Uniform(EdgeType.Circle), _palette);
+            Assert.AreEqual(0, none.Vertices.Count, "En sade görünümde karoda sembol yok.");
+            StylePrototype.UseClassic();
             var cases = new[]
             {
                 new Tile(EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
@@ -711,7 +717,19 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(mesh.vertexCount, 0);
             Assert.AreEqual(mesh.vertexCount, mesh.colors32.Length);
             Assert.AreEqual(mesh.vertexCount, mesh.triangles.Length);
-            Assert.Greater(mesh.bounds.size.y, _palette.Thickness);
+            // En sade görünümde (2026-11-24) sembol yok: karo düz prizma, üst yüzü tam kalınlıkta.
+            Assert.AreEqual(_palette.Thickness, mesh.bounds.size.y, 1e-4f);
+            try
+            {
+                StylePrototype.UseClassic();
+                Mesh classic = TileMeshBuilder.BuildMesh(FiveDifferent, _palette);
+                _created.Add(classic);
+                Assert.Greater(classic.bounds.size.y, _palette.Thickness, "Sembol üst yüzün üstüne çıkar.");
+            }
+            finally
+            {
+                StylePrototype.Reset();
+            }
         }
 
         [Test]

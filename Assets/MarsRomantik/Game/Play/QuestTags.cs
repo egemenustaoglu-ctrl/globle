@@ -69,6 +69,10 @@ namespace MarsRomantik.Game.Play
         /// <summary>Verilen ilerlemeyle rozet sayısı (önizlemede hamleden sonraki ilerleme).</summary>
         public static string Text(Quest quest, int progress)
         {
+            if (StylePrototype.BadgeIconOnly)
+            {
+                return string.Empty;
+            }
             switch (quest.Kind)
             {
                 case QuestKind.Grow:
@@ -84,6 +88,10 @@ namespace MarsRomantik.Game.Play
         /// <summary>Eldeki görevin rozet sayısı: Büyüt "7+", Hat "+2" (hattı uzat), Enerji ve Kapatma boş.</summary>
         public static string HandText(Quest quest)
         {
+            if (StylePrototype.BadgeIconOnly)
+            {
+                return string.Empty; // en sade görünüm: yalnızca simge (kırmızı çerçeve yeni görevi ayırır)
+            }
             switch (quest.Kind)
             {
                 case QuestKind.Grow:

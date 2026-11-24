@@ -102,7 +102,10 @@ namespace MarsRomantik.Game.View
             CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
             AddBaseBody(buffer, tile, palette, body);
             // 1-bit döneminin koyu dilim şeridi (siyah zeminde siluet için) Bauhaus'ta yok: zemin açık, yan yüz kömür.
-            AddSliceDividers(buffer, tile, palette, body);
+            if (StylePrototype.Dividers)
+            {
+                AddSliceDividers(buffer, tile, palette, body);
+            }
             AddSymbolsBody(buffer, tile, palette, body);
             AddTrackBody(buffer, tile, palette, body);
         }
@@ -196,7 +199,7 @@ namespace MarsRomantik.Game.View
         public static InkSurface TopSurface(EdgeType type)
         {
             // Bauhaus paleti (2026-11-20): dilim tipinin düz rengiyle dolar.
-            return TilePalette.SliceSurface(type);
+            return StylePrototype.ColorFields ? TilePalette.SliceSurface(type) : InkSurface.Paper;
         }
 
         // Gövde: boşluğu açılmış şekil.
@@ -343,6 +346,22 @@ namespace MarsRomantik.Game.View
         // sembol olmaz; her dilim ayrı okunur.
         private static void AddSymbolsBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
         {
+            if (StylePrototype.Symbols == StylePrototype.SymbolMode.None)
+            {
+                return;
+            }
+            if (StylePrototype.Symbols == StylePrototype.SymbolMode.PerRun)
+            {
+                foreach ((int start, int length) in Runs(tile))
+                {
+                    EdgeType runType = tile.GetEdge(start);
+                    if (SymbolShapes.HasSymbol(runType))
+                    {
+                        PlaceRunSymbol(buffer, tile, runType, start, length, palette, body);
+                    }
+                }
+                return;
+            }
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
                 EdgeType type = tile.GetEdge(i);
@@ -593,6 +612,10 @@ namespace MarsRomantik.Game.View
             InkSurface slice = TopSurface(type);
             InkSurface face = IsDark(slice) ? InkSurface.Paper : InkSurface.Ink;
             InkSurface halo = slice;
+            if (!StylePrototype.ColorFields)
+            {
+                face = TilePalette.SliceSurface(type); // kırık beyaz dilimde renkli sembol
+            }
 
             float scale = SymbolScale(palette) * size;
             Vector3 anchor = anchorOnTop + Up(palette.Thickness);

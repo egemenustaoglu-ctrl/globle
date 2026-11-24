@@ -356,9 +356,21 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_hud.ShowsDemoNotice);
             Assert.AreEqual(1, LevelProgress.Current.Selected, "Seviye değişmez");
 
+            // En sade görünüm (2026-11-24): oyun içinde yalnızca Menü ve Geri al; Restart ve Exit Menü'nün içinde.
             List<HudButtonSlot> inGame = HudView.Buttons(_controller.Session, false);
-            Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.NewGame && b.Label == "Restart"));
-            Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.MainMenu && b.Label == "Exit"));
+            Assert.IsFalse(inGame.Exists(b => b.Id == HudButton.NewGame || b.Id == HudButton.MainMenu));
+            Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.Menu) && inGame.Exists(b => b.Id == HudButton.Undo));
+            try
+            {
+                StylePrototype.UseClassic();
+                inGame = HudView.Buttons(_controller.Session, false);
+                Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.NewGame && b.Label == "Restart"));
+                Assert.IsTrue(inGame.Exists(b => b.Id == HudButton.MainMenu && b.Label == "Exit"));
+            }
+            finally
+            {
+                StylePrototype.Reset();
+            }
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
         }
 
