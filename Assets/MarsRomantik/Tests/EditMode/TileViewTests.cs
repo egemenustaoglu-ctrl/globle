@@ -335,7 +335,9 @@ namespace MarsRomantik.Tests.EditMode
         public void Symbols_FaceContrastsWithItsSlice_AndIsRaised()
         {
             // Bauhaus (2026-11-20): koyu dilimde sembol yüzü kırık beyaz, açık dilimde kömür; hale dilimin renginde (kontursuz
-            // düz biçim). En üstteki yüz sembolün yüzüdür.
+            // düz biçim). En üstteki yüz sembolün yüzüdür. Klasik kural (varsayılanda 2026-11-24'ten beri yüz hep beyaz,
+            // kontur koyu); TearDown varsayılana döner.
+            StylePrototype.UseClassic();
             foreach (EdgeType type in SymbolTypes)
             {
                 var buffer = new MeshBuffer();
@@ -380,9 +382,19 @@ namespace MarsRomantik.Tests.EditMode
         {
             // Ege (2026-11-18): yan yana aynı tip kenarlar birleşip büyük tek sembol olmaz; her kenarın kendi sembolü.
             // Klasik görünümün kuralı (2026-11-24'ten beri varsayılanda sembol yok; aşağıda o da denenir).
-            var none = new MeshBuffer();
-            TileMeshBuilder.AddSymbols(none, Tile.Uniform(EdgeType.Circle), _palette);
-            Assert.AreEqual(0, none.Vertices.Count, "En sade görünümde karoda sembol yok.");
+            // Varsayılan (2026-11-24): aynı tipteki bitişik dilimler tek sembol taşır; beyaz yüz, koyu kontur.
+            var oneSlice = new MeshBuffer();
+            TileMeshBuilder.AddSymbols(oneSlice, new Tile(EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral), _palette);
+            var threeSlices = new MeshBuffer();
+            TileMeshBuilder.AddSymbols(threeSlices, new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral), _palette);
+            Assert.AreEqual(oneSlice.Vertices.Count, threeSlices.Vertices.Count, "Üç bitişik Daire tek sembol.");
+            bool white = false, outline = false;
+            for (int i = 0; i < threeSlices.Vertices.Count; i++)
+            {
+                white |= threeSlices.SurfaceAt(i) == InkSurface.Paper;
+                outline |= threeSlices.SurfaceAt(i) == InkSurface.Ink;
+            }
+            Assert.IsTrue(white && outline, "Beyaz yüz ve koyu kontur.");
             StylePrototype.UseClassic();
             var cases = new[]
             {
@@ -717,14 +729,14 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(mesh.vertexCount, 0);
             Assert.AreEqual(mesh.vertexCount, mesh.colors32.Length);
             Assert.AreEqual(mesh.vertexCount, mesh.triangles.Length);
-            // En sade görünümde (2026-11-24) sembol yok: karo düz prizma, üst yüzü tam kalınlıkta.
-            Assert.AreEqual(_palette.Thickness, mesh.bounds.size.y, 1e-4f);
+            // Sembol üst yüzün üstüne çıkar (varsayılan: renk bloğu başına beyaz, konturlu sembol).
+            Assert.Greater(mesh.bounds.size.y, _palette.Thickness, "Sembol üst yüzün üstüne çıkar.");
             try
             {
-                StylePrototype.UseClassic();
-                Mesh classic = TileMeshBuilder.BuildMesh(FiveDifferent, _palette);
-                _created.Add(classic);
-                Assert.Greater(classic.bounds.size.y, _palette.Thickness, "Sembol üst yüzün üstüne çıkar.");
+                StylePrototype.Symbols = StylePrototype.SymbolMode.None;
+                Mesh plain = TileMeshBuilder.BuildMesh(FiveDifferent, _palette);
+                _created.Add(plain);
+                Assert.AreEqual(_palette.Thickness, plain.bounds.size.y, 1e-4f, "Sembolsüz karo düz prizma.");
             }
             finally
             {

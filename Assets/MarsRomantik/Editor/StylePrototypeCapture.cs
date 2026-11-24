@@ -61,12 +61,33 @@ namespace MarsRomantik.EditorTools
             }),
         };
 
-        public static void RunAfterSetup()
+        // Pastel temaya sembol (Ege, 2026-11-24: "sembolleri de istiyorum, 3 örnek"): bugünkü görünümden başlar.
+        private static readonly (string name, Action apply)[] SymbolVariants =
+        {
+            ("1-koyu-isaret", () =>
+            {
+                StylePrototype.Symbols = StylePrototype.SymbolMode.PerRun;
+                StylePrototype.SymbolColor = StylePrototype.SymbolInk.Ink;
+            }),
+            ("2-beyaz-isaret", () =>
+            {
+                StylePrototype.Symbols = StylePrototype.SymbolMode.PerRun;
+                StylePrototype.SymbolColor = StylePrototype.SymbolInk.Paper;
+            }),
+            ("3-beyaz-karo-renkli-isaret", () =>
+            {
+                StylePrototype.Symbols = StylePrototype.SymbolMode.PerRun;
+                StylePrototype.ColorFields = false;
+            }),
+        };
+
+        /// <summary>Sembol örnekleri: QA-Captures/Sembol.</summary>
+        public static void RunSymbolsAfterSetup()
         {
             bool ok = MainSceneSetup.Build();
             try
             {
-                ok = ok && Run();
+                ok = ok && Run(SymbolVariants, false, "Sembol");
             }
             finally
             {
@@ -78,7 +99,24 @@ namespace MarsRomantik.EditorTools
             }
         }
 
-        public static bool Run()
+        public static void RunAfterSetup()
+        {
+            bool ok = MainSceneSetup.Build();
+            try
+            {
+                ok = ok && Run(Variants, true, Folder);
+            }
+            finally
+            {
+                StylePrototype.Reset();
+            }
+            if (!ok)
+            {
+                EditorApplication.Exit(1);
+            }
+        }
+
+        public static bool Run((string name, Action apply)[] variants, bool fromClassic, string folder)
         {
             var palette = AssetDatabase.LoadAssetAtPath<TilePalette>(MainSceneSetup.PalettePath);
             var material = AssetDatabase.LoadAssetAtPath<Material>(MainSceneSetup.MaterialPath);
@@ -88,7 +126,7 @@ namespace MarsRomantik.EditorTools
                 return false;
             }
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(QaCapture.OutputFolder, Folder));
+            System.IO.Directory.CreateDirectory(System.IO.Path.Combine(QaCapture.OutputFolder, folder));
             palette = AssetDatabase.LoadAssetAtPath<TilePalette>(MainSceneSetup.PalettePath);
             material = AssetDatabase.LoadAssetAtPath<Material>(MainSceneSetup.MaterialPath);
 
@@ -112,17 +150,24 @@ namespace MarsRomantik.EditorTools
             uiCamera.farClipPlane = 200f;
             uiCameraObject.transform.position = new Vector3(0f, -500f, -100f);
 
-            foreach ((string name, Action apply) in Variants)
+            foreach ((string name, Action apply) in variants)
             {
-                StylePrototype.UseClassic(); // her yön 2026-11-24 öncesi görünümden başlar
+                if (fromClassic)
+                {
+                    StylePrototype.UseClassic(); // her yön 2026-11-24 öncesi görünümden başlar
+                }
+                else
+                {
+                    StylePrototype.Reset();
+                }
                 apply();
-                CapturePlanet(camera, palette, material, name);
-                CaptureGame(camera, uiCamera, material, palette, name);
+                CapturePlanet(camera, palette, material, name, folder);
+                CaptureGame(camera, uiCamera, material, palette, name, folder);
             }
 
             Object.DestroyImmediate(uiCameraObject);
             Object.DestroyImmediate(cameraObject);
-            Debug.Log("Stil prototipleri kaydedildi: " + System.IO.Path.GetFullPath(System.IO.Path.Combine(QaCapture.OutputFolder, Folder)));
+            Debug.Log("Stil prototipleri kaydedildi: " + System.IO.Path.GetFullPath(System.IO.Path.Combine(QaCapture.OutputFolder, folder)));
             return true;
         }
 

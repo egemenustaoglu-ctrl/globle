@@ -522,6 +522,9 @@ namespace MarsRomantik.Game.View
             return plans;
         }
 
+        /// <summary>Sembol konturunun kalınlığı (dünya birimi; karo yarıçapı 1).</summary>
+        public const float SymbolOutlineWidth = 0.016f;
+
         /// <summary>Sembolün çevresinde desensiz açıklık payı (halenin dışında).</summary>
         private const float ClearingMargin = 0.02f; // halenin az dışı: sembol desenden ayrı, temiz bir açıklıkta durur (Ege, 2026-11-18)
 
@@ -616,10 +619,24 @@ namespace MarsRomantik.Game.View
             {
                 face = TilePalette.SliceSurface(type); // kırık beyaz dilimde renkli sembol
             }
+            else if (StylePrototype.SymbolColor == StylePrototype.SymbolInk.Paper)
+            {
+                face = InkSurface.Paper;
+            }
+            else if (StylePrototype.SymbolColor == StylePrototype.SymbolInk.Ink)
+            {
+                face = InkSurface.Ink;
+            }
 
             float scale = SymbolScale(palette) * size;
             Vector3 anchor = anchorOnTop + Up(palette.Thickness);
             float border = palette.SymbolBorder / scale;
+            if (StylePrototype.SymbolOutline)
+            {
+                // İnce koyu kontur (Ege, 2026-11-24): hale mürekkep renginde ve dar; yüzün çevresinde çizgi gibi okunur.
+                halo = InkSurface.Ink;
+                border = SymbolOutlineWidth / scale;
+            }
             foreach (Vector2[] polygon in shape)
             {
                 // Halenin yan yüzü de hale renginde: açık dilimde sembolün altında çizgi gibi görünen siyah kenar olmasın.

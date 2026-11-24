@@ -2,7 +2,7 @@ namespace MarsRomantik.Game.View
 {
     /// <summary>
     /// Görsel sadelik anahtarları. 2026-11-24'te beş sade yön denendi (claude/Arastirma/2026-11-24-sade-prototipler);
-    /// Ege 5'i ("En sade") seçti ve varsayılanlar o oldu: karoda sembol ve ayırıcı yok (tipi renk söyler), sol üstte
+    /// Ege 5'i ("En sade") seçti ve varsayılanlar o oldu: ayırıcı yok; aynı gün sembol geri geldi: renk bloğu başına tek beyaz sembol, ince koyu konturlu, sol üstte
     /// yalnızca skor, görev paneli yok (görevler haritadaki rozetlerde), alt düğmeler Menü ve Geri al, rozette yalnızca
     /// simge. Eski görünüme dönmek ya da yeni bir yön denemek için anahtarlar burada durur.
     /// </summary>
@@ -20,7 +20,25 @@ namespace MarsRomantik.Game.View
             None,
         }
 
-        public static SymbolMode Symbols = SymbolMode.None;
+        public static SymbolMode Symbols = SymbolMode.PerRun;
+
+        public enum SymbolInk
+        {
+            /// <summary>Dilimle en çok kontrast yapan (kâğıt ya da mürekkep).</summary>
+            Auto,
+
+            /// <summary>Hep kâğıt rengi (beyaz).</summary>
+            Paper,
+
+            /// <summary>Hep mürekkep rengi (koyu).</summary>
+            Ink,
+        }
+
+        /// <summary>Renk alanlı dilimde sembolün rengi.</summary>
+        public static SymbolInk SymbolColor = SymbolInk.Paper;
+
+        /// <summary>Sembolün çevresinde ince koyu kontur (Ege, 2026-11-24: beyaz sembol, siyah ince outline).</summary>
+        public static bool SymbolOutline = true;
 
         /// <summary>Dilim tipin rengiyle dolar. Kapalıysa dilimler kırık beyaz, sembol tipin renginde.</summary>
         public static bool ColorFields = true;
@@ -43,7 +61,9 @@ namespace MarsRomantik.Game.View
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()
         {
-            Symbols = SymbolMode.None;
+            Symbols = SymbolMode.PerRun;
+            SymbolColor = SymbolInk.Paper;
+            SymbolOutline = true;
             ColorFields = true;
             Dividers = false;
             ScoreOnly = true;
@@ -56,6 +76,8 @@ namespace MarsRomantik.Game.View
         public static void UseClassic()
         {
             Symbols = SymbolMode.PerSlice;
+            SymbolColor = SymbolInk.Auto;
+            SymbolOutline = false;
             ColorFields = true;
             Dividers = true;
             ScoreOnly = false;
