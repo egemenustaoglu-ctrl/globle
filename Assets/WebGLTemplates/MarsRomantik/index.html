@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>{{{ PRODUCT_NAME }}}</title>
   <!-- Sekme ikonu: uygulama ikonuyla aynı (Branding/globle_icon.png): lavanta zeminde daire, üçgen, kare, artı. -->
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F4F0F7'/%3E%3Ccircle cx='9' cy='9' r='5.3' fill='%238FB8E8'/%3E%3Cpolygon points='17.7,14.3 28.3,14.3 23,3.7' fill='%23F6D78B'/%3E%3Crect x='3.7' y='17.7' width='10.6' height='10.6' fill='%23F2A7A0'/%3E%3Cpath d='M21.2 17.7h3.6v3.5h3.5v3.6h-3.5v3.5h-3.6v-3.5h-3.5v-3.6h3.5z' fill='%23A8D8B9'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23F4F0F7'/%3E%3Cg stroke='%234A4560' stroke-width='0.9'%3E%3Ccircle cx='9' cy='9' r='5.3' fill='%238FB8E8'/%3E%3Cpolygon points='17.7,14.3 28.3,14.3 23,3.7' fill='%23F6D78B'/%3E%3Crect x='3.7' y='17.7' width='10.6' height='10.6' fill='%23F2A7A0'/%3E%3Cpath d='M21.2 17.7h3.6v3.5h3.5v3.6h-3.5v3.5h-3.6v-3.5h-3.5v-3.6h3.5z' fill='%23A8D8B9'/%3E%3C/g%3E%3C/svg%3E">
   <style>
     /* Pastel palet (2026-11-24; BauhausPalette.cs ile aynı): lavanta zemin, mor-gri yazı, şeker renkleri. */
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #F4F0F7; }
@@ -13,9 +13,9 @@
     #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 18px; color: #4A4560; font: 600 14px/1.4 "Helvetica Neue", Arial, sans-serif; letter-spacing: 4px; }
     #mark { display: flex; gap: 10px; align-items: center; }
-    #mark .c { width: 18px; height: 18px; border-radius: 50%; background: #8FB8E8; }
+    #mark .c { width: 18px; height: 18px; border-radius: 50%; background: #8FB8E8; box-shadow: 0 0 0 1.5px #4A4560; }
     #mark .t { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 18px solid #F6D78B; }
-    #mark .s { width: 18px; height: 18px; background: #F2A7A0; }
+    #mark .s { width: 18px; height: 18px; background: #F2A7A0; box-shadow: 0 0 0 1.5px #4A4560; }
     #bar { width: 240px; height: 10px; border: 2px solid #4A4560; box-sizing: border-box; }
     #fill { width: 0; height: 100%; background: #4A4560; }
     #error { color: #4A4560; max-width: 480px; text-align: center; padding: 0 16px; }

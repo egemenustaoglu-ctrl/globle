@@ -87,7 +87,8 @@ namespace MarsRomantik.Game.View
         /// <summary>Uyum ışıldaması, hücrenin (organik) ortak kenar çizgisinde.</summary>
         public static Mesh BuildEdgeGlowMesh(TilePalette palette, Core.Map.EdgeFit[] fits, float height, CellShape shape)
         {
-            return BuildEdgeGlowMesh(palette, fits, height, shape, InkSurface.Paper);
+            // Pastel (Ege, 2026-11-24): uyum çekirdeği nane yeşili; beyaz karoda beyaz çekirdek kayboluyordu.
+            return BuildEdgeGlowMesh(palette, fits, height, shape, InkSurface.PlusColor);
         }
 
         /// <summary>

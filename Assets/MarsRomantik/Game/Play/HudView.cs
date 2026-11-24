@@ -1980,12 +1980,19 @@ namespace MarsRomantik.Game.Play
             {
                 lines.Add("Game over");
                 lines.Add("Score " + session.Score); // büyük yazılır (AddMenu ikinci satır ölçeği)
-                lines.Add(NeedLine(session));
-                // Kural sürümü 11: skor ihtiyaçlardan gelmez; darboğaz yerine ray ve enerji.
-                lines.Add("Longest line " + ScoreRules.LongestRail(session.Map));
+                // En sade görünüm (2026-11-24): oyun sonu yalnızca skor, gezegen, karo ve görev; ihtiyaç dökümü yok.
+                if (!StylePrototype.ScoreOnly)
+                {
+                    lines.Add(NeedLine(session));
+                    // Kural sürümü 11: skor ihtiyaçlardan gelmez; darboğaz yerine ray ve enerji.
+                    lines.Add("Longest line " + ScoreRules.LongestRail(session.Map));
+                }
                 lines.Add(PlanetLine(session));
                 lines.Add("Tiles placed " + session.PlacedCount + (session.Quests != null ? "   Quests " + session.Quests.CompletedCount : ""));
-                lines.Add(HudText.EarnedLine(session));
+                if (!StylePrototype.ScoreOnly)
+                {
+                    lines.Add(HudText.EarnedLine(session));
+                }
                 if (hasHighScore)
                 {
                     lines.Add(!highScore.Previous.HasScore ? "First score saved"
@@ -2001,7 +2008,10 @@ namespace MarsRomantik.Game.Play
             {
                 lines.Add("Paused");
                 lines.Add("Score " + session.Score + "   Tiles left " + session.TilesLeft);
-                lines.Add(NeedLine(session));
+                if (!StylePrototype.ScoreOnly)
+                {
+                    lines.Add(NeedLine(session));
+                }
                 return lines;
             }
             string counter = CounterText(session);

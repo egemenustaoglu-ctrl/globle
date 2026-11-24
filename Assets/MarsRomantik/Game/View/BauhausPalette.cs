@@ -5,11 +5,11 @@ namespace MarsRomantik.Game.View
     /// <summary>
     /// Oyunun renkleri. 2026-11-24: Pastel (Ege seçti, claude/Arastirma/2026-11-24-sanat-stilleri: lavanta zemin, şeker renkleri). Önceki: 2026-11-20 yumuşak Bauhaus paleti; araştırma ve gerekçe
     /// claude/Arastirma/2026-11-20-bauhaus.md). Kandinsky eşlemesi: mavi daire, sarı üçgen, kırmızı kare; dördüncü
-    /// ihtiyaç (Artı) adaçayı yeşili. Saf siyah ve beyaz yok: kömür ve kırık beyaz. Geniş alanlar kum zemin.
+    /// ihtiyaç (Artı) yeşil. Pastelde (2026-11-24): mavi, sarı, mercan, nane; lavanta zemin ve küre, mor-gri çizgi.
     /// <para>
     /// Renkler shader'ın (MarsRomantik/OneBit) malzeme özelliklerine yazılır; yüzey kimliği (<see cref="InkSurface"/>)
     /// rengi seçer. Arayüz aynı shader'ı mürekkep ve kâğıdı yer değiştirmiş bir malzemeyle kullanır
-    /// (<see cref="ApplyUi"/>): paneller kırık beyaz, yazı kömür.
+    /// (<see cref="ApplyUi"/>): paneller beyaz, yazı mor-gri.
     /// </para>
     /// </summary>
     public static class BauhausPalette
@@ -72,7 +72,7 @@ namespace MarsRomantik.Game.View
             SetAccents(material);
         }
 
-        /// <summary>Renkleri arayüz malzemesine yazar: mürekkep (panel zemini) kırık beyaz, kâğıt (yazı) kömür.</summary>
+        /// <summary>Renkleri arayüz malzemesine yazar: mürekkep (panel zemini) kâğıt rengi, kâğıt (yazı) mürekkep rengi.</summary>
         public static void ApplyUi(Material material)
         {
             if (material == null)

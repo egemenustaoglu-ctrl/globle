@@ -62,7 +62,21 @@ namespace MarsRomantik.Tests.EditMode
             var session = new PlacementSession(new FixedTileSource(MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
             session.TryPlaceHand(MarsRomantik.Core.Grid.CellCoord.Origin.Neighbor(MarsRomantik.Core.Grid.CellEdge.LowerRight));
             session.EndGame();
-            string text = string.Join("\n", HudView.Lines(session, false, 0));
+            // En sade görünüm (2026-11-24): ihtiyaç dökümü, en uzun hat ve kazanılan karo yazmaz.
+            string plain = string.Join("\n", HudView.Lines(session, false, 0));
+            StringAssert.DoesNotContain("Longest line", plain);
+            StringAssert.DoesNotContain("Tiles earned", plain);
+            StringAssert.Contains("Tiles placed", plain);
+            string text;
+            try
+            {
+                MarsRomantik.Game.View.StylePrototype.UseClassic();
+                text = string.Join("\n", HudView.Lines(session, false, 0));
+            }
+            finally
+            {
+                MarsRomantik.Game.View.StylePrototype.Reset();
+            }
             StringAssert.DoesNotContain("Bottleneck", text, "Kural sürümü 11: skor ihtiyaçlardan gelmez");
             StringAssert.Contains("Longest line 0", text);
             StringAssert.DoesNotContain("Power", text, "Enerji kalktı (2026-11-20)");
