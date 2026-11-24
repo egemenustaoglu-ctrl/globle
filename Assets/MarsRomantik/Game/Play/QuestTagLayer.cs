@@ -154,6 +154,12 @@ namespace MarsRomantik.Game.Play
                     text = _changes.TryGetValue(questId, out QuestChange change) && change.Grows
                         ? QuestTags.Text(quest, change.After)
                         : QuestTags.Text(_session, quest);
+                    if (questId == hovered)
+                    {
+                        // Üzerine gelinen rozet ilerlemeyi yazar (en sade görünümde rozet yalnızca simgedir).
+                        int progress = change.Grows ? change.After : _session.Quests.ProgressNow(_session.Map, quest);
+                        text = QuestTags.ProgressText(quest, progress);
+                    }
                 }
                 _tagSources[i] = (questId, cell, anchor, text, kind);
             }
@@ -162,6 +168,15 @@ namespace MarsRomantik.Game.Play
             if (avoid != null)
             {
                 _tagAvoid.AddRange(avoid);
+            }
+            // Üzerine gelinen rozet sayıyla genişler: önce yerleşir ki yerinde kalsın (imlecin altından kaymasın),
+            // komşular ondan kaçar.
+            int hoveredIndex = _tagSources.FindIndex(s => s.questId == hovered);
+            if (hoveredIndex > 0)
+            {
+                var first = _tagSources[hoveredIndex];
+                _tagSources.RemoveAt(hoveredIndex);
+                _tagSources.Insert(0, first);
             }
             QuestTags.Layout(_tagSources, _tags, _tagAvoid);
 

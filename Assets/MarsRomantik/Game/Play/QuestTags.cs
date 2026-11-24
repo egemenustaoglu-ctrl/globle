@@ -69,10 +69,15 @@ namespace MarsRomantik.Game.Play
         /// <summary>Verilen ilerlemeyle rozet sayısı (önizlemede hamleden sonraki ilerleme).</summary>
         public static string Text(Quest quest, int progress)
         {
-            if (StylePrototype.BadgeIconOnly)
-            {
-                return string.Empty;
-            }
+            return StylePrototype.BadgeIconOnly ? string.Empty : ProgressText(quest, progress);
+        }
+
+        /// <summary>
+        /// İlerleme sayısı, görünümden bağımsız: "5/7" (Büyüt, Hat), kalan açık kenar (Kapatma). En sade görünümde rozet
+        /// yalnızca simgedir; üzerine gelinen rozet bunu gösterir (Ege, 2026-11-24).
+        /// </summary>
+        public static string ProgressText(Quest quest, int progress)
+        {
             switch (quest.Kind)
             {
                 case QuestKind.Grow:
