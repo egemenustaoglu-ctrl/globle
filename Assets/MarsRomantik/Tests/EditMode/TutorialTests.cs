@@ -163,6 +163,62 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_tutorial.ShowsScore && _tutorial.ShowsDeck && _tutorial.ShowsQuests);
         }
 
+        [Test]
+        public void StuckPlayer_GetsANudgeAt15s_AndAHelpLineAt30s_OrAfterTwoMisses()
+        {
+            _tutorial.PressButton();
+            PlaceWhere(r => true); // Match
+            string normal = _tutorial.Line2;
+            _tutorial.Tick(Tutorial.NudgeSeconds - 1f);
+            Assert.IsFalse(_tutorial.IsNudging);
+            _tutorial.Tick(2f);
+            Assert.IsTrue(_tutorial.IsNudging, "15 sn: dürtme");
+            Assert.IsFalse(_tutorial.ShowsHelp);
+            Assert.AreEqual(normal, _tutorial.Line2);
+            _tutorial.Tick(Tutorial.HelpSeconds);
+            Assert.IsTrue(_tutorial.ShowsHelp, "30 sn: yardım satırı");
+            Assert.AreEqual(_tutorial.HelpLine, _tutorial.Line2);
+            _tutorial.OnRotated();
+            Assert.IsFalse(_tutorial.IsNudging, "Eylem sayacı sıfırlar");
+
+            // İki ıskalama: yardım hemen gelir.
+            PlaceWhere(r => !HasMatch(r, EdgeType.Circle));
+            Assert.IsFalse(_tutorial.ShowsHelp);
+            PlaceWhere(r => !HasMatch(r, EdgeType.Circle));
+            Assert.IsTrue(_tutorial.ShowsHelp, "İki ıskalamadan sonra");
+            PlaceWhere(r => HasMatch(r, EdgeType.Circle));
+            Assert.IsFalse(_tutorial.ShowsHelp, "Yeni adımda baştan");
+        }
+
+        [Test]
+        public void CardAnimation_ShowsTheCheck_ThenSlidesTheNewCardIn()
+        {
+            (bool done, float drop) = MarsRomantik.Game.Play.HudView.CardAnimation(0f, true, 60);
+            Assert.IsTrue(done, "Önce geçilen adımın ✓ kartı");
+            (done, drop) = MarsRomantik.Game.Play.HudView.CardAnimation(MarsRomantik.Game.Play.HudView.CardDoneSeconds + 0.01f, true, 60);
+            Assert.IsFalse(done);
+            Assert.Greater(drop, 50f, "Yeni kart aşağıdan başlar");
+            (done, drop) = MarsRomantik.Game.Play.HudView.CardAnimation(5f, true, 60);
+            Assert.AreEqual(0f, drop, 1e-4f, "Yerine oturur");
+            (done, drop) = MarsRomantik.Game.Play.HudView.CardAnimation(0f, false, 60);
+            Assert.IsFalse(done, "İlk kartta ✓ yok");
+            Assert.AreEqual(0f, MarsRomantik.Game.Play.HudView.NudgeBounce(1f), 1e-4f, "Dürtme kısa sekmeler");
+            Assert.Greater(MarsRomantik.Game.Play.HudView.NudgeBounce(0.17f), 3f);
+            Assert.AreEqual(1f, MarsRomantik.Game.Play.TutorialFocusView.PulseScale(0f), 1e-4f);
+            Assert.Greater(MarsRomantik.Game.Play.TutorialFocusView.PulseScale(MarsRomantik.Game.Play.TutorialFocusView.PulseSeconds / 4f), 1.04f,
+                "Hedef halkası nabız gibi büyür");
+        }
+
+        [Test]
+        public void HelpLines_AreShort()
+        {
+            while (_tutorial.Step != TutorialStep.Done)
+            {
+                Assert.LessOrEqual(_tutorial.HelpLine.Length, 42, _tutorial.Step + ": " + _tutorial.HelpLine);
+                ForceAdvance();
+            }
+        }
+
         // Adımı koşulunu sağlayarak ilerletir (görünüm testleri için).
         private void ForceAdvance()
         {

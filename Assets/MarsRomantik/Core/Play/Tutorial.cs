@@ -208,8 +208,64 @@ namespace MarsRomantik.Core.Play
             }
         }
 
-        /// <summary>Kartın ikinci satırı (ek bilgi).</summary>
-        public string Line2
+        // ---------- Takılınca yardım (tasarım §6) ----------
+
+        /// <summary>Bu kadar saniye eylem olmazsa kart dürtülür (hafifçe zıplar).</summary>
+        public const float NudgeSeconds = 15f;
+
+        /// <summary>Bu kadar saniye eylem olmazsa ikinci satır yardıma döner.</summary>
+        public const float HelpSeconds = 30f;
+
+        /// <summary>Adımı bu kadar kez ıskalayan oyuncuya yardım hemen gelir.</summary>
+        public const int HelpMisses = 2;
+
+        private float _idle;
+        private int _misses;
+
+        /// <summary>Zaman geçti (oyun sürerken, saniye). Eylem yoksa dürtme ve yardım başlar.</summary>
+        public void Tick(float seconds)
+        {
+            _idle += seconds;
+        }
+
+        /// <summary>Oyuncu bir şey yaptı (döndürme, çevirme, hamle): bekleme sayacı sıfırlanır.</summary>
+        public void OnActivity()
+        {
+            _idle = 0f;
+        }
+
+        private bool HasAction => Step != TutorialStep.Intro && Step != TutorialStep.Done;
+
+        /// <summary>Kart dürtülüyor mu (15 sn eylem yok).</summary>
+        public bool IsNudging => HasAction && _idle >= NudgeSeconds;
+
+        /// <summary>İkinci satır yardım mı (30 sn eylem yok ya da iki kez ıskaladı).</summary>
+        public bool ShowsHelp => HasAction && (_idle >= HelpSeconds || _misses >= HelpMisses);
+
+        /// <summary>Adımın yardım satırı.</summary>
+        public string HelpLine
+        {
+            get
+            {
+                switch (Step)
+                {
+                    case TutorialStep.Place: return "Click any glowing outline next to a tile";
+                    case TutorialStep.Match: return "Blue must touch blue: find the blue tile";
+                    case TutorialStep.Rotate: return "Try Q or E until yellow meets yellow";
+                    case TutorialStep.Turn: return "Hold the middle button and drag, or WASD";
+                    case TutorialStep.Perfect: return "Put the tile in the glowing hole";
+                    case TutorialStep.Line: return "Press Q / E until the Line points back";
+                    case TutorialStep.Quest: return "Square sides must touch the square patch";
+                    case TutorialStep.Undo: return "Press Z, or the Undo button bottom-left";
+                    default: return string.Empty;
+                }
+            }
+        }
+
+        /// <summary>Kartın ikinci satırı (ek bilgi; takılınca yardım).</summary>
+        public string Line2 => ShowsHelp ? HelpLine : BaseLine2;
+
+        private string BaseLine2
         {
             get
             {
@@ -247,12 +303,14 @@ namespace MarsRomantik.Core.Play
         /// <summary>Oyuncu karoyu döndürdü.</summary>
         public void OnRotated()
         {
+            _idle = 0f;
             _learned.Add(TutorialStep.Rotate);
         }
 
         /// <summary>Oyuncu gezegeni bu kare çevirdi (<paramref name="seconds"/> kare süresi).</summary>
         public void OnTurned(float seconds)
         {
+            _idle = 0f;
             _turned += seconds;
             if (_turned >= TurnSecondsNeeded)
             {
@@ -271,6 +329,7 @@ namespace MarsRomantik.Core.Play
             {
                 return;
             }
+            _idle = 0f;
             _placedThisStep = true;
             if (report.PerfectCells.Count > 0)
             {
@@ -313,6 +372,11 @@ namespace MarsRomantik.Core.Play
                 return;
             }
             // Oyuncu karoyu başka yere koydu: adım takılmasın, durum yeniden kurulur (aynı ders, yeni karo).
+            bool questTileJustPlaced = Step == TutorialStep.Quest && report.Placed.CountOf(EdgeType.Square) == 2;
+            if (!questTileJustPlaced)
+            {
+                _misses++; // iki ıskalamadan sonra yardım satırı hemen gelir
+            }
             if (Step == TutorialStep.Quest && QuestStillOpen())
             {
                 _session.ReplaceHand(Tile.Uniform(EdgeType.Square)); // görev duruyor: büyütecek karo ver
@@ -362,6 +426,8 @@ namespace MarsRomantik.Core.Play
             }
             Step++;
             _placedThisStep = false;
+            _idle = 0f;
+            _misses = 0;
             // Önceden öğrenilmiş adım (koşulu sağlanmış) beklemeden geçilir; sahnesi yine kurulmaz.
             while (Step != TutorialStep.Done && _learned.Contains(Step) && Step != TutorialStep.Undo
                    && Step != TutorialStep.Place && Step != TutorialStep.Match)

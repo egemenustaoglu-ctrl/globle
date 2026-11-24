@@ -34,6 +34,25 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
+        /// Tutorial hedefi (2026-11-24): hücrenin şeklinde kalın nane halka, dışında ince koyu çerçeve. Görünüm halkayı
+        /// nabız gibi büyütüp küçültür.
+        /// </summary>
+        public static Mesh BuildFocusRingMesh(TilePalette palette, CellShape shape)
+        {
+            RequirePalette(palette);
+            var buffer = new MeshBuffer();
+            float radius = palette.CornerRadius;
+            Vector3 lift = Up(MarkerLift * 2f);
+            for (int i = 0; i < TileGeometry.SliceCount; i++)
+            {
+                AddEdgeBand(buffer, i, shape.WithRadius(radius * 1.0f), shape.WithRadius(radius * 1.07f), lift, InkSurface.Ink);
+                AddEdgeBand(buffer, i, shape.WithRadius(radius * 0.86f), shape.WithRadius(radius * 1.0f), lift + Up(0.001f),
+                    InkSurface.PlusColor);
+            }
+            return buffer.ToMesh("Tutorial hedefi");
+        }
+
+        /// <summary>
         /// Eldeki karonun mevcut dönüşüyle konamayan hücre işareti (⊘): koyu (mürekkepte nokta) halka ve içinden
         /// geçen tek bir çapraz dama çizgi. Artı sembolüne (✚) benzememesi için tek çizgidir. Zemin düzeyinde, düzdür.
         /// </summary>

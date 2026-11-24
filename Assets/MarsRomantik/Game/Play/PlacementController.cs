@@ -1017,6 +1017,27 @@ namespace MarsRomantik.Game.Play
             RefreshHand();
         }
 
+        /// <summary>Tutorial hedefini nabız gibi atan nane halkayla gösterir (hücre doluysa karonun üstünde).</summary>
+        public void ShowTutorialFocus(CellCoord cell)
+        {
+            if (_session == null)
+            {
+                return;
+            }
+            TutorialFocusView focus = GetComponent<TutorialFocusView>();
+            if (focus == null)
+            {
+                focus = gameObject.AddComponent<TutorialFocusView>();
+            }
+            focus.Show(cell, _session.Map.IsOccupied(cell));
+        }
+
+        /// <summary>Tutorial hedefini gizler.</summary>
+        public void HideTutorialFocus()
+        {
+            GetComponent<TutorialFocusView>()?.Hide();
+        }
+
         /// <summary>Kamerayı hücreye çevirir (tutorial odağı).</summary>
         public void FocusOn(CellCoord cell)
         {

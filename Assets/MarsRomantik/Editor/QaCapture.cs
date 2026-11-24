@@ -397,8 +397,26 @@ namespace MarsRomantik.EditorTools
                     CellCoord focus = hud.Tutorial.HasFocus ? hud.Tutorial.Focus : play.Session.Map.StartCell;
                     play.MapView.Rebuild(play.Session.Map);
                     hud.Bind();
-                    Face(camera, play.MapView, focus);
+                    if (hud.Tutorial.HasFocus)
+                    {
+                        play.ShowTutorialFocus(focus);
+                    }
+                    Face(camera, play.MapView, focus); // önce kamera: kenar oku ona göre hesaplanır
+                    if (step != Core.Play.TutorialStep.Match)
+                    {
+                        hud.FinishCardAnimation(); // renk adımında geçilen adımın ✓ kartı görünür
+                    }
                     CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, name);
+                    if (step == Core.Play.TutorialStep.Perfect)
+                    {
+                        // Hedef gezegenin arkasında: ekran kenarında ok.
+                        Vector3 away = -play.MapView.transform.TransformDirection(play.MapView.CellNormal(focus));
+                        Vector2 angles = Game.Play.CameraMath.FacePoint(away);
+                        camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(angles.x, angles.y);
+                        camera.transform.position = -camera.transform.forward * 40f;
+                        hud.FinishCardAnimation();
+                        CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMaxSize, hud, "20-tutorial-5b-ok");
+                    }
                 }
                 AdvanceTutorial(hud, play.Session);
             }
