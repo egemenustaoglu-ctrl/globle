@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Oyunun renkleri (Ege'nin kararı, 2026-11-20: 1-bit yerine yumuşak Bauhaus paleti; araştırma ve gerekçe
+    /// Oyunun renkleri. 2026-11-24: Pastel (Ege seçti, claude/Arastirma/2026-11-24-sanat-stilleri: lavanta zemin, şeker renkleri). Önceki: 2026-11-20 yumuşak Bauhaus paleti; araştırma ve gerekçe
     /// claude/Arastirma/2026-11-20-bauhaus.md). Kandinsky eşlemesi: mavi daire, sarı üçgen, kırmızı kare; dördüncü
     /// ihtiyaç (Artı) adaçayı yeşili. Saf siyah ve beyaz yok: kömür ve kırık beyaz. Geniş alanlar kum zemin.
     /// <para>
@@ -14,38 +14,51 @@ namespace MarsRomantik.Game.View
     /// </summary>
     public static class BauhausPalette
     {
-        /// <summary>Ekranın zemini: kum.</summary>
-        public static readonly Color Background = Hex(0xEAE2D1);
+        /// <summary>Ekranın zemini: lavanta beyazı.</summary>
+        public static Color Background = Hex(0xF4F0F7);
 
-        /// <summary>Kâğıt: kırık beyaz (Nötr dilim, arayüz paneli, koyu dilimde sembol).</summary>
-        public static readonly Color Paper = Hex(0xF8F4EA);
+        /// <summary>Kâğıt: neredeyse beyaz (Nötr dilim, arayüz paneli).</summary>
+        public static Color Paper = Hex(0xFFFEFB);
 
-        /// <summary>Mürekkep: sıcak kömür (yan yüz, ray, yazı, Şimşek dilimi).</summary>
-        public static readonly Color Ink = Hex(0x2B2926);
+        /// <summary>Mürekkep: koyu mor-gri (yan yüz, çizgi, yazı).</summary>
+        public static Color Ink = Hex(0x4A4560);
 
-        /// <summary>Daire: yumuşak kobalt.</summary>
-        public static readonly Color Circle = Hex(0x3F6FA0);
+        /// <summary>Daire: pastel mavi.</summary>
+        public static Color Circle = Hex(0x8FB8E8);
 
-        /// <summary>Üçgen: hardal.</summary>
-        public static readonly Color Triangle = Hex(0xE2B23F);
+        /// <summary>Üçgen: pastel sarı.</summary>
+        public static Color Triangle = Hex(0xF6D78B);
 
-        /// <summary>Kare: yumuşak kırmızı.</summary>
-        public static readonly Color Square = Hex(0xCF5A3F);
+        /// <summary>Kare: pastel mercan.</summary>
+        public static Color Square = Hex(0xF2A7A0);
 
-        /// <summary>Artı: adaçayı yeşili.</summary>
-        public static readonly Color Plus = Hex(0x5D9479);
+        /// <summary>Artı: pastel nane.</summary>
+        public static Color Plus = Hex(0xA8D8B9);
 
-        /// <summary>Gezegenin gövdesi (boş hücreler): koyu arduvaz.</summary>
-        public static readonly Color Planet = Hex(0x36404C);
+        /// <summary>Gezegenin gövdesi (boş hücreler): yumuşak lavanta.</summary>
+        public static Color Planet = Hex(0xBDB6DA);
 
         /// <summary>Boş hücrelerin kenar çizgisi.</summary>
-        public static readonly Color Grid = Hex(0x56616E);
+        public static Color Grid = Hex(0xA59DCB);
 
         /// <summary>Soluk: zemindeki küçük daireler.</summary>
-        public static readonly Color Muted = Hex(0xCFC4AE);
+        public static Color Muted = Hex(0xE2DCEB);
 
-        /// <summary>Vurgu: kırmızının bir ton koyusu (seçim, uyarı).</summary>
-        public static readonly Color Accent = Hex(0xB8462E);
+        /// <summary>Vurgu: mercanın bir ton koyusu (seçim, uyarı).</summary>
+        public static Color Accent = Hex(0xE58A82);
+
+        // Renkler değiştirilebilir: sanat stili denemeleri (ArtStyleCapture, 2026-11-24) geçici olarak başka bir palet
+        // kurar; Restore varsayılana döner. Oyun kodu bu alanları yalnızca okur.
+        private static readonly Color[] Defaults =
+            { Background, Paper, Ink, Circle, Triangle, Square, Plus, Planet, Grid, Muted, Accent };
+
+        /// <summary>Varsayılan (Bauhaus) renklere döner.</summary>
+        public static void Restore()
+        {
+            Background = Defaults[0]; Paper = Defaults[1]; Ink = Defaults[2]; Circle = Defaults[3]; Triangle = Defaults[4];
+            Square = Defaults[5]; Plus = Defaults[6]; Planet = Defaults[7]; Grid = Defaults[8]; Muted = Defaults[9];
+            Accent = Defaults[10];
+        }
 
         /// <summary>Renkleri dünya malzemesine yazar (karolar, gezegen, efektler).</summary>
         public static void Apply(Material material)

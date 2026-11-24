@@ -634,23 +634,38 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
-        /// Yüzey koyu mu: üstündeki sembol kırık beyaz olmalı (kobalt, kırmızı, yeşil, kömür). Açık yüzeylerde (kırık beyaz,
-        /// hardal) sembol kömürdür: sarı üstünde beyaz okunmaz.
+        /// Yüzey koyu mu: üstündeki sembol kâğıt rengi olmalı. Paletin gerçek renginden karar verilir (2026-11-24, pastel
+        /// palet): sembol, kâğıt ve mürekkepten hangisi yüzeyle daha çok kontrast yapıyorsa o olur.
         /// </summary>
         public static bool IsDark(InkSurface surface)
         {
+            Color color;
             switch (surface)
             {
                 case InkSurface.Ink:
-                case InkSurface.InkDots:
-                case InkSurface.CircleColor:
-                case InkSurface.SquareColor:
-                case InkSurface.PlusColor:
-                case InkSurface.Planet:
-                    return true;
-                default:
-                    return false;
+                case InkSurface.InkDots: color = BauhausPalette.Ink; break;
+                case InkSurface.CircleColor: color = BauhausPalette.Circle; break;
+                case InkSurface.TriangleColor: color = BauhausPalette.Triangle; break;
+                case InkSurface.SquareColor: color = BauhausPalette.Square; break;
+                case InkSurface.PlusColor: color = BauhausPalette.Plus; break;
+                case InkSurface.Planet: color = BauhausPalette.Planet; break;
+                default: return false;
             }
+            float surfaceLum = Luminance(color);
+            float paper = Contrast(surfaceLum, Luminance(BauhausPalette.Paper));
+            float ink = Contrast(surfaceLum, Luminance(BauhausPalette.Ink));
+            return paper > ink;
+        }
+
+        private static float Luminance(Color c)
+        {
+            float Channel(float v) => v <= 0.03928f ? v / 12.92f : Mathf.Pow((v + 0.055f) / 1.055f, 2.4f);
+            return 0.2126f * Channel(c.r) + 0.7152f * Channel(c.g) + 0.0722f * Channel(c.b);
+        }
+
+        private static float Contrast(float a, float b)
+        {
+            return (Mathf.Max(a, b) + 0.05f) / (Mathf.Min(a, b) + 0.05f);
         }
 
         /// <summary>Yüzey renkli ya da koyu mu (kırık beyaz değil): iki böyle dilim arasına ayırıcı çizgi gelir.</summary>

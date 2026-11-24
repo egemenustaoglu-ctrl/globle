@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: faac959e9873e324ca6a7bee722c03c8, type: 3}
   m_Name: TilePalette
   m_EditorClassIdentifier: MarsRomantik.Game::MarsRomantik.Game.View.TilePalette
-  thickness: 0.25
+  thickness: 0.32
   gap: 0.05
   organicJitter: 0.15
   organicBend: 0.06

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using UnityEditor;
@@ -145,7 +145,7 @@ namespace MarsRomantik.EditorTools
             camera.orthographic = true;
             camera.orthographicSize = CameraOrthographicSize;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = BauhausPalette.Background; // Bauhaus (2026-11-20): kum zemin
+            camera.backgroundColor = BauhausPalette.Background; // oyunun zemini (pastel, 2026-11-24: lavanta)
             camera.nearClipPlane = 0.1f;
             camera.farClipPlane = 100f;
             camera.allowHDR = false;

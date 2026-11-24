@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -76,10 +76,10 @@ namespace MarsRomantik.EditorTools
             PlayerSettings.WebGL.dataCaching = true;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.runInBackground = false; // sekme arkadayken müzik ve döngü dursun
-            // Unity açılış ekranı Bauhaus zemininde (2026-11-20): kum zemin, koyu logo.
+            // Unity açılış ekranı oyunun zemininde (pastel, 2026-11-24): lavanta zemin, koyu logo.
             PlayerSettings.SplashScreen.backgroundColor = Game.View.BauhausPalette.Background;
             PlayerSettings.SplashScreen.unityLogoStyle = PlayerSettings.SplashScreen.UnityLogoStyle.DarkOnLight;
-            // Uygulama ikonu (2026-11-22): kum zeminde dört karo simgesi (daire, üçgen, kare, artı).
+            // Uygulama ikonu (2026-11-22, pastel 2026-11-24): lavanta zeminde dört karo simgesi (daire, üçgen, kare, artı).
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (icon != null)
             {

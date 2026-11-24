@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Game.View;
@@ -127,7 +127,7 @@ namespace MarsRomantik.EditorTools
         }
 
         // Dolu 216 hücrelik gezegen, arayüzsüz.
-        private static void CapturePlanet(Camera camera, TilePalette palette, Material material, string name)
+        internal static void CapturePlanet(Camera camera, TilePalette palette, Material material, string name, string folder = Folder)
         {
             var mapObject = new GameObject("Stil gezegen");
             var view = mapObject.AddComponent<MapView>();
@@ -140,14 +140,14 @@ namespace MarsRomantik.EditorTools
             var stars = mapObject.AddComponent<Game.Play.StarfieldView>();
             stars.Show(material);
             QaCapture.Face(camera, view, planetMap.StartCell);
-            QaCapture.Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), Folder + "/" + name + "-gezegen");
+            QaCapture.Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), folder + "/" + name + "-gezegen");
             grid.ReleaseResources();
             view.ReleaseResources();
             Object.DestroyImmediate(mapObject);
         }
 
         // Görevli oyun anı (QA 13-gorevler ile aynı): 14 hamle, varsayılan yakınlık, arayüzle.
-        private static void CaptureGame(Camera camera, Camera uiCamera, Material material, TilePalette palette, string name)
+        internal static void CaptureGame(Camera camera, Camera uiCamera, Material material, TilePalette palette, string name, string folder = Folder)
         {
             var playObject = new GameObject("Stil oyun");
             playObject.AddComponent<MapView>().Configure(palette, material, 1f);
@@ -175,7 +175,7 @@ namespace MarsRomantik.EditorTools
             playController.MapView.Rebuild(session.Map);
             hud.Bind();
             QaCapture.Face(camera, playController.MapView, session.Map.StartCell);
-            QaCapture.CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, Folder + "/" + name + "-oyun");
+            QaCapture.CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, folder + "/" + name + "-oyun");
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();
