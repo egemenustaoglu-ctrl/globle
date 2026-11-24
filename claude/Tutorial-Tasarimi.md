@@ -59,19 +59,18 @@ Tutorial gezegeni: oyundaki en küçük gezegen (96 hücre); yalnızca kameraya 
 | 1 | Yerleştirme | 🖱 **Click a glowing spot to place your tile** | Parlayan hücrelerden birine tıklar | Karo kondu | El karosu tamamen beyaz (Line yok): başlangıç karosunun her komşusu kabul. |
 | 2 | Renkler ve eşleşme | 🔵 **Same colors touching score more** | Mavi kenarı mavi kenara getirip koyar | Mavi–mavi eşleşmeyle koyma | Haritada mavi kenarlı bir karo hazır; elde mavi kenarlı karo, doğru yöne bakıyor (döndürmek gerekmez). İmleç hücreye gelince eşleşen kenar nane yanar ve skor önizlemesi "+n" görünür; skor kutusu bu adımda belirir. İkinci satır: "White is empty land: it matches white". |
 | 3 | Döndürme | 🖱 Right click or **Q · E: rotate the tile** | Karoyu döndürüp sarıyı sarıya getirir | En az bir döndürme + sarı–sarı eşleşmeyle koyma | Hedef hücrenin yanında sarı kenar; eldeki karonun sarı kenarı yanlış tarafta: döndürmeden eşleşmez. (Shift + tekerlek de döndürür; kartta yazmaz.) |
-| 4 | Gezegeni çevirme | 🖱 Middle mouse or **WASD: turn the planet** | Gezegeni çevirir | Gezegeni yeterince çevirdi (bkz. §9: açı ölçümü eklenmeli) | Gezegenin arka tarafında parlayan bir hücre ve ekran kenarında ok. Oklar ve sol tuşla sürükleme de çevirir; kart en akılda kalan ikisini yazar. Bu, gezegeni çevirme hatırlatmasının 1.'si sayılır (§5). |
-| 5 | Yakınlaştırma | 🖱 **Wheel: zoom in and out** | Tekerlekle yakınlaştırıp uzaklaştırır | İki yönde zoom (bkz. §9) | Kısa adım; 8 sn içinde yapmazsa kendiliğinden geçer. |
-| 6 | Kusursuz yerleşim | ✨ **Match all 5 sides: Perfect! +1 tile** | Beş kenarı da eşleşen hücreye koyar | Kusursuz yerleşim | Beş komşusu da dolu bir "delik" hücre ve ona her kenarıyla uyan karo (gerekirse döndürülerek). Deste kutusu bu adımda belirir; "+1" sayacın üstünden yavaşça yükselir. İkinci satır: "Tiles left: when it hits 0, the game ends". |
-| 7 | Line | ━ **Lines must connect to Lines** | Elindeki Line karosunu haritadaki Line'ın ucuna bağlar | Line uzadı | Haritada bir Line ucu; elde Line karosu. Önce Line'ın ucuna düz kenarlı bir yere denerse oyunun gerçek uyarısı çıkar ("Blocked: this tile would cut off a Line" ya da "Blocked: your Line must meet a Line") ve hücrede küçük mercan yasak işareti; bu bir hata değil, öğrenme anı. |
-| 8 | Görevler | 🏷 **Quests: grow a color patch** | Görev rozetinin üstüne gelir, sonra görevi tamamlar | Görev tamamlandı | Haritada bir "Grow Square" görevi (hedef 3). Rozet yalnızca simgedir; üstüne gelince "1/3" yazar ve büyütülecek açık kenarlar vurgulanır. Sağ üst görev sütunu bu adımda belirir (sütunda her görev ilerlemesiyle yazar). Görevi bitirecek hamlenin önizlemesinde "QUEST FINISHER!"; tamamlanınca puan ve karo. İkinci satır: "Some quests ask you to extend a Line". |
-| 9 | Yeni görev ve düzeltme | ↶ **Z or Undo: take back your last tile** | Bir kez Undo'ya basar | Undo kullanıldı | Bu adımda eldeki karo yeni bir görev getirir: sağ üstte mercan çerçeveli rozet ("this tile brings a new quest"). Undo yalnızca son hamleyi geri alır. İkinci satır: "Skip tile: send a tile to the bottom (5 free)". Tutorial'da Skip, gerçek oyunun hakkını harcamaz (ayrı oyun). |
-| 10 | Kapanış | **Cover the whole planet: score ×1.5. Have fun!** | "Play" | — | Tutorial biter; oyuncu normal oyuna geçer (yeni gezegen, gerçek deste, 5 Skip hakkı). `TutorialDone = 1`. Esc ile menü de kartta bir kez anılır: "Esc: menu". |
+| 4 | Gezegeni çevirme ve yakınlaştırma | 🖱 Middle mouse or **WASD: turn the planet** | Gezegeni çevirir (yakınlaştırma isteğe bağlı) | Gezegeni yeterince çevirdi (bkz. §9: açı ölçümü eklenmeli) | Gezegenin arka tarafında parlayan bir hücre ve ekran kenarında ok. Oklar ve sol tuşla sürükleme de çevirir; kart en akılda kalan ikisini yazar. İkinci satır: "Wheel: zoom in and out" (zoom ayrı adım değil; Ege'nin kararı). Bu, gezegeni çevirme hatırlatmasının 1.'si sayılır (§5). |
+| 5 | Kusursuz yerleşim | ✨ **Match all 5 sides: Perfect! +1 tile** | Beş kenarı da eşleşen hücreye koyar | Kusursuz yerleşim | Beş komşusu da dolu bir "delik" hücre ve ona her kenarıyla uyan karo (gerekirse döndürülerek). Deste kutusu bu adımda belirir; "+1" sayacın üstünden yavaşça yükselir. İkinci satır: "Tiles left: when it hits 0, the game ends". |
+| 6 | Line | ━ **Lines must connect to Lines** | Elindeki Line karosunu haritadaki Line'ın ucuna bağlar | Line uzadı | Haritada bir Line ucu; elde Line karosu. Önce Line'ın ucuna düz kenarlı bir yere denerse oyunun gerçek uyarısı çıkar ("Blocked: this tile would cut off a Line" ya da "Blocked: your Line must meet a Line") ve hücrede küçük mercan yasak işareti; bu bir hata değil, öğrenme anı. |
+| 7 | Görevler | 🏷 **Quests: grow a color patch** | Görev rozetinin üstüne gelir, sonra görevi tamamlar | Görev tamamlandı | Haritada bir "Grow Square" görevi (hedef 3). Rozet yalnızca simgedir; üstüne gelince "1/3" yazar ve büyütülecek açık kenarlar vurgulanır. Sağ üst görev sütunu bu adımda belirir (sütunda her görev ilerlemesiyle yazar). Görevi bitirecek hamlenin önizlemesinde "QUEST FINISHER!"; tamamlanınca puan ve karo. İkinci satır: "Some quests ask you to extend a Line". |
+| 8 | Yeni görev ve düzeltme | ↶ **Z or Undo: take back your last tile** | Bir kez Undo'ya basar | Undo kullanıldı | Bu adımda eldeki karo yeni bir görev getirir: sağ üstte mercan çerçeveli rozet ("this tile brings a new quest"). Undo yalnızca son hamleyi geri alır. İkinci satır: "Skip tile: send a tile to the bottom (5 free)". Tutorial'da Skip, gerçek oyunun hakkını harcamaz (ayrı oyun). |
+| 9 | Kapanış | **Cover the whole planet: score ×1.5. Have fun!** | "Play" | — | Tutorial biter; oyuncu normal oyuna geçer (yeni gezegen, gerçek deste, 5 Skip hakkı). `TutorialDone = 1`. Esc ile menü de kartta bir kez anılır: "Esc: menu". |
 
-Toplam ~10 eylem, tahmini 2–3 dakika.
+Toplam 9 eylem, tahmini 2–3 dakika.
 
 ### Senaryolu deste ve harita
 
-Her adımın el karosu ve haritadaki hazır karolar elle tasarlanır (bir `ScriptedTileSource` ve başlangıç haritası). Adım sırası sabit; oyuncu Undo yaparsa aynı karo geri gelir. Hazır karolar adımın gerektirdiği durumu kurar: mavi kenar (2), yanlış yöne bakan sarı (3), arkada hedef hücre (4), beş komşusu dolu delik (6), Line ucu (7), görev (8), görev getiren karo (9). Deste, tutorial sırasında oyunun bitmesine yetmeyecek kadar uzun tutulur (karolar bitmez).
+Her adımın el karosu ve haritadaki hazır karolar elle tasarlanır (bir `ScriptedTileSource` ve başlangıç haritası). Adım sırası sabit; oyuncu Undo yaparsa aynı karo geri gelir. Hazır karolar adımın gerektirdiği durumu kurar: mavi kenar (2), yanlış yöne bakan sarı (3), arkada hedef hücre (4), beş komşusu dolu delik (5), Line ucu (6), görev (7), görev getiren karo (8). Deste, tutorial sırasında oyunun bitmesine yetmeyecek kadar uzun tutulur (karolar bitmez).
 
 ---
 
@@ -120,8 +119,8 @@ Yerelde sayılır (gönderilmez): adım başına süre, Skip oranı, hangi adım
 - `TutorialController`: adım durum makinesi; her adım {kart metni, ikinci satır, simge, odak hedefi, geçme koşulu, hazırlık}.
 - Geçme koşulları:
   - **Bugün var:** `PlacementController` hamle raporu (`MoveReport`: kondu, kusursuz hücreler, tamamlanan görevler), eşleşme bilgisi (`CellMap.GetEdgeFits`), döndürme (`PlacementSession.HandRotation`), Undo, `CameraController.LastUserTurnTime` (çevirdi mi), `CellMap.LineBlockReason` (Line uyarısı).
-  - **Eklenmeli:** gezegenin ne kadar çevrildiği (başlangıç yönüne göre açı) ve zoom değişimi olayı (CameraController'da küçük bir sayaç/olay).
-- Senaryo: `ScriptedTileSource` + elle kurulmuş başlangıç haritası; görev kuralları senaryolu (adım 8'de tek Grow görevi hedef 3, adım 9'da görev getiren karo).
+  - **Eklenmeli:** gezegenin ne kadar çevrildiği (başlangıç yönüne göre açı) (CameraController'da küçük bir sayaç); zoom ayrı adım olmadığından zoom olayı gerekmez.
+- Senaryo: `ScriptedTileSource` + elle kurulmuş başlangıç haritası; görev kuralları senaryolu (adım 7'de tek Grow görevi hedef 3, adım 8'de görev getiren karo).
 - Arayüz: HudView'daki alt şerit kart olarak genişletilir; odak parlaması `FrontierHighlightView` ve rozet vurgusuyla; skor/görev/deste kutularını adım adım açan bir görünürlük maskesi.
 - Ayarlar: `TutorialDone`, "Replay tutorial" düğmesi.
 - Testler: her adımın geçme koşulu, önceden yapılmış adım, Skip/Resume, Undo, tekrar oynatma, hatırlatma sayacının 1 artması, tutorial'ın rekora girmemesi.
@@ -131,5 +130,5 @@ Yerelde sayılır (gönderilmez): adım başına süre, Skip oranı, hangi adım
 ## 10. Açık sorular (Ege'ye)
 
 1. ~~Tutorial ilk açılışta zorunlu mu, sorulsun mu?~~ **Karar (Ege, 2026-11-24): sorulsun, varsayılan seçili düğme Tutorial** (§2).
-2. 5. adım (zoom) ayrı adım mı, yoksa 4. adımın ikinci satırı mı? (Öneri: birleştir, daha kısa.)
-3. Tutorial bitince normal oyun aynı gezegende mi devam etsin, yeni gezegen mi? (Öneri: yeni gezegen, temiz başlangıç.)
+2. ~~Zoom ayrı adım mı?~~ **Karar (Ege, 2026-11-24): birleştirildi**, 4. adımın ikinci satırı.
+3. ~~Tutorial sonrası aynı gezegen mi, yeni mi?~~ **Karar (Ege, 2026-11-24): yeni gezegen**, temiz başlangıç (gerçek deste, 5 Skip hakkı, rekora girer).
