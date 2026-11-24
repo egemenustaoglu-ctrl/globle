@@ -60,6 +60,90 @@ namespace MarsRomantik.Tests.EditMode
             return tiles;
         }
 
+        // ---------- Tutorial (Ege, 2026-11-24) ----------
+
+        [Test]
+        public void FirstPlay_AsksForTheTutorial_AndSkipNeverAsksAgain()
+        {
+            HudView.ForceTutorialOffer = true;
+            try
+            {
+                _hud.ShowMainMenu();
+                Assert.IsTrue(_hud.Press(HudButton.Play));
+                Assert.AreEqual(MenuScreen.TutorialAsk, _hud.Screen, "İlk Play sorar");
+                Assert.IsTrue(_hud.TryGetButton(HudButton.StartTutorial, out HudButtonSlot tutorial));
+                Assert.AreEqual("Tutorial", tutorial.Label);
+                Assert.IsTrue(_hud.TryGetButton(HudButton.SkipTutorial, out _));
+                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
+                Assert.IsTrue(GameSettings.Current.TutorialDone);
+                Assert.AreEqual(MenuScreen.None, _hud.Screen, "Skip oyunu başlatır");
+                Assert.IsFalse(_hud.InTutorial);
+
+                _hud.ShowMainMenu();
+                Assert.IsTrue(_hud.Press(HudButton.Play));
+                Assert.AreEqual(MenuScreen.None, _hud.Screen, "Bir daha sormaz");
+            }
+            finally
+            {
+                HudView.ForceTutorialOffer = false;
+            }
+        }
+
+        [Test]
+        public void Tutorial_ShowsACard_HidesPanelsUntilTheirStep_AndCanBeSkipped()
+        {
+            HudView.ForceTutorialOffer = true;
+            try
+            {
+                _hud.ShowMainMenu();
+                _hud.Press(HudButton.Play);
+                Assert.IsTrue(_hud.Press(HudButton.StartTutorial));
+                Assert.IsTrue(_hud.InTutorial);
+                Assert.AreEqual(MenuScreen.None, _hud.Screen);
+                Assert.AreEqual(TutorialStep.Intro, _hud.Tutorial.Step);
+                Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Kart çizildi");
+                Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
+                Assert.LessOrEqual(Mathf.Abs(card.center.x), 1f);
+                Assert.IsTrue(_hud.TryGetButton(HudButton.TutorialNext, out HudButtonSlot start));
+                Assert.AreEqual("Start", start.Label);
+                StringAssert.Contains("Cover the little planet", _hud.ShownText);
+                StringAssert.DoesNotContain("\nScore", _hud.ShownText, "Skor kutusu 2. adıma kadar gizli");
+                Assert.IsFalse(_hud.TryGetDeckRect(out _), "Deste kutusu 5. adıma kadar gizli");
+                Assert.IsFalse(_hud.TryGetButton(HudButton.SendToBottom, out _));
+
+                Assert.IsTrue(_hud.Press(HudButton.TutorialNext));
+                Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
+                Assert.IsFalse(_hud.TryGetButton(HudButton.TutorialNext, out _), "Eylem adımında düğme yok");
+                IReadOnlyList<RectInt> avoid = _hud.TagAvoidRects();
+                Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt cardNow));
+                Assert.IsTrue(new List<RectInt>(avoid).Contains(cardNow), "Görev rozetleri kartın üstüne binmez");
+
+                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
+                Assert.IsFalse(_hud.InTutorial);
+                Assert.IsTrue(GameSettings.Current.TutorialDone, "Atlanan tutorial bitmiş sayılır");
+                Assert.IsFalse(_hud.TryGetTutorialCard(out _));
+            }
+            finally
+            {
+                HudView.ForceTutorialOffer = false;
+            }
+        }
+
+        [Test]
+        public void Settings_CanReplayTheTutorial()
+        {
+            GameSettings.Current.TutorialDone = true;
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_hud.Press(HudButton.Settings));
+            Assert.IsTrue(_hud.TryGetButton(HudButton.ReplayTutorial, out HudButtonSlot replay));
+            Assert.AreEqual("Replay tutorial", replay.Label);
+            Assert.IsTrue(_hud.Press(HudButton.ReplayTutorial));
+            Assert.IsTrue(_hud.InTutorial);
+            Assert.AreEqual(MenuScreen.None, _hud.Screen);
+            _hud.ShowMainMenu();
+            Assert.IsFalse(_hud.InTutorial, "Ana menüye dönmek tutorial'ı bırakır");
+        }
+
         // ---------- Rekor tablosu ----------
 
         [Test]

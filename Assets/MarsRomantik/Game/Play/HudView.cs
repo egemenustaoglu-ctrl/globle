@@ -35,6 +35,10 @@ namespace MarsRomantik.Game.Play
         CycleLevel = 19,
         SoundVolume = 20,
         MusicVolume = 21,
+        StartTutorial = 22,
+        SkipTutorial = 23,
+        TutorialNext = 24,
+        ReplayTutorial = 25,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -44,6 +48,7 @@ namespace MarsRomantik.Game.Play
         Main = 1,
         Settings = 2,
         HighScores = 3,
+        TutorialAsk = 4,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -237,6 +242,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ana menüyü gösterir (oyun girdisi kapanır).</summary>
         public void ShowMainMenu()
         {
+            StopTutorial(); // ana menüye dönen tutorial'ı bırakır (bitmiş sayılmaz; sonraki Play yine sorar)
             IsPaused = false;
             _screen = MenuScreen.Main;
             _returnScreen = MenuScreen.Main;
@@ -574,7 +580,15 @@ namespace MarsRomantik.Game.Play
                         settings.SoundVolume));
                     buttons.Add(new HudButtonSlot(HudButton.MusicVolume, GameSettings.VolumeLabel("Music", settings.MusicVolume), true, default,
                         settings.MusicVolume));
+                    buttons.Add(new HudButtonSlot(HudButton.ReplayTutorial, "Replay tutorial", true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
+                    break;
+                case MenuScreen.TutorialAsk:
+                    // İlk Play (Ege, 2026-11-24): sorulur, varsayılan Tutorial.
+                    lines.Add("First time?");
+                    lines.Add("Learn the basics in about 3 minutes");
+                    buttons.Add(new HudButtonSlot(HudButton.StartTutorial, "Tutorial", true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.SkipTutorial, "Skip", true, default));
                     break;
                 case MenuScreen.HighScores:
                     lines.Add("High scores · " + LevelProgress.Label(progress.Selected));
@@ -897,16 +911,29 @@ namespace MarsRomantik.Game.Play
                     {
                         return false;
                     }
-                    // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
-                    if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo)
+                    if (OffersTutorial)
                     {
-                        controller.Begin();
+                        // İlk Play (Ege, 2026-11-24): "First time? Tutorial / Skip"; varsayılan Tutorial.
+                        OpenScreen(MenuScreen.TutorialAsk);
+                        _keySelected = HudButton.StartTutorial;
+                        Refresh();
+                        return true;
                     }
-                    _screen = MenuScreen.None;
-                    GameAudio.PlayMusic(Music.Game);
-                    ClearConfirms();
-                    SetInput();
-                    Refresh();
+                    return StartGame();
+                case HudButton.StartTutorial:
+                case HudButton.ReplayTutorial:
+                    StartTutorial();
+                    return true;
+                case HudButton.SkipTutorial:
+                    GameSettings.Current.TutorialDone = true;
+                    if (_tutorial != null)
+                    {
+                        FinishTutorial();
+                        return true;
+                    }
+                    return StartGame();
+                case HudButton.TutorialNext:
+                    _tutorial?.PressButton();
                     return true;
                 case HudButton.HighScores:
                     OpenScreen(MenuScreen.HighScores);
@@ -914,6 +941,31 @@ namespace MarsRomantik.Game.Play
                 case HudButton.Settings:
                     OpenScreen(MenuScreen.Settings);
                     return true;
+                default:
+                    return PressRest(id);
+            }
+        }
+
+        /// <summary>Oyunu başlatır (Play; tutorial sorusundan sonra Skip).</summary>
+        private bool StartGame()
+        {
+            // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
+            if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo)
+            {
+                controller.Begin();
+            }
+            _screen = MenuScreen.None;
+            GameAudio.PlayMusic(Music.Game);
+            ClearConfirms();
+            SetInput();
+            Refresh();
+            return true;
+        }
+
+        private bool PressRest(HudButton id)
+        {
+            switch (id)
+            {
                 case HudButton.Back:
                     Back();
                     return true;
@@ -1025,7 +1077,7 @@ namespace MarsRomantik.Game.Play
             }
             return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
                 || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel))
-                || (_hasQuestsRect && _questsRect.Contains(pixel));
+                || (_hasQuestsRect && _questsRect.Contains(pixel)) || (_hasCardRect && _cardRect.Contains(pixel));
             // Görev etiketleri tıklamayı engellemez: uzak görünümde boş hücreleri örter (konsey, Parça 18; Ege'ye soruldu).
         }
 
@@ -1069,6 +1121,253 @@ namespace MarsRomantik.Game.Play
             return new Vector2Int(Mathf.FloorToInt(target.x) - width / 2, Mathf.FloorToInt(target.y) - height / 2);
         }
 
+        // ---------- Tutorial (Ege, 2026-11-24; claude/Tutorial-Tasarimi.md) ----------
+
+        private Core.Play.Tutorial _tutorial;
+        private PlacementSession _tutorialSession;
+        private readonly List<MoveReport> _tutorialMoves = new List<MoveReport>();
+        private int _tutorialVersion = -1;
+        private int _tutorialRotation;
+        private float _tutorialTurnSeen = -1f;
+        private bool _tutorialTurnCounted;
+        private bool _tutorialUndo;
+        private RectInt _cardRect;
+        private bool _hasCardRect;
+
+        /// <summary>Tutorial kartının yeri (arayüz birimi); kart yoksa false (testler için).</summary>
+        public bool TryGetTutorialCard(out RectInt rect)
+        {
+            rect = _cardRect;
+            return _hasCardRect;
+        }
+
+        /// <summary>
+        /// Tutorial kartı (tasarım §3): alt ortada beyaz kutu; üstte ilerleme noktaları, ana satır, ikinci satır (ya da
+        /// mercan/nane renkte oyunun uyarısı), gerekirse Start/Play düğmesi; sağ üstünde küçük "Skip tutorial".
+        /// </summary>
+        private void AddTutorialCard(MeshBuffer buffer, List<HudButtonSlot> buttons, int height, string extra, bool warn)
+        {
+            const int pad = 6;
+            const int dot = 4;
+            const int dotGap = 3;
+            string line2 = extra.Length > 0 ? extra : _tutorial.Line2;
+            HudButtonSlot next = buttons.Find(b => b.Id == HudButton.TutorialNext);
+            HudButtonSlot skip = buttons.Find(b => b.Id == HudButton.SkipTutorial);
+            bool hasNext = next.Id == HudButton.TutorialNext;
+            int dotsWidth = Core.Play.Tutorial.StepCount * (dot + dotGap) - dotGap;
+            int textWidth = Mathf.Max(PixelFont.Measure(_tutorial.Line1) * 1, PixelFont.Measure(line2));
+            int cardWidth = Mathf.Max(Mathf.Max(textWidth, dotsWidth), hasNext ? PixelUi.ButtonWidth(next.Label, 1) : 0) + 2 * pad + 8;
+            int lineHeight = PixelFont.LineHeight;
+            int buttonRow = hasNext ? PixelUi.ButtonHeight(1) + 5 : 0;
+            int cardHeight = pad + dot + 5 + lineHeight + 4 + lineHeight + 4 + buttonRow + pad - 2;
+            int bottom = -height / 2 + CornerMargin;
+            var card = new RectInt(-cardWidth / 2, bottom, cardWidth, cardHeight);
+            _cardRect = card;
+            _hasCardRect = true;
+
+            // Kutu: koyu çerçeve, beyaz zemin (arayüz malzemesinde Paper koyu, Ink beyaz çizer).
+            PixelUi.AddRect(buffer, new RectInt(card.x - 2, card.y - 2, card.width + 4, card.height + 4), warn ? InkSurface.SquareColor : InkSurface.Paper);
+            PixelUi.AddRect(buffer, card, InkSurface.Ink);
+
+            // İlerleme noktaları: geçilen adımlar koyu, şimdiki nane, sonrakiler soluk.
+            int y = card.yMax - pad - dot;
+            int x = -dotsWidth / 2;
+            for (int i = 0; i < Core.Play.Tutorial.StepCount; i++)
+            {
+                InkSurface color = i < _tutorial.Index ? InkSurface.Paper : i == _tutorial.Index ? InkSurface.PlusColor : InkSurface.Muted;
+                PixelUi.AddCircle(buffer, new Vector2(x + dot * 0.5f, y + dot * 0.5f), dot * 0.5f + 0.3f, color);
+                x += dot + dotGap;
+            }
+
+            // Ana satır ve ikinci satır.
+            y -= 5 + lineHeight;
+            PixelUi.AddCenteredText(buffer, _tutorial.Line1, 0, y + PixelFont.Below, 1, InkSurface.Paper);
+            y -= 4 + lineHeight;
+            if (extra.Length > 0)
+            {
+                int w = PixelFont.Measure(line2) + 8;
+                PixelUi.AddRect(buffer, new RectInt(-w / 2, y - 1, w, lineHeight + 2), warn ? InkSurface.SquareColor : InkSurface.PlusColor);
+            }
+            PixelUi.AddCenteredText(buffer, line2, 0, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.Grid);
+
+            // Start / Play.
+            if (hasNext)
+            {
+                int w = PixelUi.ButtonWidth(next.Label, 1);
+                var rect = new RectInt(-w / 2, card.y + pad - 2, w, PixelUi.ButtonHeight(1));
+                PixelUi.AddButton(buffer, rect, next.Label, 1, StateOf(next, Highlighted));
+                _slots.Add(next.WithRect(rect));
+            }
+
+            // Skip tutorial: kartın sağ üstünde, kartın dışında küçük düğme.
+            if (skip.Id == HudButton.SkipTutorial)
+            {
+                int w = PixelUi.ButtonWidth(skip.Label, 1);
+                var rect = new RectInt(card.xMax - w + 2, card.yMax + 4, w, PixelUi.ButtonHeight(1));
+                PixelUi.AddButton(buffer, rect, skip.Label, 1, StateOf(skip, Highlighted));
+                _slots.Add(skip.WithRect(rect));
+                _cardRect = new RectInt(card.x - 2, card.y - 2, card.width + 4, rect.yMax - card.y + 2);
+            }
+        }
+
+        /// <summary>Editör testleri ilk Play sorusunu görsün diye (oyunda her zaman açık).</summary>
+        public static bool ForceTutorialOffer;
+
+        /// <summary>Play basılınca tutorial sorulacak mı: daha önce bitirilmedi ya da atlanmadıysa.</summary>
+        public static bool OffersTutorial => !GameSettings.Current.TutorialDone && (Application.isPlaying || ForceTutorialOffer);
+
+        /// <summary>Tutorial sürüyor mu.</summary>
+        public bool InTutorial => _tutorial != null;
+
+        /// <summary>Sürmekte olan tutorial (testler için); yoksa null.</summary>
+        public Core.Play.Tutorial Tutorial => _tutorial;
+
+        /// <summary>Tutorial'ı başlatır (ilk Play sorusu ya da Ayarlar'dan "Replay tutorial").</summary>
+        public void StartTutorial()
+        {
+            if (controller == null)
+            {
+                return;
+            }
+            _tutorial = null;
+            _screen = MenuScreen.None;
+            _returnScreen = MenuScreen.Main;
+            IsPaused = false;
+            ClearConfirms();
+            Core.Play.ScriptedTileSource source = controller.BeginTutorial(); // Attach yeni oturuma bağlar
+            _tutorialSession = controller.Session;
+            _tutorial = new Core.Play.Tutorial(_tutorialSession, source);
+            _tutorial.StepChanged += OnTutorialStep;
+            _tutorialMoves.Clear();
+            _tutorialVersion = _tutorialSession.Version;
+            _tutorialRotation = _tutorialSession.HandRotation;
+            _tutorialTurnSeen = Time.unscaledTime;
+            _tutorialTurnCounted = false;
+            SetInput();
+            Refresh();
+        }
+
+        // Tutorial bitti ya da atlandı: bir daha sorulmaz; oyuncu yeni gezegende gerçek oyuna başlar (Ege'nin kararı).
+        private void FinishTutorial()
+        {
+            GameSettings.Current.TutorialDone = true;
+            StopTutorial();
+            controller?.Begin();
+            Refresh();
+        }
+
+        private void StopTutorial()
+        {
+            if (_tutorial != null)
+            {
+                _tutorial.StepChanged -= OnTutorialStep;
+            }
+            _tutorial = null;
+            _tutorialSession = null;
+            _tutorialMoves.Clear();
+            _tutorialUndo = false;
+        }
+
+        private void OnTutorialStep(Core.Play.TutorialStep step)
+        {
+            if (_tutorial == null)
+            {
+                return;
+            }
+            if (_tutorial.IsFinished)
+            {
+                FinishTutorial();
+                return;
+            }
+            CountTutorialTurn();
+            controller?.RefreshScene();
+            if (_tutorial.HasFocus)
+            {
+                controller?.FocusOn(_tutorial.Focus);
+            }
+            _tutorialVersion = _session != null ? _session.Version : -1;
+            _tutorialRotation = _session != null ? _session.HandRotation : 0;
+            GameAudio.Play(Sound.PauseOpen); // yeni kart: yumuşak blop
+            _shownText = null;
+            Refresh();
+        }
+
+        // Tutorial gezegeni çevirmeyi öğrettiyse hatırlatma sayacının biri sayılır (toplam 3; tasarım §5).
+        private void CountTutorialTurn()
+        {
+            if (!_tutorialTurnCounted && _tutorial != null && _tutorial.LearnedTurn)
+            {
+                _tutorialTurnCounted = true;
+                if (GameSettings.Current.OrbitHintsShown < OrbitReminder.MaxShows)
+                {
+                    GameSettings.Current.CountOrbitHint();
+                }
+            }
+        }
+
+        // Her kare: hamleler (bir kare sonra; görünüm kendi işini bitirsin), döndürme ve gezegeni çevirme tutorial'a verilir.
+        private void UpdateTutorial()
+        {
+            if (_tutorial == null || _session == null)
+            {
+                return;
+            }
+            if (_session != _tutorialSession)
+            {
+                StopTutorial(); // menüden yeni oyun ya da ana menü: tutorial bırakıldı (bitmiş sayılmaz)
+                return;
+            }
+            if (_tutorialMoves.Count > 0)
+            {
+                var moves = new List<MoveReport>(_tutorialMoves);
+                _tutorialMoves.Clear();
+                foreach (MoveReport move in moves)
+                {
+                    _tutorial?.OnPlaced(move);
+                }
+                if (_tutorial == null)
+                {
+                    return;
+                }
+                _tutorialVersion = _session.Version;
+                _tutorialRotation = _session.HandRotation;
+            }
+            if (_tutorialUndo)
+            {
+                _tutorialUndo = false;
+                _tutorial.OnUndone();
+                if (_tutorial == null)
+                {
+                    return;
+                }
+                _tutorialVersion = _session.Version;
+                _tutorialRotation = _session.HandRotation;
+            }
+            if (_session.Version == _tutorialVersion && _session.HandRotation != _tutorialRotation)
+            {
+                _tutorial.OnRotated();
+            }
+            _tutorialVersion = _session.Version;
+            _tutorialRotation = _session.HandRotation;
+            if (_turnCamera == null && controller != null && controller.ViewCamera != null)
+            {
+                _turnCamera = controller.ViewCamera.GetComponent<CameraController>();
+            }
+            if (_turnCamera != null && _turnCamera.LastUserTurnTime > _tutorialTurnSeen && !IsPaused)
+            {
+                _tutorialTurnSeen = _turnCamera.LastUserTurnTime;
+                _tutorial.OnTurned(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
+                CountTutorialTurn();
+            }
+        }
+
+        /// <summary>Tutorial'ın kare işini hemen yapar (Update beklemeden; QA ve testler için).</summary>
+        public void TickTutorial()
+        {
+            UpdateTutorial();
+            Refresh();
+        }
+
         private readonly OrbitReminder _orbitReminder = new OrbitReminder();
         private bool _orbitShowing;
         private CameraController _turnCamera;
@@ -1080,7 +1379,7 @@ namespace MarsRomantik.Game.Play
         private void UpdateOrbitReminder()
         {
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
-                && controller != null && !controller.IsShowingDemo;
+                && controller != null && !controller.IsShowingDemo && _tutorial == null; // tutorial kendisi öğretir
             if (!playing)
             {
                 _orbitReminder.Reset();
@@ -1102,6 +1401,7 @@ namespace MarsRomantik.Game.Play
 
         private void Update()
         {
+            UpdateTutorial();
             UpdateOrbitReminder();
             // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
@@ -1280,6 +1580,10 @@ namespace MarsRomantik.Game.Play
             {
                 _tagAvoidRects.Add(slot.Rect);
             }
+            if (_hasCardRect)
+            {
+                _tagAvoidRects.Add(_cardRect);
+            }
             return _tagAvoidRects;
         }
 
@@ -1328,6 +1632,10 @@ namespace MarsRomantik.Game.Play
 
         private void OnMove(MoveReport report)
         {
+            if (_tutorial != null && _session == _tutorialSession)
+            {
+                _tutorialMoves.Add(report); // bir kare sonra işlenir (UpdateTutorial)
+            }
             if (report.QuestTilesGained > 0 && !report.EndedGame && controller != null && controller.LastWaveSeconds > 0f)
             {
                 // Dalga bütün karolardan geçince deste sayacı zıplar ve kazanılan karo üstünde belirir.
@@ -1351,6 +1659,11 @@ namespace MarsRomantik.Game.Play
 
         private void OnUndo(UndoReport report)
         {
+            if (_tutorial != null && _session == _tutorialSession)
+            {
+                _tutorialMoves.Clear(); // geri alınan hamle artık sayılmaz
+                _tutorialUndo = true;
+            }
             _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
             _pulseAt = -1f;
             Refresh();
@@ -1415,6 +1728,20 @@ namespace MarsRomantik.Game.Play
             {
                 _strip.AddRange(QuestStrip(_session, hovering ? _questChanges : null));
             }
+            // Tutorial: kutular ilgili adıma kadar gizli (tasarım §3).
+            bool tutorialOn = playing && _tutorial != null;
+            if (tutorialOn)
+            {
+                if (!_tutorial.ShowsScore)
+                {
+                    panel.Clear();
+                }
+                if (!_tutorial.ShowsQuests)
+                {
+                    _strip.Clear();
+                    questPanel.Clear();
+                }
+            }
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
             // Hat kısıtı (Ege, 2026-11-24): konamayan hücrenin üstünde şerit kırmızı, sebebiyle.
@@ -1429,7 +1756,21 @@ namespace MarsRomantik.Game.Play
                 hint = OrbitReminder.Text; // önizlemenin önemli satırları (kusursuz, görev) önce gelir
             }
             bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
+            // Tutorial kartı alt şeridin yerini alır; oyunun uyarıları ve önemli önizlemeleri kartın ikinci satırında.
+            string cardExtra = string.Empty;
+            bool cardWarn = false;
+            if (tutorialOn)
+            {
+                cardWarn = lineBlocked || (hovering && _placement.BreaksQuest);
+                cardExtra = cardWarn || celebrate ? hint : string.Empty;
+                hint = string.Empty;
+            }
             var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
+            if (tutorialOn)
+            {
+                textBuilder.Append("\nT").Append(_tutorial.Index).Append('|').Append(_tutorial.Line1).Append('|')
+                    .Append(_tutorial.Line2).Append('|').Append(cardExtra); // "T": tutorial kartı (anahtar ve testler için)
+            }
             foreach ((string row, bool bottleneck) in panel)
             {
                 textBuilder.Append('\n').Append(bottleneck ? "!" : "").Append(row); // "!": darboğaz (yalnızca anahtar ve test için)
@@ -1452,6 +1793,18 @@ namespace MarsRomantik.Game.Play
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
             List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame, _confirmMainMenu);
+            if (tutorialOn && _screen == MenuScreen.None)
+            {
+                if (!_tutorial.ShowsDeck)
+                {
+                    buttons.RemoveAll(b => b.Id == HudButton.SendToBottom);
+                }
+                if (_tutorial.ButtonLabel.Length > 0)
+                {
+                    buttons.Add(new HudButtonSlot(HudButton.TutorialNext, _tutorial.ButtonLabel, true, default));
+                }
+                buttons.Add(new HudButtonSlot(HudButton.SkipTutorial, "Skip tutorial", true, default));
+            }
             int highlightLine = -1;
             if (_screen != MenuScreen.None)
             {
@@ -1495,6 +1848,7 @@ namespace MarsRomantik.Game.Play
             _hasGapRect = false;
             _hasNeedsRect = false;
             _hasQuestsRect = false;
+            _hasCardRect = false;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -1512,9 +1866,9 @@ namespace MarsRomantik.Game.Play
                 int x = -width / 2 + CornerMargin;
                 foreach (HudButtonSlot button in buttons)
                 {
-                    if (button.Id == HudButton.SendToBottom)
+                    if (button.Id == HudButton.SendToBottom || button.Id == HudButton.TutorialNext || button.Id == HudButton.SkipTutorial)
                     {
-                        continue; // destenin yanında, aşağıda
+                        continue; // destenin yanında ya da tutorial kartında
                     }
                     var rect = new RectInt(x, -height / 2 + CornerMargin, PixelUi.ButtonWidth(button.Label, 1),
                         PixelUi.ButtonHeight(1));
@@ -1522,7 +1876,10 @@ namespace MarsRomantik.Game.Play
                     _slots.Add(button.WithRect(rect));
                     x += rect.width + ButtonGap;
                 }
-                AddDeckPanel(buffer, width, height);
+                if (!tutorialOn || _tutorial.ShowsDeck)
+                {
+                    AddDeckPanel(buffer, width, height);
+                }
                 if (AddCornerPanel(buffer, panel, width, height, false, HudText.MinNeedsTextWidth, out RectInt needsRect, ScoreRowScale,
                     NeedsPanelIcons))
                 {
@@ -1572,6 +1929,11 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddRect(buffer, strip, warn ? InkSurface.SquareColor : celebrate ? InkSurface.Paper : InkSurface.Ink);
                     PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
                         celebrate || warn ? InkSurface.Ink : InkSurface.Paper);
+                }
+                _hasCardRect = false;
+                if (tutorialOn)
+                {
+                    AddTutorialCard(buffer, buttons, height, cardExtra, cardWarn);
                 }
                 height = fullHeight;
                 if (toast && (_toastGained > 0 || _toastQuests > 0))

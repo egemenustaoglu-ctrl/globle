@@ -987,6 +987,46 @@ namespace MarsRomantik.Game.Play
             return PointerProjection.TryRayToMapPoint(viewCamera.ScreenPointToRay(screenPosition), transform, _mapView.Layout, out point);
         }
 
+        // ---------- Tutorial (Ege, 2026-11-24) ----------
+
+        /// <summary>
+        /// Tutorial oturumu: senaryolu deste, rastgele görev yok, varsayılan gezegen. Rekora girmez (özel kaynak).
+        /// </summary>
+        public ScriptedTileSource BeginTutorial()
+        {
+            var source = new ScriptedTileSource(Tutorial.DeckSize);
+            Begin(source, GameConfig.DefaultFreeSends, GameConfig.DefaultEnergyPercent, Tutorial.Rules(), Planet.Get(Planet.DefaultSize));
+            GameAudio.PlayMusic(Music.Game);
+            return source;
+        }
+
+        /// <summary>
+        /// Tutorial sahnesi değişti (haritaya karo kondu/kalktı, el değişti): görünüm, vurgu ve el yenilenir; var olan
+        /// karoların animasyonu bozulmaz.
+        /// </summary>
+        public void RefreshScene()
+        {
+            if (_session == null || _mapView == null)
+            {
+                return;
+            }
+            _mapView.SyncTiles(_session.Map); // efektler aynı haritaya bağlı kalır (Bind etkileri silerdi)
+            _grid?.Refresh(_session.Map);
+            RefreshHighlight();
+            _shownHandKey = int.MinValue; // el karosu değişmiş olabilir: yeniden çiz
+            RefreshHand();
+        }
+
+        /// <summary>Kamerayı hücreye çevirir (tutorial odağı).</summary>
+        public void FocusOn(CellCoord cell)
+        {
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            if (cameraController != null && _mapView != null)
+            {
+                cameraController.FlyToFace(transform.TransformDirection(_mapView.CellNormal(cell))); // yumuşak geçiş
+            }
+        }
+
         private void RefreshHighlight()
         {
             if (highlight != null)

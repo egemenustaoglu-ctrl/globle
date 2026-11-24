@@ -357,6 +357,7 @@ namespace MarsRomantik.EditorTools
             {
                 Debug.LogWarning("QA: görevi bitiren hamle bulunamadı; 17-quest-finisher çekilmedi.");
             }
+            CaptureTutorial(camera, uiCamera, hud, playController);
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();
@@ -372,6 +373,102 @@ namespace MarsRomantik.EditorTools
         }
 
         // QA kamerası hücreye gezegenin dışından tam karşıdan bakar (oyundaki yörünge kamerası gibi).
+        // Tutorial (2026-11-24): kart, adım sahneleri ve adım adım açılan kutular.
+        private static void CaptureTutorial(Camera camera, Camera uiCamera, Game.Play.HudView hud, Game.Play.PlacementController play)
+        {
+            hud.StartTutorial();
+            Face(camera, play.MapView, play.Session.Map.StartCell);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "20-tutorial-0-giris");
+            hud.Press(Game.Play.HudButton.TutorialNext);
+            var shots = new System.Collections.Generic.Dictionary<Core.Play.TutorialStep, string>
+            {
+                [Core.Play.TutorialStep.Match] = "20-tutorial-2-renk",
+                [Core.Play.TutorialStep.Perfect] = "20-tutorial-5-kusursuz",
+                [Core.Play.TutorialStep.Line] = "20-tutorial-6-line",
+                [Core.Play.TutorialStep.Quest] = "20-tutorial-7-gorev",
+                [Core.Play.TutorialStep.Done] = "20-tutorial-9-son",
+            };
+            for (int guard = 0; guard < 40 && hud.InTutorial && hud.Tutorial.Step != Core.Play.TutorialStep.Done; guard++)
+            {
+                Core.Play.TutorialStep step = hud.Tutorial.Step;
+                if (shots.TryGetValue(step, out string name))
+                {
+                    shots.Remove(step);
+                    CellCoord focus = hud.Tutorial.HasFocus ? hud.Tutorial.Focus : play.Session.Map.StartCell;
+                    play.MapView.Rebuild(play.Session.Map);
+                    hud.Bind();
+                    Face(camera, play.MapView, focus);
+                    CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, name);
+                }
+                AdvanceTutorial(hud, play.Session);
+            }
+            if (hud.InTutorial && shots.TryGetValue(Core.Play.TutorialStep.Done, out string last))
+            {
+                CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, last);
+            }
+        }
+
+        // Adımın koşulunu sağlayan bir hamle yapar (QA; oyuncu yerine).
+        private static void AdvanceTutorial(Game.Play.HudView hud, Core.Play.PlacementSession session)
+        {
+            Core.Play.Tutorial tutorial = hud.Tutorial;
+            switch (tutorial.Step)
+            {
+                case Core.Play.TutorialStep.Turn:
+                    tutorial.OnTurned(1f);
+                    hud.TickTutorial();
+                    return;
+                case Core.Play.TutorialStep.Undo:
+                    PlaceMatching(hud, session, _ => true);
+                    session.TryUndo();
+                    hud.TickTutorial();
+                    return;
+            }
+            System.Func<EdgeFit[], bool> wanted;
+            switch (tutorial.Step)
+            {
+                case Core.Play.TutorialStep.Match: wanted = f => MatchesType(session, f, EdgeType.Circle); break;
+                case Core.Play.TutorialStep.Rotate: wanted = f => MatchesType(session, f, EdgeType.Triangle); break;
+                case Core.Play.TutorialStep.Perfect: wanted = f => System.Array.TrueForAll(f, x => x == EdgeFit.Match); break;
+                case Core.Play.TutorialStep.Line: wanted = f => MatchesType(session, f, EdgeType.Track); break;
+                case Core.Play.TutorialStep.Quest:
+                    wanted = session.Quests.OpenQuests.Count == 0 ? (System.Func<EdgeFit[], bool>)(_ => true) : f => MatchesType(session, f, EdgeType.Square);
+                    break;
+                default: wanted = _ => true; break;
+            }
+            PlaceMatching(hud, session, wanted);
+        }
+
+        private static bool MatchesType(Core.Play.PlacementSession session, EdgeFit[] fits, EdgeType type)
+        {
+            for (int i = 0; i < fits.Length; i++)
+            {
+                if (fits[i] == EdgeFit.Match && session.Hand[(CellEdge)i] == type)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void PlaceMatching(Game.Play.HudView hud, Core.Play.PlacementSession session, System.Func<EdgeFit[], bool> wanted)
+        {
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
+            {
+                for (int r = 0; r < 5; r++)
+                {
+                    if (session.CheckHand(cell) == Core.Map.PlacementResult.Ok && wanted(session.GetHandEdgeFits(cell)))
+                    {
+                        session.TryPlaceHand(cell);
+                        hud.TickTutorial();
+                        return;
+                    }
+                    session.RotateHandClockwise();
+                }
+            }
+            Debug.LogWarning("QA tutorial: adım " + hud.Tutorial.Step + " için hamle bulunamadı");
+        }
+
         internal static void Face(Camera camera, MapView view, CellCoord cell)
         {
             Vector2 angles = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(cell)));

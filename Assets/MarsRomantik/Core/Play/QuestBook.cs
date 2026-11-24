@@ -182,6 +182,20 @@ namespace MarsRomantik.Core.Play
         private bool _hasHand;
         private Quest _hand;
         private int _nextId = 1;
+        private int _scriptedExtra;
+
+        /// <summary>
+        /// Tutorial: ele gelecek bir sonraki element taşıyan karoya zarsız bir Büyütme görevi iliştirilir; hedef, görevin
+        /// bloğunun kenar sayısı + <paramref name="extraEdges"/>.
+        /// </summary>
+        public void ScriptNext(int extraEdges)
+        {
+            if (extraEdges <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(extraEdges), extraEdges, "Hedef bloktan büyük olmalı.");
+            }
+            _scriptedExtra = extraEdges;
+        }
 
         public QuestBook(QuestRules rules)
         {
@@ -265,6 +279,16 @@ namespace MarsRomantik.Core.Play
             if (candidates == 0)
             {
                 return; // yalnızca Nötr taşıyan karoya görev gelmez
+            }
+            if (_scriptedExtra > 0 && blockCount > 0)
+            {
+                // Tutorial (2026-11-24): zar atılmadan, karonun ilk element bloğuna Büyütme görevi; hedef blok + fazlası.
+                int scriptedEdge = Array.IndexOf(_blocks, 0);
+                _hand = new Quest(_nextId++, QuestKind.Grow, drawn[(CellEdge)scriptedEdge],
+                    BlockSize(drawn, scriptedEdge) + _scriptedExtra, scriptedEdge, -1, default, -1);
+                _hasHand = true;
+                _scriptedExtra = 0;
+                return;
             }
             // Zar karonun deste girdisinden türer (Ege'nin kararı, 2026-11-17): geri alıp başka yere koymak aynı karonun
             // zarını yeniden attırmaz. Olasılık eşiği yine açık görev sayısına bağlıdır.

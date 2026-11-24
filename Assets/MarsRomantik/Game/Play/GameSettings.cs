@@ -174,6 +174,13 @@ namespace MarsRomantik.Game.Play
         /// <summary>Gezegeni çevirme hatırlatması kaç kez gösterildi (bütün oyunlar boyunca; <see cref="OrbitReminder"/>).</summary>
         public int OrbitHintsShown => _store.TryGet(Prefix + "OrbitHintsShown", out int value) ? value : 0;
 
+        /// <summary>Tutorial bitti ya da atlandı (Ege, 2026-11-24: ilk Play'de sorulur; bir daha sorulmaz).</summary>
+        public bool TutorialDone
+        {
+            get => _store.TryGet(Prefix + "TutorialDone", out int value) && value != 0;
+            set => _store.Set(Prefix + "TutorialDone", value ? 1 : 0);
+        }
+
         /// <summary>Hatırlatma bir kez daha gösterildi.</summary>
         public void CountOrbitHint() => _store.Set(Prefix + "OrbitHintsShown", OrbitHintsShown + 1);
 

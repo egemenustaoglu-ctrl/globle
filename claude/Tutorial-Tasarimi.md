@@ -1,6 +1,6 @@
 # Globle — Tutorial tasarımı
 
-Tarih: 2026-11-24 (ilk yazım), aynı gün koda karşı gözden geçirildi · Durum: **yalnızca tasarım, uygulanmadı** (Ege: "şuan implement etmicez").
+Tarih: 2026-11-24 (ilk yazım), aynı gün koda karşı gözden geçirildi · Durum: **uygulandı** (2026-11-24; ayrıntı ve farklar §11).
 
 Hedef oyuncu: Globle'ı da Dorfromantik'i de hiç oynamamış, karo yerleştirme oyunlarını bilmeyen sıradan biri. Tarayıcıda (itch.io) fare ve klavyeyle oynuyor (oyun dokunmatik değil), sabırsız; uzun metin okumaz.
 
@@ -132,3 +132,13 @@ Yerelde sayılır (gönderilmez): adım başına süre, Skip oranı, hangi adım
 1. ~~Tutorial ilk açılışta zorunlu mu, sorulsun mu?~~ **Karar (Ege, 2026-11-24): sorulsun, varsayılan seçili düğme Tutorial** (§2).
 2. ~~Zoom ayrı adım mı?~~ **Karar (Ege, 2026-11-24): birleştirildi**, 4. adımın ikinci satırı.
 3. ~~Tutorial sonrası aynı gezegen mi, yeni mi?~~ **Karar (Ege, 2026-11-24): yeni gezegen**, temiz başlangıç (gerçek deste, 5 Skip hakkı, rekora girer).
+
+---
+
+## 11. Uygulama (2026-11-24)
+
+- **Kod:** `Core/Play/Tutorial.cs` (adım mantığı, sahne kurulumu, `ScriptedTileSource`), `PlacementSession.PlaceScenery/RemoveScenery/ReplaceHand`, `QuestBook.ScriptNext`, `PlacementController.BeginTutorial/RefreshScene/FocusOn`, `MapView.SyncTiles`, HudView (soru ekranı, kart, düğmeler, görünürlük), `GameSettings.TutorialDone`.
+- **Sahne her adımın başında kurulur:** oyuncunun karolarının kenarındaki boş hücrelere, başlangıca en yakından (mavi karo, sarı karo, beş komşusu dolu delik, Line ucu). El o adımın karosu olur; kamera odağa yumuşakça döner. Oyuncu karoyu başka yere koyarsa adım takılmaz: sahne yeniden kurulur (görev adımında ele kare karo verilir).
+- **Geçme koşulları:** gezegeni çevirme = toplam 0,8 sn çevirme girdisi (açı ölçmek yerine); döndürme önceden yapıldıysa döndürme adımı atlanır (çevirme, kusursuz, Line, görev de aynı).
+- **Testler:** `TutorialTests` (bütün adımlar gerçek gezegende baştan sona oynanır; öğrenilmiş adım atlanır; ıskalanan hamle sahneyi yeniden kurar; kart satırları ≤ 40/42 harf), `MenuTests` (ilk Play sorusu, Skip bir daha sormaz, kart, kutuların gizlenmesi, Replay). QA: `20-tutorial-*.png`.
+- **Tasarımdan farklar / henüz yok:** hedef hücrede nane nabız ve ekran kenarı oku yok (kamera odağa döner); 15/30 sn takılma yardımı yok; kartın kayarak gelmesi ve yeşil "✓" yok (adım değişince blop sesi var).

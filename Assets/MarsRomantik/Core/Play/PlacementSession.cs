@@ -749,6 +749,52 @@ namespace MarsRomantik.Core.Play
             return true;
         }
 
+        // ---------- Tutorial (Ege, 2026-11-24): adımın durumunu kurmak için ----------
+
+        /// <summary>
+        /// Tutorial sahnesi: karoyu oyuncunun hamlesi saymadan haritaya koyar (puan, görev, kusursuz ödülü yok). Geri alma
+        /// kaydı silinir: oyuncu sahneden önceki hamleyi geri alamaz. Konamıyorsa false.
+        /// </summary>
+        public bool PlaceScenery(CellCoord cell, Tile tile)
+        {
+            if (IsOver || Map.TryPlace(cell, tile) != PlacementResult.Ok)
+            {
+                return false;
+            }
+            _undo = null;
+            Version++;
+            return true;
+        }
+
+        /// <summary>Tutorial sahnesi: <see cref="PlaceScenery"/> ile konan karoyu kaldırır (kurulamayan sahne geri sarılır).</summary>
+        public bool RemoveScenery(CellCoord cell)
+        {
+            if (!Map.TryRemove(cell))
+            {
+                return false;
+            }
+            _undo = null;
+            Version++;
+            return true;
+        }
+
+        /// <summary>
+        /// Tutorial: eldeki karoyu verilen karoyla değiştirir (dönüşsüz). Görev zarı yeniden atılır (tutorial görevleri
+        /// <see cref="QuestBook.ScriptNext"/> ile gelir). Geri alma kaydı silinir.
+        /// </summary>
+        public void ReplaceHand(Tile tile)
+        {
+            if (!HasHand || IsOver)
+            {
+                return;
+            }
+            _drawn = tile;
+            _rotation = 0;
+            Quests?.OnDrawn(-1, tile, Map, PlacedCount);
+            _undo = null;
+            Version++;
+        }
+
         /// <summary>
         /// Oyunu oyuncunun isteğiyle bitirir (GDD 3: menüden "oyunu bitir"); o andaki skor kaydedilir. Bitmiş oyunda
         /// bir şey yapmaz.

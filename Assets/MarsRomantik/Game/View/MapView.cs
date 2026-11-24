@@ -298,6 +298,33 @@ namespace MarsRomantik.Game.View
             return true;
         }
 
+        /// <summary>
+        /// Görünümü haritayla eşitler (tutorial sahnesi, 2026-11-24): haritada olup görünümde olmayan karolar çizilir,
+        /// görünümde olup haritada olmayanlar silinir. Var olan karo nesnelerine dokunulmaz (iniş animasyonu bozulmaz).
+        /// </summary>
+        public void SyncTiles(CellMap map)
+        {
+            var stale = new List<CellCoord>();
+            foreach (CellCoord cell in _tileObjects.Keys)
+            {
+                if (!map.IsOccupied(cell))
+                {
+                    stale.Add(cell);
+                }
+            }
+            foreach (CellCoord cell in stale)
+            {
+                RemoveTile(cell);
+            }
+            foreach (CellCoord cell in map.OccupiedCells)
+            {
+                if (!_tileObjects.ContainsKey(cell) && map.TryGetTile(cell, out Tile tile))
+                {
+                    SetTile(cell, tile);
+                }
+            }
+        }
+
         /// <summary>Hücrenin karo nesnesini verir; yoksa false döner.</summary>
         public bool TryGetTileObject(CellCoord cell, out GameObject tileObject)
         {
