@@ -24,6 +24,19 @@ namespace MarsRomantik.Core.Map
         TrackMismatch = 4,
     }
 
+    /// <summary>Hat (Line) kısıtının sebebi.</summary>
+    public enum LineBlock
+    {
+        /// <summary>Hat kısıtı yok.</summary>
+        None = 0,
+
+        /// <summary>Komşunun hattı bu karonun hat olmayan kenarına çarpıyor: karo hattı keser.</summary>
+        CutsOffLine = 1,
+
+        /// <summary>Bu karonun hattı komşunun hat olmayan kenarına çarpıyor.</summary>
+        LineHitsEdge = 2,
+    }
+
     /// <summary>
     /// Gezegenin haritası: hücre → karo sözlüğü (GDD bölüm 3 ve 5). Hücre sayısı gezegenle sınırlıdır; bütün hücreler
     /// dolunca harita doludur (<see cref="IsFull"/>).
@@ -192,6 +205,33 @@ namespace MarsRomantik.Core.Map
                 }
             }
             return PlacementResult.Ok;
+        }
+
+        /// <summary>
+        /// Hat kısıtının sebebi (Ege, 2026-11-24: konamayan karoda uyarı sebebiyle yazsın). Komşunun hattını kesmek önce
+        /// gelir (oyuncunun en sık karşılaştığı durum); yoksa karonun kendi hattı düz bir kenara çarpıyor olabilir.
+        /// </summary>
+        public LineBlock LineBlockReason(CellCoord cell, Tile tile)
+        {
+            if (_tiles.ContainsKey(cell))
+            {
+                return LineBlock.None;
+            }
+            LineBlock reason = LineBlock.None;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                var direction = (CellEdge)i;
+                if (FitAt(cell, tile, direction) != EdgeFit.TrackBlocked)
+                {
+                    continue;
+                }
+                if (tile[direction] != EdgeType.Track)
+                {
+                    return LineBlock.CutsOffLine; // komşunun hattı bu karonun düz kenarına çarpıyor
+                }
+                reason = LineBlock.LineHitsEdge;
+            }
+            return reason;
         }
 
         /// <summary>

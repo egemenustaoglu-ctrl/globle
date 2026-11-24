@@ -265,6 +265,12 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public float IdleSpinDegreesPerSecond { get; set; }
 
+        /// <summary>
+        /// Oyuncunun gezegeni en son kendisi çevirdiği an (WASD/oklar, orta tuş ya da sol sürükleme; unscaled saniye).
+        /// Hiç çevirmediyse −1. Dönme hatırlatması bunu izler (Ege, 2026-11-24).
+        /// </summary>
+        public float LastUserTurnTime { get; private set; } = -1f;
+
         private void Update()
         {
             if (IdleSpinDegreesPerSecond > 0f && !_flying && GameSettings.Current.Animations)
@@ -292,6 +298,7 @@ namespace MarsRomantik.Game.Play
                 if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) direction.y += 1f;
                 if (direction != Vector2.zero)
                 {
+                    LastUserTurnTime = Time.unscaledTime;
                     _flying = false;
                     float step = keyPanSpeed * 2f * TargetCamera.orthographicSize * seconds;
                     Pan(direction.normalized * step);
@@ -321,6 +328,7 @@ namespace MarsRomantik.Game.Play
                 }
                 if (_leftDragging)
                 {
+                    LastUserTurnTime = Time.unscaledTime;
                     _flying = false;
                     float leftViewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
                     Pan(-CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, leftViewHeight));
@@ -329,6 +337,7 @@ namespace MarsRomantik.Game.Play
 
             if (mouse.middleButton.isPressed)
             {
+                LastUserTurnTime = Time.unscaledTime;
                 _flying = false;
                 float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
                 Vector2 surface = CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, viewHeight);

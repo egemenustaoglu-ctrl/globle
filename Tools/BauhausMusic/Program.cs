@@ -20,8 +20,17 @@ namespace MarsRomantik.Tools.BauhausMusic
 
         public static int Main(string[] args)
         {
-            string outDir = args.Length > 0 ? args[0] : Path.Combine("Assets", "MarsRomantik", "Game", "Resources", "Audio");
+            bool sfx = args.Length > 0 && args[args.Length - 1] == "--sfx";
+            string outDir = args.Length > 0 && args[0] != "--sfx" ? args[0] : Path.Combine("Assets", "MarsRomantik", "Resources", "Audio");
             Directory.CreateDirectory(outDir);
+            if (sfx)
+            {
+                // Menü açma/kapama (Ege, 2026-11-24: "çok tiz; daha tatlı, blobby"): alçak, yuvarlak "blop" sesleri.
+                WriteWav(Path.Combine(outDir, "menu_open.wav"), Blob(260, 430, 0.24));
+                WriteWav(Path.Combine(outDir, "menu_close.wav"), Blob(430, 250, 0.24));
+                Console.WriteLine("Menü sesleri yazıldı: " + Path.GetFullPath(outDir));
+                return 0;
+            }
             WriteWav(Path.Combine(outDir, "music_menu.wav"), Menu());
             WriteWav(Path.Combine(outDir, "music_game.wav"), Game());
             Console.WriteLine("Müzikler yazıldı: " + Path.GetFullPath(outDir));
@@ -287,6 +296,29 @@ namespace MarsRomantik.Tools.BauhausMusic
                 }
                 return output;
             }
+        }
+
+        /// <summary>
+        /// "Blop": sinüs (daire, müziğin yumuşak sesi), frekans <paramref name="from"/>'dan <paramref name="to"/>'ya hızla
+        /// kayar; hafif ikinci harmonik ve kısa yumuşak sönüm. Su damlası ya da baloncuk gibi; tiz tık yok.
+        /// </summary>
+        private static float[] Blob(double from, double to, double seconds)
+        {
+            int n = (int)(seconds * Rate);
+            var output = new float[n];
+            double phase = 0;
+            for (int i = 0; i < n; i++)
+            {
+                double t = (double)i / Rate;
+                double f = to + (from - to) * Math.Exp(-t / 0.03);
+                phase += 2 * Math.PI * f / Rate;
+                double attack = Math.Min(1.0, t / 0.006);
+                double decay = Math.Exp(-t / 0.07);
+                double tail = Math.Min(1.0, (seconds - t) / 0.02); // sonda tık olmasın
+                double wave = Math.Sin(phase) + 0.18 * Math.Sin(2 * phase) * Math.Exp(-t / 0.03);
+                output[i] = (float)(0.55 * attack * decay * tail * wave);
+            }
+            return output;
         }
 
         private static void WriteWav(string path, float[] samples)

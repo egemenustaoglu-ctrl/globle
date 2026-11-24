@@ -106,12 +106,13 @@ namespace MarsRomantik.Game.Play
         public const int UpcomingCount = 2;
 
         // Sağ alttaki deste kutusu (piksel): sayaç solda, sıradaki iki karo sağda; ilki büyük.
-        private const int DeckPanelWidth = 196;
-        private const int DeckPanelHeight = 80;
+        // Ege (2026-11-24): kutu bir tık küçük; ikinci (sonraki) karo belirgin biçimde küçük, sıra okunsun.
+        private const int DeckPanelWidth = 170;
+        private const int DeckPanelHeight = 70;
         private const int DeckPanelMargin = 6;
-        private static readonly int[] UpcomingRadius = { 34, 27 };
-        private static readonly int[] UpcomingOffsetX = { 94, 161 };
-        private const int DeckTrayLeft = 55; // koyu tepsinin sol kenarı (sayacın sağı)
+        private static readonly int[] UpcomingRadius = { 30, 17 };
+        private static readonly int[] UpcomingOffsetX = { 88, 144 };
+        private const int DeckTrayLeft = 54; // koyu tepsinin sol kenarı (sayacın sağı)
         // Önizlemenin derinliği (panel z = 0'da): eğik karonun tamamı panelin önünde kalır.
         private const float UpcomingDepth = -50f;
         private const float UiCameraDistance = 100f;
@@ -142,6 +143,10 @@ namespace MarsRomantik.Game.Play
         private readonly List<int> _finishing = new List<int>(); // imleçteki hamleyle tamamlanacak görevler
         private readonly List<QuestChange> _questChanges = new List<QuestChange>(); // imleçteki hamlenin görevlere etkisi (rozetler)
         private readonly List<QuestStripItem> _strip = new List<QuestStripItem>(); // sağ üstteki görev sütunu
+        private Core.Map.LineBlock _blockReason; // imleçteki hücreye karo neden konamıyor (hat kısıtı)
+
+        /// <summary>İmleçteki hücrede hat kısıtının sebebi (testler için).</summary>
+        public Core.Map.LineBlock BlockReason => _hoverActive ? _blockReason : Core.Map.LineBlock.None;
 
         // Animasyonlar (Ege, 2026-11-18): görev sonrası sayaç zıplaması, açılışta arayüzün kayarak gelişi, oyun sonu kutusunun inişi.
         /// <summary>Sayaç zıplamasının süresi (saniye).</summary>
@@ -1064,8 +1069,40 @@ namespace MarsRomantik.Game.Play
             return new Vector2Int(Mathf.FloorToInt(target.x) - width / 2, Mathf.FloorToInt(target.y) - height / 2);
         }
 
+        private readonly OrbitReminder _orbitReminder = new OrbitReminder();
+        private bool _orbitShowing;
+        private CameraController _turnCamera;
+
+        /// <summary>Gezegeni çevirme hatırlatması şu an görünüyor mu (testler için).</summary>
+        public bool OrbitReminderShowing => _orbitShowing;
+
+        // Gezegeni çevirme hatırlatması (Ege, 2026-11-24): bir süre çevirmeyen oyuncuya, toplam üç kez.
+        private void UpdateOrbitReminder()
+        {
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
+                && controller != null && !controller.IsShowingDemo;
+            if (!playing)
+            {
+                _orbitReminder.Reset();
+                _orbitShowing = false;
+                return;
+            }
+            if (_turnCamera == null && controller.ViewCamera != null)
+            {
+                _turnCamera = controller.ViewCamera.GetComponent<CameraController>();
+            }
+            GameSettings settings = GameSettings.Current;
+            _orbitShowing = _orbitReminder.Update(Time.unscaledTime, _turnCamera != null ? _turnCamera.LastUserTurnTime : -1f,
+                _session.PlacedCount, settings.OrbitHintsShown, out bool started);
+            if (started)
+            {
+                settings.CountOrbitHint();
+            }
+        }
+
         private void Update()
         {
+            UpdateOrbitReminder();
             // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && _screen != MenuScreen.None)
@@ -1380,6 +1417,17 @@ namespace MarsRomantik.Game.Play
             }
             GameSettings settings = GameSettings.Current;
             string hint = playing ? HudText.Hint(_session, hovering ? _placement : (PlacementPreview?)null, settings.Hints, settings.FitLine) : string.Empty;
+            // Hat kısıtı (Ege, 2026-11-24): konamayan hücrenin üstünde şerit kırmızı, sebebiyle.
+            bool lineBlocked = playing && _hoverActive && !_hasPlacement && _blockReason != Core.Map.LineBlock.None;
+            if (lineBlocked)
+            {
+                hint = HudText.BlockedLine(_blockReason);
+            }
+            else if (playing && _orbitShowing
+                && !(hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest || _placement.BreaksQuest)))
+            {
+                hint = OrbitReminder.Text; // önizlemenin önemli satırları (kusursuz, görev) önce gelir
+            }
             bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
             var textBuilder = new System.Text.StringBuilder(string.Join("\n", lines)).Append("\n?").Append(hint);
             foreach ((string row, bool bottleneck) in panel)
@@ -1428,7 +1476,10 @@ namespace MarsRomantik.Game.Play
             float pulse = playing ? PulsePhase() : -1f;
             int pulseStep = pulse < 0f ? -1 : Mathf.RoundToInt(pulse * 20f);
             int overDrop = GameOverDrop(display != null ? display.Height : PixelDisplay.DefaultHeight);
-            int animKey = (intro * 31 + pulseStep) * 4099 + overDrop;
+            // Kazanılan karo yazısı her karede yeniden çizilir (yumuşak yükselme; 2026-11-24).
+            float rising = playing ? TilesRisePhase() : -1f;
+            int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
+            int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
                 && toastSlide == _shownToastSlide && animKey == _shownAnimKey)
             {
@@ -1513,7 +1564,7 @@ namespace MarsRomantik.Game.Play
                     // Kusursuz önizlemesinde şerit beyaz, yazı siyah: koymadan önce ödül göze çarpsın (UX turu).
                     var strip = new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8, PixelFont.LineHeight + 6);
                     // QUEST BREAKER (Ege, 2026-11-20): bozacak hamlede şerit kırmızı, yazı kırık beyaz.
-                    bool warn = hovering && _placement.BreaksQuest;
+                    bool warn = (hovering && _placement.BreaksQuest) || lineBlocked;
                     if (celebrate || warn)
                     {
                         PixelUi.AddRect(buffer, new RectInt(strip.x - 1, strip.y - 1, strip.width + 2, strip.height + 2), InkSurface.Ink);
@@ -1848,7 +1899,7 @@ namespace MarsRomantik.Game.Play
         private bool IsAnimating()
         {
             float now = Time.unscaledTime;
-            return (_pulseAt >= 0f && now < _pulseAt + PulseSeconds)
+            return (_pulseAt >= 0f && now < _pulseAt + Mathf.Max(PulseSeconds, TilesRiseSeconds))
                 || (_overAt >= 0f && now < _overAt + GameOverDropSeconds)
                 || (controller != null && controller.LastIntroSeconds > 0f && now < IntroStart() + IntroSlideSeconds);
         }
@@ -1862,6 +1913,62 @@ namespace MarsRomantik.Game.Play
             }
             float u = (Time.unscaledTime - _pulseAt) / PulseSeconds;
             return u >= 0f && u < 1f ? u : -1f;
+        }
+
+        /// <summary>Kazanılan karo yazısının ("+6") sayaçtan yükselme süresi (Ege, 2026-11-24: daha yavaş ve yumuşak).</summary>
+        public const float TilesRiseSeconds = 2.2f;
+
+        /// <summary>Yazının yükseldiği yol (arayüz birimi).</summary>
+        public const float TilesRiseDistance = 34f;
+
+        // Kazanılan karo yazısının ilerlemesi (0..1); yoksa −1. Sayaç zıplamasıyla aynı anda başlar.
+        private float TilesRisePhase()
+        {
+            if (_pulseAt < 0f || _session == null || !_session.HasFiniteDeck)
+            {
+                return -1f;
+            }
+            float u = (Time.unscaledTime - _pulseAt) / TilesRiseSeconds;
+            return u >= 0f && u < 1f ? u : -1f;
+        }
+
+        /// <summary>
+        /// "+n" yazısının hâli (testler için): yükseklik (yumuşak yavaşlayarak), ölçek (hızlı belirir, sonda küçülerek kaybolur).
+        /// </summary>
+        public static (float rise, float scale) TilesRise(float u)
+        {
+            u = Mathf.Clamp01(u);
+            float eased = 1f - Mathf.Pow(1f - u, 3f);                 // yavaşlayarak yükselir
+            float pop = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.12f)); // ilk %12'de belirir
+            float fade = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.25f)); // son %25'te küçülür
+            return (eased * TilesRiseDistance, 3f * pop * fade);
+        }
+
+        // Nane rengi küçük kutuda koyu "+n": sayacın üstünden yumuşakça yükselir.
+        private static void AddTilesRise(MeshBuffer buffer, string text, int centerX, int startY, float u)
+        {
+            (float rise, float scale) = TilesRise(u);
+            if (scale < 0.2f)
+            {
+                return;
+            }
+            float width = PixelFont.Measure(text) * scale;
+            float height = PixelFont.GlyphHeight * scale;
+            float pad = 2f * scale;
+            float y = startY + rise;
+            float x0 = centerX - width / 2f - pad, x1 = centerX + width / 2f + pad;
+            float y0 = y - pad, y1 = y + height + pad;
+            float frame = Mathf.Max(1f, scale * 0.5f);
+            PixelUi.AddPolygon(buffer, new[]
+            {
+                new Vector2(x0 - frame, y0 - frame), new Vector2(x1 + frame, y0 - frame),
+                new Vector2(x1 + frame, y1 + frame), new Vector2(x0 - frame, y1 + frame),
+            }, InkSurface.Paper); // arayüz malzemesinde koyu çerçeve
+            PixelUi.AddPolygon(buffer, new[]
+            {
+                new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1),
+            }, InkSurface.PlusColor);
+            VectorFont.AddText(buffer, text, new Vector2(centerX - width / 2f, y), scale, InkSurface.Paper);
         }
 
         private float IntroStart() => _attachTime + (controller != null ? controller.LastIntroSeconds * 0.6f : 0f);
@@ -1942,7 +2049,7 @@ namespace MarsRomantik.Game.Play
             _hasDeckRect = true;
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
             string counter = CounterText(_session);
-            int counterX = rect.x + 30;
+            int counterX = rect.x + DeckTrayLeft / 2; // sayaç tepsinin solundaki alanın ortasında
             float pulse = PulsePhase();
             if (counter.Length > 0 && pulse >= 0f)
             {
@@ -1952,21 +2059,24 @@ namespace MarsRomantik.Game.Play
                 int lift = Mathf.RoundToInt(swell * 5f);
                 int digitsWidth = PixelFont.Measure(counter) * scale;
                 int digitsHeight = PixelFont.LineHeight * scale;
-                int baseY = rect.y + 34 - (scale - 3) * PixelFont.LineHeight / 2 + lift;
+                int baseY = rect.y + 29 - (scale - 3) * PixelFont.LineHeight / 2 + lift;
                 if (swell > 0.3f)
                 {
                     PixelUi.AddRect(buffer, new RectInt(counterX - digitsWidth / 2 - 4, baseY - PixelFont.Below * scale - 3,
                         digitsWidth + 8, digitsHeight + 6), InkSurface.Paper);
                 }
                 PixelUi.AddCenteredText(buffer, counter, counterX, baseY, scale, swell > 0.3f ? InkSurface.Ink : InkSurface.Paper);
-                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
-                int rise = Mathf.RoundToInt(pulse * 18f);
-                PixelUi.AddCenteredText(buffer, "+" + _pulseTiles, counterX, rect.yMax + 4 + rise, 2, InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 12, 1, InkSurface.Paper);
             }
             else if (counter.Length > 0)
             {
-                PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 34, 3, InkSurface.Paper);
-                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 16, 1, InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, counter, counterX, rect.y + 29, 3, InkSurface.Paper);
+                PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 12, 1, InkSurface.Paper);
+            }
+            float rising = TilesRisePhase();
+            if (counter.Length > 0 && rising >= 0f)
+            {
+                AddTilesRise(buffer, "+" + _pulseTiles, counterX, rect.yMax + 4, rising);
             }
             if (pulse < 0f)
             {
@@ -2156,6 +2266,7 @@ namespace MarsRomantik.Game.Play
                 _hoverActive = false;
                 _hasPreview = false;
                 _hasPlacement = false;
+                _blockReason = Core.Map.LineBlock.None;
                 _finishing.Clear();
                 _questChanges.Clear();
                 return changed;
@@ -2175,6 +2286,7 @@ namespace MarsRomantik.Game.Play
             _finishing.Clear();
             _questChanges.Clear();
             _hasPlacement = _session.TryPreviewPlacement(cell, out _placement, _finishing, _questChanges);
+            _blockReason = _hasPlacement ? Core.Map.LineBlock.None : _session.Map.LineBlockReason(cell, _session.Hand);
             return true;
         }
 

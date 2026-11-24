@@ -171,6 +171,12 @@ namespace MarsRomantik.Game.Play
             VolumeChanged?.Invoke();
         }
 
+        /// <summary>Gezegeni çevirme hatırlatması kaç kez gösterildi (bütün oyunlar boyunca; <see cref="OrbitReminder"/>).</summary>
+        public int OrbitHintsShown => _store.TryGet(Prefix + "OrbitHintsShown", out int value) ? value : 0;
+
+        /// <summary>Hatırlatma bir kez daha gösterildi.</summary>
+        public void CountOrbitHint() => _store.Set(Prefix + "OrbitHintsShown", OrbitHintsShown + 1);
+
         /// <summary>Kaydırma çubuğunun yazısı: "Sound 80", sıfırsa "Sound off" (piksel yazıda yüzde işareti yok).</summary>
         public static string VolumeLabel(string name, int value) => name + (value <= 0 ? " off" : " " + value);
 

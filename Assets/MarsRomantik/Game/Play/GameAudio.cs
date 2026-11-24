@@ -74,8 +74,9 @@ namespace MarsRomantik.Game.Play
                 case Sound.Undo: return new[] { "back_002" };
                 case Sound.Click: return new[] { "click_001" };
                 case Sound.Toggle: return new[] { "toggle_002" };
-                case Sound.PauseOpen: return new[] { "open_001" };
-                case Sound.PauseClose: return new[] { "close_001" };
+                // Menü açma/kapama (Ege, 2026-11-24: "çok tiz; daha tatlı, blobby"): özgün yumuşak "blop" (Tools/BauhausMusic --sfx).
+                case Sound.PauseOpen: return new[] { "menu_open" };
+                case Sound.PauseClose: return new[] { "menu_close" };
                 case Sound.GameOver: return new[] { "minimize_005" };
                 case Sound.PlanetComplete: return new[] { "confirmation_004" };
                 case Sound.LevelUnlocked: return new[] { "maximize_009" };

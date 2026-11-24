@@ -107,6 +107,27 @@ namespace MarsRomantik.Game.View
         /// Metni ekler: <paramref name="origin"/> ilk harfin gövdesinin sol alt köşesi (piksel yazıyla aynı sözleşme),
         /// <paramref name="scale"/> birim büyütmesi. Vektörel çizimi olmayan karakter piksel yazıyla çizilir.
         /// </summary>
+        /// <summary>
+        /// Kesirli konum ve ölçekle (yumuşak kayan yazılar için, 2026-11-24): yalnızca vektörel çizimi olan harfler.
+        /// </summary>
+        public static void AddText(MeshBuffer buffer, string text, Vector2 origin, float scale, InkSurface surface)
+        {
+            string upper = PixelFont.Upper(text);
+            float x = 0f;
+            foreach (char c in upper)
+            {
+                if (Glyphs.TryGetValue(c, out Part[] parts))
+                {
+                    var at = new Vector2(origin.x + x * scale, origin.y);
+                    foreach (Part part in parts)
+                    {
+                        part.Add(buffer, at, scale, surface);
+                    }
+                }
+                x += PixelFont.CharWidth(c) + PixelFont.Spacing;
+            }
+        }
+
         public static void AddText(MeshBuffer buffer, string text, Vector2Int origin, int scale, InkSurface surface)
         {
             scale = Mathf.Max(1, scale);

@@ -141,6 +141,19 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
+        /// Konamayan karonun uyarısı, sebebiyle (Ege, 2026-11-24). Boşsa hat kısıtı yok.
+        /// </summary>
+        public static string BlockedLine(Core.Map.LineBlock reason)
+        {
+            switch (reason)
+            {
+                case Core.Map.LineBlock.CutsOffLine: return "Blocked: this tile would cut off a Line";
+                case Core.Map.LineBlock.LineHitsEdge: return "Blocked: your Line must meet a Line";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>
         /// Eldeki karonun önizleme satırı (UX turu): kusursuzluk karo kazandıracaksa "Kusursuz! +n karo", değilse dolu
         /// komşulara uyum "Uyum 3/4"; komşusuz hücrede boş.
         /// </summary>
