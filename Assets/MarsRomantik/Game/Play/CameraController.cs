@@ -53,22 +53,23 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Oyun başı süzülüşünün <paramref name="u"/> (0..1) anındaki pozu (yaw, pitch, boyut): gezegen hızla döner ve
-        /// yavaşlayarak başlangıç noktasında durur (yaw, beşinci dereceden yavaşlama); kamera önce bütün gezegeni gösterir,
-        /// dönüş yavaşlarken başlangıç görünümüne yaklaşır.
+        /// Oyun başı süzülüşünün <paramref name="u"/> (0..1) anındaki pozu (yaw, pitch, boyut). Ege (2026-11-24): gezegen
+        /// dönerek gelmesin; uzayda süzülür gibi uzaktan yaklaşalım. Kamera çok uzaktan (gezegen küçük bir nokta) yumuşak
+        /// başlayıp yumuşak biten bir yaklaşmayla gelir; yakınlık logaritmik değişir (uzaktayken de hız eşit hissedilir).
+        /// Yaw ve pitch yalnızca hafifçe kayar (sürüklenme), dönme yoktur.
         /// </summary>
         public static Vector3 IntroPose(float u, Vector3 from, Vector3 to)
         {
             u = Mathf.Clamp01(float.IsNaN(u) ? 1f : u);
-            float spin = 1f - Mathf.Pow(1f - u, 5f);
-            float tilt = ViewEasing.EaseOutCubic(u);
-            float zoomU = Mathf.Clamp01((u - IntroZoomStart) / (1f - IntroZoomStart));
-            float zoom = zoomU * zoomU * (3f - 2f * zoomU); // yumuşak başlayıp yumuşak biten
-            return new Vector3(Mathf.Lerp(from.x, to.x, spin), Mathf.Lerp(from.y, to.y, tilt), Mathf.Lerp(from.z, to.z, zoom));
+            float glide = u * u * u * (u * (u * 6f - 15f) + 10f); // smootherstep: yumuşak kalkış, yumuşak iniş
+            float drift = ViewEasing.EaseOutCubic(u);
+            float size = Mathf.Exp(Mathf.Lerp(Mathf.Log(Mathf.Max(from.z, 1e-3f)), Mathf.Log(Mathf.Max(to.z, 1e-3f)), glide));
+            if (u >= 1f)
+            {
+                size = to.z;
+            }
+            return new Vector3(Mathf.Lerp(from.x, to.x, drift), Mathf.Lerp(from.y, to.y, drift), u <= 0f ? from.z : size);
         }
-
-        /// <summary>Süzülüşte yaklaşmanın başladığı an (0..1).</summary>
-        public const float IntroZoomStart = 0.45f;
 
         /// <summary>Kameranın yüzeydeki bir noktaya (merkezden yön) tam karşıdan bakması için yörünge açıları.</summary>
         public static Vector2 FacePoint(Vector3 direction)
@@ -433,15 +434,18 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
-        public const float IntroSeconds = 2.6f;
+        public const float IntroSeconds = 3.4f;
 
-        /// <summary>Süzülüşte gezegenin döndüğü açı (derece): bir buçuk tur.</summary>
-        public const float IntroSpinDegrees = 540f;
+        /// <summary>Süzülüşte kameranın yana kayması (derece): dönme değil, hafif bir sürüklenme.</summary>
+        public const float IntroDriftDegrees = 18f;
+
+        /// <summary>Süzülüşün başında gezegenin ekrandaki boyu: bütün gezegen çerçevesinin bu kadar katı uzaktan (küçük nokta).</summary>
+        public const float IntroDistance = 5f; // yıldız küresi (yarıçap 52) bu genişlikte de ekranı doldurur
 
         /// <summary>
-        /// Oyun başı (Ege, 2026-11-19): gezegen uzaktan bütünüyle görünürken bir buçuk tur hızla döner, yavaşlayarak başlangıç
-        /// noktasında durur; kamera dönüş yavaşlarken başlangıç görünümüne yaklaşır. Animasyonlar kapalıysa ya da başlangıç
-        /// görünümü yoksa bir şey yapmaz. Süreyi döndürür.
+        /// Oyun başı (Ege, 2026-11-24: uzayda süzülür gibi uzaktan yaklaşma): kamera çok uzaktan başlar (gezegen yıldızların
+        /// arasında küçük), hafifçe yana ve aşağı kayarak başlangıç görünümüne yaklaşır. Animasyonlar kapalıysa ya da
+        /// başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
         /// </summary>
         public float PlayIntro()
         {
@@ -450,9 +454,10 @@ namespace MarsRomantik.Game.Play
             {
                 return 0f;
             }
-            float far = PlanetRadius != null ? Mathf.Max(_homeSize, CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) * 1.25f) : _homeSize * 2.6f;
-            _yaw = _homeYaw - IntroSpinDegrees;
-            _pitch = Mathf.Clamp(_homePitch + 35f, -MaxPitch, MaxPitch);
+            float frame = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) : _homeSize * 2f;
+            float far = Mathf.Max(_homeSize, frame * IntroDistance);
+            _yaw = _homeYaw - IntroDriftDegrees;
+            _pitch = Mathf.Clamp(_homePitch + 10f, -MaxPitch, MaxPitch);
             TargetCamera.orthographicSize = far;
             ApplyOrbit();
             _zooming = false;

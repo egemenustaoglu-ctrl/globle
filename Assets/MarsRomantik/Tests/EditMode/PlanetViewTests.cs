@@ -394,24 +394,30 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Efektler ----------
 
         [Test]
-        public void Intro_SpinsFast_SlowsDown_AndZoomsInLate()
+        public void Intro_DriftsInFromFarAway_WithoutSpinning()
         {
-            var from = new Vector3(-540f, 60f, 12f);
+            // Ege (2026-11-24): gezegen dönerek gelmesin; uzayda süzülür gibi uzaktan yaklaşalım.
+            var from = new Vector3(-18f, 35f, 28f);
             var to = new Vector3(0f, 25f, 4f);
             Assert.AreEqual(from, CameraMath.IntroPose(0f, from, to));
             Assert.AreEqual(to, CameraMath.IntroPose(1f, from, to));
-            Vector3 early = CameraMath.IntroPose(0.2f, from, to), late = CameraMath.IntroPose(0.8f, from, to);
-            Assert.Greater(early.x - from.x, 0.5f * (to.x - from.x), "Dönüş başta hızlı");
-            Assert.Less(to.x - late.x, 1f, "Sonda neredeyse durmuş");
-            Assert.AreEqual(from.z, CameraMath.IntroPose(CameraMath.IntroZoomStart, from, to).z, 1e-4f, "Yaklaşma dönüş yavaşlarken başlar");
-            float previous = from.x;
-            for (float u = 0.05f; u <= 1f; u += 0.05f)
+            Assert.LessOrEqual(CameraController.IntroDriftDegrees, 30f, "Dönme yok, hafif sürüklenme");
+            Assert.GreaterOrEqual(CameraController.IntroDistance, 4f, "Çok uzaktan başlar");
+            Assert.GreaterOrEqual(CameraController.IntroSeconds, 3f, "Yavaş süzülüş");
+            float previous = from.z;
+            float biggestStep = 0f, firstStep = -1f, lastStep = 0f;
+            for (float u = 0.05f; u <= 1.0001f; u += 0.05f)
             {
-                float yaw = CameraMath.IntroPose(u, from, to).x;
-                Assert.GreaterOrEqual(yaw, previous, "Geri dönmez");
-                previous = yaw;
+                float size = CameraMath.IntroPose(u, from, to).z;
+                Assert.LessOrEqual(size, previous + 1e-4f, "Hep yaklaşır");
+                float step = Mathf.Log(previous) - Mathf.Log(size);
+                firstStep = firstStep < 0f ? step : firstStep;
+                lastStep = step;
+                biggestStep = Mathf.Max(biggestStep, step);
+                previous = size;
             }
-            Assert.AreEqual(540f, CameraController.IntroSpinDegrees);
+            Assert.Less(firstStep, biggestStep * 0.3f, "Yumuşak kalkış");
+            Assert.Less(lastStep, biggestStep * 0.3f, "Yumuşak iniş");
         }
 
         [Test]

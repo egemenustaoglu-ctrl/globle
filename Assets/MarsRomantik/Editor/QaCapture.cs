@@ -96,6 +96,22 @@ namespace MarsRomantik.EditorTools
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "2-varsayilan");
             Capture(camera, Game.Play.CameraController.DefaultMaxSize, "3-en-uzak");
+            // Oyun başı süzülüşü (Ege, 2026-11-24): uzaktan yaklaşma, üç an.
+            {
+                Vector2 home = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(map.StartCell)));
+                float frame = Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f);
+                var from = new Vector3(home.x - Game.Play.CameraController.IntroDriftDegrees, home.y + 10f,
+                    frame * Game.Play.CameraController.IntroDistance);
+                var to = new Vector3(home.x, home.y, MainSceneSetup.CameraOrthographicSize);
+                foreach (float u in new[] { 0f, 0.5f, 0.85f })
+                {
+                    Vector3 pose = Game.Play.CameraMath.IntroPose(u, from, to);
+                    camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(pose.x, pose.y);
+                    camera.transform.position = -camera.transform.forward * 40f;
+                    Capture(camera, pose.z, "21-acilis-" + Mathf.RoundToInt(u * 100f));
+                }
+                Face(camera, view, map.StartCell);
+            }
             // 16:9 dışı pencere oranı (hafıza notu: 16:9 çekimler oran hatalarını gizler).
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "12-oran-4-3", width: PixelDisplay.DefaultHeight * 4 / 3);
 
