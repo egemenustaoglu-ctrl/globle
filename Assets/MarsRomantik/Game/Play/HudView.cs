@@ -728,6 +728,10 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom -= OnSent;
             }
             _session = session;
+            if (_tutorial != null && session != _tutorialSession)
+            {
+                StopTutorial(); // menüden yeni oyun: tutorial kartı yeni oyunda bir kare bile çizilmesin
+            }
             if (_session != null)
             {
                 _session.MoveCompleted += OnMove;
@@ -1343,7 +1347,7 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            _tutorial = null;
+            StopTutorial(); // tekrar başlatılıyorsa önceki tutorial'ın olay aboneliği de kalksın
             _screen = MenuScreen.None;
             _returnScreen = MenuScreen.Main;
             IsPaused = false;
@@ -1809,6 +1813,10 @@ namespace MarsRomantik.Game.Play
 
         private void OnGameEnded(int score)
         {
+            if (_tutorial != null)
+            {
+                StopTutorial(); // tutorial oyunu menüden bitirildi: kart ve hedef halkası kalkar (bitmiş sayılmaz)
+            }
             // Oyun sonu kutusu çöküş dalgası bitince yukarıdan sekerek iner.
             _overAt = controller != null && controller.LastCollapseSeconds > 0f ? Time.unscaledTime + controller.LastCollapseSeconds * 0.8f : -1f;
             _pulseAt = -1f;
