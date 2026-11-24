@@ -179,6 +179,15 @@ namespace MarsRomantik.Game.Play
                 _tagSources.Insert(0, first);
             }
             QuestTags.Layout(_tagSources, _tags, _tagAvoid);
+            if (hoveredIndex >= 0 && !_tags.Exists(tag => tag.QuestId == hovered))
+            {
+                // Genişleyen rozet bir arayüz kutusuna değdiği için düştü: dar (yalnızca simge) haliyle kalsın; yoksa imleç
+                // altından kaybolup bir sonraki karede geri gelir, rozet yanıp söner.
+                var source = _tagSources[0];
+                Quest quest = FindQuest(source.questId);
+                _tagSources[0] = (source.questId, source.cell, source.anchor, QuestTags.Text(_session, quest), source.kind);
+                QuestTags.Layout(_tagSources, _tags, _tagAvoid);
+            }
 
             ViewObjects.Destroy(_tagMesh);
             _tagMesh = null;

@@ -77,17 +77,27 @@ namespace MarsRomantik.Game.View
             CellShape body = shape.Inset(palette.Gap);
             AddBaseBody(buffer, tile, palette, body);
             const int n = TileGeometry.SliceCount;
-            for (int i = 0; i < n; i++)
+            // Kayan semboller durağan karodakiyle aynı düzende (2026-11-24): blok başına tek sembol ya da hiç sembol; yoksa
+            // döndürürken dilim başına semboller görünüp sonra tek sembole çöküyordu.
+            if (StylePrototype.Symbols != StylePrototype.SymbolMode.None)
             {
-                EdgeType type = tile.GetEdge(i);
-                if (!SymbolShapes.HasSymbol(type))
+                bool perRun = StylePrototype.Symbols == StylePrototype.SymbolMode.PerRun;
+                List<(int start, int length)> blocks = perRun ? Runs(tile) : null;
+                int count = perRun ? blocks.Count : n;
+                for (int k = 0; k < count; k++)
                 {
-                    continue;
+                    int i = perRun ? blocks[k].start : k;
+                    int length = perRun ? blocks[k].length : 1;
+                    EdgeType type = tile.GetEdge(i);
+                    if (!SymbolShapes.HasSymbol(type))
+                    {
+                        continue;
+                    }
+                    int from = ((i - steps) % n + n) % n;
+                    PlaceRunSymbol(null, tile, type, i, length, palette, body, out Vector3 target, out float size);
+                    PlaceRunSymbol(null, tile, type, from, length, palette, body, out Vector3 start, out float startSize);
+                    AddSymbolAt(buffer, type, Vector3.Lerp(start, target, t), Mathf.Lerp(startSize, size, t), palette);
                 }
-                int from = ((i - steps) % n + n) % n;
-                PlaceRunSymbol(null, tile, type, i, 1, palette, body, out Vector3 target, out float size);
-                PlaceRunSymbol(null, tile, type, from, 1, palette, body, out Vector3 start, out float startSize);
-                AddSymbolAt(buffer, type, Vector3.Lerp(start, target, t), Mathf.Lerp(startSize, size, t), palette);
             }
             AddTrackBody(buffer, tile, palette, body);
             return buffer.ToMesh("Kayan karo");

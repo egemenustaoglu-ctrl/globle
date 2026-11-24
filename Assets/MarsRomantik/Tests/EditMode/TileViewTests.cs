@@ -745,6 +745,27 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void SlidingMesh_DrawsTheSameSymbolsAsTheResting_Tile()
+        {
+            // 2026-11-24: döndürme animasyonu durağan karodaki sembol düzenini izler (blok başına tek sembol; sembolsüzde yok).
+            var tile = new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Circle, EdgeType.Square, EdgeType.Neutral);
+            foreach (StylePrototype.SymbolMode mode in new[] { StylePrototype.SymbolMode.PerRun, StylePrototype.SymbolMode.None,
+                         StylePrototype.SymbolMode.PerSlice })
+            {
+                StylePrototype.Symbols = mode;
+                StylePrototype.Dividers = false;
+                Mesh resting = TileMeshBuilder.BuildMesh(tile, _palette);
+                _created.Add(resting);
+                foreach (float t in new[] { 0f, 0.5f, 1f })
+                {
+                    Mesh sliding = TileMeshBuilder.BuildSlidingMesh(tile, _palette, CellShape.Regular, 1, t);
+                    _created.Add(sliding);
+                    Assert.AreEqual(resting.vertexCount, sliding.vertexCount, mode + " t=" + t + ": aynı sayıda sembol");
+                }
+            }
+        }
+
+        [Test]
         public void Builder_NullArguments_Throw()
         {
             Assert.Throws<System.ArgumentNullException>(() => TileMeshBuilder.BuildMesh(FiveDifferent, null));

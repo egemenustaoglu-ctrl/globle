@@ -505,7 +505,7 @@ namespace MarsRomantik.Core.Sim
 
             md.AppendLine("## Ölçülerin tanımı");
             md.AppendLine();
-            md.AppendLine("- **Skor:** oyun sonunda dört ihtiyacın en düşüğü. **Uzunluk:** konan karo.");
+            md.AppendLine("- **Skor:** oyun boyunca biriken puan (kural sürümü 11'den beri: karo, uyan kenar, hat, kusursuz, görev; gezegen kaplanırsa ×1,5). **Uzunluk:** konan karo.");
             md.AppendLine("- **Beceri ×:** ana bot / Rastgele ortalama skor. Yerleştirme kararının ne kadar önemli olduğu.");
             md.AppendLine("- **Şans r²:** aynı tohumla (aynı desteyle) oynayan Rastgele ve ana botun skorları arasındaki korelasyonun karesi. " +
                           "1'e yakınsa sonucu deste belirliyor, oyuncu değil.");
