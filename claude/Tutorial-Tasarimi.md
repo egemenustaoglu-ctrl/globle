@@ -130,6 +130,6 @@ Yerelde sayılır (gönderilmez): adım başına süre, Skip oranı, hangi adım
 
 ## 10. Açık sorular (Ege'ye)
 
-1. Tutorial ilk açılışta zorunlu mu, sorulsun mu? (Öneri: sorulsun, varsayılan Tutorial.)
+1. ~~Tutorial ilk açılışta zorunlu mu, sorulsun mu?~~ **Karar (Ege, 2026-11-24): sorulsun, varsayılan seçili düğme Tutorial** (§2).
 2. 5. adım (zoom) ayrı adım mı, yoksa 4. adımın ikinci satırı mı? (Öneri: birleştir, daha kısa.)
 3. Tutorial bitince normal oyun aynı gezegende mi devam etsin, yeni gezegen mi? (Öneri: yeni gezegen, temiz başlangıç.)
