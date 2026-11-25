@@ -335,10 +335,39 @@ namespace MarsRomantik.Game.Play
                     viewCamera.orthographicSize = _playSize; // menünün uzak görünümünden oyun yakınlığına dön
                     _menuZoomed = false;
                 }
+                FitSmallPlanet(cameraController);
                 cameraController.Face(transform.TransformDirection(_mapView.CellNormal(_session.Map.StartCell)));
                 cameraController.RememberHome();
             }
             SessionStarted?.Invoke(_session);
+        }
+
+        /// <summary>Küçük gezegende açılış yakınlığı: gezegen bu kadar payla ekrana sığar (QA turu, 2026-11-25).</summary>
+        public const float SmallPlanetFrame = 1.3f;
+
+        private float _shrunkFrom; // küçük gezegen için yaklaşılmadan önceki yakınlık (büyük gezegene dönünce geri gelir)
+
+        /// <summary>
+        /// Küçük gezegen (24 hücre) oyun yakınlığında ekranın ortasında küçücük kalmasın: kamera gezegeni payıyla
+        /// dolduracak kadar yaklaşır. Sonraki büyük gezegende önceki yakınlığa döner.
+        /// </summary>
+        private void FitSmallPlanet(CameraController cameraController)
+        {
+            float fit = CameraMath.PlanetFrameSize(_mapView.PlanetRadius * transform.lossyScale.x, viewCamera.aspect) * SmallPlanetFrame;
+            if (_shrunkFrom > 0f && fit >= _shrunkFrom)
+            {
+                viewCamera.orthographicSize = _shrunkFrom;
+                _shrunkFrom = 0f;
+            }
+            float target = Mathf.Max(cameraController.MinSize, fit);
+            if (target < viewCamera.orthographicSize - 0.01f)
+            {
+                if (_shrunkFrom <= 0f)
+                {
+                    _shrunkFrom = viewCamera.orthographicSize;
+                }
+                viewCamera.orthographicSize = target;
+            }
         }
 
         /// <summary>

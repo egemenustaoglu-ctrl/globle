@@ -327,7 +327,7 @@ namespace MarsRomantik.Core.Play
                     case TutorialStep.Undo: return _placedThisStep
                         ? "Press Z or Undo to take it back"
                         : "Place it, then press Z or Undo";
-                    default: return "Esc: menu. Have fun!";
+                    default: return "Next: cover a small planet to unlock more"; // QA turu 2026-11-25: sırada ne var
                 }
             }
         }

@@ -159,6 +159,9 @@ namespace MarsRomantik.Tests.EditMode
                 _hud.Press(HudButton.Play);
                 Assert.IsTrue(_hud.Press(HudButton.StartTutorial));
                 Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount, "Tutorial'ın sahneleri için geniş gezegen");
+                StringAssert.DoesNotContain("Globle", HudView.PlanetCounter(_controller.Session, true),
+                    "Tutorial'da seviye adı yok: yeni oyuncu Globle 1'den önce Globle 2 görmez");
+                StringAssert.StartsWith("Planet ", HudView.PlanetCounter(_controller.Session, true));
                 _hud.Press(HudButton.TutorialNext);
                 Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
                 Assert.IsFalse(_hud.InTutorial);
@@ -302,6 +305,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(0, _controller.LastUnlockedLevel);
                 Assert.AreEqual(1, LevelProgress.Current.Unlocked);
                 StringAssert.DoesNotContain("unlocked", _hud.ShownText);
+                StringAssert.Contains("Cover all 24 cells to unlock Globle 2", _hud.ShownText, "Ne yapacağını bilsin");
                 _controller.Begin();
                 Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeniden küçük gezegen");
             }

@@ -1566,7 +1566,7 @@ namespace MarsRomantik.Game.Play
         public const string UnlockTitle = "Congratulations!";
 
         /// <summary>Gezegen kaplandı ama yeni gezegen açılmadıysa başlık.</summary>
-        public const string CompleteTitle = "Planet complete!";
+        public const string CompleteTitle = "Well done!"; // alt satır zaten "Planet complete! Score x1.5"
 
         /// <summary>Yeni gezegenin karşılama şeridinin gecikmesi (saniye): açılış kamerası yaklaşırken belirir.</summary>
         public const float WelcomeDelay = 1.6f;
@@ -1574,6 +1574,25 @@ namespace MarsRomantik.Game.Play
         /// <summary>Açılan gezegenin satırı: "Globle 2 unlocked: 96 cells".</summary>
         public static string UnlockLine(int level) =>
             LevelProgress.Name(level) + " unlocked: " + Planet.CellCountFor(LevelProgress.PlanetSizeOf(level)) + " cells";
+
+        /// <summary>
+        /// Kaplanamayan oyunun sonunda sıradaki hedef: "Cover all 24 cells to unlock Globle 2" (demonun son seviyesinde
+        /// "... to finish the demo"); gezegen kaplandıysa, seviye dışıysa ya da sıradaki zaten açıksa boş.
+        /// </summary>
+        public static string UnlockGoal(PlacementSession session, LevelProgress progress)
+        {
+            int level = LevelProgress.LevelOf(session.Map.Planet.Size);
+            int cells = session.Map.Planet.CellCount;
+            if (level <= 0 || session.Map.Count >= cells || level < progress.Unlocked)
+            {
+                return string.Empty;
+            }
+            if (level < LevelProgress.PlayableLevels)
+            {
+                return "Cover all " + cells + " cells to unlock " + LevelProgress.Name(level + 1);
+            }
+            return LevelProgress.IsDemo && !progress.DemoCompleted ? "Cover all " + cells + " cells to finish the demo" : string.Empty;
+        }
 
         /// <summary>Yeni gezegenin karşılama yazısı.</summary>
         public static string WelcomeText(int level) => "Welcome to " + LevelProgress.Name(level) + "!";
@@ -2413,10 +2432,14 @@ namespace MarsRomantik.Game.Play
             }
             // Oyun sonu kutusu çöküş dalgası bitince yukarıdan sekerek iner.
             _overAt = controller != null && controller.LastCollapseSeconds > 0f ? Time.unscaledTime + controller.LastCollapseSeconds * 0.8f : -1f;
+            bool covered = _session != null && _session.Map.Count >= _session.Map.Planet.CellCount;
             if (controller != null && controller.LastUnlockedLevel > 0)
             {
-                // Yeni gezegen açıldı: kutu inerken konfeti, Enter doğrudan yeni gezegene götürür.
-                _keySelected = controller.CompletedDemo ? HudButton.None : HudButton.PlayNextLevel;
+                _keySelected = controller.CompletedDemo ? HudButton.None : HudButton.PlayNextLevel; // Enter doğrudan yeni gezegene
+            }
+            if (covered && _tutorial == null)
+            {
+                // Gezegen kaplandı (yeni gezegen, demo sonu ya da tekrar): kutu inerken konfeti.
                 if (GameSettings.Current.Animations)
                 {
                     _confettiAt = Mathf.Max(Time.unscaledTime, _overAt);
@@ -2455,6 +2478,15 @@ namespace MarsRomantik.Game.Play
             else if (_session != null && _session.IsOver && lines.Count > 0 && _session.Map.Count >= _session.Map.Planet.CellCount)
             {
                 lines[0] = CompleteTitle; // gezegen kaplandı ama yeni gezegen açılmadı (tekrar oynanan seviye)
+            }
+            else if (_session != null && _session.IsOver && lines.Count > 0 && controller != null && controller.HasHighScoreResult)
+            {
+                // Kaplanamadı ve sıradaki gezegen kapalı: nasıl açılacağı (QA turu, 2026-11-25: oyuncu ne yapacağını bilsin).
+                string goal = UnlockGoal(_session, LevelProgress.Current);
+                if (goal.Length > 0)
+                {
+                    lines.Insert(Mathf.Min(3, lines.Count), goal);
+                }
             }
             if (_session != null && _session.IsOver && controller != null && controller.CompletedDemo && lines.Count > 0)
             {
@@ -3195,9 +3227,12 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Deste kutusunun üstündeki kısa gezegen sayacı: "Globle 1 · 31/96".</summary>
-        public static string PlanetCounter(PlacementSession session)
+        public static string PlanetCounter(PlacementSession session) => PlanetCounter(session, false);
+
+        /// <summary>Tutorial'da seviye adı yazılmaz (QA turu, 2026-11-25: yeni oyuncu Globle 1'den önce "Globle 2" görmesin).</summary>
+        public static string PlanetCounter(PlacementSession session, bool tutorial)
         {
-            int level = LevelProgress.LevelOf(session.Map.Planet.Size);
+            int level = tutorial ? 0 : LevelProgress.LevelOf(session.Map.Planet.Size);
             return (level > 0 ? LevelProgress.Name(level) + " · " : "Planet ") + session.Map.Count + "/" + session.Map.Planet.CellCount;
         }
 
@@ -3261,7 +3296,7 @@ namespace MarsRomantik.Game.Play
             {
                 // Gezegen sayacı (Ege'nin kararı, 2026-11-19): kaç hücre kaplandı; deste kutusunun hemen üstünde.
                 // "Globle 1 · 16/96" Skip tile düğmesiyle yan yana sığmıyor (2026-11-20): düğmenin üstüne, sağa hizalı.
-                string planet = PlanetCounter(_session);
+                string planet = PlanetCounter(_session, _tutorial != null);
                 int planetWidth = PixelFont.Measure(planet);
                 int planetY = rect.yMax - 2 + PixelUi.ButtonHeight(1) + 3;
                 int planetX = rect.xMax - planetWidth - 8;
