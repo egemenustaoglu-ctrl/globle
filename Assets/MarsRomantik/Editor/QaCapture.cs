@@ -327,6 +327,12 @@ namespace MarsRomantik.EditorTools
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "13a-gorevler-yakin");
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMaxSize, hud, "13b-gorevler-uzak");
 
+            // Cila (2026-11-25): karonun üstünden yükselen puan (seride "x4") ve gezegen eşiği şeridi, konfetiyle.
+            hud.ShowRewardForQa(new Game.Play.RewardEvent(questSession.Map.StartCell, 45, 3, 4, false, 50, false), 0.35f);
+            hud.ShowConfettiAt(0.6f);
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "22-odul");
+            hud.ShowConfettiAt(100f);
+
             // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
             bool finisherFound = false;
             CellCoord finisherCell = default;

@@ -684,6 +684,8 @@ namespace MarsRomantik.Game.Play
             }
             controller.SessionStarted -= Attach;
             controller.SessionStarted += Attach;
+            controller.RewardEarned -= OnReward;
+            controller.RewardEarned += OnReward;
             controller.PointerBlocked = IsPointerOverUi;
             controller.ShortcutsHandledByHud = true; // kısayolları arayüz işler (çift işlenmesin)
             CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
@@ -703,6 +705,7 @@ namespace MarsRomantik.Game.Play
             if (controller != null)
             {
                 controller.SessionStarted -= Attach;
+                controller.RewardEarned -= OnReward;
                 controller.ShortcutsHandledByHud = false;
                 CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
                 if (cameraController != null)
@@ -744,6 +747,10 @@ namespace MarsRomantik.Game.Play
             IsPaused = false;
             ClearConfirms();
             _toastUntil = 0f;
+            _popups.Clear();
+            _bannerUntil = 0f;
+            _scoreFrom = _scoreTo = _session != null ? _session.Score : 0;
+            _scoreAt = -100f;
             // Yeni oyunda görev kimlikleri baştan başlar: eski etiket ve vurgu kalmasın.
             _tagLayer?.Reset();
             // Yeni oturumda harita mesh'leri yeniden üretilir; önizleme eski mesh'le kalmasın diye her şey yeniden çizilir.
@@ -1485,6 +1492,152 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        // ---------- Cila (Ege, 2026-11-25: efekt, ses, ödül) ----------
+
+        /// <summary>Karonun üstünden yükselen puan yazısının süresi (saniye).</summary>
+        public const float PopupSeconds = 1.3f;
+
+        /// <summary>Puan yazısının yükseldiği yükseklik (arayüz birimi).</summary>
+        public const float PopupRise = 26f;
+
+        /// <summary>Skorun sayarak yükselme süresi (saniye).</summary>
+        public const float ScoreRollSeconds = 0.6f;
+
+        /// <summary>Gezegen eşiği ve yeni rekor şeridinin süresi (saniye).</summary>
+        public const float BannerSeconds = 2.6f;
+
+        private readonly List<(CellCoord cell, string text, float at, bool bright)> _popups = new List<(CellCoord, string, float, bool)>();
+        private string _bannerText = string.Empty;
+        private float _bannerAt, _bannerUntil;
+        private int _scoreFrom, _scoreTo;
+        private float _scoreAt = -100f;
+
+        private bool BannerActive => Time.unscaledTime < _bannerUntil;
+        private RectInt _bannerRect;
+        private bool _hasBannerRect;
+
+        /// <summary>Son ödül şeridinin yazısı (görünmüyorsa boş; testler için).</summary>
+        public string BannerText => BannerActive ? _bannerText : string.Empty;
+
+        /// <summary>Uçan puan yazıları (testler için).</summary>
+        public int PopupCount => _popups.Count;
+
+        /// <summary>Hamlenin puan yazısı: "+35", seride "+35  x3".</summary>
+        public static string PopupText(RewardEvent reward)
+        {
+            string text = "+" + reward.Points;
+            return reward.ShowsStreak ? text + "  x" + reward.Streak : text;
+        }
+
+        private void OnReward(RewardEvent reward)
+        {
+            float now = Time.unscaledTime;
+            if (reward.Points > 0)
+            {
+                _popups.Add((reward.Cell, PopupText(reward), now + PlacementController.DropSeconds, reward.Perfect || reward.ShowsStreak));
+            }
+            _scoreFrom = DisplayedScore();
+            _scoreTo = _session != null ? _session.Score : 0;
+            _scoreAt = now + PlacementController.DropSeconds;
+            if (reward.NewBest || reward.MilestonePercent > 0)
+            {
+                _bannerText = reward.NewBest ? RewardTracker.NewBestText : RewardTracker.MilestoneText(reward.MilestonePercent);
+                _bannerAt = now + 0.3f;
+                _bannerUntil = _bannerAt + BannerSeconds;
+                StartConfetti(reward.NewBest ? ConfettiCount : ConfettiCount / 3);
+            }
+        }
+
+        /// <summary>QA çekimi: ödülü gösterir ve yazıları <paramref name="seconds"/> saniye ilerlemiş çizer.</summary>
+        public void ShowRewardForQa(RewardEvent reward, float seconds)
+        {
+            OnReward(reward);
+            float shift = PlacementController.DropSeconds + seconds;
+            for (int i = 0; i < _popups.Count; i++)
+            {
+                _popups[i] = (_popups[i].cell, _popups[i].text, _popups[i].at - shift, _popups[i].bright);
+            }
+            _bannerAt -= shift;
+            _bannerUntil -= shift;
+            _shownText = null;
+            Refresh();
+        }
+
+        /// <summary>Panelde görünen skor: yeni puan, karo indikten sonra kısa sürede sayarak eklenir.</summary>
+        private int DisplayedScore()
+        {
+            int score = _session != null ? _session.Score : 0;
+            if (!Application.isPlaying || !GameSettings.Current.Animations || _scoreTo != score)
+            {
+                return score;
+            }
+            float u = Mathf.Clamp01((Time.unscaledTime - _scoreAt) / ScoreRollSeconds);
+            return Mathf.RoundToInt(Mathf.Lerp(_scoreFrom, _scoreTo, u * u * (3f - 2f * u)));
+        }
+
+        /// <summary>Puan yazısının <paramref name="u"/> (0..1) anındaki yükselişi: hızlı çıkar, yavaşlayarak durur.</summary>
+        public static float PopupLift(float u)
+        {
+            u = Mathf.Clamp01(u);
+            return PopupRise * (1f - (1f - u) * (1f - u) * (1f - u));
+        }
+
+        private void AddPopups(MeshBuffer buffer, int width, int height)
+        {
+            float now = Time.unscaledTime;
+            _popups.RemoveAll(p => now - p.at >= PopupSeconds);
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (viewCamera == null || mapView == null)
+            {
+                return;
+            }
+            foreach ((CellCoord cell, string text, float at, bool bright) in _popups)
+            {
+                float u = (now - at) / PopupSeconds;
+                if (u < 0f || !QuestTagLayer.FacesCamera(viewCamera, mapView, cell))
+                {
+                    continue; // karo henüz inmedi ya da gezegenin arkasında
+                }
+                Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f)));
+                float lift = GameSettings.Current.Animations ? PopupLift(u) : PopupRise * 0.5f;
+                int textWidth = PixelFont.Measure(text);
+                int x = Mathf.RoundToInt((viewport.x - 0.5f) * width) - textWidth / 2;
+                int y = Mathf.RoundToInt((viewport.y - 0.5f) * height + 8f + lift);
+                // Küçük hap: koyu çerçeve, beyaz ya da (kusursuz, seri) nane zemin; son anlarda yukarıdan kapanır gibi incelir.
+                int fade = u > 0.85f ? Mathf.RoundToInt((u - 0.85f) / 0.15f * 4f) : 0;
+                var pill = new RectInt(x - 3, y - 2 + fade, textWidth + 6, PixelFont.GlyphHeight + 4 - 2 * fade);
+                if (pill.height <= 2)
+                {
+                    continue;
+                }
+                PixelUi.AddRect(buffer, new RectInt(pill.x - 1, pill.y - 1, pill.width + 2, pill.height + 2), InkSurface.Paper);
+                PixelUi.AddRect(buffer, pill, bright ? InkSurface.PlusColor : InkSurface.Ink);
+                if (fade == 0)
+                {
+                    PixelUi.AddText(buffer, text, new Vector2Int(x, y), 1, InkSurface.Paper);
+                }
+            }
+        }
+
+        /// <summary>Gezegen eşiği ya da yeni rekor: üst ortada büyük şerit (kusursuz bildirimi varsa onun altında).</summary>
+        private void AddBanner(MeshBuffer buffer, int height, bool toastShowing)
+        {
+            if (!BannerActive)
+            {
+                return;
+            }
+            float now = Time.unscaledTime;
+            if (now < _bannerAt)
+            {
+                return;
+            }
+            int slide = GameSettings.Current.Animations ? ToastSlide(now - _bannerAt, _bannerUntil - now) : 0;
+            int top = height / 2 - 8 - (toastShowing ? 34 : 0) + slide;
+            _bannerRect = PixelUi.AddToast(buffer, _bannerText, top, 2);
+            _hasBannerRect = true;
+        }
+
         // ---------- Konfeti (Ege, 2026-11-25: tutorial bitince) ----------
 
         private float _confettiAt = -100f;
@@ -1507,13 +1660,16 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Konfetiyi başlatır (tutorial sonu).</summary>
-        public void StartConfetti()
+        public void StartConfetti(int pieces = ConfettiCount)
         {
             if (GameSettings.Current.Animations)
             {
                 _confettiAt = Time.unscaledTime; // Animasyonlar kapalıysa yalnızca ses
+                _confettiPieces = Mathf.Clamp(pieces, 1, ConfettiCount);
             }
         }
+
+        private int _confettiPieces = ConfettiCount;
 
         /// <summary>
         /// Bir konfeti parçasının <paramref name="t"/> saniyedeki hâli (arayüz birimi, merkez 0): iki alt köşeden yukarı ve
@@ -1553,7 +1709,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             InkSurface[] colors = { InkSurface.CircleColor, InkSurface.TriangleColor, InkSurface.SquareColor, InkSurface.PlusColor };
-            for (int i = 0; i < ConfettiCount; i++)
+            for (int i = 0; i < _confettiPieces; i++)
             {
                 (Vector2 p, float angle, int color) = ConfettiPiece(i, t, width, height);
                 if (p.y < -height / 2f - 10f)
@@ -2079,6 +2235,10 @@ namespace MarsRomantik.Game.Play
             {
                 _tagAvoidRects.Add(_cardRect);
             }
+            if (_hasBannerRect && BannerActive)
+            {
+                _tagAvoidRects.Add(_bannerRect); // ödül şeridi rozetlerin üstünde kalsın
+            }
             return _tagAvoidRects;
         }
 
@@ -2169,6 +2329,8 @@ namespace MarsRomantik.Game.Play
                 _tutorialUndo = true;
             }
             _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
+            _popups.Clear();
+            _scoreFrom = _scoreTo = _session != null ? _session.Score : 0; // geri almada skor hemen iner
             _pulseAt = -1f;
             Refresh();
         }
@@ -2226,6 +2388,12 @@ namespace MarsRomantik.Game.Play
             if (StylePrototype.ScoreOnly && panel.Count > 1)
             {
                 panel.RemoveRange(1, panel.Count - 1); // sadeleştirme prototipi: yalnızca skor
+            }
+            int shownScore = DisplayedScore();
+            if (panel.Count > 0 && _session != null && shownScore != _session.Score)
+            {
+                // Skor sayarak yükselir (cila): önizleme eki ("+n") yoksa satır sayan skorla yeniden yazılır.
+                panel[0] = (panel[0].text.Replace("Score " + _session.Score, "Score " + shownScore), panel[0].bottleneck);
             }
             if (StylePrototype.HideQuestPanel)
             {
@@ -2354,6 +2522,10 @@ namespace MarsRomantik.Game.Play
             float rising = playing ? TilesRisePhase() : -1f;
             int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
             int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
+            if (_popups.Count > 0 || BannerActive || shownScore != (_session != null ? _session.Score : 0))
+            {
+                animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
+            }
             if (ConfettiActive)
             {
                 animKey = unchecked(animKey * 61 + Mathf.RoundToInt((Time.unscaledTime - _confettiAt) * 60f) + 1); // her kare
@@ -2388,6 +2560,7 @@ namespace MarsRomantik.Game.Play
             _hasNeedsRect = false;
             _hasQuestsRect = false;
             _hasCardRect = false;
+            _hasBannerRect = false;
 
             ViewObjects.Destroy(_panelMesh);
             _panelMesh = null;
@@ -2470,6 +2643,7 @@ namespace MarsRomantik.Game.Play
                         celebrate || warn ? InkSurface.Ink : InkSurface.Paper);
                 }
                 _hasCardRect = false;
+            _hasBannerRect = false;
                 if (tutorialOn)
                 {
                     AddTutorialCard(buffer, buttons, height, cardExtra, cardWarn);
@@ -2478,8 +2652,10 @@ namespace MarsRomantik.Game.Play
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
                     }
                 }
+                AddPopups(buffer, width, fullHeight);
                 AddConfetti(buffer, width, fullHeight); // tutorial sonu kutlaması (bitince yeni oyunda da sürer)
                 height = fullHeight;
+                AddBanner(buffer, height, toast && (_toastGained > 0 || _toastQuests > 0));
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
                     // Bildirim her zaman son satır; yukarıdan kayarak girer, süresi bitince yukarı kayarak çıkar.

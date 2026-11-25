@@ -23,6 +23,9 @@ namespace MarsRomantik.Game.Play
         LevelUnlocked,  // sıradaki seviye açıldı
         IntroLand,      // oyun başında başlangıç karosu iner
         Celebrate,      // tutorial bitti: konfeti (özgün ses, Tools/BauhausMusic --sfx)
+        Milestone,      // gezegenin çeyreği kaplandı (özgün)
+        NewBest,        // oyun içinde en iyi skor geçildi (özgün)
+        Streak,         // temiz yerleştirme serisi; perde seriyle yükselir (özgün)
     }
 
     /// <summary>Müzik parçaları.</summary>
@@ -57,7 +60,7 @@ namespace MarsRomantik.Game.Play
         private AudioSource _musicA, _musicB;
         private Music _music = Music.None;
         private float _fadeStart = -1f;
-        private readonly List<(Sound sound, float at)> _delayed = new List<(Sound, float)>();
+        private readonly List<(Sound sound, float at, float pitch)> _delayed = new List<(Sound, float, float)>();
         private readonly Dictionary<Sound, float> _lastPlayed = new Dictionary<Sound, float>();
 
         /// <summary>Efektin dosya adları (birden çok ise rastgele biri).</summary>
@@ -83,6 +86,9 @@ namespace MarsRomantik.Game.Play
                 case Sound.LevelUnlocked: return new[] { "maximize_009" };
                 case Sound.IntroLand: return new[] { "drop_004" };
                 case Sound.Celebrate: return new[] { "celebrate" };
+                case Sound.Milestone: return new[] { "milestone" };
+                case Sound.NewBest: return new[] { "new_best" };
+                case Sound.Streak: return new[] { "streak" };
                 default: return new string[0];
             }
         }
@@ -131,22 +137,22 @@ namespace MarsRomantik.Game.Play
         public static float MusicLevel => GameSettings.Current.MusicVolume / 100f;
 
         /// <summary>Efekti çalar (Ayarlar'da efekt sesi 0 ise ya da editör testinde çalmaz).</summary>
-        public static void Play(Sound sound, float volume = 1f)
+        public static void Play(Sound sound, float volume = 1f, float pitch = 0f)
         {
             Requested?.Invoke(sound);
             if (!Active || SoundLevel <= 0f)
             {
                 return;
             }
-            Instance.PlayNow(sound, volume);
+            Instance.PlayNow(sound, volume, pitch);
         }
 
-        /// <summary>Efekti <paramref name="delay"/> saniye sonra çalar.</summary>
-        public static void PlayDelayed(Sound sound, float delay)
+        /// <summary>Efekti <paramref name="delay"/> saniye sonra çalar (<paramref name="pitch"/> 0 ise olağan perde).</summary>
+        public static void PlayDelayed(Sound sound, float delay, float pitch = 0f)
         {
             if (delay <= 0f)
             {
-                Play(sound);
+                Play(sound, 1f, pitch);
                 return;
             }
             Requested?.Invoke(sound);
@@ -154,7 +160,7 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            Instance._delayed.Add((sound, Time.unscaledTime + delay));
+            Instance._delayed.Add((sound, Time.unscaledTime + delay, pitch));
         }
 
         /// <summary>Müziği değiştirir (aynıysa bir şey yapmaz). Ses düzeyi Ayarlar'daki müzik çubuğundan gelir.</summary>
@@ -185,7 +191,7 @@ namespace MarsRomantik.Game.Play
             }
         }
 
-        private void PlayNow(Sound sound, float volume)
+        private void PlayNow(Sound sound, float volume, float pitch)
         {
             // Aynı ses aynı anda üst üste binmesin (ör. görev ve kusursuz aynı hamlede): 40 ms içinde tekrar çalmaz.
             float now = Time.unscaledTime;
@@ -206,7 +212,7 @@ namespace MarsRomantik.Game.Play
             _lastPlayed[sound] = now;
             AudioSource voice = _voices[_nextVoice];
             _nextVoice = (_nextVoice + 1) % _voices.Length;
-            voice.pitch = sound == Sound.Place || sound == Sound.Rotate ? Random.Range(0.94f, 1.06f) : 1f;
+            voice.pitch = pitch > 0f ? pitch : sound == Sound.Place || sound == Sound.Rotate ? Random.Range(0.94f, 1.06f) : 1f;
             voice.volume = EffectsVolume * SoundLevel * Mathf.Clamp01(volume);
             voice.clip = clip;
             voice.Play();
@@ -245,10 +251,11 @@ namespace MarsRomantik.Game.Play
                 if (now >= _delayed[i].at)
                 {
                     Sound sound = _delayed[i].sound;
+                    float pitch = _delayed[i].pitch;
                     _delayed.RemoveAt(i);
                     if (SoundLevel > 0f)
                     {
-                        PlayNow(sound, 1f);
+                        PlayNow(sound, 1f, pitch);
                     }
                 }
             }

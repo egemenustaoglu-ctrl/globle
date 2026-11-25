@@ -29,6 +29,9 @@ namespace MarsRomantik.Tools.BauhausMusic
                 WriteWav(Path.Combine(outDir, "menu_open.wav"), Blob(260, 430, 0.24));
                 WriteWav(Path.Combine(outDir, "menu_close.wav"), Blob(430, 250, 0.24));
                 WriteWav(Path.Combine(outDir, "celebrate.wav"), Celebrate());
+                WriteWav(Path.Combine(outDir, "milestone.wav"), Milestone());
+                WriteWav(Path.Combine(outDir, "new_best.wav"), NewBest());
+                WriteWav(Path.Combine(outDir, "streak.wav"), Streak());
                 Console.WriteLine("Menü sesleri yazıldı: " + Path.GetFullPath(outDir));
                 return 0;
             }
@@ -342,6 +345,66 @@ namespace MarsRomantik.Tools.BauhausMusic
             }
             float gain = peak > 0f ? 0.7f / peak : 1f;
             for (int i = 0; i < n; i++)
+            {
+                output[i] *= gain;
+            }
+            return output;
+        }
+
+        /// <summary>Gezegenin çeyreği kaplandı (polish, 2026-11-25): yumuşak iki notalı çan, C6 → G6, üstte hafif oktav.</summary>
+        private static float[] Milestone()
+        {
+            var output = new float[(int)(1.3 * Rate)];
+            AddBell(output, 0.00, 1046.5, 0.8, 0.25);
+            AddBell(output, 0.12, 1568.0, 1.1, 0.25);
+            AddBell(output, 0.12, 2093.0, 0.7, 0.06);
+            return Normalize(output, 0.6f);
+        }
+
+        /// <summary>Oyun içinde en iyi skor geçildi (polish, 2026-11-25): iki pop, hızlı C majör merdiven ve parlak akor.</summary>
+        private static float[] NewBest()
+        {
+            var output = new float[(int)(1.8 * Rate)];
+            double[] popAt = { 0.00, 0.07 };
+            for (int p = 0; p < popAt.Length; p++)
+            {
+                float[] pop = Blob(320 + 60 * p, (320 + 60 * p) * 1.9, 0.12);
+                int start = (int)(popAt[p] * Rate);
+                for (int i = 0; i < pop.Length && start + i < output.Length; i++)
+                {
+                    output[start + i] += 0.5f * pop[i];
+                }
+            }
+            double[] notes = { 523.25, 659.26, 783.99, 1046.5, 1318.5 };
+            for (int k = 0; k < notes.Length; k++)
+            {
+                AddBell(output, 0.14 + k * 0.075, notes[k], 0.7, 0.2);
+            }
+            foreach (double f in new[] { 523.25, 783.99, 1046.5, 1568.0 })
+            {
+                AddBell(output, 0.55, f, 1.2, 0.12);
+            }
+            return Normalize(output, 0.7f);
+        }
+
+        /// <summary>Temiz yerleştirme serisi (polish, 2026-11-25): tek kısa, parlak "ding"; oyun perdeyi seriyle yükseltir.</summary>
+        private static float[] Streak()
+        {
+            var output = new float[(int)(0.6 * Rate)];
+            AddBell(output, 0.0, 1318.5, 0.55, 0.22);
+            AddBell(output, 0.0, 2637.0, 0.25, 0.05);
+            return Normalize(output, 0.5f);
+        }
+
+        private static float[] Normalize(float[] output, float target)
+        {
+            float peak = 0f;
+            foreach (float s in output)
+            {
+                peak = Math.Max(peak, Math.Abs(s));
+            }
+            float gain = peak > 0f ? target / peak : 1f;
+            for (int i = 0; i < output.Length; i++)
             {
                 output[i] *= gain;
             }

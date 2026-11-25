@@ -126,6 +126,30 @@ namespace MarsRomantik.Game.Play
         /// <summary>Yeni bir oturum başladığında (arayüz yeniden bağlanır).</summary>
         public event Action<PlacementSession> SessionStarted;
 
+        /// <summary>Hamlenin küçük ödülleri (polish, 2026-11-25): puan yazısı, seri, gezegen eşiği, yeni rekor.</summary>
+        public event Action<RewardEvent> RewardEarned;
+
+        private readonly RewardTracker _rewards = new RewardTracker();
+        private PlacementSession _bestFor;
+        private int _bestAtStart = -1;
+
+        /// <summary>Bu oyun başlarken bu gezegendeki en yüksek skor; rekor yoksa ya da oyun rekora girmiyorsa -1.</summary>
+        public int BestAtStart
+        {
+            get
+            {
+                if (_bestFor != _session)
+                {
+                    _bestFor = _session;
+                    IHighScoreStore store = HighScores ?? (Application.isPlaying && _recordHighScore && _session != null
+                        ? new PlayerPrefsHighScoreStore(_session.Map.Planet.Size) : null);
+                    HighScore best = store != null ? store.Load() : default;
+                    _bestAtStart = best.HasScore ? best.Score : -1;
+                }
+                return _bestAtStart;
+            }
+        }
+
         /// <summary>Kısayolları arayüz mü işliyor (HudView bağlanınca true; çift işlenmesin).</summary>
         public bool ShortcutsHandledByHud { get; set; }
 
@@ -281,6 +305,8 @@ namespace MarsRomantik.Game.Play
             // Görünüm, geri almayı kim çağırırsa çağırsın (tuş ya da düğme) olaydan yenilenir.
             _session.MoveUndone += OnMoveUndone;
             _lastGained = 0;
+            _rewards.Reset();
+            _bestFor = null;
             LastUnlockedLevel = 0;
             CompletedDemo = false;
             HasHighScoreResult = false;
@@ -898,11 +924,26 @@ namespace MarsRomantik.Game.Play
             // Her karo (Ege, 2026-11-19): indiği an hücreden halka yayılır, komşular hafifçe zıplar.
             _effects.PlayPlace(report.Cell, DropSeconds);
             // Ses: karo iner; kusursuz ve görev ardından (oyun sonu sesini OnGameEnded çalar).
-            GameAudio.PlayDelayed(Sound.Place, DropSeconds * 0.6f);
+            // Cila (2026-11-25): eşleşen kenar arttıkça iniş sesi biraz tizleşir; temiz seri "ding"i, eşik ve rekor sesleri.
+            RewardEvent reward = _rewards.OnPlaced(_session, report, _recordHighScore, _recordHighScore ? BestAtStart : -1);
+            GameAudio.PlayDelayed(Sound.Place, DropSeconds * 0.6f, RewardTracker.PlacePitch(reward.Matches));
             if (report.TilesGained > 0)
             {
                 GameAudio.PlayDelayed(Sound.Perfect, DropSeconds + 0.08f);
             }
+            else if (reward.ShowsStreak && !report.EndedGame)
+            {
+                GameAudio.PlayDelayed(Sound.Streak, DropSeconds + 0.06f, RewardTracker.StreakPitch(reward.Streak));
+            }
+            if (reward.NewBest)
+            {
+                GameAudio.PlayDelayed(Sound.NewBest, DropSeconds + 0.35f);
+            }
+            else if (reward.MilestonePercent > 0)
+            {
+                GameAudio.PlayDelayed(Sound.Milestone, DropSeconds + 0.35f);
+            }
+            RewardEarned?.Invoke(reward);
             if (report.CompletedQuests.Count > 0 && !report.EndedGame)
             {
                 GameAudio.PlayDelayed(Sound.Quest, DropSeconds + 0.2f);
@@ -925,6 +966,7 @@ namespace MarsRomantik.Game.Play
         private void OnMoveUndone(UndoReport report)
         {
             GameAudio.Play(Sound.Undo);
+            _rewards.OnUndone();
             FinishDrop(); // geri alınan karo inerken kalkabilir
             EndSlide();
             _effects.StopAll();
