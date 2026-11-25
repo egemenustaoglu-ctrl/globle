@@ -1247,7 +1247,11 @@ namespace MarsRomantik.Game.Play
             bool hasNext = next.Id == HudButton.TutorialNext;
             int dotsWidth = Core.Play.Tutorial.StepCount * (dot + dotGap) - dotGap;
             int textWidth = Mathf.Max(PixelFont.Measure(_tutorial.Line1) * 1, PixelFont.Measure(line2));
-            int cardWidth = Mathf.Max(Mathf.Max(textWidth, dotsWidth), hasNext ? PixelUi.ButtonWidth(next.Label, 1) : 0) + 2 * pad + 8;
+            // Kontrol adımında solda fare çizimi, sağda tuşlar (Ege, 2026-11-25); yazı ortada kalsın diye iki yan eşit.
+            Core.Play.TutorialControl control = _tutorial.Control;
+            string[] keys = KeyCaps(_tutorial.ControlKeys);
+            int side = Mathf.Max(control != Core.Play.TutorialControl.None ? MouseSide : 0, keys.Length > 0 ? KeysWidth(keys) + 10 : 0);
+            int cardWidth = Mathf.Max(Mathf.Max(textWidth, dotsWidth), hasNext ? PixelUi.ButtonWidth(next.Label, 1) : 0) + 2 * pad + 8 + 2 * side;
             int lineHeight = PixelFont.LineHeight;
             int buttonRow = 0; // Start ve son düğme kartta değil, ekranın ortasında büyük (Ege, 2026-11-25)
             int cardHeight = pad + dot + 5 + lineHeight + 4 + lineHeight + 4 + buttonRow + pad - 2;
@@ -1305,6 +1309,18 @@ namespace MarsRomantik.Game.Play
             }
             PixelUi.AddCenteredText(buffer, line2, 0, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.Grid);
 
+            // Fare ve tuşlar: ilgili düğme nane renkte, tıklanıyormuş gibi basılır; tuşlar sırayla yanar.
+            float controlTime = Time.unscaledTime - _cardChangedAt;
+            int controlY = card.y + (card.height - dot - 5) / 2;
+            if (control != Core.Play.TutorialControl.None)
+            {
+                AddMouse(buffer, new Vector2(card.x + side / 2f + 2f, controlY), control, controlTime);
+            }
+            if (keys.Length > 0)
+            {
+                AddKeyCaps(buffer, keys, new Vector2(card.xMax - side / 2f - 2f, controlY), controlTime);
+            }
+
             // Start / Start game: ekranın ortasında kocaman; basılmadan oyun başlamaz (girdi SetInput'ta kapalı).
             if (hasNext)
             {
@@ -1312,6 +1328,161 @@ namespace MarsRomantik.Game.Play
             }
 
             AddSkipTutorial(buffer, skip, card);
+        }
+
+        // ---------- Kontrol çizimi (Ege, 2026-11-25: kontroller fareyle gösterilerek anlatılsın) ----------
+
+        /// <summary>Fare çiziminin kartta kapladığı yan genişlik.</summary>
+        private const int MouseSide = 42;
+
+        /// <summary>Tıklama döngüsü (saniye): her döngünün başında düğme basılı.</summary>
+        public const float ClickCycleSeconds = 1.4f;
+
+        private const float ClickPressSeconds = 0.4f;
+        private const float KeySeconds = 0.6f;
+        private const int KeyCap = 13;
+        private const int KeyGap = 2;
+
+        /// <summary>Kontrol çiziminin <paramref name="t"/> saniyedeki hâli: düğme basılı mı, fare yana ne kadar kaydı, hangi tuş yanıyor.</summary>
+        public static (bool pressed, int sway, int key) ControlFrame(float t, int keyCount)
+        {
+            if (!GameSettings.Current.Animations)
+            {
+                return (true, 0, -1); // durağan: düğme ve bütün tuşlar yanık
+            }
+            t = Mathf.Max(0f, t);
+            bool pressed = t % ClickCycleSeconds < ClickPressSeconds;
+            int sway = Mathf.RoundToInt(3f * Mathf.Sin(t / ClickCycleSeconds * 2f * Mathf.PI));
+            int key = keyCount > 0 ? Mathf.FloorToInt(t / KeySeconds) % keyCount : -1;
+            return (pressed, sway, key);
+        }
+
+        private static string[] KeyCaps(string keys) =>
+            string.IsNullOrEmpty(keys) ? System.Array.Empty<string>() : keys.Split(' ');
+
+        /// <summary>Tuşların genişliği: dört tuş W üstte, A S D altta; yoksa yan yana.</summary>
+        private static int KeysWidth(string[] keys)
+        {
+            int columns = keys.Length == 4 ? 3 : keys.Length;
+            return columns * KeyCap + (columns - 1) * KeyGap;
+        }
+
+        private static void AddSegment(MeshBuffer buffer, Vector2 a, Vector2 b, float width, InkSurface surface)
+        {
+            Vector2 n = (b - a).normalized;
+            var across = new Vector2(-n.y, n.x) * (width * 0.5f);
+            PixelUi.AddPolygon(buffer, new[] { a - across, b - across, b + across, a + across }, surface);
+        }
+
+        /// <summary>Kapsül (farenin gövdesi): <paramref name="r"/> yarı genişlik, <paramref name="h"/> yarı yükseklik.</summary>
+        private static void AddCapsule(MeshBuffer buffer, Vector2 c, float r, float h, InkSurface surface)
+        {
+            const int segments = 10;
+            var points = new List<Vector2>(2 * segments + 2);
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.PI * i / segments;
+                points.Add(new Vector2(c.x + r * Mathf.Cos(a), c.y + h - r + r * Mathf.Sin(a)));
+            }
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.PI + Mathf.PI * i / segments;
+                points.Add(new Vector2(c.x + r * Mathf.Cos(a), c.y - h + r + r * Mathf.Sin(a)));
+            }
+            PixelUi.AddPolygon(buffer, points, surface);
+        }
+
+        /// <summary>Farenin sol ya da sağ düğmesinin alanı (üst yay ile ayırma çizgisi arası).</summary>
+        private static void AddMouseButton(MeshBuffer buffer, Vector2 c, float r, float h, float splitY, bool left, InkSurface surface)
+        {
+            const int segments = 6;
+            float sign = left ? -1f : 1f;
+            float arcY = c.y + h - r;
+            var points = new List<Vector2> { new Vector2(c.x, splitY), new Vector2(c.x + sign * r, splitY) };
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = Mathf.PI * 0.5f * i / segments; // yandan tepeye
+                points.Add(new Vector2(c.x + sign * r * Mathf.Cos(a), arcY + r * Mathf.Sin(a)));
+            }
+            if (!left)
+            {
+                points.Reverse();
+            }
+            PixelUi.AddPolygon(buffer, points, surface);
+        }
+
+        /// <summary>
+        /// Fare çizimi: koyu çerçeveli beyaz gövde, iki düğme ve tekerlek. Adımın düğmesi nane renkte; tıklanırken fare bir
+        /// birim iner ve düğmenin üstünde kısa çizgiler belirir. Orta tuş sürüklemede fare iki yana kayar, yanlarında oklar.
+        /// </summary>
+        private static void AddMouse(MeshBuffer buffer, Vector2 center, Core.Play.TutorialControl control, float t)
+        {
+            const float r = 9f, h = 15f;
+            (bool pressed, int sway, _) = ControlFrame(t, 0);
+            bool drag = control == Core.Play.TutorialControl.MiddleDrag;
+            var c = new Vector2(center.x + (drag ? sway : 0), center.y - (pressed && !drag ? 1f : 0f));
+            float splitY = c.y + 1f;
+            InkSurface dark = InkSurface.Paper, white = InkSurface.Ink, mint = InkSurface.PlusColor;
+
+            AddCapsule(buffer, c, r + 1.5f, h + 1.5f, dark);
+            AddCapsule(buffer, c, r, h, white);
+            if (control == Core.Play.TutorialControl.LeftClick || control == Core.Play.TutorialControl.RightClick)
+            {
+                bool left = control == Core.Play.TutorialControl.LeftClick;
+                AddMouseButton(buffer, c, r, h, splitY, left, mint);
+                if (pressed)
+                {
+                    // Tıklama çizgileri: düğmenin dış üst köşesinden üç kısa ışın.
+                    float sign = left ? -1f : 1f;
+                    var origin = new Vector2(c.x + sign * (r - 1f), c.y + h + 1f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float a = (90f + sign * (20f + 35f * i)) * Mathf.Deg2Rad;
+                        var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                        AddSegment(buffer, origin + dir * 3f, origin + dir * 8f, 1.5f, dark);
+                    }
+                }
+            }
+            // Düğmeleri ayıran çizgiler.
+            PixelUi.AddRect(buffer, new RectInt(Mathf.RoundToInt(c.x - r), Mathf.RoundToInt(splitY - 0.5f), Mathf.RoundToInt(2f * r), 1), dark);
+            PixelUi.AddRect(buffer, new RectInt(Mathf.RoundToInt(c.x - 0.5f), Mathf.RoundToInt(splitY), 1, Mathf.RoundToInt(h + c.y - splitY)), dark);
+            // Tekerlek: orta tuşta nane, basılıyken dolu.
+            var wheel = new RectInt(Mathf.RoundToInt(c.x - 2.5f), Mathf.RoundToInt(c.y + 3f), 5, 8);
+            PixelUi.AddRect(buffer, wheel, dark);
+            PixelUi.AddRect(buffer, new RectInt(wheel.x + 1, wheel.y + 1, 3, 6), drag ? mint : white);
+            if (drag)
+            {
+                // Sürükleme okları: farenin iki yanında, kayma yönünde koyu.
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float x = center.x + s * (r + 7f);
+                    var tip = new Vector2(x + s * 3f, center.y);
+                    InkSurface arrow = sway * s > 0 ? dark : InkSurface.Muted;
+                    PixelUi.AddPolygon(buffer, new[] { tip, new Vector2(x - s * 1f, center.y + 4f), new Vector2(x - s * 1f, center.y - 4f) }, arrow);
+                }
+            }
+        }
+
+        /// <summary>Tuşlar: koyu çerçeveli kapaklar, harf ortada; sırayla biri nane renkte yanar (animasyon kapalıysa hepsi).</summary>
+        private static void AddKeyCaps(MeshBuffer buffer, string[] keys, Vector2 center, float t)
+        {
+            (_, _, int lit) = ControlFrame(t, keys.Length);
+            bool grid = keys.Length == 4; // W A S D: W üstte ortada
+            int width = KeysWidth(keys);
+            int height = grid ? 2 * KeyCap + KeyGap : KeyCap;
+            int left = Mathf.RoundToInt(center.x - width / 2f);
+            int bottom = Mathf.RoundToInt(center.y - height / 2f);
+            for (int i = 0; i < keys.Length; i++)
+            {
+                int column = grid ? (i == 0 ? 1 : i - 1) : i;
+                int row = grid && i == 0 ? 1 : 0;
+                var cap = new RectInt(left + column * (KeyCap + KeyGap), bottom + row * (KeyCap + KeyGap), KeyCap, KeyCap);
+                bool on = lit < 0 || lit == i;
+                PixelUi.AddRect(buffer, cap, InkSurface.Paper);
+                PixelUi.AddRect(buffer, new RectInt(cap.x + 1, cap.y + 1 + (on ? 0 : 1), cap.width - 2, cap.height - 2 - (on ? 0 : 1)), on ? InkSurface.PlusColor : InkSurface.Ink);
+                int textW = PixelFont.Measure(keys[i]);
+                PixelUi.AddText(buffer, keys[i], new Vector2Int(cap.x + (cap.width - textW) / 2 + 1, cap.y + (cap.height - PixelFont.GlyphHeight) / 2), 1, InkSurface.Paper);
+            }
         }
 
         // ---------- Konfeti (Ege, 2026-11-25: tutorial bitince) ----------
@@ -2197,6 +2368,9 @@ namespace MarsRomantik.Game.Play
                 int arrowKey = TryFocusArrow(keyWidth, keyHeight, out Vector2 arrowPos, out _)
                     ? Mathf.RoundToInt(arrowPos.x) * 1009 + Mathf.RoundToInt(arrowPos.y) + 1 : 0;
                 animKey = unchecked(((animKey * 31 + (doneCard ? 1 : 0)) * 131 + Mathf.RoundToInt(cardDrop)) * 17 + bounceKey) * 7919 + arrowKey;
+                // Fare tıklaması, sürükleme kayması ve yanan tuş.
+                (bool ctlPressed, int ctlSway, int ctlLit) = ControlFrame(Time.unscaledTime - _cardChangedAt, KeyCaps(_tutorial.ControlKeys).Length);
+                animKey = unchecked(((animKey * 3 + (ctlPressed ? 1 : 0)) * 11 + ctlSway + 5) * 7 + ctlLit + 1);
             }
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
                 && toastSlide == _shownToastSlide && animKey == _shownAnimKey)

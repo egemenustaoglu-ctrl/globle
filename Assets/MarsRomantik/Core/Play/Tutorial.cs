@@ -21,6 +21,15 @@ namespace MarsRomantik.Core.Play
         Done = 9,
     }
 
+    /// <summary>Tutorial kartında çizilen fare hareketi.</summary>
+    public enum TutorialControl
+    {
+        None = 0,
+        LeftClick = 1,
+        RightClick = 2,
+        MiddleDrag = 3,
+    }
+
     /// <summary>
     /// Tutorial destesi: sonlu, sırası senaryodan; tutorial her adımda sıradaki karoları değiştirebilir
     /// (<see cref="SetUpcoming"/>). Ödül karoları ve dolgu beyaz karodur. Yalnızca ücretsiz alta gönderme.
@@ -186,6 +195,40 @@ namespace MarsRomantik.Core.Play
 
         /// <summary>Adımın düğmesi ("Start", "Play"); düğmesiz adımda boş.</summary>
         public string ButtonLabel => Step == TutorialStep.Intro ? "Start" : Step == TutorialStep.Done ? "Start game" : string.Empty;
+
+        /// <summary>
+        /// Adımın öğrettiği fare hareketi (Ege, 2026-11-25: kontroller kartta fare çizimiyle anlatılır); fare yoksa None.
+        /// </summary>
+        public TutorialControl Control
+        {
+            get
+            {
+                switch (Step)
+                {
+                    case TutorialStep.Place: return TutorialControl.LeftClick;
+                    case TutorialStep.Rotate:
+                    case TutorialStep.Line: return TutorialControl.RightClick;
+                    case TutorialStep.Turn: return TutorialControl.MiddleDrag;
+                    default: return TutorialControl.None;
+                }
+            }
+        }
+
+        /// <summary>Adımın klavye tuşları, boşlukla ayrılmış ("Q E", "W A S D", "Z"); yoksa boş.</summary>
+        public string ControlKeys
+        {
+            get
+            {
+                switch (Step)
+                {
+                    case TutorialStep.Rotate:
+                    case TutorialStep.Line: return "Q E";
+                    case TutorialStep.Turn: return "W A S D";
+                    case TutorialStep.Undo: return "Z";
+                    default: return string.Empty;
+                }
+            }
+        }
 
         /// <summary>Kartın ana satırı (≤ 40 harf).</summary>
         public string Line1

@@ -398,7 +398,11 @@ namespace MarsRomantik.EditorTools
             hud.Press(Game.Play.HudButton.TutorialNext);
             var shots = new System.Collections.Generic.Dictionary<Core.Play.TutorialStep, string>
             {
+                [Core.Play.TutorialStep.Place] = "20-tutorial-1-koy",
                 [Core.Play.TutorialStep.Match] = "20-tutorial-2-renk",
+                [Core.Play.TutorialStep.Rotate] = "20-tutorial-3-dondur",
+                [Core.Play.TutorialStep.Turn] = "20-tutorial-4-cevir",
+                [Core.Play.TutorialStep.Undo] = "20-tutorial-8-geri",
                 [Core.Play.TutorialStep.Perfect] = "20-tutorial-5-kusursuz",
                 [Core.Play.TutorialStep.Line] = "20-tutorial-6-line",
                 [Core.Play.TutorialStep.Quest] = "20-tutorial-7-gorev",

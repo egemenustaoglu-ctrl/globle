@@ -164,6 +164,49 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void ControlSteps_ShowTheMouseButtonAndKeys()
+        {
+            var expected = new System.Collections.Generic.Dictionary<TutorialStep, (TutorialControl, string)>
+            {
+                { TutorialStep.Intro, (TutorialControl.None, "") },
+                { TutorialStep.Place, (TutorialControl.LeftClick, "") },
+                { TutorialStep.Rotate, (TutorialControl.RightClick, "Q E") },
+                { TutorialStep.Turn, (TutorialControl.MiddleDrag, "W A S D") },
+                { TutorialStep.Line, (TutorialControl.RightClick, "Q E") },
+                { TutorialStep.Undo, (TutorialControl.None, "Z") },
+                { TutorialStep.Done, (TutorialControl.None, "") },
+            };
+            foreach (TutorialStep step in Enum.GetValues(typeof(TutorialStep)))
+            {
+                while (_tutorial.Step < step)
+                {
+                    ForceAdvance();
+                }
+                if (_tutorial.Step == step && expected.TryGetValue(step, out (TutorialControl control, string keys) e))
+                {
+                    Assert.AreEqual(e.control, _tutorial.Control, step.ToString());
+                    Assert.AreEqual(e.keys, _tutorial.ControlKeys, step.ToString());
+                }
+                foreach (char c in _tutorial.ControlKeys.Replace(" ", ""))
+                {
+                    Assert.IsTrue(MarsRomantik.Game.View.PixelFont.Supports(c), "Tuş harfi çizilebilmeli: " + c);
+                }
+            }
+        }
+
+        [Test]
+        public void ControlFrame_ClicksInACycle_AndLightsKeysInTurn()
+        {
+            var (pressed0, _, key0) = MarsRomantik.Game.Play.HudView.ControlFrame(0.1f, 4);
+            var (pressed1, _, key1) = MarsRomantik.Game.Play.HudView.ControlFrame(0.9f, 4);
+            Assert.IsTrue(pressed0, "Döngü başında basılı");
+            Assert.IsFalse(pressed1, "Sonra bırakılır");
+            Assert.AreEqual(0, key0);
+            Assert.AreEqual(1, key1, "Tuşlar sırayla yanar");
+            Assert.AreEqual(-1, MarsRomantik.Game.Play.HudView.ControlFrame(0.1f, 0).key, "Tuş yoksa yanan yok");
+        }
+
+        [Test]
         public void StuckPlayer_GetsANudgeAt15s_AndAHelpLineAt30s_OrAfterTwoMisses()
         {
             _tutorial.PressButton();
