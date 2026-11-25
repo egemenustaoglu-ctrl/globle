@@ -1029,9 +1029,9 @@ namespace MarsRomantik.Game.Play
                 case HudButton.MusicVolume:
                     return true; // Enter: değeri değiştirmez (sol/sağ ok ve fare değiştirir)
                 case HudButton.CycleLevel:
-                    if (LevelProgress.IsDemo && LevelProgress.Current.Unlocked <= LevelProgress.DemoLevels)
+                    if (LevelProgress.Current.LockedNotice.Length > 0)
                     {
-                        // Demo (Ege, 2026-11-20): Globle 2 seçilemez; tıklayana kısa bir uyarı gösterilir.
+                        // Seçim değişemiyor (yalnızca Globle 1 açık): tıklayana nasıl açılacağını söyleyen kısa uyarı.
                         ShowDemoNotice();
                         return true;
                     }
@@ -2673,7 +2673,7 @@ namespace MarsRomantik.Game.Play
                 }
                 if (_screen == MenuScreen.Main && _demoNotice)
                 {
-                    AddLevelPopup(buffer, LevelProgress.DemoLockedText, _slots, width, true);
+                    AddLevelPopup(buffer, LevelProgress.Current.LockedNotice, _slots, width, true);
                 }
                 else if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
                 {

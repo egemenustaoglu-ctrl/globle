@@ -122,7 +122,7 @@ namespace MarsRomantik.EditorTools
             grid.Refresh(halfMap);
             Face(camera, view, halfMap.StartCell);
             Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "18-gezegen-96-yarim");
-            foreach (int size in new[] { 2, 3 })
+            foreach (int size in new[] { 1, 2, 3 }) // 24: ilk küçük gezegen (2026-11-25)
             {
                 CellMap planetMap = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(size, 400),
                     Game.Play.PlacementController.DefaultSeed, Core.Grid.Planet.CellCountFor(size) - 8);
@@ -303,6 +303,10 @@ namespace MarsRomantik.EditorTools
             hud.SetMenuDemo(false);
             hud.Press(Game.Play.HudButton.Play);
             playController.HighScores = null;
+            // Yeni oyuncunun ilk oyunu (2026-11-25): 24 hücrelik küçük gezegen, oyunun açılış yakınlığında ve en yakında.
+            Face(camera, playController.MapView, playController.Session.Map.StartCell);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23-kucuk-gezegen");
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "23b-kucuk-gezegen-yakin");
 
             // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
             var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);

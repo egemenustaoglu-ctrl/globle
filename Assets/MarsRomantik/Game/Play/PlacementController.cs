@@ -239,7 +239,10 @@ namespace MarsRomantik.Game.Play
             }
             // Gezegen boyu seçili seviyeden (Ege'nin kararı, 2026-11-19: üç gezegen üç seviye); destesi boya göre.
             int planetSize = LevelProgress.Current.SelectedPlanetSize;
-            gameConfig = gameConfig.WithPlanet(planetSize, planetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize : 0);
+            // İlk küçük gezegen (2026-11-25) cömert desteyle: tamamlanabilir olsun, sıradaki gezegeni açsın.
+            int deck = planetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize
+                : planetSize == LevelProgress.PlanetSizeOf(1) ? LevelProgress.FirstPlanetDeck : 0;
+            gameConfig = gameConfig.WithPlanet(planetSize, deck);
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer

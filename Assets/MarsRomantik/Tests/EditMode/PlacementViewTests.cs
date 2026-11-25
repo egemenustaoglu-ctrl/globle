@@ -336,7 +336,12 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Controller_ManyPlacements_KeepViewInStepWithMap()
         {
+            // 96 hücrelik gezegende (küçük ilk gezegende 25 hamle sığmaz).
+            var progress = new LevelProgress(new MemorySettingsStore());
+            progress.Complete(1);
+            LevelProgress.Current = progress;
             _controller.Begin();
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             for (int move = 0; move < 25; move++)
             {
                 // Hat kısıtı yüzünden her hücre her dönüşte açık değil: sırayla ilk geçerli hücre ve dönüş aranır.

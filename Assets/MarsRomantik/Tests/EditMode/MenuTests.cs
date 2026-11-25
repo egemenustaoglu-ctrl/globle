@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -359,8 +359,12 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(demo.Count, 25, "Örnek koloni");
             Assert.AreEqual(demo.Count, PlacementController.BuildDemoMap(GameConfig.Default, PlacementController.DemoSeed, 30).Count,
                 "Her açılışta aynı");
+            var progress = new LevelProgress(new MemorySettingsStore());
+            progress.Complete(1); // 96 hücrelik gezegen seçili: arkadaki koloni onun boyunda
+            LevelProgress.Current = progress;
             _hud.SetMenuDemo(true);
             _hud.ShowMainMenu();
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             Assert.IsTrue(_controller.IsShowingDemo);
             Assert.Greater(_mapView.TileViewCount, 25, "Arkada çizildi");
             PlacementSession before = _controller.Session;
@@ -369,6 +373,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.IsShowingDemo);
             Assert.AreNotSame(before, _controller.Session, "Örnek haritanın yerine gerçek oyun");
             Assert.AreEqual(1, _mapView.TileViewCount, "Yalnızca başlangıç karosu");
+            Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeni oyuncu küçük gezegende başlar (Ege, 2026-11-25)");
+            Assert.AreEqual(LevelProgress.FirstPlanetDeck, _controller.Session.TilesLeft, "Küçük gezegenin cömert destesi");
         }
 
         // ---------- Ayarlar ----------

@@ -1,27 +1,34 @@
-using System;
+﻿using System;
 using MarsRomantik.Core.Grid;
 using UnityEngine;
 
 namespace MarsRomantik.Game.Play
 {
     /// <summary>
-    /// Seviyeler (Ege'nin kararı, 2026-11-19): üç gezegen boyu üç seviyedir. Seviye 1 (96 hücre) baştan açıktır; bir
+    /// Seviyeler (Ege'nin kararı, 2026-11-19; 2026-11-25: başa 24 hücrelik küçük gezegen eklendi): dört gezegen boyu dört
+    /// seviyedir (24, 96, 216, 384 hücre). Seviye 1 (24 hücre) baştan açıktır; bir
     /// seviyenin gezegeni tamamen kaplanınca sıradaki açılır. Seçili seviye ana menüde Play'in altından değiştirilir ve
     /// saklanır. İlerleme kural sürümünden bağımsızdır (denge değişince açılan seviyeler kapanmaz).
     /// </summary>
     public sealed class LevelProgress
     {
         /// <summary>Seviye sayısı.</summary>
-        public const int Count = 3;
+        public const int Count = 4;
+
+        /// <summary>Seviyelerin gezegen boyları (küp yüzünün bölünmesi): 1 → 24, 2 → 96, 3 → 216, 4 → 384 hücre.</summary>
+        public static readonly int[] PlanetSizes = { 1, 2, 3, 4 };
+
+        /// <summary>İlk (küçük) gezegenin destesi: 23 boş hücrenin 21'i (denge laboratuvarı 2026-11-25: Planlayıcı %83, Uyumcu %77 kaplar).</summary>
+        public const int FirstPlanetDeck = 21;
 
         /// <summary>
-        /// Demo sürümü (Ege'nin kararı, 2026-11-20): yalnızca Globle 1 oynanır. Globle 1'i tamamlayan "End of demo"
-        /// tebriğini görür; Globle 2 ve 3 açılmaz, seçilmeye çalışılınca "not available in demo version" yazar.
+        /// Demo sürümü (Ege'nin kararı, 2026-11-20; 2026-11-25): Globle 1 (küçük) ve Globle 2 (96 hücre) oynanır. Globle 2'yi
+        /// tamamlayan "End of demo" tebriğini görür; Globle 3 ve 4 açılmaz.
         /// </summary>
         public const bool IsDemo = true;
 
         /// <summary>Demoda oynanabilen seviye sayısı.</summary>
-        public const int DemoLevels = 1;
+        public const int DemoLevels = 2;
 
         /// <summary>Oynanabilen en yüksek seviye (demoda <see cref="DemoLevels"/>).</summary>
         public static int PlayableLevels => IsDemo ? DemoLevels : Count;
@@ -29,6 +36,10 @@ namespace MarsRomantik.Game.Play
         private const string UnlockedKey = "MarsRomantik.Progress.Unlocked";
         private const string SelectedKey = "MarsRomantik.Progress.Selected";
         private const string DemoCompletedKey = "MarsRomantik.Progress.DemoCompleted";
+        private const string VersionKey = "MarsRomantik.Progress.Version";
+
+        /// <summary>İlerleme kaydının sürümü: 2 küçük gezegenli seviye sırası (eski kayıtta seviye 1 = 96 hücreydi).</summary>
+        public const int ProgressVersion = 2;
 
         private static LevelProgress _current;
         private readonly ISettingsStore _store;
@@ -36,8 +47,32 @@ namespace MarsRomantik.Game.Play
         public LevelProgress(ISettingsStore store)
         {
             _store = store ?? throw new ArgumentNullException(nameof(store));
-            Unlocked = _store.TryGet(UnlockedKey, out int unlocked) ? Mathf.Clamp(unlocked, 1, PlayableLevels) : 1;
-            Selected = _store.TryGet(SelectedKey, out int selected) ? Mathf.Clamp(selected, 1, Unlocked) : 1;
+            bool hasUnlocked = _store.TryGet(UnlockedKey, out int unlocked);
+            bool hasSelected = _store.TryGet(SelectedKey, out int selected);
+            if (!_store.TryGet(VersionKey, out int version) || version < ProgressVersion)
+            {
+                // Eski kayıt (küçük gezegenden önce): eski seviye n bugünkü n + 1. Oyuncu açtığı gezegenleri kaybetmez,
+                // küçük gezegen de baştan açık. Hiç kaydı olmayan yeni oyuncu seviye 1'de başlar.
+                if (hasUnlocked)
+                {
+                    unlocked++;
+                }
+                if (hasSelected)
+                {
+                    selected++;
+                }
+                _store.Set(VersionKey, ProgressVersion);
+                if (hasUnlocked)
+                {
+                    _store.Set(UnlockedKey, unlocked);
+                }
+                if (hasSelected)
+                {
+                    _store.Set(SelectedKey, selected);
+                }
+            }
+            Unlocked = hasUnlocked ? Mathf.Clamp(unlocked, 1, PlayableLevels) : 1;
+            Selected = hasSelected ? Mathf.Clamp(selected, 1, Unlocked) : 1;
             DemoCompleted = _store.TryGet(DemoCompletedKey, out int done) && done != 0;
         }
 
@@ -53,20 +88,20 @@ namespace MarsRomantik.Game.Play
             set => _current = value; // testler bellek deposuyla değiştirir
         }
 
-        /// <summary>Açık en yüksek seviye (1..3).</summary>
+        /// <summary>Açık en yüksek seviye (1..4).</summary>
         public int Unlocked { get; private set; }
 
         /// <summary>Seçili seviye (1..Unlocked); yeni oyun bu seviyede başlar.</summary>
         public int Selected { get; private set; }
 
-        /// <summary>Seviyenin gezegen boyu: 1 → 2 (96 hücre), 2 → 3 (216), 3 → 4 (384).</summary>
+        /// <summary>Seviyenin gezegen boyu: 1 → 1 (24 hücre), 2 → 2 (96), 3 → 3 (216), 4 → 4 (384).</summary>
         public static int PlanetSizeOf(int level)
         {
             if (level < 1 || level > Count)
             {
-                throw new ArgumentOutOfRangeException(nameof(level), level, "Seviye 1 ile 3 arasında olmalı.");
+                throw new ArgumentOutOfRangeException(nameof(level), level, "Seviye 1 ile 4 arasında olmalı.");
             }
-            return Planet.Sizes[level - 1];
+            return PlanetSizes[level - 1];
         }
 
         /// <summary>Gezegen boyunun seviyesi; seviye değilse 0.</summary>
@@ -74,7 +109,7 @@ namespace MarsRomantik.Game.Play
         {
             for (int i = 0; i < Count; i++)
             {
-                if (Planet.Sizes[i] == planetSize)
+                if (PlanetSizes[i] == planetSize)
                 {
                     return i + 1;
                 }
@@ -147,13 +182,19 @@ namespace MarsRomantik.Game.Play
         {
             get
             {
-                if (IsDemo)
+                if (IsDemo && Unlocked >= DemoLevels)
                 {
                     return DemoCompleted ? "Demo complete! Thanks for playing" : "Cover all of " + Name(DemoLevels) + " to finish the demo";
                 }
                 return Unlocked < Count ? "Cover all of " + Name(Unlocked) + " to unlock " + Name(Unlocked + 1) : string.Empty;
             }
         }
+
+        /// <summary>
+        /// Seviye düğmesine basılınca seçim değişemiyorsa gösterilen uyarı: sıradaki seviye henüz kapalıysa nasıl açılacağı,
+        /// demoda her şey açıksa "not available in demo version"; seçim değişebiliyorsa boş.
+        /// </summary>
+        public string LockedNotice => Unlocked > 1 ? string.Empty : Unlocked < PlayableLevels ? UnlockHint : DemoLockedText;
 
         /// <summary>Demoda kilitli seviyeye geçilmeye çalışılınca gösterilen uyarı.</summary>
         public static string DemoLockedText => Name(DemoLevels + 1) + ": not available in demo version";

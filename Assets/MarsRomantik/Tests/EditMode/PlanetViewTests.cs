@@ -518,36 +518,64 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Ayarlar ve rekorlar ----------
 
         [Test]
-        public void Levels_StartWithOne_UnlockByCoveringThePlanet_AndPersist()
+        public void Levels_StartOnTheSmallPlanet_UnlockByCoveringIt_AndPersist()
         {
             var store = new MemorySettingsStore();
             var progress = new LevelProgress(store);
             Assert.AreEqual(1, progress.Unlocked);
             Assert.AreEqual(1, progress.Selected);
-            Assert.AreEqual(Planet.DefaultSize, progress.SelectedPlanetSize);
+            Assert.AreEqual(1, progress.SelectedPlanetSize, "İlk gezegen küçük (24 hücre; Ege, 2026-11-25)");
+            Assert.AreEqual(24, Planet.CellCountFor(progress.SelectedPlanetSize));
             Assert.IsFalse(progress.Select(2), "Kilitli seviye seçilemez");
             progress.CycleSelected();
             Assert.AreEqual(1, progress.Selected, "Tek açık seviyede döngü yerinde kalır");
+            Assert.AreEqual("Cover all of Globle 1 to unlock Globle 2", progress.UnlockHint);
+            Assert.AreEqual(progress.UnlockHint, progress.LockedNotice, "Düğmeye basana nasıl açılacağı söylenir");
+
+            // Küçük gezegeni kaplamak 96 hücrelik gezegeni açar ve seçer.
+            Assert.AreEqual(2, progress.Complete(1));
+            Assert.AreEqual(2, progress.Unlocked);
+            Assert.AreEqual(2, progress.Selected);
+            Assert.AreEqual(Planet.DefaultSize, progress.SelectedPlanetSize);
+            Assert.AreEqual(string.Empty, progress.LockedNotice, "İki gezegen arasında seçim değişir");
+            progress.CycleSelected();
+            Assert.AreEqual(1, progress.Selected);
             Assert.IsTrue(LevelProgress.IsDemo, "Bu sürüm demo (Ege, 2026-11-20)");
             StringAssert.Contains("finish the demo", progress.UnlockHint);
-            Assert.IsFalse(progress.DemoCompleted);
 
-            // Demo: Globle 1'i kaplamak sıradaki seviyeyi açmaz, "End of demo" işaretlenir ve saklanır.
-            Assert.AreEqual(0, progress.Complete(1), "Demoda Globle 2 açılmaz");
-            Assert.AreEqual(1, progress.Unlocked);
-            Assert.AreEqual(1, progress.Selected);
+            // Demo: Globle 2'yi kaplamak sıradaki seviyeyi açmaz, "End of demo" işaretlenir ve saklanır.
+            Assert.AreEqual(0, progress.Complete(2), "Demoda Globle 3 açılmaz");
+            Assert.AreEqual(2, progress.Unlocked);
             Assert.IsTrue(progress.DemoCompleted);
             StringAssert.Contains("Demo complete", progress.UnlockHint);
 
             var reloaded = new LevelProgress(store);
             Assert.IsTrue(reloaded.DemoCompleted, "Saklanır");
-            Assert.AreEqual(1, reloaded.Unlocked);
-            Assert.AreEqual(1, LevelProgress.LevelOf(2));
-            Assert.AreEqual(3, LevelProgress.LevelOf(4));
-            Assert.AreEqual("Globle 2: 216 cells", LevelProgress.Label(2));
+            Assert.AreEqual(2, reloaded.Unlocked, "Yeni kayıt yeniden kaydırılmaz");
+            Assert.AreEqual(1, reloaded.Selected);
+            Assert.AreEqual(1, LevelProgress.LevelOf(1));
+            Assert.AreEqual(2, LevelProgress.LevelOf(2));
+            Assert.AreEqual(4, LevelProgress.LevelOf(4));
+            Assert.AreEqual("Globle 1: 24 cells", LevelProgress.Label(1));
+            Assert.AreEqual("Globle 3: 216 cells", LevelProgress.Label(3));
             StringAssert.Contains("not available in demo version", LevelProgress.DemoLockedText);
             store.Set("MarsRomantik.Progress.Unlocked", 9);
             Assert.AreEqual(LevelProgress.DemoLevels, new LevelProgress(store).Unlocked, "Demoda daha üstü açılamaz");
+        }
+
+        [Test]
+        public void OldProgress_KeepsItsPlanet_AfterTheSmallPlanetIsAddedFirst()
+        {
+            // Küçük gezegenden önceki kayıt: seviye 1 = 96 hücre, sürüm anahtarı yok.
+            var store = new MemorySettingsStore();
+            store.Set("MarsRomantik.Progress.Unlocked", 1);
+            store.Set("MarsRomantik.Progress.Selected", 1);
+            var progress = new LevelProgress(store);
+            Assert.AreEqual(2, progress.Unlocked, "Eski oyuncu 96 hücrelik gezegenini kaybetmez");
+            Assert.AreEqual(2, progress.Selected);
+            Assert.AreEqual(Planet.DefaultSize, progress.SelectedPlanetSize);
+            Assert.IsTrue(progress.Select(1), "Küçük gezegen de açık");
+            Assert.AreEqual(1, new LevelProgress(store).Selected, "Taşıma bir kez yapılır");
         }
 
         [Test]
@@ -559,17 +587,16 @@ namespace MarsRomantik.Tests.EditMode
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
             Assert.AreEqual(HudButton.Play, buttons[0].Id);
             Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
-            // Demo (Ege, 2026-11-20): düğme basılabilir (tıklayana "not available in demo version"), seviye Globle 1 kalır.
-            Assert.IsTrue(buttons[1].Enabled, "Demoda basılabilir: uyarı gösterir");
+            Assert.IsTrue(buttons[1].Enabled, "Basılabilir: kilitliyken nasıl açılacağını söyler");
             StringAssert.StartsWith("Globle 1", buttons[1].Label);
+            StringAssert.Contains("24", buttons[1].Label);
             Assert.IsFalse(lines.Exists(l => l.Contains("unlock") || l.Contains("demo")), "İpucu menüde yazmaz; açılır kutuda");
             progress.Complete(1);
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
-            StringAssert.Contains("96", buttons[1].Label, "Demoda Globle 2 açılmaz");
+            StringAssert.Contains("96", buttons[1].Label, "Küçük gezegen bitince 96 hücrelik açılır ve seçilir");
             HudView.ScreenContent(MenuScreen.Settings, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
             Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.CycleLevel), "Gezegen boyu Ayarlar'da değil");
-        }
-        [Test]
+        }        [Test]
         public void HighScores_AreKeptPerPlanetSize()
         {
             var small = new PlayerPrefsHighScoreStore(2);
