@@ -1,6 +1,8 @@
 # Ses kaynakları
 
-Hepsi CC0 (kamu malı): ticari kullanım serbest, isim vermek zorunlu değil. 2026-11-19'da indirildi.
+Oyundaki 24 sesin hepsi ya CC0 (kamu malı: ticari kullanım serbest, isim vermek zorunlu değil; 16 dosya, Kenney,
+2026-11-19'da indirildi) ya da projenin kendi eseri (8 dosya: müzikler ve özgün efektler, Tools/BauhausMusic ile kodla
+üretilir). Başka kaynak yok (son denetim 2026-11-25: klasördeki her dosya aşağıdaki tabloda).
 
 | Dosya | Kaynak | Lisans |
 |---|---|---|
