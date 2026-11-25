@@ -130,7 +130,9 @@ namespace MarsRomantik.EditorTools
                 highlight.Show(planetMap);
                 grid.Refresh(planetMap);
                 Face(camera, view, planetMap.StartCell);
-                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "18-gezegen-" + Core.Grid.Planet.CellCountFor(size));
+                // 24 hücrelik gezegen köşeli: köşeleri yarıçaptan taşar, biraz daha uzaktan (kesilmesin).
+                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f) * (size == 1 ? 1.25f : 1f),
+                    "18-gezegen-" + Core.Grid.Planet.CellCountFor(size));
             }
             view.Rebuild(map);
             grid.Refresh(map);
