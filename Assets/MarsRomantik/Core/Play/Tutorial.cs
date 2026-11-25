@@ -185,7 +185,7 @@ namespace MarsRomantik.Core.Play
         public bool ShowsQuests => Step >= TutorialStep.Quest;
 
         /// <summary>Adımın düğmesi ("Start", "Play"); düğmesiz adımda boş.</summary>
-        public string ButtonLabel => Step == TutorialStep.Intro ? "Start" : Step == TutorialStep.Done ? "Play" : string.Empty;
+        public string ButtonLabel => Step == TutorialStep.Intro ? "Start" : Step == TutorialStep.Done ? "Start game" : string.Empty;
 
         /// <summary>Kartın ana satırı (≤ 40 harf).</summary>
         public string Line1
@@ -331,6 +331,11 @@ namespace MarsRomantik.Core.Play
             }
             _idle = 0f;
             _placedThisStep = true;
+            // Deste tutorial'da bitmesin (çok ıskalayan oyuncu): azalınca beyaz karoyla tamamlanır.
+            if (_source.Remaining < 10)
+            {
+                _source.AddTiles(20);
+            }
             if (report.PerfectCells.Count > 0)
             {
                 _learned.Add(TutorialStep.Perfect);
@@ -393,6 +398,20 @@ namespace MarsRomantik.Core.Play
             return _session.Quests != null && _session.Quests.OpenQuests.Count > 0;
         }
 
+        /// <summary>
+        /// Oyuncu eldeki karoyu destenin altına gönderdi (Skip tile): adımın özel karosu gitmiş olabilir; adım yeniden
+        /// kurulur (aynı ders, yeni karo).
+        /// </summary>
+        public void OnSent()
+        {
+            _idle = 0f;
+            if (Step > TutorialStep.Intro && Step < TutorialStep.Done)
+            {
+                SetUp();
+                StepChanged?.Invoke(Step);
+            }
+        }
+
         /// <summary>Oyuncu bir hamleyi geri aldı.</summary>
         public void OnUndone()
         {
@@ -434,14 +453,21 @@ namespace MarsRomantik.Core.Play
             {
                 Step++;
             }
-            SetUp();
+            // Sahnesi kurulamayan adım (uygun delik ya da Line yeri yok) takılmasın: atlanır.
+            while (!SetUp() && Step != TutorialStep.Done)
+            {
+                Step++;
+            }
             StepChanged?.Invoke(Step);
         }
 
         // ---------- Sahne ----------
 
-        /// <summary>Adımın durumunu haritaya kurar ve ele adımın karosunu verir. Kurulamazsa el beyaz karo olur.</summary>
-        public void SetUp()
+        /// <summary>
+        /// Adımın durumunu haritaya kurar ve ele adımın karosunu verir. Kurulamazsa false (el beyaz karo olur; adım
+        /// atlanır).
+        /// </summary>
+        public bool SetUp()
         {
             HasFocus = false;
             switch (Step)
@@ -449,34 +475,32 @@ namespace MarsRomantik.Core.Play
                 case TutorialStep.Place:
                 case TutorialStep.Turn:
                     _session.ReplaceHand(Blank);
-                    break;
+                    return true;
                 case TutorialStep.Match:
-                    SetUpNeighbor(Tile.Uniform(EdgeType.Circle), Tile.Uniform(EdgeType.Circle));
-                    break;
+                    return SetUpNeighbor(Tile.Uniform(EdgeType.Circle), Tile.Uniform(EdgeType.Circle));
                 case TutorialStep.Rotate:
-                    SetUpNeighbor(Tile.Uniform(EdgeType.Triangle),
+                    return SetUpNeighbor(Tile.Uniform(EdgeType.Triangle),
                         new Tile(EdgeType.Triangle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
-                    break;
                 case TutorialStep.Perfect:
-                    SetUpHole();
-                    break;
+                    return SetUpHole();
                 case TutorialStep.Line:
-                    SetUpLine();
-                    break;
+                    return SetUpLine();
                 case TutorialStep.Quest:
                     _session.Quests?.ScriptNext(3);
                     _session.ReplaceHand(new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
                     _source.SetUpcoming(Tile.Uniform(EdgeType.Square), Tile.Uniform(EdgeType.Square));
-                    break;
+                    return true;
                 case TutorialStep.Undo:
                     _session.Quests?.ScriptNext(3);
                     _session.ReplaceHand(new Tile(EdgeType.Cross, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
-                    break;
+                    return true;
+                default:
+                    return true;
             }
         }
 
         // Komşu bir hücreye sahne karosu koyar (mavi/sarı); ele verilen karo onun yanına konabilmeli.
-        private void SetUpNeighbor(Tile scenery, Tile hand)
+        private bool SetUpNeighbor(Tile scenery, Tile hand)
         {
             foreach (CellCoord cell in CandidateCells())
             {
@@ -494,15 +518,16 @@ namespace MarsRomantik.Core.Play
                 {
                     SetFocus(cell);
                     _session.ReplaceHand(hand);
-                    return;
+                    return true;
                 }
                 _session.RemoveScenery(cell);
             }
             _session.ReplaceHand(hand);
+            return false;
         }
 
         // Beş komşusu dolu bir delik kurar; ele, her kenarı komşusuna uyan karo verilir.
-        private void SetUpHole()
+        private bool SetUpHole()
         {
             var placed = new List<CellCoord>();
             foreach (CellCoord hole in CandidateCells())
@@ -526,7 +551,7 @@ namespace MarsRomantik.Core.Play
                 {
                     SetFocus(hole);
                     _session.ReplaceHand(fitting);
-                    return;
+                    return true;
                 }
                 for (int i = placed.Count - 1; i >= 0; i--)
                 {
@@ -534,6 +559,7 @@ namespace MarsRomantik.Core.Play
                 }
             }
             _session.ReplaceHand(Blank);
+            return false;
         }
 
         private bool TryHoleTile(CellCoord hole, out Tile fitting)
@@ -555,7 +581,7 @@ namespace MarsRomantik.Core.Play
 
         // Bir Line ucu kurar: komşu hücreye, hattı boş bir hücreye bakan karo; ele, o boş hücreye hattı sürdüren karo
         // (döndürülmüş verilir: oyuncu çevirip uydurur).
-        private void SetUpLine()
+        private bool SetUpLine()
         {
             foreach (CellCoord cell in CandidateCells())
             {
@@ -580,13 +606,14 @@ namespace MarsRomantik.Core.Play
                         {
                             SetFocus(end);
                             _session.ReplaceHand(hand.RotatedClockwise(2));
-                            return;
+                            return true;
                         }
                     }
                     _session.RemoveScenery(cell);
                 }
             }
             _session.ReplaceHand(Blank);
+            return false;
         }
 
         private static Tile WithTracks(params CellEdge[] tracks)

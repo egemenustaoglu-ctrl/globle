@@ -438,6 +438,8 @@ namespace MarsRomantik.EditorTools
             }
             if (hud.InTutorial && shots.TryGetValue(Core.Play.TutorialStep.Done, out string last))
             {
+                hud.FinishCardAnimation();
+                hud.ShowConfettiAt(0.9f); // konfeti havada
                 CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, last);
             }
         }

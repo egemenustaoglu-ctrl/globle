@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -124,7 +124,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_session.TryUndo());
             _tutorial.OnUndone();
             Assert.AreEqual(TutorialStep.Done, _tutorial.Step);
-            Assert.AreEqual("Play", _tutorial.ButtonLabel);
+            Assert.AreEqual("Start game", _tutorial.ButtonLabel);
             _tutorial.PressButton();
             Assert.IsTrue(_tutorial.IsFinished);
             Assert.IsFalse(_session.IsOver, "Tutorial'da karolar bitmez");
@@ -207,6 +207,59 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1f, MarsRomantik.Game.Play.TutorialFocusView.PulseScale(0f), 1e-4f);
             Assert.Greater(MarsRomantik.Game.Play.TutorialFocusView.PulseScale(MarsRomantik.Game.Play.TutorialFocusView.PulseSeconds / 4f), 1.04f,
                 "Hedef halkası nabız gibi büyür");
+        }
+
+        [Test]
+        public void SkippingTheStepsTile_RebuildsTheStep_AndTheDeckNeverRunsOut()
+        {
+            _tutorial.PressButton();
+            PlaceWhere(r => true); // Match: elde mavi karo
+            Assert.AreEqual(Tile.Uniform(EdgeType.Circle), _session.Hand);
+            Assert.IsTrue(_session.TrySendHandToBottom(), "Skip tile");
+            Assert.AreNotEqual(Tile.Uniform(EdgeType.Circle), _session.Hand, "Özel karo gitti");
+            _tutorial.OnSent();
+            Assert.AreEqual(TutorialStep.Match, _tutorial.Step);
+            Assert.AreEqual(Tile.Uniform(EdgeType.Circle), _session.Hand, "Adım yeniden kuruldu");
+
+            // Çok oynayıp ilerlemeyen oyuncu (çevirme adımında karo koyup durur): deste azalınca tamamlanır, oyun bitmez.
+            while (_tutorial.Step < TutorialStep.Turn)
+            {
+                ForceAdvance();
+            }
+            Assert.AreEqual(TutorialStep.Turn, _tutorial.Step);
+            for (int i = 0; i < Tutorial.DeckSize + 10 && !_session.IsOver; i++)
+            {
+                PlaceWhere(r => true);
+            }
+            Assert.AreEqual(TutorialStep.Turn, _tutorial.Step, "Karo koymak çevirme adımını geçirmez");
+            Assert.IsFalse(_session.IsOver, "Deste bitmez");
+            Assert.GreaterOrEqual(_session.TilesLeft, 9);
+        }
+
+        [Test]
+        public void Confetti_ShootsUpFromTheCorners_ThenFallsDown()
+        {
+            const int w = 640, h = 360;
+            (UnityEngine.Vector2 start, _, _) = MarsRomantik.Game.Play.HudView.ConfettiPiece(0, 0f, w, h);
+            Assert.Less(start.x, -w / 2f + 40f, "Sol alt köşeden");
+            Assert.Less(start.y, -h / 2f + 40f);
+            (UnityEngine.Vector2 right, _, _) = MarsRomantik.Game.Play.HudView.ConfettiPiece(1, 0f, w, h);
+            Assert.Greater(right.x, w / 2f - 40f, "Sağ alt köşeden");
+            float highest = float.MinValue;
+            for (int i = 0; i < MarsRomantik.Game.Play.HudView.ConfettiCount; i++)
+            {
+                highest = UnityEngine.Mathf.Max(highest, MarsRomantik.Game.Play.HudView.ConfettiPiece(i, 0.9f, w, h).position.y);
+            }
+            Assert.Greater(highest, 0f, "Ekranın üst yarısına çıkar");
+            int fallen = 0;
+            for (int i = 0; i < MarsRomantik.Game.Play.HudView.ConfettiCount; i++)
+            {
+                (UnityEngine.Vector2 mid, _, _) = MarsRomantik.Game.Play.HudView.ConfettiPiece(i, 1.2f, w, h);
+                (UnityEngine.Vector2 late, _, _) = MarsRomantik.Game.Play.HudView.ConfettiPiece(i, MarsRomantik.Game.Play.HudView.ConfettiSeconds, w, h);
+                fallen += late.y < mid.y ? 1 : 0;
+            }
+            Assert.Greater(fallen, MarsRomantik.Game.Play.HudView.ConfettiCount * 0.9f, "Sonra yerçekimiyle düşer");
+            Assert.IsNotEmpty(MarsRomantik.Game.Play.GameAudio.ClipNames(MarsRomantik.Game.Play.Sound.Celebrate), "Kutlama sesi");
         }
 
         [Test]

@@ -106,6 +106,12 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.LessOrEqual(Mathf.Abs(card.center.x), 1f);
                 Assert.IsTrue(_hud.TryGetButton(HudButton.TutorialNext, out HudButtonSlot start));
                 Assert.AreEqual("Start", start.Label);
+                // Ege (2026-11-25): Start ekranın ortasında kocaman; basılmadan oyun oynanamaz.
+                Assert.LessOrEqual(Mathf.Abs(start.Rect.center.x), 1f, "Ortada");
+                Assert.LessOrEqual(Mathf.Abs(start.Rect.center.y), 1f);
+                Assert.GreaterOrEqual(start.Rect.height, PixelUi.ButtonHeight(HudView.BigButtonScale), "Büyük");
+                Assert.IsFalse(_controller.InputEnabled, "Start'a basılmadan karo konmaz");
+                Assert.IsTrue(_hud.TutorialWaitsForButton);
                 StringAssert.Contains("Cover the little planet", _hud.ShownText);
                 StringAssert.DoesNotContain("\nScore", _hud.ShownText, "Skor kutusu 2. adıma kadar gizli");
                 Assert.IsFalse(_hud.TryGetDeckRect(out _), "Deste kutusu 5. adıma kadar gizli");
@@ -113,6 +119,7 @@ namespace MarsRomantik.Tests.EditMode
 
                 Assert.IsTrue(_hud.Press(HudButton.TutorialNext));
                 Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
+                Assert.IsTrue(_controller.InputEnabled, "Start'tan sonra oyun açılır");
                 Assert.IsFalse(_hud.TryGetButton(HudButton.TutorialNext, out _), "Eylem adımında düğme yok");
                 IReadOnlyList<RectInt> avoid = _hud.TagAvoidRects();
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt cardNow));

@@ -1135,6 +1135,7 @@ namespace MarsRomantik.Game.Play
         private float _tutorialTurnSeen = -1f;
         private bool _tutorialTurnCounted;
         private bool _tutorialUndo;
+        private bool _tutorialSent;
         private RectInt _cardRect;
         private bool _hasCardRect;
         private string _cardShownLine;
@@ -1246,7 +1247,7 @@ namespace MarsRomantik.Game.Play
             int textWidth = Mathf.Max(PixelFont.Measure(_tutorial.Line1) * 1, PixelFont.Measure(line2));
             int cardWidth = Mathf.Max(Mathf.Max(textWidth, dotsWidth), hasNext ? PixelUi.ButtonWidth(next.Label, 1) : 0) + 2 * pad + 8;
             int lineHeight = PixelFont.LineHeight;
-            int buttonRow = hasNext ? PixelUi.ButtonHeight(1) + 5 : 0;
+            int buttonRow = 0; // Start ve son düğme kartta değil, ekranın ortasında büyük (Ege, 2026-11-25)
             int cardHeight = pad + dot + 5 + lineHeight + 4 + lineHeight + 4 + buttonRow + pad - 2;
             // Geçilen adım: kart yeşil "✓" ile kapanır; sonra yeni kart aşağıdan kayarak gelir; takılınca hafifçe zıplar.
             (bool doneCard, float drop) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, cardHeight);
@@ -1302,16 +1303,110 @@ namespace MarsRomantik.Game.Play
             }
             PixelUi.AddCenteredText(buffer, line2, 0, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.Grid);
 
-            // Start / Play.
+            // Start / Start game: ekranın ortasında kocaman; basılmadan oyun başlamaz (girdi SetInput'ta kapalı).
             if (hasNext)
             {
-                int w = PixelUi.ButtonWidth(next.Label, 1);
-                var rect = new RectInt(-w / 2, card.y + pad - 2, w, PixelUi.ButtonHeight(1));
-                PixelUi.AddButton(buffer, rect, next.Label, 1, StateOf(next, Highlighted));
-                _slots.Add(next.WithRect(rect));
+                AddBigTutorialButton(buffer, next);
             }
 
             AddSkipTutorial(buffer, skip, card);
+        }
+
+        // ---------- Konfeti (Ege, 2026-11-25: tutorial bitince) ----------
+
+        private float _confettiAt = -100f;
+
+        /// <summary>Konfetinin süresi (saniye).</summary>
+        public const float ConfettiSeconds = 3.2f;
+
+        /// <summary>Konfeti parçası sayısı.</summary>
+        public const int ConfettiCount = 120;
+
+        /// <summary>Konfeti şu an görünüyor mu.</summary>
+        public bool ConfettiActive => Time.unscaledTime - _confettiAt < ConfettiSeconds;
+
+        /// <summary>Konfetiyi verilen saniyesinde gösterir (QA çekimi).</summary>
+        public void ShowConfettiAt(float seconds)
+        {
+            _confettiAt = Time.unscaledTime - seconds;
+            _shownText = null;
+            Refresh();
+        }
+
+        /// <summary>Konfetiyi başlatır (tutorial sonu).</summary>
+        public void StartConfetti()
+        {
+            if (GameSettings.Current.Animations)
+            {
+                _confettiAt = Time.unscaledTime; // Animasyonlar kapalıysa yalnızca ses
+            }
+        }
+
+        /// <summary>
+        /// Bir konfeti parçasının <paramref name="t"/> saniyedeki hâli (arayüz birimi, merkez 0): iki alt köşeden yukarı ve
+        /// içe fırlar, yerçekimiyle düşer, döner. Parça sırası sabit tohumdan (her seferinde aynı gösteri).
+        /// </summary>
+        public static (Vector2 position, float angle, int color) ConfettiPiece(int index, float t, int width, int height)
+        {
+            uint h = (uint)(index * 2654435761u + 0x9E3779B9u);
+            float Next()
+            {
+                h ^= h << 13;
+                h ^= h >> 17;
+                h ^= h << 5;
+                return (h & 0xFFFFFF) / (float)0x1000000;
+            }
+            bool left = index % 2 == 0;
+            float side = left ? -1f : 1f;
+            var origin = new Vector2(side * (width / 2f - 16f), -height / 2f + 10f);
+            float angle = Mathf.Lerp(58f, 84f, Next()) * Mathf.Deg2Rad;
+            float speed = Mathf.Lerp(430f, 630f, Next());
+            var velocity = new Vector2(-side * Mathf.Cos(angle), Mathf.Sin(angle)) * speed;
+            float delay = Next() * 0.25f;
+            float spin = Mathf.Lerp(-540f, 540f, Next());
+            float u = Mathf.Max(0f, t - delay);
+            // Hava direnci: hız üstel söner; yerçekimi düşüşü.
+            const float drag = 1.6f, gravity = 260f;
+            float decay = (1f - Mathf.Exp(-drag * u)) / drag;
+            Vector2 position = origin + velocity * decay + new Vector2(0f, -gravity * (u - decay) / drag);
+            return (position, spin * u + Next() * 360f, index % 4);
+        }
+
+        private void AddConfetti(MeshBuffer buffer, int width, int height)
+        {
+            float t = Time.unscaledTime - _confettiAt;
+            if (t < 0f || t >= ConfettiSeconds)
+            {
+                return;
+            }
+            InkSurface[] colors = { InkSurface.CircleColor, InkSurface.TriangleColor, InkSurface.SquareColor, InkSurface.PlusColor };
+            for (int i = 0; i < ConfettiCount; i++)
+            {
+                (Vector2 p, float angle, int color) = ConfettiPiece(i, t, width, height);
+                if (p.y < -height / 2f - 10f)
+                {
+                    continue; // ekrandan düştü
+                }
+                float a = angle * Mathf.Deg2Rad;
+                var along = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                var across = new Vector2(-along.y, along.x);
+                Vector2 hw = along * 5f, hh = across * 2.8f * Mathf.Abs(Mathf.Cos(a * 2.3f)) + across * 0.5f; // döndükçe incelir
+                PixelUi.AddPolygon(buffer, new[] { p - hw - hh, p + hw - hh, p + hw + hh, p - hw + hh }, colors[color]);
+            }
+        }
+
+        /// <summary>Tutorial'ın büyük düğmesinin ölçeği (yazı 3 kat).</summary>
+        public const int BigButtonScale = 3;
+
+        // Ekranın ortasında büyük düğme; arkasında hafif gölge kutusu (gezegenin üstünde okunur).
+        private void AddBigTutorialButton(MeshBuffer buffer, HudButtonSlot button)
+        {
+            int w = PixelUi.ButtonWidth(button.Label, BigButtonScale) + 24;
+            int h = PixelUi.ButtonHeight(BigButtonScale) + 8;
+            var rect = new RectInt(-w / 2, -h / 2, w, h);
+            PixelUi.AddRect(buffer, new RectInt(rect.x - 6, rect.y - 6, rect.width + 12, rect.height + 12), InkSurface.Ink); // beyaz pay
+            PixelUi.AddButton(buffer, rect, button.Label, BigButtonScale, StateOf(button, Highlighted));
+            _slots.Add(button.WithRect(rect));
         }
 
         // Skip tutorial: kartın sağ üstünde, kartın dışında küçük düğme (✓ anında da görünür).
@@ -1336,6 +1431,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Tutorial sürüyor mu.</summary>
         public bool InTutorial => _tutorial != null;
+
+        /// <summary>Tutorial ortadaki büyük düğmeyi bekliyor (ilk ve son kart): oyun girdisi kapalı.</summary>
+        public bool TutorialWaitsForButton => _tutorial != null && _tutorial.ButtonLabel.Length > 0;
 
         /// <summary>Sürmekte olan tutorial (testler için); yoksa null.</summary>
         public Core.Play.Tutorial Tutorial => _tutorial;
@@ -1387,6 +1485,7 @@ namespace MarsRomantik.Game.Play
             _tutorialSession = null;
             _tutorialMoves.Clear();
             _tutorialUndo = false;
+            _tutorialSent = false;
         }
 
         private void OnTutorialStep(Core.Play.TutorialStep step)
@@ -1416,7 +1515,16 @@ namespace MarsRomantik.Game.Play
             _cardChangedAt = Time.unscaledTime;
             _tutorialVersion = _session != null ? _session.Version : -1;
             _tutorialRotation = _session != null ? _session.HandRotation : 0;
-            GameAudio.Play(Sound.PauseOpen); // yeni kart: yumuşak blop
+            if (step == Core.Play.TutorialStep.Done)
+            {
+                StartConfetti(); // tutorial bitti: konfeti ve kutlama sesi (Ege, 2026-11-25)
+                GameAudio.Play(Sound.Celebrate);
+            }
+            else
+            {
+                GameAudio.Play(Sound.PauseOpen); // yeni kart: yumuşak blop
+            }
+            SetInput(); // son kartta oyun kapanır
             _shownText = null;
             Refresh();
         }
@@ -1464,6 +1572,15 @@ namespace MarsRomantik.Game.Play
             if (!IsPaused && _screen == MenuScreen.None)
             {
                 _tutorial.Tick(Mathf.Min(Time.unscaledDeltaTime, 0.1f)); // takılma sayacı (dürtme 15 sn, yardım 30 sn)
+            }
+            if (_tutorialSent)
+            {
+                _tutorialSent = false;
+                _tutorial.OnSent();
+                if (_tutorial == null)
+                {
+                    return;
+                }
             }
             if (_tutorialUndo)
             {
@@ -1796,6 +1913,10 @@ namespace MarsRomantik.Game.Play
 
         private void OnSent(SendReport report)
         {
+            if (_tutorial != null && _session == _tutorialSession)
+            {
+                _tutorialSent = true; // adımın özel karosu gitti: bir kare sonra adım yeniden kurulur
+            }
             Refresh();
         }
 
@@ -1830,7 +1951,8 @@ namespace MarsRomantik.Game.Play
         {
             if (controller != null)
             {
-                controller.InputEnabled = !IsPaused && _screen == MenuScreen.None;
+                // Tutorial'ın ilk ve son kartında oyun kapalı: ortadaki büyük düğmeye basılmadan karo konmaz (Ege, 2026-11-25).
+                controller.InputEnabled = !IsPaused && _screen == MenuScreen.None && !TutorialWaitsForButton;
             }
         }
 
@@ -1949,7 +2071,10 @@ namespace MarsRomantik.Game.Play
                 {
                     buttons.Add(new HudButtonSlot(HudButton.TutorialNext, _tutorial.ButtonLabel, true, default));
                 }
-                buttons.Add(new HudButtonSlot(HudButton.SkipTutorial, "Skip tutorial", true, default));
+                if (_tutorial.Step != Core.Play.TutorialStep.Done)
+                {
+                    buttons.Add(new HudButtonSlot(HudButton.SkipTutorial, "Skip tutorial", true, default)); // son kartta atlanacak bir şey yok
+                }
             }
             int highlightLine = -1;
             if (_screen != MenuScreen.None)
@@ -1979,6 +2104,10 @@ namespace MarsRomantik.Game.Play
             float rising = playing ? TilesRisePhase() : -1f;
             int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
             int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
+            if (ConfettiActive)
+            {
+                animKey = unchecked(animKey * 61 + Mathf.RoundToInt((Time.unscaledTime - _confettiAt) * 60f) + 1); // her kare
+            }
             if (tutorialOn)
             {
                 // Tutorial kartı (✓, kayma, dürtme) ve kenar oku her karede değişebilir.
@@ -2096,6 +2225,7 @@ namespace MarsRomantik.Game.Play
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
                     }
                 }
+                AddConfetti(buffer, width, fullHeight); // tutorial sonu kutlaması (bitince yeni oyunda da sürer)
                 height = fullHeight;
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
@@ -2425,6 +2555,7 @@ namespace MarsRomantik.Game.Play
             return (_pulseAt >= 0f && now < _pulseAt + Mathf.Max(PulseSeconds, TilesRiseSeconds))
                 || (_overAt >= 0f && now < _overAt + GameOverDropSeconds)
                 || (controller != null && controller.LastIntroSeconds > 0f && now < IntroStart() + IntroSlideSeconds)
+                || ConfettiActive
                 || _tutorial != null; // kart animasyonu, dürtme ve kenar oku kameraya göre her karede (anahtar değişmezse çizilmez)
         }
 

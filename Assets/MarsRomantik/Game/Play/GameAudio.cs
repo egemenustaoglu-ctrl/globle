@@ -22,6 +22,7 @@ namespace MarsRomantik.Game.Play
         PlanetComplete, // gezegen tamamen kaplandı
         LevelUnlocked,  // sıradaki seviye açıldı
         IntroLand,      // oyun başında başlangıç karosu iner
+        Celebrate,      // tutorial bitti: konfeti (özgün ses, Tools/BauhausMusic --sfx)
     }
 
     /// <summary>Müzik parçaları.</summary>
@@ -81,6 +82,7 @@ namespace MarsRomantik.Game.Play
                 case Sound.PlanetComplete: return new[] { "confirmation_004" };
                 case Sound.LevelUnlocked: return new[] { "maximize_009" };
                 case Sound.IntroLand: return new[] { "drop_004" };
+                case Sound.Celebrate: return new[] { "celebrate" };
                 default: return new string[0];
             }
         }

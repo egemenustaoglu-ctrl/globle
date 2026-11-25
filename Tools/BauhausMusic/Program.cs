@@ -28,6 +28,7 @@ namespace MarsRomantik.Tools.BauhausMusic
                 // Menü açma/kapama (Ege, 2026-11-24: "çok tiz; daha tatlı, blobby"): alçak, yuvarlak "blop" sesleri.
                 WriteWav(Path.Combine(outDir, "menu_open.wav"), Blob(260, 430, 0.24));
                 WriteWav(Path.Combine(outDir, "menu_close.wav"), Blob(430, 250, 0.24));
+                WriteWav(Path.Combine(outDir, "celebrate.wav"), Celebrate());
                 Console.WriteLine("Menü sesleri yazıldı: " + Path.GetFullPath(outDir));
                 return 0;
             }
@@ -302,6 +303,67 @@ namespace MarsRomantik.Tools.BauhausMusic
         /// "Blop": sinüs (daire, müziğin yumuşak sesi), frekans <paramref name="from"/>'dan <paramref name="to"/>'ya hızla
         /// kayar; hafif ikinci harmonik ve kısa yumuşak sönüm. Su damlası ya da baloncuk gibi; tiz tık yok.
         /// </summary>
+        /// <summary>
+        /// Tutorial bitişi (Ege, 2026-11-25: konfeti ve ses, lisanslı): özgün kutlama sesi. Önce yumuşak "pop"lar (konfeti
+        /// patlaması: kısa yukarı kayan blop'lar), ardından F majör yükselen üçlü arpej (üçgen ve sinüs, çan gibi sönüm) ve
+        /// üstte parlak bir akor. Müzikle aynı ses dili; dış kaynak yok.
+        /// </summary>
+        private static float[] Celebrate()
+        {
+            const double seconds = 1.9;
+            int n = (int)(seconds * Rate);
+            var output = new float[n];
+            // Konfeti patlamaları: dört kısa pop.
+            double[] popAt = { 0.00, 0.06, 0.11, 0.17 };
+            double[] popFrom = { 300, 380, 340, 420 };
+            for (int p = 0; p < popAt.Length; p++)
+            {
+                float[] pop = Blob(popFrom[p], popFrom[p] * 1.9, 0.12);
+                int start = (int)(popAt[p] * Rate);
+                for (int i = 0; i < pop.Length && start + i < n; i++)
+                {
+                    output[start + i] += 0.55f * pop[i];
+                }
+            }
+            // Arpej: F5, A5, C6, F6 (üçgen + sinüs), sonra akor.
+            double[] notes = { 698.46, 880.0, 1046.5, 1396.9 };
+            for (int k = 0; k < notes.Length; k++)
+            {
+                AddBell(output, 0.22 + k * 0.11, notes[k], 0.9, 0.22);
+            }
+            foreach (double f in new[] { 698.46, 880.0, 1046.5 })
+            {
+                AddBell(output, 0.70, f, 1.15, 0.13);
+            }
+            float peak = 0f;
+            foreach (float s in output)
+            {
+                peak = Math.Max(peak, Math.Abs(s));
+            }
+            float gain = peak > 0f ? 0.7f / peak : 1f;
+            for (int i = 0; i < n; i++)
+            {
+                output[i] *= gain;
+            }
+            return output;
+        }
+
+        // Çan gibi bir nota: üçgen ve sinüs karışımı, hızlı saldırı, üstel sönüm; sonda tık olmasın diye kısa iniş.
+        private static void AddBell(float[] output, double at, double frequency, double length, double volume)
+        {
+            int start = (int)(at * Rate);
+            int count = (int)(length * Rate);
+            for (int i = 0; i < count && start + i < output.Length; i++)
+            {
+                double t = (double)i / Rate;
+                double phase = frequency * t;
+                double triangle = 2.0 * Math.Abs(2.0 * (phase - Math.Floor(phase + 0.5))) - 1.0;
+                double sine = Math.Sin(2 * Math.PI * phase);
+                double env = Math.Min(1.0, t / 0.004) * Math.Exp(-t / (length * 0.32)) * Math.Min(1.0, (length - t) / 0.03);
+                output[start + i] += (float)(volume * env * (0.55 * sine + 0.45 * triangle));
+            }
+        }
+
         private static float[] Blob(double from, double to, double seconds)
         {
             int n = (int)(seconds * Rate);
