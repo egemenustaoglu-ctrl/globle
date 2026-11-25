@@ -196,7 +196,7 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.Fullscreen: return "Fullscreen: " + (on ? "On" : "Off");
                 case GameSetting.WheelRotates: return "Mouse wheel: " + (on ? "Rotate" : "Zoom");
                 case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
-                case GameSetting.Hints: return "Hints: " + (on ? "On" : "Off");
+                case GameSetting.Hints: return "Hints (H): " + (on ? "On" : "Off"); // oyunda H tuşu da açıp kapar
                 case GameSetting.FitLine: return "Match line: " + (on ? "On" : "Off");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }

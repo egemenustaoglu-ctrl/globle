@@ -142,3 +142,19 @@ Yerelde sayılır (gönderilmez): adım başına süre, Skip oranı, hangi adım
 - **Geçme koşulları:** gezegeni çevirme = toplam 0,8 sn çevirme girdisi (açı ölçmek yerine); döndürme önceden yapıldıysa döndürme adımı atlanır (çevirme, kusursuz, Line, görev de aynı).
 - **Testler:** `TutorialTests` (bütün adımlar gerçek gezegende baştan sona oynanır; öğrenilmiş adım atlanır; ıskalanan hamle sahneyi yeniden kurar; kart satırları ≤ 40/42 harf), `MenuTests` (ilk Play sorusu, Skip bir daha sormaz, kart, kutuların gizlenmesi, Replay). QA: `20-tutorial-*.png`.
 - **Sonradan eklendi (aynı gün):** hedef hücrede nabız gibi atan nane halka (`TutorialFocusView`; dolu hücrede karonun üstünde), hedef ekranda değil ya da gezegenin arkasındaysa ekran kenarında nane ok; takılınca yardım (15 sn eylem yoksa kart sekerek dürtülür, 30 sn ya da iki ıskalamada ikinci satır yardım satırına döner); adım geçilince kart 0,6 sn yeşil "✓" ile kapanır, yeni kart aşağıdan kayarak gelir (Animasyonlar kapalıyken anında). Testler: `TutorialTests` (dürtme/yardım, kart animasyonu, halka nabzı). QA: `20-tutorial-5b-ok.png`.
+- **2026-11-25 (Ege):** ilk kartta "Start", son kartta "Start game" ekranın ortasında kocaman; basılmadan karo konmaz (girdi kapalı), son kartta Skip yok. Tutorial bitince iki köşeden konfeti ve özgün kutlama sesi (`celebrate.wav`, Tools/BauhausMusic --sfx; dış kaynak yok). Kırılma korumaları: tutorial destesi azalınca tamamlanır (oyun bitmez); Skip tile adımın özel karosunu atarsa adım yeniden kurulur; sahnesi kurulamayan adım atlanır; tutorial'dayken menüden yeni oyun/ana menü/oyunu bitir tutorial'ı temiz bırakır.
+
+## 12. Oyun içi ipuçları (2026-11-25)
+
+Tutorial'da öğretilenler normal oyunda arada hatırlatılır (`Game/Play/HintCoach.cs`). Alt şeritte tek satır, 7 sn; iki ipucu arası en az 45 sn; her ipucu oyunda en çok 2 kez (az karo uyarısı 1 kez); ilk 5 hamlede ve tutorial'da susar.
+
+| İpucu | Ne zaman |
+|---|---|
+| Tip: right click or Q / E rotates a tile | 6 karo hiç döndürülmeden kondu |
+| Tip: this tile fits a hole: Perfect +1 | Eldeki karo bir dönüşüyle beş komşusu dolu bir deliğe her kenarıyla uyuyor |
+| Tip: hover a quest badge for progress | Açık görev var, oyuncu hiç rozetin üstüne gelmedi |
+| Tip: Z or Undo takes back your last tile | Son karo en az iki komşuya değdi ama hiçbir kenarı uymadı |
+| Tip: no match? Skip tile sends it down | Eldeki karo hiçbir yere eşleşen kenarla konamıyor |
+| Tip: perfect fits and quests give tiles | 8 ya da daha az karo kaldı |
+
+Gezegeni çevirme hatırlatması (en çok 3 kez) da bu ayara bağlı. **Kapatma:** Ayarlar'da "Hints (H): On/Off" ya da oyunda **H** tuşu (şeritte kısa onay: "Hints off · H: show").

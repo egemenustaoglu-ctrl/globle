@@ -732,6 +732,8 @@ namespace MarsRomantik.Game.Play
             {
                 StopTutorial(); // menüden yeni oyun: tutorial kartı yeni oyunda bir kare bile çizilmesin
             }
+            _coach.Reset(); // yeni oyunda ipucu sayaçları baştan
+            _coachVersion = -1;
             if (_session != null)
             {
                 _session.MoveCompleted += OnMove;
@@ -1638,7 +1640,8 @@ namespace MarsRomantik.Game.Play
         private void UpdateOrbitReminder()
         {
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
-                && controller != null && !controller.IsShowingDemo && _tutorial == null; // tutorial kendisi öğretir
+                && controller != null && !controller.IsShowingDemo && _tutorial == null // tutorial kendisi öğretir
+                && GameSettings.Current.Hints; // ipuçları kapalıysa hatırlatma da yok (Ege, 2026-11-25)
             if (!playing)
             {
                 _orbitReminder.Reset();
@@ -1658,10 +1661,72 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        // ---------- Oyun içi ipuçları (Ege, 2026-11-25; HintCoach) ----------
+
+        private readonly HintCoach _coach = new HintCoach();
+        private HintCoach.Tip _shownTip;
+        private int _coachVersion = -1;
+        private int _coachRotation;
+        private float _hintToggleUntil = -1f;
+        private bool _shownToggleMessage;
+
+        /// <summary>Şu an gösterilen oyun içi ipucu (testler için).</summary>
+        public HintCoach.Tip CurrentTip => _coach.Current(Time.unscaledTime);
+
+        /// <summary>İpucu sistemi (testler için).</summary>
+        public HintCoach Coach => _coach;
+
+        /// <summary>İpuçlarını açar/kapar (H tuşu; Ayarlar'daki "Hints" ile aynı ayar) ve kısa bir onay yazısı gösterir.</summary>
+        public void ToggleHints()
+        {
+            GameSettings.Current.Toggle(GameSetting.Hints);
+            _hintToggleUntil = Time.unscaledTime + 2.5f;
+            Refresh();
+        }
+
+        private bool CoachPlaying => _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None
+            && _tutorial == null && controller != null && !controller.IsShowingDemo;
+
+        private void UpdateCoach()
+        {
+            if (!CoachPlaying)
+            {
+                return;
+            }
+            if (_session.Version == _coachVersion && _session.HasHand && _session.HandRotation != _coachRotation)
+            {
+                _coach.OnRotated();
+            }
+            _coachVersion = _session.Version;
+            _coachRotation = _session.HasHand ? _session.HandRotation : 0;
+            if (HoveredQuest >= 0)
+            {
+                _coach.OnBadgeHovered();
+            }
+            if (GameSettings.Current.Hints)
+            {
+                _coach.Update(Time.unscaledTime, _session);
+            }
+            HintCoach.Tip tip = GameSettings.Current.Hints ? _coach.Current(Time.unscaledTime) : HintCoach.Tip.None;
+            bool toggleMessage = Time.unscaledTime < _hintToggleUntil;
+            if (tip != _shownTip || toggleMessage != _shownToggleMessage)
+            {
+                _shownTip = tip;
+                _shownToggleMessage = toggleMessage;
+                Refresh();
+            }
+        }
+
         private void Update()
         {
             UpdateTutorial();
             UpdateOrbitReminder();
+            UpdateCoach();
+            Keyboard hintKeyboard = Keyboard.current;
+            if (hintKeyboard != null && hintKeyboard.hKey.wasPressedThisFrame && CoachPlaying)
+            {
+                ToggleHints(); // H: ipuçlarını aç/kapat
+            }
             // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
             if (keyboard != null && _screen != MenuScreen.None)
@@ -1891,6 +1956,10 @@ namespace MarsRomantik.Game.Play
 
         private void OnMove(MoveReport report)
         {
+            if (_tutorial == null)
+            {
+                _coach.OnPlaced(_session, report);
+            }
             if (_tutorial != null && _session == _tutorialSession)
             {
                 _tutorialMoves.Add(report); // bir kare sonra işlenir (UpdateTutorial)
@@ -1922,6 +1991,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnUndo(UndoReport report)
         {
+            _coach.OnUndone();
             if (_tutorial != null && _session == _tutorialSession)
             {
                 _tutorialMoves.Clear(); // geri alınan hamle artık sayılmaz
@@ -2018,10 +2088,19 @@ namespace MarsRomantik.Game.Play
             {
                 hint = HudText.BlockedLine(_blockReason);
             }
+            else if (playing && Time.unscaledTime < _hintToggleUntil)
+            {
+                hint = settings.Hints ? "Hints on  ·  H: hide" : "Hints off  ·  H: show"; // H tuşunun onayı
+            }
             else if (playing && _orbitShowing
                 && !(hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest || _placement.BreaksQuest)))
             {
                 hint = OrbitReminder.Text; // önizlemenin önemli satırları (kusursuz, görev) önce gelir
+            }
+            else if (playing && settings.Hints && _tutorial == null && _coach.Current(Time.unscaledTime) != HintCoach.Tip.None
+                && !(hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest || _placement.BreaksQuest)))
+            {
+                hint = HintCoach.Text(_coach.Current(Time.unscaledTime)); // oyun içi ipucu (tutorial'dakileri hatırlatır)
             }
             bool celebrate = hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest); // kusursuz ve görev bitirme önizlemesi ters renkte
             // Tutorial kartı alt şeridin yerini alır; oyunun uyarıları ve önemli önizlemeleri kartın ikinci satırında.

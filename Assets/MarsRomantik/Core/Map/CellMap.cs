@@ -113,6 +113,20 @@ namespace MarsRomantik.Core.Map
         public int HoleNeighbors { get; }
 
         /// <summary>Hücre delik mi: en az <see cref="HoleNeighbors"/> komşusu dolu (hat kısıtı aranmaz).</summary>
+        /// <summary>Hücrenin dolu komşu sayısı (0–5).</summary>
+        public int OccupiedNeighborCount(CellCoord cell)
+        {
+            int filled = 0;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (_tiles.ContainsKey(cell.Neighbor((CellEdge)i)))
+                {
+                    filled++;
+                }
+            }
+            return filled;
+        }
+
         public bool IsHole(CellCoord cell)
         {
             int filled = 0;
