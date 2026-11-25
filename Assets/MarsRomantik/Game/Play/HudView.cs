@@ -963,7 +963,9 @@ namespace MarsRomantik.Game.Play
         private bool StartGame()
         {
             // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
-            if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo)
+            // Seçili seviyenin gezegeni değilse de yeni oyun (2026-11-25: küçük ilk gezegen; açılıştaki oyun başka boyda kalmasın).
+            if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo
+                || _session.Map.Planet.Size != LevelProgress.Current.SelectedPlanetSize)
             {
                 controller.Begin();
             }

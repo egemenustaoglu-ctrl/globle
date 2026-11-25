@@ -123,13 +123,19 @@ namespace MarsRomantik.Core.Sim
         public const int StaleTurns = 20;
 
         /// <summary>Bir oyunu baştan sona oynar.</summary>
-        public static GameResult Play(BotKind bot, int seed, GameConfig config)
+        public static GameResult Play(BotKind bot, int seed, GameConfig config) => Play(bot, seed, config, null);
+
+        /// <summary>
+        /// Verilen oturumda oynar (null ise <paramref name="config"/> ve <paramref name="seed"/> ile yeni oturum): testler
+        /// oyunun kendi oturumunu bota oynatıp görünümün ve ilerlemenin tepkisini denetler.
+        /// </summary>
+        public static GameResult Play(BotKind bot, int seed, GameConfig config, PlacementSession existing)
         {
             if (config == null)
             {
                 throw new ArgumentNullException(nameof(config));
             }
-            PlacementSession session = PlacementSession.ForGame(config, seed);
+            PlacementSession session = existing ?? PlacementSession.ForGame(config, seed);
             var random = new Random(seed ^ 0x5BD1E995);
             var result = new GameResult { Seed = seed };
             CountStartingDeck(seed, config, result);

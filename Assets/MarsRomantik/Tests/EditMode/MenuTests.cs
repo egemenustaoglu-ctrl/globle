@@ -136,6 +136,116 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
+        // ---------- Küçük ilk gezegen (Ege, 2026-11-25) ----------
+
+        [Test]
+        public void AfterTheTutorial_TheFirstGameIsTheSmallPlanet()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            HudView.ForceTutorialOffer = true;
+            try
+            {
+                // Atla: oyun küçük gezegende başlar.
+                _hud.ShowMainMenu();
+                _hud.Press(HudButton.Play);
+                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Tutorial'ı atlayan küçük gezegende başlar");
+                Assert.AreEqual(LevelProgress.FirstPlanetDeck, _controller.Session.TilesLeft);
+                StringAssert.Contains("Globle 1", HudView.PlanetCounter(_controller.Session));
+
+                // Tutorial 96 hücrelik gezegende oynanır; ortasında atlansa da bitse de sonraki oyun küçük gezegende.
+                GameSettings.Current.TutorialDone = false;
+                _hud.ShowMainMenu();
+                _hud.Press(HudButton.Play);
+                Assert.IsTrue(_hud.Press(HudButton.StartTutorial));
+                Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount, "Tutorial'ın sahneleri için geniş gezegen");
+                _hud.Press(HudButton.TutorialNext);
+                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
+                Assert.IsFalse(_hud.InTutorial);
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Tutorial'dan sonra küçük gezegen");
+                Assert.AreEqual(0, _controller.Session.PlacedCount);
+            }
+            finally
+            {
+                HudView.ForceTutorialOffer = false;
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
+        // Küçük gezegende Uyumcu botun gezegeni kapladığı (ya da kaplayamadığı) ilk tohum.
+        private static int SmallPlanetSeed(bool covers)
+        {
+            GameConfig config = GameConfig.Default.WithPlanet(LevelProgress.PlanetSizeOf(1), LevelProgress.FirstPlanetDeck);
+            for (int seed = 1; seed < 400; seed++)
+            {
+                if (Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed, config).PlanetFull == covers)
+                {
+                    return seed;
+                }
+            }
+            Assert.Fail("Uygun tohum bulunamadı");
+            return 0;
+        }
+
+        private void PlaySmallPlanetWithBot(int seed)
+        {
+            typeof(PlacementController).GetField("seed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(_controller, seed);
+            _controller.Begin();
+            Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount);
+            GameConfig config = GameConfig.Default.WithPlanet(LevelProgress.PlanetSizeOf(1), LevelProgress.FirstPlanetDeck);
+            Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed, config, _controller.Session);
+            Assert.IsTrue(_controller.Session.IsOver, "Oyun bitti");
+        }
+
+        [Test]
+        public void CoveringTheSmallPlanet_UnlocksAndSelectsThe96CellPlanet()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            try
+            {
+                PlaySmallPlanetWithBot(SmallPlanetSeed(true));
+                Assert.AreEqual(24, _controller.Session.Map.Count, "Gezegen tamamen kaplandı");
+                Assert.AreEqual(2, _controller.LastUnlockedLevel);
+                Assert.IsFalse(_controller.CompletedDemo, "Demo henüz bitmedi");
+                Assert.AreEqual(2, LevelProgress.Current.Unlocked);
+                Assert.AreEqual(2, LevelProgress.Current.Selected);
+                StringAssert.Contains("Globle 2 unlocked!", _hud.ShownText);
+                StringAssert.DoesNotContain("End of demo", _hud.ShownText);
+                Assert.IsTrue(_controller.HasHighScoreResult, "Skor küçük gezegenin tablosuna yazıldı");
+
+                // Sıradaki oyun 96 hücrelik gezegende, kendi destesiyle.
+                _controller.Begin();
+                Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount);
+                Assert.AreEqual(GameConfig.DefaultDeck96, _controller.Session.TilesLeft);
+                StringAssert.Contains("Globle 2", HudView.PlanetCounter(_controller.Session));
+            }
+            finally
+            {
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
+        [Test]
+        public void NotCoveringTheSmallPlanet_KeepsGlobe2Locked()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            try
+            {
+                PlaySmallPlanetWithBot(SmallPlanetSeed(false));
+                Assert.Less(_controller.Session.Map.Count, 24);
+                Assert.AreEqual(0, _controller.LastUnlockedLevel);
+                Assert.AreEqual(1, LevelProgress.Current.Unlocked);
+                StringAssert.DoesNotContain("unlocked", _hud.ShownText);
+                _controller.Begin();
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeniden küçük gezegen");
+            }
+            finally
+            {
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
         [Test]
         public void Settings_CanReplayTheTutorial()
         {
@@ -428,6 +538,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void MainMenu_BlocksInput_PlayClosesIt_AndKeepsTheFreshGame()
         {
+            _controller.Begin(); // açılıştaki gibi: seçili seviyenin boş oyunu
             PlacementSession before = _controller.Session;
             _hud.ShowMainMenu();
             Assert.AreEqual(MenuScreen.Main, _hud.Screen);

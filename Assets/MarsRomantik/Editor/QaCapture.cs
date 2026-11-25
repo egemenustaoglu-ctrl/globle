@@ -307,6 +307,42 @@ namespace MarsRomantik.EditorTools
             Face(camera, playController.MapView, playController.Session.Map.StartCell);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23-kucuk-gezegen");
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "23b-kucuk-gezegen-yakin");
+            // Küçük gezegen oyun ortasında (görev rozetleri, sayaç) ve kaplanınca "Globle 2 unlocked!" ekranı: Uyumcu botu
+            // gezegeni kaplayan ilk tohumda oyunun kendi oturumunu oynar.
+            {
+                Core.Play.GameConfig small = Core.Play.GameConfig.Default.WithPlanet(Game.Play.LevelProgress.PlanetSizeOf(1),
+                    Game.Play.LevelProgress.FirstPlanetDeck);
+                int coverSeed = 1;
+                while (coverSeed < 400 && !Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, coverSeed, small).PlanetFull)
+                {
+                    coverSeed++;
+                }
+                var seedField = typeof(Game.Play.PlacementController).GetField("seed",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                object oldSeed = seedField.GetValue(playController);
+                seedField.SetValue(playController, coverSeed);
+                playController.Begin();
+                Core.Play.PlacementSession smallSession = playController.Session;
+                int half = 0;
+                void Middle(Core.Play.MoveReport r)
+                {
+                    if (++half == 11)
+                    {
+                        playController.MapView.Rebuild(smallSession.Map);
+                        hud.Bind();
+                        Face(camera, playController.MapView, r.Cell);
+                        CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23c-kucuk-gezegen-orta");
+                    }
+                }
+                smallSession.MoveCompleted += Middle;
+                Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, coverSeed, small, smallSession);
+                smallSession.MoveCompleted -= Middle;
+                playController.MapView.Rebuild(smallSession.Map);
+                hud.Bind();
+                CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23d-kucuk-gezegen-bitti");
+                seedField.SetValue(playController, oldSeed);
+                Game.Play.LevelProgress.Current = new Game.Play.LevelProgress(new Game.Play.MemorySettingsStore());
+            }
 
             // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
             var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);
