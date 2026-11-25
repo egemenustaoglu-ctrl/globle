@@ -115,15 +115,10 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, _session.Quests.OpenQuests.Count);
             MoveReport done = PlaceWhere(r => r.CompletedQuests.Count > 0);
             Assert.Greater(done.QuestTilesGained, 0, "Görev karo kazandırır");
-            Assert.AreEqual(TutorialStep.Undo, _tutorial.Step);
-            Assert.IsTrue(_session.Quests.TryGetHandQuest(out _), "Yeni görev getiren karo");
-
-            _tutorial.OnUndone();
-            Assert.AreEqual(TutorialStep.Undo, _tutorial.Step, "Önce karo konmalı");
-            PlaceWhere(r => true);
-            Assert.IsTrue(_session.TryUndo());
-            _tutorial.OnUndone();
+            // Geri alma adımı kaldırıldı (Ege, 2026-11-25): görevden sonra doğrudan son kart.
             Assert.AreEqual(TutorialStep.Done, _tutorial.Step);
+            _tutorial.OnUndone();
+            Assert.AreEqual(TutorialStep.Done, _tutorial.Step, "Geri alma adımı ilerletmez");
             Assert.AreEqual("Start game", _tutorial.ButtonLabel);
             _tutorial.PressButton();
             Assert.IsTrue(_tutorial.IsFinished);
@@ -173,7 +168,6 @@ namespace MarsRomantik.Tests.EditMode
                 { TutorialStep.Rotate, (TutorialControl.RightClick, "Q E") },
                 { TutorialStep.Turn, (TutorialControl.MiddleDrag, "W A S D") },
                 { TutorialStep.Line, (TutorialControl.RightClick, "Q E") },
-                { TutorialStep.Undo, (TutorialControl.None, "Z") },
                 { TutorialStep.Done, (TutorialControl.None, "") },
             };
             foreach (TutorialStep step in Enum.GetValues(typeof(TutorialStep)))
@@ -333,11 +327,6 @@ namespace MarsRomantik.Tests.EditMode
                         PlaceWhere(r => true);
                     }
                     PlaceWhere(r => r.CompletedQuests.Count > 0);
-                    break;
-                case TutorialStep.Undo:
-                    PlaceWhere(r => true);
-                    _session.TryUndo();
-                    _tutorial.OnUndone();
                     break;
             }
         }

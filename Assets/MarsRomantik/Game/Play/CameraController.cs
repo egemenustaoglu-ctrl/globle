@@ -144,12 +144,18 @@ namespace MarsRomantik.Game.Play
 
         public float MinSize => minSize;
 
-        /// <summary>En uzak görünüm: yakın oyun sınırı ya da bütün gezegen, hangisi büyükse.</summary>
+        /// <summary>
+        /// Bütün gezegenin ötesinde ne kadar uzaklaşılabilir (Ege, 2026-11-25: "biraz daha fazla zoom out"): gezegeni tam
+        /// sığdıran boyutun bu katı; en uzakta gezegen ekran yüksekliğinin yaklaşık %60'ını kaplar.
+        /// </summary>
+        public const float ZoomOutRoom = 1.6f;
+
+        /// <summary>En uzak görünüm: yakın oyun sınırı ya da bütün gezegen (payıyla), hangisi büyükse.</summary>
         public float MaxSize
         {
             get
             {
-                float planet = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) : 0f;
+                float planet = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) * ZoomOutRoom : 0f;
                 return Mathf.Max(minSize, maxSize, planet);
             }
         }

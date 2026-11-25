@@ -454,7 +454,6 @@ namespace MarsRomantik.EditorTools
                 [Core.Play.TutorialStep.Match] = "20-tutorial-2-renk",
                 [Core.Play.TutorialStep.Rotate] = "20-tutorial-3-dondur",
                 [Core.Play.TutorialStep.Turn] = "20-tutorial-4-cevir",
-                [Core.Play.TutorialStep.Undo] = "20-tutorial-8-geri",
                 [Core.Play.TutorialStep.Perfect] = "20-tutorial-5-kusursuz",
                 [Core.Play.TutorialStep.Line] = "20-tutorial-6-line",
                 [Core.Play.TutorialStep.Quest] = "20-tutorial-7-gorev",
@@ -508,11 +507,6 @@ namespace MarsRomantik.EditorTools
             {
                 case Core.Play.TutorialStep.Turn:
                     tutorial.OnTurned(1f);
-                    hud.TickTutorial();
-                    return;
-                case Core.Play.TutorialStep.Undo:
-                    PlaceMatching(hud, session, _ => true);
-                    session.TryUndo();
                     hud.TickTutorial();
                     return;
             }

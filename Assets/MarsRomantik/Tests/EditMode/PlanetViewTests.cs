@@ -383,6 +383,8 @@ namespace MarsRomantik.Tests.EditMode
             controller.ZoomBy(-1000f);
             Assert.AreEqual(controller.MaxSize, camera.orthographicSize, 1e-5f);
             Assert.GreaterOrEqual(controller.MaxSize, _mapView.PlanetRadius, "En uzakta bütün gezegen görünür");
+            // Ege (2026-11-25): bütün gezegenin ötesine de biraz uzaklaşılabilir.
+            Assert.GreaterOrEqual(controller.MaxSize, CameraMath.PlanetFrameSize(_mapView.PlanetRadius, camera.aspect) * CameraController.ZoomOutRoom - 1e-4f);
             controller.ResetView();
             Assert.Greater(Vector3.Dot(-cameraObject.transform.forward, normal), 0.999f);
             Assert.AreEqual(4f, camera.orthographicSize, 1e-5f);

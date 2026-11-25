@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -17,8 +17,7 @@ namespace MarsRomantik.Core.Play
         Perfect = 5,
         Line = 6,
         Quest = 7,
-        Undo = 8,
-        Done = 9,
+        Done = 8, // Geri alma (Undo) adımı kaldırıldı (Ege, 2026-11-25)
     }
 
     /// <summary>Tutorial kartında çizilen fare hareketi.</summary>
@@ -185,7 +184,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Adımın sırası (ilerleme noktaları için), 0..<see cref="StepCount"/>−1.</summary>
         public int Index => (int)Step;
 
-        public const int StepCount = 10;
+        public const int StepCount = 9;
 
         // ---------- Görünüm bilgisi ----------
 
@@ -224,7 +223,6 @@ namespace MarsRomantik.Core.Play
                     case TutorialStep.Rotate:
                     case TutorialStep.Line: return "Q E";
                     case TutorialStep.Turn: return "W A S D";
-                    case TutorialStep.Undo: return "Z";
                     default: return string.Empty;
                 }
             }
@@ -245,7 +243,6 @@ namespace MarsRomantik.Core.Play
                     case TutorialStep.Perfect: return "Match all 5 sides: Perfect! +1 tile";
                     case TutorialStep.Line: return "Lines must connect to Lines";
                     case TutorialStep.Quest: return "Quests: grow a color patch";
-                    case TutorialStep.Undo: return "This tile brings a new quest";
                     default: return "Cover the whole planet: score x1.5";
                 }
             }
@@ -299,7 +296,6 @@ namespace MarsRomantik.Core.Play
                     case TutorialStep.Perfect: return "Put the tile in the glowing hole";
                     case TutorialStep.Line: return "Press Q / E until the Line points back";
                     case TutorialStep.Quest: return "Square sides must touch the square patch";
-                    case TutorialStep.Undo: return "Press Z, or the Undo button bottom-left";
                     default: return string.Empty;
                 }
             }
@@ -324,9 +320,6 @@ namespace MarsRomantik.Core.Play
                     case TutorialStep.Quest: return _placedThisStep
                         ? "Put the square tile on its square side"
                         : "Place it, then grow the square patch";
-                    case TutorialStep.Undo: return _placedThisStep
-                        ? "Press Z or Undo to take it back"
-                        : "Place it, then press Z or Undo";
                     default: return "Next: cover a small planet to unlock more"; // QA turu 2026-11-25: sırada ne var
                 }
             }
@@ -408,9 +401,6 @@ namespace MarsRomantik.Core.Play
                 case TutorialStep.Quest:
                     done = _learned.Contains(Step);
                     break;
-                case TutorialStep.Undo:
-                    StepChanged?.Invoke(Step); // ikinci satır: "şimdi geri al"
-                    return;
                 default:
                     return;
             }
@@ -458,10 +448,7 @@ namespace MarsRomantik.Core.Play
         /// <summary>Oyuncu bir hamleyi geri aldı.</summary>
         public void OnUndone()
         {
-            if (Step == TutorialStep.Undo && _placedThisStep)
-            {
-                Advance();
-            }
+            // Geri alma adımı kaldırıldı (Ege, 2026-11-25): geri alma artık bir adımı ilerletmez.
         }
 
         // Konan karonun en az bir kenarı, istenen tipte ve komşusuyla eşleşiyor mu.
@@ -491,7 +478,7 @@ namespace MarsRomantik.Core.Play
             _idle = 0f;
             _misses = 0;
             // Önceden öğrenilmiş adım (koşulu sağlanmış) beklemeden geçilir; sahnesi yine kurulmaz.
-            while (Step != TutorialStep.Done && _learned.Contains(Step) && Step != TutorialStep.Undo
+            while (Step != TutorialStep.Done && _learned.Contains(Step)
                    && Step != TutorialStep.Place && Step != TutorialStep.Match)
             {
                 Step++;
@@ -532,10 +519,6 @@ namespace MarsRomantik.Core.Play
                     _session.Quests?.ScriptNext(3);
                     _session.ReplaceHand(new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
                     _source.SetUpcoming(Tile.Uniform(EdgeType.Square), Tile.Uniform(EdgeType.Square));
-                    return true;
-                case TutorialStep.Undo:
-                    _session.Quests?.ScriptNext(3);
-                    _session.ReplaceHand(new Tile(EdgeType.Cross, EdgeType.Cross, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
                     return true;
                 default:
                     return true;
