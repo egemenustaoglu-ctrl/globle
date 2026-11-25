@@ -73,7 +73,9 @@ namespace MarsRomantik.EditorTools
             PlayerSettings.WebGL.template = "PROJECT:MarsRomantik";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
-            PlayerSettings.WebGL.dataCaching = true;
+            // Veri önbelleği kapalı (2026-11-25, yükleme takılması): IndexedDB'ye bağımlılığı azaltır; itch zaten tarayıcı
+            // önbelleğiyle sunar. Ayrıca yeni sürüm yüklenince eski önbellekteki verinin yeni kodla karışma riski kalkar.
+            PlayerSettings.WebGL.dataCaching = false;
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.runInBackground = false; // sekme arkadayken müzik ve döngü dursun
             // Unity açılış ekranı oyunun zemininde (pastel, 2026-11-24): lavanta zemin, koyu logo.

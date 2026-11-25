@@ -18,7 +18,9 @@
     #mark .s { width: 18px; height: 18px; background: #F2A7A0; box-shadow: 0 0 0 1.5px #4A4560; }
     #bar { width: 240px; height: 10px; border: 2px solid #4A4560; box-sizing: border-box; }
     #fill { width: 0; height: 100%; background: #4A4560; }
-    #error { color: #4A4560; max-width: 480px; text-align: center; padding: 0 16px; }
+    #error { color: #4A4560; max-width: 480px; text-align: center; padding: 0 16px; letter-spacing: 0.5px; font-weight: 500; }
+    #status { font-size: 11px; letter-spacing: 2px; min-height: 16px; }
+    #error a { color: #4A4560; }
   </style>
 </head>
 <body>
@@ -27,11 +29,81 @@
     <div id="mark"><div class="c"></div><div class="t"></div><div class="s"></div></div>
     <div>LOADING</div>
     <div id="bar"><div id="fill"></div></div>
+    <div id="status"></div>
     <div id="error"></div>
   </div>
   <script>
+    // Tarayıcı deposu koruması (2026-11-25: "bazı kullanıcılarda yükleme takılıyor"): itch.io oyunu başka bir alan
+    // adındaki iframe'de açar. Safari, Firefox sıkı izleme koruması, Brave ve bazı gizli pencereler orada IndexedDB'yi
+    // ya yasaklar (erişim hata fırlatır) ya da açma isteğine hiç yanıt vermez. Unity kayıtları (ayarlar, rekorlar)
+    // IndexedDB'de tutar ve açılışta ona bekler: yanıt gelmezse yükleme %0'da sonsuza dek takılır. Burada IndexedDB
+    // yasaksa yok sayılır, açma isteği birkaç saniyede yanıtlanmazsa hata verilir; oyun açılır, yalnızca kayıt tutulmaz.
+    (function guardIndexedDB() {
+      var idb = null;
+      try { idb = window.indexedDB; } catch (e) { idb = null; }
+      if (!idb || typeof idb.open !== "function") {
+        // Yasak: Unity'nin dosya sistemi IndexedDB nesnesi ister; her açma isteğini kibarca reddeden bir yedek ver.
+        var refuse = function () {
+          var request = { onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null, result: null,
+            error: new Error("IndexedDB is blocked in this browser"), addEventListener: function () {}, removeEventListener: function () {} };
+          setTimeout(function () {
+            if (typeof request.onerror === "function") {
+              request.onerror({ type: "error", target: request, preventDefault: function () {}, stopPropagation: function () {} });
+            }
+          }, 0);
+          return request;
+        };
+        try { Object.defineProperty(window, "indexedDB", { value: { open: refuse, deleteDatabase: refuse, cmp: function () { return 0; } }, configurable: true, writable: true }); } catch (e) {}
+        window.globleNoStorage = true;
+        return;
+      }
+      var realOpen = idb.open.bind(idb);
+      idb.open = function () {
+        var request;
+        try { request = realOpen.apply(null, arguments); } catch (e) { window.globleNoStorage = true; throw e; }
+        var answered = false;
+        function done() { answered = true; }
+        try { request.addEventListener("success", done); request.addEventListener("error", done); } catch (e) {}
+        setTimeout(function () {
+          if (answered) { return; }
+          answered = true;
+          window.globleNoStorage = true;
+          var onerror = request.onerror;
+          request.onsuccess = null; // geç gelen yanıt ikinci kez çağırmasın
+          request.onupgradeneeded = null;
+          if (typeof onerror === "function") {
+            try { onerror.call(request, { type: "error", target: request, preventDefault: function () {}, stopPropagation: function () {} }); } catch (e) {}
+          }
+        }, 4000);
+        return request;
+      };
+    })();
+
     // Globle WebGL şablonu (2026-11-19, Bauhaus 2026-11-20): tuval pencereyi doldurur, kömür yükleme çubuğu.
     var canvas = document.getElementById("unity-canvas");
+    var started = false, lastProgress = -1, lastChange = Date.now();
+    function setStatus(text) { document.getElementById("status").textContent = text; }
+    function showError(html) { document.getElementById("error").innerHTML = html; }
+    var help = "<br><br><a href=\"#\" onclick=\"location.reload();return false;\">Reload</a> · If it keeps happening, " +
+      "try another browser (Chrome, Edge or Firefox) or turn off strict tracking protection for this page.";
+    // WebGL 2 yoksa (çok eski tarayıcı ya da donanım hızlandırma kapalı) sessizce takılmak yerine söyle.
+    (function checkWebGL() {
+      var ok = false;
+      try { ok = !!document.createElement("canvas").getContext("webgl2"); } catch (e) { ok = false; }
+      if (!ok) {
+        showError("This browser can't run the game (WebGL 2 is not available). Try an up-to-date Chrome, Edge or Firefox, " +
+          "and make sure hardware acceleration is on.");
+      }
+    })();
+    // Bekçi: ilerleme uzun süre değişmezse oyuncu ne olduğunu bilsin (sonsuz "Loading" yerine).
+    setInterval(function () {
+      if (started) { return; }
+      var still = (Date.now() - lastChange) / 1000;
+      // Derleme adımında (≥ %90) yavaş bilgisayar daha uzun sürebilir: orada daha sabırlı.
+      if (still > (lastProgress >= 0.9 ? 45 : 25) && !document.getElementById("error").innerHTML) {
+        showError("This is taking longer than usual." + help);
+      }
+    }, 1000);
     var config = {
       dataUrl: "Build/{{{ DATA_FILENAME }}}",
       frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
@@ -40,6 +112,12 @@
       companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
       productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
       productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // Unity'nin hata ve uyarıları tarayıcı uyarı kutusu (alert) yerine yükleme ekranında (iframe'de alert engellenebilir).
+      showBanner: function (message, type) {
+        if (type === "error" && !started) { showError(String(message).replace(/</g, "&lt;") + help); }
+        else if (type === "error") { console.error(message); }
+        else { console.warn(message); }
+      },
     };
     // Sağ tık oyunda karo döndürür: tarayıcı menüsü açılmasın.
     canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
@@ -47,14 +125,24 @@
     script.src = "Build/{{{ LOADER_FILENAME }}}";
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
+        if (progress !== lastProgress) { lastProgress = progress; lastChange = Date.now(); }
         document.getElementById("fill").style.width = (100 * progress) + "%";
+        // Son adım (indirilen kodun derlenmesi, oyunun kurulması) ilerleme vermez: takıldı sanılmasın.
+        setStatus(progress >= 0.9 ? "STARTING..." : Math.round(100 * progress) + "%");
       }).then(function () {
+        started = true;
         document.getElementById("loading").style.display = "none";
         canvas.focus();
+        if (window.globleNoStorage) {
+          console.warn("Globle: browser storage is blocked here; settings and high scores won't be saved.");
+        }
       }).catch(function (message) {
-        document.getElementById("error").textContent = message;
+        showError(String(message).replace(/</g, "&lt;") + help);
       });
     };
+    script.onerror = function () { showError("The game files could not be loaded." + help); };
+    // Oyun iframe'de odak almadan klavye çalışmaz: tuvale tıklayınca odak.
+    canvas.addEventListener("pointerdown", function () { canvas.focus(); });
     document.body.appendChild(script);
   </script>
 </body>
