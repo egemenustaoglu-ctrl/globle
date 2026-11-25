@@ -172,10 +172,39 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
+        [Test]
+        public void FirstPlanet_HasNoLines_ButTheNextPlanetDoes()
+        {
+            int TrackEdges(GameConfig config, int seed)
+            {
+                var deck = new TileDeck(seed, config);
+                int count = 0;
+                while (deck.TryDraw(out Tile tile))
+                {
+                    count += tile.CountOf(EdgeType.Track);
+                }
+                return count;
+            }
+            int small = 0, next = 0;
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                small += TrackEdges(LevelProgress.ConfigFor(GameConfig.Default, 1), seed);
+                next += TrackEdges(LevelProgress.ConfigFor(GameConfig.Default, 2), seed);
+                Assert.AreEqual(0, Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed,
+                    LevelProgress.ConfigFor(GameConfig.Default, 1)).TrackQuestsCompleted, "Line görevi de yok");
+            }
+            Assert.AreEqual(0, small, "İlk gezegende Line kenarlı karo yok (Ege, 2026-11-25)");
+            Assert.Greater(next, 0, "Globle 2'de Line var");
+            Assert.IsFalse(LevelProgress.HasLines(1));
+            Assert.IsTrue(LevelProgress.HasLines(2));
+            Assert.AreEqual(LevelProgress.FirstPlanetDeck, LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
+            Assert.AreEqual(GameConfig.DefaultDeck96, LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
+        }
+
         // Küçük gezegende Uyumcu botun gezegeni kapladığı (ya da kaplayamadığı) ilk tohum.
         private static int SmallPlanetSeed(bool covers)
         {
-            GameConfig config = GameConfig.Default.WithPlanet(LevelProgress.PlanetSizeOf(1), LevelProgress.FirstPlanetDeck);
+            GameConfig config = LevelProgress.ConfigFor(GameConfig.Default, 1);
             for (int seed = 1; seed < 400; seed++)
             {
                 if (Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed, config).PlanetFull == covers)
@@ -193,7 +222,7 @@ namespace MarsRomantik.Tests.EditMode
                 .SetValue(_controller, seed);
             _controller.Begin();
             Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount);
-            GameConfig config = GameConfig.Default.WithPlanet(LevelProgress.PlanetSizeOf(1), LevelProgress.FirstPlanetDeck);
+            GameConfig config = LevelProgress.ConfigFor(GameConfig.Default, 1);
             Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed, config, _controller.Session);
             Assert.IsTrue(_controller.Session.IsOver, "Oyun bitti");
         }
@@ -210,15 +239,51 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsFalse(_controller.CompletedDemo, "Demo henüz bitmedi");
                 Assert.AreEqual(2, LevelProgress.Current.Unlocked);
                 Assert.AreEqual(2, LevelProgress.Current.Selected);
-                StringAssert.Contains("Globle 2 unlocked!", _hud.ShownText);
+                // Tebrik ve yönlendirme (Ege, 2026-11-25): başlık, açılan gezegen, ona götüren ilk düğme; konfeti.
+                StringAssert.StartsWith(HudView.UnlockTitle, _hud.ShownText);
+                StringAssert.Contains("Globle 2 unlocked: 96 cells", _hud.ShownText);
                 StringAssert.DoesNotContain("End of demo", _hud.ShownText);
                 Assert.IsTrue(_controller.HasHighScoreResult, "Skor küçük gezegenin tablosuna yazıldı");
+                Assert.IsTrue(_hud.TryGetButton(HudButton.PlayNextLevel, out HudButtonSlot next));
+                Assert.AreEqual("Play Globle 2", next.Label);
+                Assert.IsTrue(_hud.TryGetButton(HudButton.ReplayLevel, out HudButtonSlot replay));
+                Assert.AreEqual("Replay Globle 1", replay.Label);
+                Assert.IsFalse(_hud.TryGetButton(HudButton.NewGame, out _), "New game yerine açık yönlendirme");
+                Assert.IsTrue(_hud.ConfettiActive, "Konfeti");
 
-                // Sıradaki oyun 96 hücrelik gezegende, kendi destesiyle.
-                _controller.Begin();
+                // Sıradaki gezegene geçiş: 96 hücrelik gezegen, kendi destesiyle; karşılama şeridi.
+                Assert.IsTrue(_hud.Press(HudButton.PlayNextLevel));
+                Assert.AreEqual(HudView.WelcomeText(2), _hud.BannerText);
+                Assert.AreEqual("Welcome to Globle 2!", _hud.BannerText);
                 Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount);
                 Assert.AreEqual(GameConfig.DefaultDeck96, _controller.Session.TilesLeft);
                 StringAssert.Contains("Globle 2", HudView.PlanetCounter(_controller.Session));
+            }
+            finally
+            {
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
+        [Test]
+        public void AfterUnlocking_ReplayGoesBackToTheSmallPlanet()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            try
+            {
+                PlaySmallPlanetWithBot(SmallPlanetSeed(true));
+                Assert.IsTrue(_hud.Press(HudButton.ReplayLevel));
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Küçük gezegen yeniden");
+                Assert.AreEqual(1, LevelProgress.Current.Selected);
+                Assert.AreEqual(2, LevelProgress.Current.Unlocked, "Açılan gezegen açık kalır");
+                Assert.AreEqual(string.Empty, _hud.BannerText, "Tekrar oynamada karşılama yok");
+
+                // Açık seviyeyi yeniden kaplamak yeni bir şey açmaz: başlık "Planet complete!", düğmeler olağan.
+                PlaySmallPlanetWithBot(SmallPlanetSeed(true));
+                Assert.AreEqual(0, _controller.LastUnlockedLevel);
+                StringAssert.StartsWith(HudView.CompleteTitle, _hud.ShownText);
+                Assert.IsTrue(_hud.TryGetButton(HudButton.NewGame, out _));
+                Assert.IsFalse(_hud.TryGetButton(HudButton.PlayNextLevel, out _));
             }
             finally
             {

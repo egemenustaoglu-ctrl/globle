@@ -238,11 +238,8 @@ namespace MarsRomantik.Game.Play
                 seed = NewSeed();
             }
             // Gezegen boyu seçili seviyeden (Ege'nin kararı, 2026-11-19: üç gezegen üç seviye); destesi boya göre.
-            int planetSize = LevelProgress.Current.SelectedPlanetSize;
-            // İlk küçük gezegen (2026-11-25) cömert desteyle: tamamlanabilir olsun, sıradaki gezegeni açsın.
-            int deck = planetSize == gameConfig.PlanetSize ? gameConfig.StartingDeckSize
-                : planetSize == LevelProgress.PlanetSizeOf(1) ? LevelProgress.FirstPlanetDeck : 0;
-            gameConfig = gameConfig.WithPlanet(planetSize, deck);
+            // İlk küçük gezegen (2026-11-25): cömert deste, Line yok (LevelProgress.ConfigFor).
+            gameConfig = LevelProgress.ConfigFor(gameConfig, LevelProgress.Current.Selected);
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
             _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
@@ -404,7 +401,8 @@ namespace MarsRomantik.Game.Play
             // Ayarlardaki gezegen boyunda; büyük gezegende karo sayısı hücreyle orantılı (koloni aynı oranda kaplasın).
             int size = LevelProgress.Current.SelectedPlanetSize;
             int tiles = DemoTiles * Planet.CellCountFor(size) / Planet.CellCountFor(Planet.DefaultSize);
-            CellMap map = BuildDemoMap(GameConfig.Default.WithPlanet(size, tiles + 20), DemoSeed, tiles);
+            GameConfig demoConfig = GameConfig.Default.WithPlanet(size, tiles + 20);
+            CellMap map = BuildDemoMap(LevelProgress.HasLines(LevelProgress.Current.Selected) ? demoConfig : demoConfig.WithoutLines(), DemoSeed, tiles);
             _mapView.Rebuild(map);
             if (_energy != null)
             {

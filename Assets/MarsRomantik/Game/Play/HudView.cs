@@ -39,6 +39,12 @@ namespace MarsRomantik.Game.Play
         SkipTutorial = 23,
         TutorialNext = 24,
         ReplayTutorial = 25,
+
+        /// <summary>Gezegen tamamlanınca açılan sıradaki gezegende oyna (Ege, 2026-11-25: tebrik ve yönlendirme).</summary>
+        PlayNextLevel = 26,
+
+        /// <summary>Tamamlanan gezegeni yeniden oyna.</summary>
+        ReplayLevel = 27,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -1071,6 +1077,10 @@ namespace MarsRomantik.Game.Play
                     _confirmNewGame = false;
                     controller.Begin();
                     return true;
+                case HudButton.PlayNextLevel:
+                    return PlayLevel(controller != null ? controller.LastUnlockedLevel : 0, true);
+                case HudButton.ReplayLevel:
+                    return PlayLevel(controller != null && controller.LastUnlockedLevel > 1 ? controller.LastUnlockedLevel - 1 : 0, false);
                 default:
                     return false;
             }
@@ -1548,6 +1558,64 @@ namespace MarsRomantik.Game.Play
                 _bannerUntil = _bannerAt + BannerSeconds;
                 StartConfetti(reward.NewBest ? ConfettiCount : ConfettiCount / 3);
             }
+        }
+
+        // ---------- Yeni gezegen açıldı (Ege, 2026-11-25: tebrik, geçiş ve yönlendirme) ----------
+
+        /// <summary>Yeni gezegen açılınca oyun sonu kutusunun başlığı.</summary>
+        public const string UnlockTitle = "Congratulations!";
+
+        /// <summary>Gezegen kaplandı ama yeni gezegen açılmadıysa başlık.</summary>
+        public const string CompleteTitle = "Planet complete!";
+
+        /// <summary>Yeni gezegenin karşılama şeridinin gecikmesi (saniye): açılış kamerası yaklaşırken belirir.</summary>
+        public const float WelcomeDelay = 1.6f;
+
+        /// <summary>Açılan gezegenin satırı: "Globle 2 unlocked: 96 cells".</summary>
+        public static string UnlockLine(int level) =>
+            LevelProgress.Name(level) + " unlocked: " + Planet.CellCountFor(LevelProgress.PlanetSizeOf(level)) + " cells";
+
+        /// <summary>Yeni gezegenin karşılama yazısı.</summary>
+        public static string WelcomeText(int level) => "Welcome to " + LevelProgress.Name(level) + "!";
+
+        /// <summary>
+        /// Oyun sonu düğmeleri, yeni gezegen açıldıysa: "New game" yerine "Play Globle 2" (ilk, büyük seçim) ve hemen altında
+        /// "Replay Globle 1"; gerisi aynı.
+        /// </summary>
+        public static void UnlockButtons(List<HudButtonSlot> buttons, int level)
+        {
+            int index = buttons.FindIndex(b => b.Id == HudButton.NewGame);
+            if (index < 0 || level < 2)
+            {
+                return;
+            }
+            buttons[index] = new HudButtonSlot(HudButton.PlayNextLevel, "Play " + LevelProgress.Name(level), true, default);
+            buttons.Insert(index + 1, new HudButtonSlot(HudButton.ReplayLevel, "Replay " + LevelProgress.Name(level - 1), true, default));
+        }
+
+        // Seviyeyi seçip yeni oyun başlatır; yeni gezegende açılış kamerası yaklaşırken üstte karşılama şeridi.
+        private bool PlayLevel(int level, bool welcome)
+        {
+            if (controller == null || level < 1 || !LevelProgress.Current.Select(level))
+            {
+                return false;
+            }
+            controller.Begin();
+            if (welcome)
+            {
+                ShowBanner(WelcomeText(level), WelcomeDelay);
+            }
+            return true;
+        }
+
+        /// <summary>Üstte büyük şerit (ödül şeridiyle aynı): <paramref name="delay"/> saniye sonra kayarak gelir.</summary>
+        public void ShowBanner(string text, float delay)
+        {
+            _bannerText = text;
+            _bannerAt = Time.unscaledTime + delay;
+            _bannerUntil = _bannerAt + BannerSeconds;
+            _shownText = null;
+            Refresh();
         }
 
         /// <summary>QA çekimi: ödülü gösterir ve yazıları <paramref name="seconds"/> saniye ilerlemiş çizer.</summary>
@@ -2345,6 +2413,16 @@ namespace MarsRomantik.Game.Play
             }
             // Oyun sonu kutusu çöküş dalgası bitince yukarıdan sekerek iner.
             _overAt = controller != null && controller.LastCollapseSeconds > 0f ? Time.unscaledTime + controller.LastCollapseSeconds * 0.8f : -1f;
+            if (controller != null && controller.LastUnlockedLevel > 0)
+            {
+                // Yeni gezegen açıldı: kutu inerken konfeti, Enter doğrudan yeni gezegene götürür.
+                _keySelected = controller.CompletedDemo ? HudButton.None : HudButton.PlayNextLevel;
+                if (GameSettings.Current.Animations)
+                {
+                    _confettiAt = Mathf.Max(Time.unscaledTime, _overAt);
+                    _confettiPieces = ConfettiCount;
+                }
+            }
             _pulseAt = -1f;
             IsPaused = false;
             SetInput();
@@ -2368,9 +2446,15 @@ namespace MarsRomantik.Game.Play
             bool hasHighScore = controller != null && controller.HasHighScoreResult;
             List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0, hasHighScore,
                 hasHighScore ? controller.LastHighScore : default, hasHighScore ? controller.LastRank : 0);
-            if (_session != null && _session.IsOver && controller != null && controller.LastUnlockedLevel > 0)
+            if (_session != null && _session.IsOver && controller != null && controller.LastUnlockedLevel > 0 && lines.Count > 0)
             {
-                lines.Insert(Mathf.Min(3, lines.Count), LevelProgress.Name(controller.LastUnlockedLevel) + " unlocked!");
+                // Yeni gezegen açıldı (Ege, 2026-11-25): tebrik başlığı, açılan gezegen ve ona götüren büyük düğme.
+                lines[0] = UnlockTitle;
+                lines.Insert(Mathf.Min(3, lines.Count), UnlockLine(controller.LastUnlockedLevel));
+            }
+            else if (_session != null && _session.IsOver && lines.Count > 0 && _session.Map.Count >= _session.Map.Planet.CellCount)
+            {
+                lines[0] = CompleteTitle; // gezegen kaplandı ama yeni gezegen açılmadı (tekrar oynanan seviye)
             }
             if (_session != null && _session.IsOver && controller != null && controller.CompletedDemo && lines.Count > 0)
             {
@@ -2481,6 +2565,11 @@ namespace MarsRomantik.Game.Play
             string text = textBuilder.ToString();
             string upcomingKey = playing ? UpcomingKey(_session) : string.Empty;
             List<HudButtonSlot> buttons = Buttons(_session, IsPaused, _confirmNewGame, _confirmEndGame, _confirmMainMenu);
+            if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.LastUnlockedLevel > 0
+                && !controller.CompletedDemo)
+            {
+                UnlockButtons(buttons, controller.LastUnlockedLevel);
+            }
             if (tutorialOn && _screen == MenuScreen.None)
             {
                 if (!_tutorial.ShowsDeck)
@@ -2668,6 +2757,10 @@ namespace MarsRomantik.Game.Play
             {
                 RectInt menu = AddMenu(buffer, lines, buttons, Highlighted, _slots,
                     _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1, highlightLine);
+                if (_screen == MenuScreen.None && _session != null && _session.IsOver)
+                {
+                    AddConfetti(buffer, width, height); // yeni gezegen açıldı: kutunun üstünde konfeti (2026-11-25)
+                }
                 if (_screen == MenuScreen.Main)
                 {
                     // Bauhaus imzası (2026-11-20): başlık kutusunun üstünde mavi daire, sarı üçgen, kırmızı kare.

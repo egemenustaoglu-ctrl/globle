@@ -18,8 +18,26 @@ namespace MarsRomantik.Game.Play
         /// <summary>Seviyelerin gezegen boyları (küp yüzünün bölünmesi): 1 → 24, 2 → 96, 3 → 216, 4 → 384 hücre.</summary>
         public static readonly int[] PlanetSizes = { 1, 2, 3, 4 };
 
-        /// <summary>İlk (küçük) gezegenin destesi: 23 boş hücrenin 21'i (denge laboratuvarı 2026-11-25: Planlayıcı %83, Uyumcu %77 kaplar).</summary>
-        public const int FirstPlanetDeck = 21;
+        /// <summary>
+        /// İlk (küçük) gezegenin destesi: 23 boş hücrenin 20'si. Denge laboratuvarı (2026-11-25, 300 oyun, Line yok):
+        /// Planlayıcı %85, Uyumcu %78, Rastgele %11 kaplar.
+        /// </summary>
+        public const int FirstPlanetDeck = 20;
+
+        /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
+        public static bool HasLines(int level) => level > 1;
+
+        /// <summary>
+        /// Seviyenin oyun ayarları: gezegen boyu, destesi (küçük gezegende <see cref="FirstPlanetDeck"/>, ayarların kendi
+        /// boyunda ayarlardaki deste, öbürlerinde boyun varsayılanı) ve Line kuralı.
+        /// </summary>
+        public static Core.Play.GameConfig ConfigFor(Core.Play.GameConfig config, int level)
+        {
+            int size = PlanetSizeOf(level);
+            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : 0;
+            Core.Play.GameConfig result = config.WithPlanet(size, deck);
+            return HasLines(level) ? result : result.WithoutLines();
+        }
 
         /// <summary>
         /// Demo sürümü (Ege'nin kararı, 2026-11-20; 2026-11-25): Globle 1 (küçük) ve Globle 2 (96 hücre) oynanır. Globle 2'yi

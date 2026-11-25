@@ -125,11 +125,29 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public GameConfig WithPlanet(int planetSize, int deck = 0)
         {
-            return new GameConfig(deck > 0 ? deck : DefaultDeckFor(planetSize), (int[])_typeCountWeights.Clone(),
-                (int[])_typeWeights.Clone(), ArcSplitPercent, TrackEdgesMin, TrackEdgesMax, FreeSends, EnergyPercent,
-                QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep, QuestReward, TrackQuestBase,
-                TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent, QuestVariant, planetSize,
-                PlanetBonusPercent, HoleNeighbors);
+            return With(deck > 0 ? deck : DefaultDeckFor(planetSize), (int[])_typeWeights.Clone(), planetSize);
+        }
+
+        /// <summary>
+        /// Aynı ayarlar, Hat (Line) kenarı olmadan (Ege'nin kararı, 2026-11-25: ilk küçük gezegende Line yok). Hatlı karo
+        /// üretilmez, dolayısıyla Hat görevi de doğmaz; hat kısıtı hiç devreye girmez.
+        /// </summary>
+        public GameConfig WithoutLines()
+        {
+            var weights = (int[])_typeWeights.Clone();
+            weights[(int)EdgeType.Track] = 0;
+            return With(StartingDeckSize, weights, PlanetSize);
+        }
+
+        /// <summary>Destede Hat kenarlı karo çıkabilir mi.</summary>
+        public bool HasLines => _typeWeights[(int)EdgeType.Track] > 0;
+
+        private GameConfig With(int deck, int[] typeWeights, int planetSize)
+        {
+            return new GameConfig(deck, (int[])_typeCountWeights.Clone(), typeWeights, ArcSplitPercent, TrackEdgesMin,
+                TrackEdgesMax, FreeSends, EnergyPercent, QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep,
+                QuestReward, TrackQuestBase, TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent,
+                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors);
         }
 
         /// <summary>

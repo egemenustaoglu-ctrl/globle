@@ -310,8 +310,7 @@ namespace MarsRomantik.EditorTools
             // Küçük gezegen oyun ortasında (görev rozetleri, sayaç) ve kaplanınca "Globle 2 unlocked!" ekranı: Uyumcu botu
             // gezegeni kaplayan ilk tohumda oyunun kendi oturumunu oynar.
             {
-                Core.Play.GameConfig small = Core.Play.GameConfig.Default.WithPlanet(Game.Play.LevelProgress.PlanetSizeOf(1),
-                    Game.Play.LevelProgress.FirstPlanetDeck);
+                Core.Play.GameConfig small = Game.Play.LevelProgress.ConfigFor(Core.Play.GameConfig.Default, 1);
                 int coverSeed = 1;
                 while (coverSeed < 400 && !Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, coverSeed, small).PlanetFull)
                 {
@@ -339,7 +338,14 @@ namespace MarsRomantik.EditorTools
                 smallSession.MoveCompleted -= Middle;
                 playController.MapView.Rebuild(smallSession.Map);
                 hud.Bind();
+                hud.ShowConfettiAt(0.7f);
                 CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23d-kucuk-gezegen-bitti");
+                hud.ShowConfettiAt(100f);
+                // "Play Globle 2": yeni gezegen, karşılama şeridi görünür anda.
+                hud.Press(Game.Play.HudButton.PlayNextLevel);
+                hud.ShowBanner(Game.Play.HudView.WelcomeText(2), -0.5f);
+                Face(camera, playController.MapView, playController.Session.Map.StartCell);
+                CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23e-globle-2-hosgeldin");
                 seedField.SetValue(playController, oldSeed);
                 Game.Play.LevelProgress.Current = new Game.Play.LevelProgress(new Game.Play.MemorySettingsStore());
             }
