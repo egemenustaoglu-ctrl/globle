@@ -810,9 +810,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Süzülen elin <paramref name="time"/> anındaki yükselişi (karo boyuna oranla, 0..2×FloatBob); animasyon kapalıysa 0.</summary>
         public static float FloatOffset(float time)
         {
-            if (!Application.isPlaying || !GameSettings.Current.Animations)
+            if (!Application.isPlaying || !GameSettings.Current.AmbientMotion)
             {
-                return 0f;
+                return 0f; // Reduce motion: el yerinde, sallanmadan durur (yine küçük ve havada)
             }
             return FloatBob * (1f + Mathf.Sin(time * 2f * Mathf.PI / FloatSeconds));
         }

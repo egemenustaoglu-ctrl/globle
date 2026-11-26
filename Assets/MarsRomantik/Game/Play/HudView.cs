@@ -45,6 +45,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Tamamlanan gezegeni yeniden oyna.</summary>
         ReplayLevel = 27,
+
+        /// <summary>Ayarlar: hareketi azalt (Ege, 2026-11-26).</summary>
+        ToggleReduceMotion = 28,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -590,6 +593,7 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleReduceMotion, settings.Label(GameSetting.ReduceMotion), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
                     // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
@@ -905,6 +909,7 @@ namespace MarsRomantik.Game.Play
                 case HudButton.ToggleFullscreen:
                 case HudButton.ToggleWheel:
                 case HudButton.ToggleAnimations:
+                case HudButton.ToggleReduceMotion:
                 case HudButton.ToggleHints:
                 case HudButton.ToggleFitLine:
                 case HudButton.SoundVolume:
@@ -1016,6 +1021,10 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.ToggleAnimations:
                     GameSettings.Current.Toggle(GameSetting.Animations);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleReduceMotion:
+                    GameSettings.Current.Toggle(GameSetting.ReduceMotion);
                     Refresh();
                     return true;
                 case HudButton.ToggleHints:

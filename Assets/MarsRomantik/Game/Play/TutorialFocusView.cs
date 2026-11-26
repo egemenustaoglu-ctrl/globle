@@ -74,7 +74,7 @@ namespace MarsRomantik.Game.Play
         {
             if (_showing)
             {
-                Place(GameSettings.Current.Animations ? Time.unscaledTime : 0f);
+                Place(GameSettings.Current.AmbientMotion ? Time.unscaledTime : 0f);
             }
         }
 

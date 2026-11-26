@@ -371,7 +371,7 @@ namespace MarsRomantik.Game.Play
 
         private static int BobStep()
         {
-            return Application.isPlaying && GameSettings.Current.Animations
+            return Application.isPlaying && GameSettings.Current.AmbientMotion
                 ? Mathf.RoundToInt(1.5f * Mathf.Sin(Time.unscaledTime * BobRadiansPerSecond)) : 0;
         }
 
@@ -917,7 +917,7 @@ namespace MarsRomantik.Game.Play
                 - ScreenUp(viewCamera, mapView) * (0.95f * mapView.HexSize);
             Vector2Int point = ToUi(viewCamera, mapView.transform.TransformPoint(local));
             EndAnchors(viewCamera);
-            int bob = Application.isPlaying && GameSettings.Current.Animations
+            int bob = Application.isPlaying && GameSettings.Current.AmbientMotion
                 ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * BobRadiansPerSecond)) : 0;
             var anchor = new Vector2Int(point.x, point.y + bob);
             if (anchor == _finisherShown && breaker == _shownBreaker && finisher == _shownFinisher && _finisherObject != null

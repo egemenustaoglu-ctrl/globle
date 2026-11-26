@@ -285,7 +285,7 @@ namespace MarsRomantik.Game.Play
 
         private void Update()
         {
-            if (IdleSpinDegreesPerSecond > 0f && !_flying && GameSettings.Current.Animations)
+            if (IdleSpinDegreesPerSecond > 0f && !_flying && GameSettings.Current.AmbientMotion)
             {
                 _yaw += IdleSpinDegreesPerSecond * Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
                 ApplyOrbit();
@@ -414,9 +414,9 @@ namespace MarsRomantik.Game.Play
             // En kısa yoldan dönsün.
             float fromYaw = _yaw;
             yaw = fromYaw + Mathf.DeltaAngle(fromYaw, yaw);
-            if (!Application.isPlaying || !GameSettings.Current.Animations || seconds <= 0f)
+            if (!Application.isPlaying || !GameSettings.Current.AmbientMotion || seconds <= 0f)
             {
-                _flying = false;
+                _flying = false; // Reduce motion: kamera kendi kendine uçmaz, anında geçer
                 _yaw = yaw;
                 _pitch = pitch;
                 TargetCamera.orthographicSize = size;
@@ -473,9 +473,9 @@ namespace MarsRomantik.Game.Play
         public float PlayIntro()
         {
             IdleSpinDegreesPerSecond = 0f;
-            if (!_hasHome || !Application.isPlaying || !GameSettings.Current.Animations)
+            if (!_hasHome || !Application.isPlaying || !GameSettings.Current.AmbientMotion)
             {
-                return 0f;
+                return 0f; // Reduce motion: açılış uçuşu yok
             }
             float frame = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) : _homeSize * 2f;
             float far = Mathf.Max(_homeSize, frame * IntroDistance);
@@ -508,7 +508,14 @@ namespace MarsRomantik.Game.Play
         private OrbitMotion _motion;
         private Vector2 _motionWritten;
 
-        private int CurrentTurnStyle => GameSettings.Current.Animations ? TurnStyle : 0;
+        /// <summary>Reduce motion açıkken: yumuşak takip kalır, bırakınca süzülme olmaz (gezegen elinden çıkınca durur).</summary>
+        public const int ReducedTurnStyle = 1;
+
+        private int CurrentTurnStyle => TurnStyleFor(GameSettings.Current);
+
+        /// <summary>Ayarlara göre çevirme yumuşaklığı: animasyon kapalı anında, Reduce motion süzülmesiz, yoksa seçilen.</summary>
+        public static int TurnStyleFor(GameSettings settings) =>
+            !settings.Animations ? 0 : settings.ReduceMotion ? ReducedTurnStyle : TurnStyle;
 
         /// <summary>Yüzeydeki kaymanın (dünya birimi) yörünge açısı karşılığı (derece): <see cref="Pan"/> ile aynı yön.</summary>
         private Vector2 SurfaceToDegrees(Vector2 surfaceDelta)

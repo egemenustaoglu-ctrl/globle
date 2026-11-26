@@ -80,6 +80,37 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void ReduceMotion_IsOffByDefault_AndStopsAmbientMotion()
+        {
+            var settings = new GameSettings(new MemorySettingsStore());
+            Assert.IsFalse(settings.ReduceMotion, "Varsayılan kapalı");
+            Assert.IsTrue(settings.AmbientMotion);
+            Assert.AreEqual(CameraController.TurnStyle, CameraController.TurnStyleFor(settings));
+            StringAssert.Contains("Reduce motion: Off", settings.Label(GameSetting.ReduceMotion));
+
+            settings.Toggle(GameSetting.ReduceMotion);
+            Assert.IsFalse(settings.AmbientMotion, "Uçuş, dönme, süzülme, dalga, sallanma durur");
+            Assert.IsTrue(settings.Animations, "Kısa geri bildirimler kalır");
+            Assert.AreEqual(CameraController.ReducedTurnStyle, CameraController.TurnStyleFor(settings));
+            Assert.AreEqual(0f, MotionFeel.Glide(CameraController.ReducedTurnStyle), "Bırakınca süzülmez");
+
+            settings.Toggle(GameSetting.Animations);
+            Assert.AreEqual(0, CameraController.TurnStyleFor(settings), "Animasyon kapalı: anında");
+        }
+
+        [Test]
+        public void ReduceMotion_ReleasedDragStops()
+        {
+            var motion = new OrbitMotion(0f, 0f);
+            motion.Drag(new Vector2(10f, 0f), Dt);
+            for (int i = 0; i < 120; i++)
+            {
+                motion.Step(CameraController.ReducedTurnStyle, Vector2.zero, Dt, 85f);
+            }
+            Assert.AreEqual(10f, motion.Yaw, 0.01f, "Tam bırakılan yerde durur, ileri kaymaz");
+        }
+
+        [Test]
         public void TileSlide_IsSlowerAndEasesInAndOut()
         {
             Assert.AreEqual(0.24f, PlacementController.SlideSeconds, 1e-4f);

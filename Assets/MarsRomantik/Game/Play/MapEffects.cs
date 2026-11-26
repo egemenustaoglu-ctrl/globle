@@ -213,12 +213,20 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public float PlayWave(CellCoord origin, float delay)
         {
+            if (GameSettings.Current.ReduceMotion)
+            {
+                return 0f; // Reduce motion: bütün haritayı oynatan dalga yok
+            }
             return Add(Kind.Wave, origin, delay, WaveRingDelay, WaveBumpSeconds);
         }
 
         /// <summary>Oyun sonu çöküşü: son karodan yayılan, karoları aşağı çöktürüp geri getiren yavaş dalga.</summary>
         public float PlayCollapse(CellCoord origin, float delay)
         {
+            if (GameSettings.Current.ReduceMotion)
+            {
+                return 0f; // Reduce motion: çöküş dalgası yok
+            }
             return Add(Kind.Collapse, origin, delay, CollapseRingDelay, CollapseBumpSeconds);
         }
 
