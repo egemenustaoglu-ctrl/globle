@@ -6,21 +6,23 @@ using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
 {
-    /// <summary>Tutorial adımları (claude/Tutorial-Tasarimi.md §4).</summary>
+    /// <summary>
+    /// İlk oyunun dersleri (Ege, 2026-11-25: "tutorial = ilk oyun"; claude/Arastirma/2026-11-25-tutorial-arastirma.md).
+    /// Sıra yoktur: her ders yeri gelince görünür, oyuncu yapınca öğrenilmiş sayılır.
+    /// </summary>
     public enum TutorialStep
     {
-        Intro = 0,
+        /// <summary>Şu an gösterilen ders yok.</summary>
+        None = 0,
         Place = 1,
         Match = 2,
         Rotate = 3,
         Turn = 4,
-        Perfect = 5,
-        Line = 6,
-        Quest = 7,
-        Done = 8, // Geri alma (Undo) adımı kaldırıldı (Ege, 2026-11-25)
+        Quest = 5,
+        Perfect = 6,
     }
 
-    /// <summary>Tutorial kartında çizilen fare hareketi.</summary>
+    /// <summary>Ders kartında çizilen fare hareketi.</summary>
     public enum TutorialControl
     {
         None = 0,
@@ -30,8 +32,8 @@ namespace MarsRomantik.Core.Play
     }
 
     /// <summary>
-    /// Tutorial destesi: sonlu, sırası senaryodan; tutorial her adımda sıradaki karoları değiştirebilir
-    /// (<see cref="SetUpcoming"/>). Ödül karoları ve dolgu beyaz karodur. Yalnızca ücretsiz alta gönderme.
+    /// Sonlu, sırası senaryodan gelen deste (testler): sıradaki karolar değiştirilebilir (<see cref="SetUpcoming"/>).
+    /// Ödül karoları ve dolgu beyaz karodur. Yalnızca ücretsiz alta gönderme.
     /// </summary>
     public sealed class ScriptedTileSource : ITileSource
     {
@@ -135,69 +137,143 @@ namespace MarsRomantik.Core.Play
     }
 
     /// <summary>
-    /// Tutorial'ın adım mantığı (Ege, 2026-11-24; tasarım claude/Tutorial-Tasarimi.md). Saf: oturumu ve olayları görünüm
-    /// verir. Her adım başında o adımın durumu oyuncunun karolarının yanına kurulur (<see cref="SetUp"/>: mavi karo,
-    /// sarı karo, beş komşusu dolu delik, Line ucu, görev) ve ele o adımın karosu verilir. Adım, koşulu sağlanınca geçer;
-    /// koşulu önceden sağlanmış adım hemen geçer.
+    /// Tutorial = ilk oyun (Ege, 2026-11-25; araştırma: Dorfromantik ayrı bir ders yerine oyunun kendisinde, yeri gelince
+    /// öğretir). Ayrı bir oturum, haritaya kendiliğinden konan karo ya da kendi kendine dönen kamera yoktur: oyuncu
+    /// gerçek ilk oyununu (Globle 1) oynar, dersler olay olunca tek satır ve fare/tuş çizimiyle görünür.
+    /// <list type="bullet">
+    /// <item>Place: oyun başında, ilk karo konana dek.</item>
+    /// <item>Match: ilk karodan sonra, renkler ilk kez eşleşene dek.</item>
+    /// <item>Rotate: elde renkli kenar varken, oyuncu ilk kez döndürene dek.</item>
+    /// <item>Turn: üç karodan sonra, oyuncu gezegeni ilk kez çevirene dek.</item>
+    /// <item>Quest: ilk görev haritadayken (ya da elde), ilk görev bitene dek; öbürlerinin önüne geçer.</item>
+    /// <item>Perfect: elde bir deliğe beş kenarıyla uyan karo varken (isteğe bağlı ders, bitirme şartı değil).</item>
+    /// </list>
+    /// Önceden yapılan şey ayrıca öğretilmez (döndüren oyuncuya döndürme dersi çıkmaz). Öğrenilenler saklanır
+    /// (<see cref="LearnedMask"/>): ilk oyun dersler bitmeden biterse sonraki oyun kalanlarla sürer. İlk birkaç el dost
+    /// karolarla gelir ve dördüncü karodan sonra bir Büyütme görevi kesin çıkar (<see cref="PrepareHand"/>).
     /// </summary>
     public sealed class Tutorial
     {
-        /// <summary>Gezegeni çevirme adımı için gereken çevirme süresi (saniye).</summary>
+        /// <summary>Gezegeni çevirme dersi için gereken çevirme süresi (saniye).</summary>
         public const float TurnSecondsNeeded = 0.8f;
 
-        /// <summary>Tutorial destesindeki karo sayısı (oyun bitmesin diye bol).</summary>
-        public const int DeckSize = 40;
+        /// <summary>Çevirme dersinin görünmesi için konmuş karo sayısı (başlangıç hariç).</summary>
+        public const int TurnAfterPlacements = 3;
 
-        private static readonly Tile Blank = Tile.Uniform(EdgeType.Neutral);
+        /// <summary>Kesin çıkan ilk görevin geldiği hamle (bu kadar karo konduktan sonraki el).</summary>
+        public const int QuestAtPlacement = 3;
+
+        /// <summary>Bitirme şartı olan dersler (Perfect isteğe bağlı).</summary>
+        public static readonly TutorialStep[] Core =
+        {
+            TutorialStep.Place, TutorialStep.Match, TutorialStep.Rotate, TutorialStep.Turn, TutorialStep.Quest,
+        };
+
+        private static readonly Tile Neutral = Tile.Uniform(EdgeType.Neutral);
+
+        /// <summary>
+        /// İlk ellerin dost karoları: renkler kolay eşleşsin, döndürünce uysun; dördüncü el kare görevli karo, ardından
+        /// görevi büyütecek kareler.
+        /// </summary>
+        public static readonly Tile[] FriendlyHands =
+        {
+            new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral),
+            new Tile(EdgeType.Circle, EdgeType.Circle, EdgeType.Triangle, EdgeType.Neutral, EdgeType.Neutral),
+            new Tile(EdgeType.Triangle, EdgeType.Triangle, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral),
+            new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral),
+            new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral),
+            new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Circle, EdgeType.Neutral, EdgeType.Neutral),
+        };
 
         private readonly PlacementSession _session;
-        private readonly ScriptedTileSource _source;
-        private readonly HashSet<TutorialStep> _learned = new HashSet<TutorialStep>();
         private float _turned;
-        private bool _placedThisStep;
+        private int _preparedFor = -1;
 
-        public Tutorial(PlacementSession session, ScriptedTileSource source)
+        public Tutorial(PlacementSession session, int learnedMask = 0)
         {
             _session = session ?? throw new ArgumentNullException(nameof(session));
-            _source = source ?? throw new ArgumentNullException(nameof(source));
+            LearnedMask = learnedMask;
+            Refresh();
         }
 
-        /// <summary>Tutorial oturumunun görev kuralları: rastgele görev yok, bayrak yok (görevler senaryodan).</summary>
-        public static QuestRules Rules() => new QuestRules(1, chancePercent: 0, flagPercent: 0);
+        /// <summary>Öğrenilen derslerin bit maskesi (1 &lt;&lt; ders); saklanır.</summary>
+        public int LearnedMask { get; private set; }
 
-        public TutorialStep Step { get; private set; } = TutorialStep.Intro;
+        /// <summary>Şu an gösterilen ders; yoksa None.</summary>
+        public TutorialStep Step { get; private set; }
 
-        /// <summary>Adımın odak hücresi (kamera ona döner); yoksa false.</summary>
+        /// <summary>Dersin hedef hücresi (Perfect: delik); yoksa false. Kamera oraya kendiliğinden dönmez, yalnızca halka.</summary>
         public bool HasFocus { get; private set; }
 
         public CellCoord Focus { get; private set; }
 
-        /// <summary>Adım değişti (görünüm kartı ve haritayı yeniler).</summary>
+        /// <summary>Gösterilen ders değişti.</summary>
         public event Action<TutorialStep> StepChanged;
 
-        /// <summary>Tutorial bitti mi (son adım geçildi).</summary>
-        public bool IsFinished { get; private set; }
+        /// <summary>Bir ders öğrenildi (görünüm ✓ gösterir, ayar saklanır).</summary>
+        public event Action<TutorialStep> Learned;
 
-        /// <summary>Oyuncu gezegeni çevirmeyi öğrendi mi (hatırlatma sayacı için).</summary>
-        public bool LearnedTurn => _learned.Contains(TutorialStep.Turn);
+        public bool IsLearned(TutorialStep step) => step != TutorialStep.None && (LearnedMask & (1 << (int)step)) != 0;
 
-        /// <summary>Adımın sırası (ilerleme noktaları için), 0..<see cref="StepCount"/>−1.</summary>
-        public int Index => (int)Step;
+        /// <summary>Bitirme şartı olan bütün dersler öğrenildi.</summary>
+        public bool IsFinished
+        {
+            get
+            {
+                foreach (TutorialStep step in Core)
+                {
+                    if (!IsLearned(step))
+                    {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }
 
-        public const int StepCount = 9;
+        /// <summary>Gezegeni çevirmeyi öğrendi mi (hatırlatma sayacı için).</summary>
+        public bool LearnedTurn => IsLearned(TutorialStep.Turn);
 
-        // ---------- Görünüm bilgisi ----------
+        /// <summary>Görev elde ama haritada henüz görev yok: önce karoyu koy (görev dersinin ilk hâli).</summary>
+        public const string QuestInHandText = "This tile brings a quest: place it";
 
-        public bool ShowsScore => Step >= TutorialStep.Match;
-        public bool ShowsDeck => Step >= TutorialStep.Perfect;
-        public bool ShowsQuests => Step >= TutorialStep.Quest;
+        /// <summary>Görev elde iken ikinci satır.</summary>
+        public const string QuestInHandSubText = "Then grow its color patch to the number";
 
-        /// <summary>Adımın düğmesi ("Start", "Play"); düğmesiz adımda boş.</summary>
-        public string ButtonLabel => Step == TutorialStep.Intro ? "Start" : Step == TutorialStep.Done ? "Start game" : string.Empty;
+        private bool QuestOnlyInHand => Step == TutorialStep.Quest && _session.Quests != null && _session.Quests.OpenQuests.Count == 0;
 
-        /// <summary>
-        /// Adımın öğrettiği fare hareketi (Ege, 2026-11-25: kontroller kartta fare çizimiyle anlatılır); fare yoksa None.
-        /// </summary>
+        /// <summary>Kartın satırı (≤ 40 harf); ders yoksa boş.</summary>
+        public string Line1 => QuestOnlyInHand ? QuestInHandText : Text(Step);
+
+        /// <summary>Kartın küçük ikinci satırı (boş olabilir).</summary>
+        public string Line2 => QuestOnlyInHand ? QuestInHandSubText : SubText(Step);
+
+        public static string Text(TutorialStep step)
+        {
+            switch (step)
+            {
+                case TutorialStep.Place: return "Click a glowing spot to place your tile";
+                case TutorialStep.Match: return "Same colors touching score more";
+                case TutorialStep.Rotate: return "Right click or Q / E: rotate the tile";
+                case TutorialStep.Turn: return "Drag or W A S D: turn the planet";
+                case TutorialStep.Quest: return "Quest: grow this patch to the number";
+                case TutorialStep.Perfect: return "Fill this hole on all 5 sides: +1 tile";
+                default: return string.Empty;
+            }
+        }
+
+        public static string SubText(TutorialStep step)
+        {
+            switch (step)
+            {
+                case TutorialStep.Place: return "Cover the whole planet, tile by tile";
+                case TutorialStep.Match: return "Put a color next to the same color";
+                case TutorialStep.Quest: return "Finished quests give extra tiles";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>Dersin fare hareketi (kartta çizilir).</summary>
         public TutorialControl Control
         {
             get
@@ -205,259 +281,185 @@ namespace MarsRomantik.Core.Play
                 switch (Step)
                 {
                     case TutorialStep.Place: return TutorialControl.LeftClick;
-                    case TutorialStep.Rotate:
-                    case TutorialStep.Line: return TutorialControl.RightClick;
+                    case TutorialStep.Rotate: return TutorialControl.RightClick;
                     case TutorialStep.Turn: return TutorialControl.MiddleDrag;
                     default: return TutorialControl.None;
                 }
             }
         }
 
-        /// <summary>Adımın klavye tuşları, boşlukla ayrılmış ("Q E", "W A S D", "Z"); yoksa boş.</summary>
+        /// <summary>Dersin tuşları, boşlukla ayrılmış; yoksa boş.</summary>
         public string ControlKeys
         {
             get
             {
                 switch (Step)
                 {
-                    case TutorialStep.Rotate:
-                    case TutorialStep.Line: return "Q E";
+                    case TutorialStep.Rotate: return "Q E";
                     case TutorialStep.Turn: return "W A S D";
                     default: return string.Empty;
                 }
             }
         }
 
-        /// <summary>Kartın ana satırı (≤ 40 harf).</summary>
-        public string Line1
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case TutorialStep.Intro: return "Cover the little planet with tiles";
-                    case TutorialStep.Place: return "Click a glowing spot to place your tile";
-                    case TutorialStep.Match: return "Same colors touching score more";
-                    case TutorialStep.Rotate: return "Right click or Q / E: rotate the tile";
-                    case TutorialStep.Turn: return "Middle mouse or WASD: turn the planet";
-                    case TutorialStep.Perfect: return "Match all 5 sides: Perfect! +1 tile";
-                    case TutorialStep.Line: return "Lines must connect to Lines";
-                    case TutorialStep.Quest: return "Quests: grow a color patch";
-                    default: return "Cover the whole planet: score x1.5";
-                }
-            }
-        }
-
-        // ---------- Takılınca yardım (tasarım §6) ----------
-
-        /// <summary>Bu kadar saniye eylem olmazsa kart dürtülür (hafifçe zıplar).</summary>
-        public const float NudgeSeconds = 15f;
-
-        /// <summary>Bu kadar saniye eylem olmazsa ikinci satır yardıma döner.</summary>
-        public const float HelpSeconds = 30f;
-
-        /// <summary>Adımı bu kadar kez ıskalayan oyuncuya yardım hemen gelir.</summary>
-        public const int HelpMisses = 2;
-
-        private float _idle;
-        private int _misses;
-
-        /// <summary>Zaman geçti (oyun sürerken, saniye). Eylem yoksa dürtme ve yardım başlar.</summary>
-        public void Tick(float seconds)
-        {
-            _idle += seconds;
-        }
-
-        /// <summary>Oyuncu bir şey yaptı (döndürme, çevirme, hamle): bekleme sayacı sıfırlanır.</summary>
-        public void OnActivity()
-        {
-            _idle = 0f;
-        }
-
-        private bool HasAction => Step != TutorialStep.Intro && Step != TutorialStep.Done;
-
-        /// <summary>Kart dürtülüyor mu (15 sn eylem yok).</summary>
-        public bool IsNudging => HasAction && _idle >= NudgeSeconds;
-
-        /// <summary>İkinci satır yardım mı (30 sn eylem yok ya da iki kez ıskaladı).</summary>
-        public bool ShowsHelp => HasAction && (_idle >= HelpSeconds || _misses >= HelpMisses);
-
-        /// <summary>Adımın yardım satırı.</summary>
-        public string HelpLine
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case TutorialStep.Place: return "Click any glowing outline next to a tile";
-                    case TutorialStep.Match: return "Blue must touch blue: find the blue tile";
-                    case TutorialStep.Rotate: return "Try Q or E until yellow meets yellow";
-                    case TutorialStep.Turn: return "Hold the middle button and drag, or WASD";
-                    case TutorialStep.Perfect: return "Put the tile in the glowing hole";
-                    case TutorialStep.Line: return "Press Q / E until the Line points back";
-                    case TutorialStep.Quest: return "Square sides must touch the square patch";
-                    default: return string.Empty;
-                }
-            }
-        }
-
-        /// <summary>Kartın ikinci satırı (ek bilgi; takılınca yardım).</summary>
-        public string Line2 => ShowsHelp ? HelpLine : BaseLine2;
-
-        private string BaseLine2
-        {
-            get
-            {
-                switch (Step)
-                {
-                    case TutorialStep.Intro: return "A calm puzzle: one tile at a time";
-                    case TutorialStep.Place: return "Tiles go next to tiles";
-                    case TutorialStep.Match: return "Put the blue tile next to the blue one";
-                    case TutorialStep.Rotate: return "Turn it until yellow meets yellow";
-                    case TutorialStep.Turn: return "Wheel: zoom in and out";
-                    case TutorialStep.Perfect: return "Fill the hole: every side matches";
-                    case TutorialStep.Line: return "Rotate it so the Line continues";
-                    case TutorialStep.Quest: return _placedThisStep
-                        ? "Put the square tile on its square side"
-                        : "Place it, then grow the square patch";
-                    default: return "Next: cover a small planet to unlock more"; // QA turu 2026-11-25: sırada ne var
-                }
-            }
-        }
-
         // ---------- Olaylar ----------
 
-        /// <summary>Adımın düğmesine basıldı (Start, Play).</summary>
-        public void PressButton()
-        {
-            if (Step == TutorialStep.Intro || Step == TutorialStep.Done)
-            {
-                Advance();
-            }
-        }
-
-        /// <summary>Oyuncu karoyu döndürdü.</summary>
-        public void OnRotated()
-        {
-            _idle = 0f;
-            _learned.Add(TutorialStep.Rotate);
-        }
-
-        /// <summary>Oyuncu gezegeni bu kare çevirdi (<paramref name="seconds"/> kare süresi).</summary>
-        public void OnTurned(float seconds)
-        {
-            _idle = 0f;
-            _turned += seconds;
-            if (_turned >= TurnSecondsNeeded)
-            {
-                _learned.Add(TutorialStep.Turn);
-                if (Step == TutorialStep.Turn)
-                {
-                    Advance();
-                }
-            }
-        }
-
-        /// <summary>Oyuncu bir karo koydu.</summary>
+        /// <summary>Bir hamle bitti: öğrenilenler işaretlenir, sıradaki el hazırlanır, gösterilen ders yenilenir.</summary>
         public void OnPlaced(MoveReport report)
         {
             if (report == null)
             {
                 return;
             }
-            _idle = 0f;
-            _placedThisStep = true;
-            // Deste tutorial'da bitmesin (çok ıskalayan oyuncu): azalınca beyaz karoyla tamamlanır.
-            if (_source.Remaining < 10)
+            Learn(TutorialStep.Place);
+            if (HasColorMatch(report))
             {
-                _source.AddTiles(20);
+                Learn(TutorialStep.Match);
             }
-            if (report.PerfectCells.Count > 0)
+            if (report.TilesGained > 0)
             {
-                _learned.Add(TutorialStep.Perfect);
+                Learn(TutorialStep.Perfect);
             }
             if (report.CompletedQuests.Count > 0)
             {
-                _learned.Add(TutorialStep.Quest);
+                Learn(TutorialStep.Quest);
             }
-            if (HasMatch(report, t => t == EdgeType.Track))
-            {
-                _learned.Add(TutorialStep.Line);
-            }
-            bool done;
-            switch (Step)
-            {
-                case TutorialStep.Place:
-                    done = true;
-                    break;
-                case TutorialStep.Match:
-                    done = HasMatch(report, t => t != EdgeType.Neutral && t != EdgeType.Track);
-                    break;
-                case TutorialStep.Rotate:
-                    done = HasMatch(report, t => t == EdgeType.Triangle);
-                    break;
-                case TutorialStep.Perfect:
-                case TutorialStep.Line:
-                case TutorialStep.Quest:
-                    done = _learned.Contains(Step);
-                    break;
-                default:
-                    return;
-            }
-            if (done)
-            {
-                Advance();
-                return;
-            }
-            // Oyuncu karoyu başka yere koydu: adım takılmasın, durum yeniden kurulur (aynı ders, yeni karo).
-            bool questTileJustPlaced = Step == TutorialStep.Quest && report.Placed.CountOf(EdgeType.Square) == 2;
-            if (!questTileJustPlaced)
-            {
-                _misses++; // iki ıskalamadan sonra yardım satırı hemen gelir
-            }
-            if (Step == TutorialStep.Quest && QuestStillOpen())
-            {
-                _session.ReplaceHand(Tile.Uniform(EdgeType.Square)); // görev duruyor: büyütecek karo ver
-            }
-            else
-            {
-                SetUp();
-            }
-            StepChanged?.Invoke(Step);
+            PrepareHand();
+            Refresh();
         }
 
-        private bool QuestStillOpen()
+        /// <summary>Oyuncu eldeki karoyu döndürdü.</summary>
+        public void OnRotated()
         {
-            return _session.Quests != null && _session.Quests.OpenQuests.Count > 0;
+            Learn(TutorialStep.Rotate);
+            Refresh();
         }
+
+        /// <summary>Oyuncu gezegeni çevirdi (saniye cinsinden çevirme girdisi).</summary>
+        public void OnTurned(float seconds)
+        {
+            _turned += seconds;
+            if (_turned >= TurnSecondsNeeded)
+            {
+                Learn(TutorialStep.Turn);
+                Refresh();
+            }
+        }
+
+        /// <summary>Hamle geri alındı ya da karo alta gönderildi: el değişti, ders yenilenir.</summary>
+        public void OnHandChanged() => Refresh();
+
+        // ---------- El hazırlığı ----------
 
         /// <summary>
-        /// Oyuncu eldeki karoyu destenin altına gönderdi (Skip tile): adımın özel karosu gitmiş olabilir; adım yeniden
-        /// kurulur (aynı ders, yeni karo).
+        /// İlk elleri dost karolarla değiştirir (<see cref="FriendlyHands"/>); <see cref="QuestAtPlacement"/> karodan
+        /// sonraki ele bir Büyütme görevi iliştirir. Her el bir kez hazırlanır; dersleri bitmiş oyuncuda bir şey yapmaz.
         /// </summary>
-        public void OnSent()
+        public void PrepareHand()
         {
-            _idle = 0f;
-            if (Step > TutorialStep.Intro && Step < TutorialStep.Done)
+            int placed = _session.PlacedCount;
+            if (IsFinished || !_session.HasHand || placed >= FriendlyHands.Length || placed == _preparedFor)
             {
-                SetUp();
+                return;
+            }
+            _preparedFor = placed;
+            if (placed == QuestAtPlacement && !IsLearned(TutorialStep.Quest))
+            {
+                _session.Quests?.ScriptNext(3);
+            }
+            _session.ReplaceHand(FriendlyHands[placed]);
+        }
+
+        // ---------- Gösterilen ders ----------
+
+        /// <summary>Şu an hangi dersin görüneceğini yeniden hesaplar (el, harita, öğrenilenler).</summary>
+        public void Refresh()
+        {
+            TutorialStep next = Choose(out CellCoord focus, out bool hasFocus);
+            HasFocus = hasFocus;
+            Focus = focus;
+            if (next != Step)
+            {
+                Step = next;
                 StepChanged?.Invoke(Step);
             }
         }
 
-        /// <summary>Oyuncu bir hamleyi geri aldı.</summary>
-        public void OnUndone()
+        private TutorialStep Choose(out CellCoord focus, out bool hasFocus)
         {
-            // Geri alma adımı kaldırıldı (Ege, 2026-11-25): geri alma artık bir adımı ilerletmez.
+            focus = default;
+            hasFocus = false;
+            if (_session.IsOver || !_session.HasHand)
+            {
+                return TutorialStep.None;
+            }
+            if (!IsLearned(TutorialStep.Place))
+            {
+                return TutorialStep.Place;
+            }
+            if (!IsLearned(TutorialStep.Quest) && HasQuest())
+            {
+                return TutorialStep.Quest;
+            }
+            if (!IsLearned(TutorialStep.Perfect) && HandFitsAHole(_session, out CellCoord hole))
+            {
+                focus = hole;
+                hasFocus = true;
+                return TutorialStep.Perfect;
+            }
+            if (!IsLearned(TutorialStep.Match))
+            {
+                return TutorialStep.Match;
+            }
+            if (!IsLearned(TutorialStep.Rotate) && HandHasColor())
+            {
+                return TutorialStep.Rotate;
+            }
+            if (!IsLearned(TutorialStep.Turn) && _session.PlacedCount >= TurnAfterPlacements)
+            {
+                return TutorialStep.Turn;
+            }
+            return TutorialStep.None;
         }
 
-        // Konan karonun en az bir kenarı, istenen tipte ve komşusuyla eşleşiyor mu.
-        private bool HasMatch(MoveReport report, Func<EdgeType, bool> type)
+        private void Learn(TutorialStep step)
+        {
+            if (IsLearned(step))
+            {
+                return;
+            }
+            LearnedMask |= 1 << (int)step;
+            Learned?.Invoke(step);
+        }
+
+        private bool HasQuest()
+        {
+            QuestBook quests = _session.Quests;
+            return quests != null && (quests.OpenQuests.Count > 0 || quests.TryGetHandQuest(out _));
+        }
+
+        private bool HandHasColor()
+        {
+            Tile hand = _session.Hand;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                EdgeType type = hand[(CellEdge)i];
+                if (type != EdgeType.Neutral && type != EdgeType.Track)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Konan karonun en az bir renkli kenarı komşusundaki aynı renge değiyor mu.
+        private bool HasColorMatch(MoveReport report)
         {
             EdgeFit[] fits = _session.Map.GetEdgeFits(report.Cell, report.Placed);
             for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (fits[i] == EdgeFit.Match && type(report.Placed[(CellEdge)i]))
+                EdgeType type = report.Placed[(CellEdge)i];
+                if (fits[i] == EdgeFit.Match && type != EdgeType.Neutral && type != EdgeType.Track)
                 {
                     return true;
                 }
@@ -465,258 +467,37 @@ namespace MarsRomantik.Core.Play
             return false;
         }
 
-        private void Advance()
+        /// <summary>Eldeki karo (bir dönüşüyle) beş komşusu dolu bir hücreye her kenarıyla uyuyor mu; uyuyorsa o hücre.</summary>
+        public static bool HandFitsAHole(PlacementSession session, out CellCoord hole)
         {
-            if (Step == TutorialStep.Done)
+            hole = default;
+            Tile hand = session.Hand;
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
             {
-                IsFinished = true;
-                StepChanged?.Invoke(Step);
-                return;
-            }
-            Step++;
-            _placedThisStep = false;
-            _idle = 0f;
-            _misses = 0;
-            // Önceden öğrenilmiş adım (koşulu sağlanmış) beklemeden geçilir; sahnesi yine kurulmaz.
-            while (Step != TutorialStep.Done && _learned.Contains(Step)
-                   && Step != TutorialStep.Place && Step != TutorialStep.Match)
-            {
-                Step++;
-            }
-            // Sahnesi kurulamayan adım (uygun delik ya da Line yeri yok) takılmasın: atlanır.
-            while (!SetUp() && Step != TutorialStep.Done)
-            {
-                Step++;
-            }
-            StepChanged?.Invoke(Step);
-        }
-
-        // ---------- Sahne ----------
-
-        /// <summary>
-        /// Adımın durumunu haritaya kurar ve ele adımın karosunu verir. Kurulamazsa false (el beyaz karo olur; adım
-        /// atlanır).
-        /// </summary>
-        public bool SetUp()
-        {
-            HasFocus = false;
-            switch (Step)
-            {
-                case TutorialStep.Place:
-                case TutorialStep.Turn:
-                    _session.ReplaceHand(Blank);
-                    return true;
-                case TutorialStep.Match:
-                    return SetUpNeighbor(Tile.Uniform(EdgeType.Circle), Tile.Uniform(EdgeType.Circle));
-                case TutorialStep.Rotate:
-                    return SetUpNeighbor(Tile.Uniform(EdgeType.Triangle),
-                        new Tile(EdgeType.Triangle, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
-                case TutorialStep.Perfect:
-                    return SetUpHole();
-                case TutorialStep.Line:
-                    return SetUpLine();
-                case TutorialStep.Quest:
-                    _session.Quests?.ScriptNext(3);
-                    _session.ReplaceHand(new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
-                    _source.SetUpcoming(Tile.Uniform(EdgeType.Square), Tile.Uniform(EdgeType.Square));
-                    return true;
-                default:
-                    return true;
-            }
-        }
-
-        // Komşu bir hücreye sahne karosu koyar (mavi/sarı); ele verilen karo onun yanına konabilmeli.
-        private bool SetUpNeighbor(Tile scenery, Tile hand)
-        {
-            foreach (CellCoord cell in CandidateCells())
-            {
-                if (!_session.PlaceScenery(cell, scenery))
+                if (session.Map.OccupiedNeighborCount(cell) < CellEdges.Count)
                 {
                     continue;
                 }
-                bool handFits = false;
-                for (int i = 0; i < CellEdges.Count && !handFits; i++)
+                for (int r = 0; r < CellEdges.Count; r++)
                 {
-                    CellCoord next = cell.Neighbor((CellEdge)i);
-                    handFits = !_session.Map.IsOccupied(next) && CanPlaceSomeRotation(next, hand);
-                }
-                if (handFits)
-                {
-                    SetFocus(cell);
-                    _session.ReplaceHand(hand);
-                    return true;
-                }
-                _session.RemoveScenery(cell);
-            }
-            _session.ReplaceHand(hand);
-            return false;
-        }
-
-        // Beş komşusu dolu bir delik kurar; ele, her kenarı komşusuna uyan karo verilir.
-        private bool SetUpHole()
-        {
-            var placed = new List<CellCoord>();
-            foreach (CellCoord hole in CandidateCells())
-            {
-                placed.Clear();
-                bool progress = true;
-                while (progress)
-                {
-                    progress = false;
-                    for (int i = 0; i < CellEdges.Count; i++)
-                    {
-                        CellCoord n = hole.Neighbor((CellEdge)i);
-                        if (!_session.Map.IsOccupied(n) && _session.PlaceScenery(n, Blank))
-                        {
-                            placed.Add(n);
-                            progress = true;
-                        }
-                    }
-                }
-                if (TryHoleTile(hole, out Tile fitting))
-                {
-                    SetFocus(hole);
-                    _session.ReplaceHand(fitting);
-                    return true;
-                }
-                for (int i = placed.Count - 1; i >= 0; i--)
-                {
-                    _session.RemoveScenery(placed[i]);
-                }
-            }
-            _session.ReplaceHand(Blank);
-            return false;
-        }
-
-        private bool TryHoleTile(CellCoord hole, out Tile fitting)
-        {
-            var edges = new EdgeType[CellEdges.Count];
-            for (int i = 0; i < CellEdges.Count; i++)
-            {
-                var direction = (CellEdge)i;
-                if (!_session.Map.TryGetTile(hole.Neighbor(direction), out Tile neighbor))
-                {
-                    fitting = default;
-                    return false;
-                }
-                edges[i] = neighbor[CellEdges.Opposite(direction)];
-            }
-            fitting = new Tile(edges[0], edges[1], edges[2], edges[3], edges[4]);
-            return _session.Map.CheckPlacement(hole, fitting) == PlacementResult.Ok;
-        }
-
-        // Bir Line ucu kurar: komşu hücreye, hattı boş bir hücreye bakan karo; ele, o boş hücreye hattı sürdüren karo
-        // (döndürülmüş verilir: oyuncu çevirip uydurur).
-        private bool SetUpLine()
-        {
-            foreach (CellCoord cell in CandidateCells())
-            {
-                for (int i = 0; i < CellEdges.Count; i++)
-                {
-                    var toward = (CellEdge)i;
-                    CellCoord end = cell.Neighbor(toward);
-                    if (_session.Map.IsOccupied(end) || !_session.PlaceScenery(cell, WithTracks(toward)))
+                    Tile turned = hand.RotatedClockwise(r);
+                    if (session.Map.CheckPlacement(cell, turned) != PlacementResult.Ok)
                     {
                         continue;
                     }
-                    CellEdge back = DirectionTo(end, cell);
-                    for (int j = 0; j < CellEdges.Count; j++)
+                    bool all = true;
+                    foreach (EdgeFit fit in session.Map.GetEdgeFits(cell, turned))
                     {
-                        var onward = (CellEdge)j;
-                        if (onward == back || _session.Map.IsOccupied(end.Neighbor(onward)))
-                        {
-                            continue;
-                        }
-                        Tile hand = WithTracks(back, onward);
-                        if (_session.Map.CheckPlacement(end, hand) == PlacementResult.Ok)
-                        {
-                            SetFocus(end);
-                            _session.ReplaceHand(hand.RotatedClockwise(2));
-                            return true;
-                        }
+                        all &= fit == EdgeFit.Match;
                     }
-                    _session.RemoveScenery(cell);
-                }
-            }
-            _session.ReplaceHand(Blank);
-            return false;
-        }
-
-        private static Tile WithTracks(params CellEdge[] tracks)
-        {
-            var edges = new EdgeType[CellEdges.Count];
-            for (int i = 0; i < edges.Length; i++)
-            {
-                edges[i] = Array.IndexOf(tracks, (CellEdge)i) >= 0 ? EdgeType.Track : EdgeType.Neutral;
-            }
-            return new Tile(edges[0], edges[1], edges[2], edges[3], edges[4]);
-        }
-
-        private static CellEdge DirectionTo(CellCoord from, CellCoord to)
-        {
-            for (int i = 0; i < CellEdges.Count; i++)
-            {
-                if (from.Neighbor((CellEdge)i) == to)
-                {
-                    return (CellEdge)i;
-                }
-            }
-            throw new InvalidOperationException("Hücreler komşu değil.");
-        }
-
-        private bool CanPlaceSomeRotation(CellCoord cell, Tile tile)
-        {
-            for (int r = 0; r < CellEdges.Count; r++)
-            {
-                if (_session.Map.CheckPlacement(cell, tile.RotatedClockwise(r)) == PlacementResult.Ok)
-                {
-                    return true;
+                    if (all)
+                    {
+                        hole = cell;
+                        return true;
+                    }
                 }
             }
             return false;
-        }
-
-        private void SetFocus(CellCoord cell)
-        {
-            Focus = cell;
-            HasFocus = true;
-        }
-
-        /// <summary>Sahne için aday boş hücreler: haritanın kenarındakiler, başlangıca yakından uzağa.</summary>
-        public IEnumerable<CellCoord> CandidateCells()
-        {
-            CellMap map = _session.Map;
-            var distance = new Dictionary<CellCoord, int> { [map.StartCell] = 0 };
-            var queue = new Queue<CellCoord>();
-            queue.Enqueue(map.StartCell);
-            var frontier = new List<(CellCoord cell, int d)>();
-            while (queue.Count > 0)
-            {
-                CellCoord cell = queue.Dequeue();
-                int d = distance[cell];
-                for (int i = 0; i < CellEdges.Count; i++)
-                {
-                    CellCoord n = cell.Neighbor((CellEdge)i);
-                    if (distance.ContainsKey(n))
-                    {
-                        continue;
-                    }
-                    distance[n] = d + 1;
-                    if (map.IsOccupied(n))
-                    {
-                        queue.Enqueue(n);
-                    }
-                    else
-                    {
-                        frontier.Add((n, d + 1));
-                    }
-                }
-            }
-            frontier.Sort((a, b) => a.d != b.d ? a.d.CompareTo(b.d) : a.cell.CompareTo(b.cell));
-            foreach ((CellCoord cell, int _) in frontier)
-            {
-                yield return cell;
-            }
         }
     }
 }

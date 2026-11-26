@@ -74,6 +74,7 @@ namespace MarsRomantik.Game.Play
         private bool _menuZoomed;   // menü arkasında kamera bütün gezegeni gösteriyor
         private float _playSize;    // menüden önceki oyun yakınlığı
         private bool _leftDragged;
+        private bool _pressOnMap; // sol tuşa haritada mı basıldı (menü/düğme basışının bırakılışı karo koymasın)
         private Vector2 _lastPlacementScreen;
 
         // UX turu: görüntü geçişleri (oyun durumu anında değişir; yalnızca oyun çalışırken). El dönüşü kalan açıyı
@@ -647,6 +648,7 @@ namespace MarsRomantik.Game.Play
             if (!InputEnabled || _session.IsOver)
             {
                 ClearHover();
+                _pressOnMap = false; // menü açıkken başlayan basış, menü kapanınca bırakılsa da karo koymaz
                 return;
             }
 
@@ -668,7 +670,13 @@ namespace MarsRomantik.Game.Play
             }
 
             Vector2 screen = mouse.position.ReadValue();
-            if (PointerBlocked != null && PointerBlocked(screen))
+            bool blocked = PointerBlocked != null && PointerBlocked(screen);
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                // Basış düğmenin üstündeyse (ör. Play) bırakış haritaya düşse de karo konmaz (QA turu, 2026-11-26).
+                _pressOnMap = !blocked;
+            }
+            if (blocked)
             {
                 ClearHover();
                 return;
@@ -699,7 +707,7 @@ namespace MarsRomantik.Game.Play
                 _leftDragged = true;
             }
             PointerAction action = PointerRules.Decide(mouse.rightButton.wasPressedThisFrame,
-                mouse.leftButton.wasReleasedThisFrame && !_leftDragged, mouse.middleButton.isPressed, _armed);
+                mouse.leftButton.wasReleasedThisFrame && !_leftDragged && _pressOnMap, mouse.middleButton.isPressed, _armed);
             if (action == PointerAction.Rotate)
             {
                 RotateHand();
@@ -1064,13 +1072,8 @@ namespace MarsRomantik.Game.Play
         /// <summary>
         /// Tutorial oturumu: senaryolu deste, rastgele görev yok, varsayılan gezegen. Rekora girmez (özel kaynak).
         /// </summary>
-        public ScriptedTileSource BeginTutorial()
-        {
-            var source = new ScriptedTileSource(Tutorial.DeckSize);
-            Begin(source, GameConfig.DefaultFreeSends, GameConfig.DefaultEnergyPercent, Tutorial.Rules(), Planet.Get(Planet.DefaultSize));
-            GameAudio.PlayMusic(Music.Game);
-            return source;
-        }
+        /// <summary>Oyuncunun gerçek oyunu mu (tohumlu deste, oyunun kuralları; rekora girer). İlk oyunun dersleri yalnız burada.</summary>
+        public bool IsRealGame => _recordHighScore;
 
         /// <summary>
         /// Tutorial sahnesi değişti (haritaya karo kondu/kalktı, el değişti): görünüm, vurgu ve el yenilenir; var olan

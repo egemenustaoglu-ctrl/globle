@@ -63,118 +63,115 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Tutorial (Ege, 2026-11-24) ----------
 
         [Test]
-        public void FirstPlay_AsksForTheTutorial_AndSkipNeverAsksAgain()
-        {
-            HudView.ForceTutorialOffer = true;
-            try
-            {
-                _hud.ShowMainMenu();
-                Assert.IsTrue(_hud.Press(HudButton.Play));
-                Assert.AreEqual(MenuScreen.TutorialAsk, _hud.Screen, "İlk Play sorar");
-                Assert.IsTrue(_hud.TryGetButton(HudButton.StartTutorial, out HudButtonSlot tutorial));
-                Assert.AreEqual("Tutorial", tutorial.Label);
-                Assert.IsTrue(_hud.TryGetButton(HudButton.SkipTutorial, out _));
-                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
-                Assert.IsTrue(GameSettings.Current.TutorialDone);
-                Assert.AreEqual(MenuScreen.None, _hud.Screen, "Skip oyunu başlatır");
-                Assert.IsFalse(_hud.InTutorial);
-
-                _hud.ShowMainMenu();
-                Assert.IsTrue(_hud.Press(HudButton.Play));
-                Assert.AreEqual(MenuScreen.None, _hud.Screen, "Bir daha sormaz");
-            }
-            finally
-            {
-                HudView.ForceTutorialOffer = false;
-            }
-        }
-
-        [Test]
-        public void Tutorial_ShowsACard_HidesPanelsUntilTheirStep_AndCanBeSkipped()
-        {
-            HudView.ForceTutorialOffer = true;
-            try
-            {
-                _hud.ShowMainMenu();
-                _hud.Press(HudButton.Play);
-                Assert.IsTrue(_hud.Press(HudButton.StartTutorial));
-                Assert.IsTrue(_hud.InTutorial);
-                Assert.AreEqual(MenuScreen.None, _hud.Screen);
-                Assert.AreEqual(TutorialStep.Intro, _hud.Tutorial.Step);
-                Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Kart çizildi");
-                Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
-                Assert.LessOrEqual(Mathf.Abs(card.center.x), 1f);
-                Assert.IsTrue(_hud.TryGetButton(HudButton.TutorialNext, out HudButtonSlot start));
-                Assert.AreEqual("Start", start.Label);
-                // Ege (2026-11-25): Start ekranın ortasında kocaman; basılmadan oyun oynanamaz.
-                Assert.LessOrEqual(Mathf.Abs(start.Rect.center.x), 1f, "Ortada");
-                Assert.LessOrEqual(Mathf.Abs(start.Rect.center.y), 1f);
-                Assert.GreaterOrEqual(start.Rect.height, PixelUi.ButtonHeight(HudView.BigButtonScale), "Büyük");
-                Assert.IsFalse(_controller.InputEnabled, "Start'a basılmadan karo konmaz");
-                Assert.IsTrue(_hud.TutorialWaitsForButton);
-                StringAssert.Contains("Cover the little planet", _hud.ShownText);
-                StringAssert.DoesNotContain("\nScore", _hud.ShownText, "Skor kutusu 2. adıma kadar gizli");
-                Assert.IsFalse(_hud.TryGetDeckRect(out _), "Deste kutusu 5. adıma kadar gizli");
-                Assert.IsFalse(_hud.TryGetButton(HudButton.SendToBottom, out _));
-
-                Assert.IsTrue(_hud.Press(HudButton.TutorialNext));
-                Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
-                Assert.IsTrue(_controller.InputEnabled, "Start'tan sonra oyun açılır");
-                Assert.IsFalse(_hud.TryGetButton(HudButton.TutorialNext, out _), "Eylem adımında düğme yok");
-                IReadOnlyList<RectInt> avoid = _hud.TagAvoidRects();
-                Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt cardNow));
-                Assert.IsTrue(new List<RectInt>(avoid).Contains(cardNow), "Görev rozetleri kartın üstüne binmez");
-
-                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
-                Assert.IsFalse(_hud.InTutorial);
-                Assert.IsTrue(GameSettings.Current.TutorialDone, "Atlanan tutorial bitmiş sayılır");
-                Assert.IsFalse(_hud.TryGetTutorialCard(out _));
-            }
-            finally
-            {
-                HudView.ForceTutorialOffer = false;
-            }
-        }
-
-        // ---------- Küçük ilk gezegen (Ege, 2026-11-25) ----------
-
-        [Test]
-        public void AfterTheTutorial_TheFirstGameIsTheSmallPlanet()
+        public void FirstGame_IsTheTutorial_WithoutAQuestionScreenOrBigButtons()
         {
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
-            HudView.ForceTutorialOffer = true;
+            HudView.ForceGuide = true;
             try
             {
-                // Atla: oyun küçük gezegende başlar.
                 _hud.ShowMainMenu();
-                _hud.Press(HudButton.Play);
-                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Tutorial'ı atlayan küçük gezegende başlar");
-                Assert.AreEqual(LevelProgress.FirstPlanetDeck, _controller.Session.TilesLeft);
-                StringAssert.Contains("Globle 1", HudView.PlanetCounter(_controller.Session));
+                Assert.IsTrue(_hud.Press(HudButton.Play));
+                Assert.AreEqual(MenuScreen.None, _hud.Screen, "Soru ekranı yok: Play oyunu başlatır");
+                _hud.TickTutorial();
+                Assert.IsTrue(_hud.InTutorial, "İlk oyun = tutorial");
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Globle 1'de");
+                Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
+                Assert.AreEqual(Tutorial.FriendlyHands[0], _controller.Session.Hand, "İlk el dost karo");
+                Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
+                Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
+                Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
+                StringAssert.Contains("Click a glowing spot", _hud.ShownText);
+                Assert.IsFalse(_hud.TryGetButton(HudButton.TutorialNext, out _));
+                Assert.IsFalse(_hud.TryGetButton(HudButton.SkipTutorial, out _));
+                StringAssert.Contains("\nScore", _hud.ShownText, "Kutular gizlenmez");
+                Assert.IsTrue(new List<RectInt>(_hud.TagAvoidRects()).Contains(card), "Görev rozetleri kartın üstüne binmez");
 
-                // Tutorial 96 hücrelik gezegende oynanır; ortasında atlansa da bitse de sonraki oyun küçük gezegende.
-                GameSettings.Current.TutorialDone = false;
-                _hud.ShowMainMenu();
-                _hud.Press(HudButton.Play);
-                Assert.IsTrue(_hud.Press(HudButton.StartTutorial));
-                Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount, "Tutorial'ın sahneleri için geniş gezegen");
-                StringAssert.DoesNotContain("Globle", HudView.PlanetCounter(_controller.Session, true),
-                    "Tutorial'da seviye adı yok: yeni oyuncu Globle 1'den önce Globle 2 görmez");
-                StringAssert.StartsWith("Planet ", HudView.PlanetCounter(_controller.Session, true));
-                _hud.Press(HudButton.TutorialNext);
-                Assert.IsTrue(_hud.Press(HudButton.SkipTutorial));
-                Assert.IsFalse(_hud.InTutorial);
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Tutorial'dan sonra küçük gezegen");
-                Assert.AreEqual(0, _controller.Session.PlacedCount);
+                // İpuçları kapalıyken (H) dersler de gizli.
+                GameSettings.Current.Set(GameSetting.Hints, false);
+                _hud.TickTutorial();
+                Assert.IsFalse(_hud.TryGetTutorialCard(out _));
+                GameSettings.Current.Set(GameSetting.Hints, true);
+
+                // Karo konunca: öğrenildi (saklandı), sıradaki ders renk eşleştirme.
+                foreach (CellCoord cell in _controller.Session.Map.GetFrontierSorted())
+                {
+                    if (_controller.Session.TryPlaceHand(cell) == PlacementResult.Ok)
+                    {
+                        break;
+                    }
+                }
+                _hud.TickTutorial();
+                Assert.AreEqual(TutorialStep.Match, _hud.Tutorial.Step);
+                Assert.AreNotEqual(0, GameSettings.Current.TutorialLessons & (1 << (int)TutorialStep.Place), "Saklandı");
+                Assert.AreEqual(Tutorial.FriendlyHands[1], _controller.Session.Hand);
             }
             finally
             {
-                HudView.ForceTutorialOffer = false;
+                HudView.ForceGuide = false;
                 LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             }
         }
 
+        [Test]
+        public void Lessons_OnlyRunInTheRealFirstGame()
+        {
+            HudView.ForceGuide = true;
+            try
+            {
+                var progress = new LevelProgress(new MemorySettingsStore());
+                progress.Complete(1); // Globle 2 seçili
+                LevelProgress.Current = progress;
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsFalse(_hud.InTutorial, "Globle 2'de ders yok");
+
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+                _controller.Begin(new ListSource(Blanks(5)));
+                _hud.TickTutorial();
+                Assert.IsFalse(_hud.InTutorial, "Test/özel oyunda ders yok");
+
+                GameSettings.Current.TutorialDone = true;
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsFalse(_hud.InTutorial, "Dersler bittiyse yok");
+            }
+            finally
+            {
+                HudView.ForceGuide = false;
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
+        [Test]
+        public void LastLesson_FinishesTheTutorial_WithABanner_AndItNeverReturns()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            HudView.ForceGuide = true;
+            try
+            {
+                int allButTurn = 0;
+                foreach (TutorialStep step in Tutorial.Core)
+                {
+                    allButTurn |= step == TutorialStep.Turn ? 0 : 1 << (int)step;
+                }
+                GameSettings.Current.TutorialLessons = allButTurn;
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsTrue(_hud.InTutorial);
+                _hud.Tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
+                Assert.IsFalse(_hud.InTutorial, "Bitti");
+                Assert.IsTrue(GameSettings.Current.TutorialDone);
+                Assert.AreEqual(HudView.GuideDoneText, _hud.BannerText, "Kısa kutlama şeridi");
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsFalse(_hud.InTutorial, "Bir daha gelmez");
+            }
+            finally
+            {
+                HudView.ForceGuide = false;
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
         [Test]
         public void FirstPlanet_HasNoLines_ButTheNextPlanetDoes()
         {
@@ -316,22 +313,35 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Settings_CanReplayTheTutorial()
+        public void Settings_ReplayTutorial_RestartsTheLessonsOnTheSmallPlanet()
         {
-            GameSettings.Current.TutorialDone = true;
-            _hud.ShowMainMenu();
-            Assert.IsTrue(_hud.Press(HudButton.Settings));
-            Assert.IsTrue(_hud.TryGetButton(HudButton.ReplayTutorial, out HudButtonSlot replay));
-            Assert.AreEqual("Replay tutorial", replay.Label);
-            Assert.IsTrue(_hud.Press(HudButton.ReplayTutorial));
-            Assert.IsTrue(_hud.InTutorial);
-            Assert.AreEqual(MenuScreen.None, _hud.Screen);
-            _hud.ShowMainMenu();
-            Assert.IsFalse(_hud.InTutorial, "Ana menüye dönmek tutorial'ı bırakır");
+            HudView.ForceGuide = true;
+            try
+            {
+                var progress = new LevelProgress(new MemorySettingsStore());
+                progress.Complete(1); // Globle 2 seçiliyken de
+                LevelProgress.Current = progress;
+                GameSettings.Current.TutorialDone = true;
+                GameSettings.Current.TutorialLessons = 31;
+                _hud.ShowMainMenu();
+                Assert.IsTrue(_hud.Press(HudButton.Settings));
+                Assert.IsTrue(_hud.TryGetButton(HudButton.ReplayTutorial, out HudButtonSlot replay));
+                Assert.AreEqual("Replay tutorial", replay.Label);
+                Assert.IsTrue(_hud.Press(HudButton.ReplayTutorial));
+                Assert.IsTrue(_hud.InTutorial);
+                Assert.AreEqual(MenuScreen.None, _hud.Screen);
+                Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step, "Baştan");
+                Assert.AreEqual(0, GameSettings.Current.TutorialLessons);
+                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Küçük gezegende");
+                Assert.AreEqual(1, LevelProgress.Current.Selected);
+                Assert.AreEqual(2, LevelProgress.Current.Unlocked, "Açılan gezegen kapanmaz");
+            }
+            finally
+            {
+                HudView.ForceGuide = false;
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
         }
-
-        // ---------- Rekor tablosu ----------
-
         [Test]
         public void HighScoreTable_KeepsTheBestTen_InOrder()
         {

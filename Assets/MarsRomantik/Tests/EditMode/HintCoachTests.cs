@@ -90,51 +90,37 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void PerfectHoleDetection_FindsAHoleTheHandFits()
         {
-            // Beş komşusu dolu, hepsi Daire'ye bakan bir delik ve elde Daire karosu.
-            // Tutorial'ın delik kurulumu: beş komşusu dolu bir delik ve ele ona her kenarıyla uyan karo.
-            var source = new ScriptedTileSource(Tutorial.DeckSize);
-            var session = new PlacementSession(source, quests: Tutorial.Rules());
-            Assert.IsFalse(HintCoach.HandFitsAHole(session), "Delik yokken yok");
-            var tutorial = new Tutorial(session, source);
-            tutorial.PressButton();          // Place
-            tutorial.OnTurned(5f);           // çevirme öğrenildi
-            tutorial.OnRotated();            // döndürme öğrenildi
-            while (tutorial.Step < TutorialStep.Perfect)
+            // Küçük gezegen Nötr karolarla neredeyse dolu: son hücre beş komşusu dolu bir delik, elde ona uyan Nötr karo.
+            var list = new Tile[40];
+            for (int i = 0; i < list.Length; i++)
             {
-                MoveReport last = null;
-                void Capture(MoveReport r) => last = r;
-                session.MoveCompleted += Capture;
+                list[i] = Tile.Uniform(EdgeType.Neutral);
+            }
+            var session = new PlacementSession(new ListSource(list), planet: Planet.Get(1));
+            Assert.IsFalse(HintCoach.HandFitsAHole(session), "Delik yokken yok");
+            while (session.Map.Count < session.Map.Planet.CellCount - 1 && session.HasHand)
+            {
                 foreach (CellCoord cell in session.Map.GetFrontierSorted())
                 {
-                    bool placed = false;
-                    for (int r = 0; r < CellEdges.Count && !placed; r++)
-                    {
-                        EdgeFit[] fits = session.GetHandEdgeFits(cell);
-                        bool colorMatch = false;
-                        for (int e = 0; e < fits.Length; e++)
-                        {
-                            colorMatch |= fits[e] == EdgeFit.Match && session.Hand[(CellEdge)e] != EdgeType.Neutral;
-                        }
-                        if (session.CheckHand(cell) == PlacementResult.Ok && (colorMatch || tutorial.Step == TutorialStep.Place))
-                        {
-                            placed = session.TryPlaceHand(cell) == PlacementResult.Ok;
-                        }
-                        else
-                        {
-                            session.RotateHandClockwise();
-                        }
-                    }
-                    if (placed)
+                    if (session.TryPlaceHand(cell) == PlacementResult.Ok)
                     {
                         break;
                     }
                 }
-                session.MoveCompleted -= Capture;
-                tutorial.OnPlaced(last);
             }
-            Assert.AreEqual(TutorialStep.Perfect, tutorial.Step);
             Assert.IsTrue(HintCoach.HandFitsAHole(session), "Eldeki karo deliğe tam uyar");
             Assert.IsTrue(HintCoach.HandMatchesAnywhere(session));
+        }
+        [Test]
+        public void FirstLineTile_ExplainsLinesAtOnce_OncePerGame()
+        {
+            // Tutorial Line öğretmiyor (2026-11-25): Globle 2'de ilk Line karosu gelince hemen, bir kez.
+            var lineTile = new Tile(EdgeType.Track, EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral);
+            var session = new PlacementSession(new ListSource(new[] { lineTile, lineTile, lineTile }));
+            var coach = new HintCoach();
+            Assert.IsTrue(coach.Update(0f, session), "İlk hamleden önce bile");
+            Assert.AreEqual(HintCoach.Tip.Lines, coach.Current(0f));
+            Assert.IsFalse(coach.Update(HintCoach.ShowSeconds + 100f, session), "Oyunda bir kez");
         }
 
         [Test]

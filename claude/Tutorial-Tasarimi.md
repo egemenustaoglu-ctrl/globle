@@ -159,3 +159,27 @@ Tutorial'da öğretilenler normal oyunda arada hatırlatılır (`Game/Play/HintC
 | Tip: perfect fits and quests give tiles | 8 ya da daha az karo kaldı |
 
 Gezegeni çevirme hatırlatması (en çok 3 kez) da bu ayara bağlı. **Kapatma:** Ayarlar'da "Hints (H): On/Off" ya da oyunda **H** tuşu (şeritte kısa onay: "Hints off · H: show").
+## 13. Yeniden tasarım: tutorial = ilk oyun (2026-11-25)
+
+Ege: "tutorial insanlara çok karışık geliyor". Araştırma: `claude/Arastirma/2026-11-25-tutorial-arastirma.md`
+(Dorfromantik ayrı bir ders yerine oyunun kendisinde, yeri gelince öğretir). Ege "Tutorial = first game" seçti.
+Bu bölüm 1–12'deki kurgulu tutorial'ın yerini alır.
+
+- **Ayrı tutorial yok:** soru ekranı ("First time?"), ortadaki büyük Start / Start game, ilerleme noktaları, Skip, 96
+  hücrelik ayrı tutorial gezegeni, haritaya kendiliğinden konan sahne karoları ve kendi kendine dönen kamera kalktı.
+- **İlk oyun = tutorial:** dersler bitmediyse Globle 1'in gerçek oyununda (rekora girer). Her ders yeri gelince tek
+  satır (+ soluk ikinci satır) ve kontrol derslerinde fare/tuş çizimi; yapılınca yeşil ✓, sonraki aşağıdan kayar.
+- **Dersler (`Core/Play/Tutorial.cs`):** Place (oyun başında) → Match (renkler eşleşene dek) → Rotate (elde renk
+  varken, döndürene dek) → Turn (3 karodan sonra, 0,8 sn çevirene dek); Quest (ilk görev gelince öne geçer; görev
+  eldeyken "This tile brings a quest: place it", haritadayken "Quest: grow this patch to the number"; ilk görev
+  bitince öğrenilir); Perfect (isteğe bağlı: elde bir deliğe tam uyan karo varken, delikte halka). Önceden yapılan şey
+  öğretilmez. Temel beş ders bitince "Well done! Now cover the planet" şeridi, biraz konfeti ve kutlama sesi.
+- **Dost eller:** ilk altı el kolay karolar (daire, daire+üçgen, üçgen+daire; sonra kare); dördüncü ele kesin bir
+  Büyütme görevi (hedef blok + 3). Haritaya hiçbir şey kendiliğinden konmaz.
+- **Kalıcılık:** öğrenilen dersler `GameSettings.TutorialLessons` (bit maskesi); ilk oyun yarıda biterse sonraki
+  Globle 1 oyunu kalanlarla sürer. Bitince `TutorialDone`. İpuçları kapalıysa (H) dersler de gizli. Ayarlar →
+  "Replay tutorial" dersleri sıfırlar ve Globle 1'de yeni oyun açar.
+- **Line:** tutorial'da yok; Globle 2'de ilk Line karosu gelince alt şeritte "New: Lines must connect to Lines"
+  (`HintCoach.Tip.Lines`, oyunda bir kez, beklemeden).
+- **Testler:** `TutorialTests` (ders sırası, dost eller, görev, kalıcılık, kusursuz deliği), `MenuTests` (soru ekranı
+  yok, kart, H gizler, yalnız gerçek ilk oyunda, bitiş şeridi, Replay), `HintCoachTests` (Line ipucu). QA: `20-tutorial-*`.

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -38,6 +38,9 @@ namespace MarsRomantik.Game.Play
             Undo,
             Skip,
             FewTiles,
+
+            /// <summary>İlk Line karosu (Globle 2): Line yalnız Line'a bağlanır. Tutorial artık Line öğretmiyor (2026-11-25).</summary>
+            Lines,
         }
 
         private readonly Dictionary<Tip, int> _shown = new Dictionary<Tip, int>();
@@ -60,6 +63,7 @@ namespace MarsRomantik.Game.Play
                 case Tip.Undo: return "Tip: Z or Undo takes back your last tile";
                 case Tip.Skip: return "Tip: no match? Skip tile sends it down";
                 case Tip.FewTiles: return "Tip: perfect fits and quests give tiles";
+                case Tip.Lines: return "New: Lines must connect to Lines";
                 default: return string.Empty;
             }
         }
@@ -135,6 +139,15 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public bool Update(float now, PlacementSession session)
         {
+            // İlk Line karosu: hemen ve bir kez (sessiz hamleler ve bekleme süresi beklenmez; yeni kural).
+            if (session != null && !session.IsOver && session.HasHand && CanShow(Tip.Lines) && session.Hand.CountOf(EdgeType.Track) > 0)
+            {
+                _current = Tip.Lines;
+                _until = now + ShowSeconds;
+                _lastShown = now;
+                _shown[Tip.Lines] = 1;
+                return true;
+            }
             if (session == null || session.IsOver || !session.HasHand || session.PlacedCount < QuietMoves)
             {
                 return false;
@@ -160,7 +173,7 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles ? 1 : MaxPerGame);
+        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles || tip == Tip.Lines ? 1 : MaxPerGame);
 
         // Durumdan doğan ipuçları; el değişince bir kez hesaplanır (döngü her karede çalışmaz).
         private Tip Pick(PlacementSession session)
@@ -194,35 +207,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Eldeki karo (bir dönüşüyle) beş komşusu dolu bir hücreye her kenarıyla uyuyor mu.</summary>
-        public static bool HandFitsAHole(PlacementSession session)
-        {
-            Tile hand = session.Hand;
-            foreach (CellCoord cell in session.Map.GetFrontierSorted())
-            {
-                if (session.Map.OccupiedNeighborCount(cell) < CellEdges.Count)
-                {
-                    continue;
-                }
-                for (int r = 0; r < CellEdges.Count; r++)
-                {
-                    Tile turned = hand.RotatedClockwise(r);
-                    if (session.Map.CheckPlacement(cell, turned) != PlacementResult.Ok)
-                    {
-                        continue;
-                    }
-                    bool all = true;
-                    foreach (EdgeFit fit in session.Map.GetEdgeFits(cell, turned))
-                    {
-                        all &= fit == EdgeFit.Match;
-                    }
-                    if (all)
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
+        public static bool HandFitsAHole(PlacementSession session) => Core.Play.Tutorial.HandFitsAHole(session, out _);
 
         /// <summary>Eldeki karo herhangi bir hücreye (bir dönüşüyle) en az bir eşleşen kenarla konabiliyor mu.</summary>
         public static bool HandMatchesAnywhere(PlacementSession session)

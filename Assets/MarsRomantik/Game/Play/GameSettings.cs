@@ -181,6 +181,13 @@ namespace MarsRomantik.Game.Play
             set => _store.Set(Prefix + "TutorialDone", value ? 1 : 0);
         }
 
+        /// <summary>İlk oyunun öğrenilen dersleri, bit maskesi (Ege, 2026-11-25: tutorial = ilk oyun; dersler oyunlar arasında sürer).</summary>
+        public int TutorialLessons
+        {
+            get => _store.TryGet(Prefix + "TutorialLessons", out int value) ? value : 0;
+            set => _store.Set(Prefix + "TutorialLessons", value);
+        }
+
         /// <summary>Hatırlatma bir kez daha gösterildi.</summary>
         public void CountOrbitHint() => _store.Set(Prefix + "OrbitHintsShown", OrbitHintsShown + 1);
 
