@@ -111,6 +111,29 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Starfield_DriftsAndSwaysGently()
+        {
+            // Ege (2026-11-26): arka plan uzay süzülsün; seçilen D (kayma + salınım).
+            Assert.AreEqual(4, StarfieldView.DriftStyle);
+            Assert.AreEqual(0f, Quaternion.Angle(Quaternion.identity, StarfieldView.LayerRotation(0, 1, 37f)), 1e-4f, "Kapalıyken hiç dönmez");
+            for (int layer = 0; layer < 2; layer++)
+            {
+                float fastest = 0f;
+                Quaternion previous = StarfieldView.LayerRotation(StarfieldView.DriftStyle, layer, 0f);
+                // Yarım saniyelik adımlar: Quaternion.Angle çok küçük açıları 0 sayar.
+                const float step = 0.5f;
+                for (int i = 1; i <= 240; i++)
+                {
+                    Quaternion now = StarfieldView.LayerRotation(StarfieldView.DriftStyle, layer, i * step);
+                    fastest = Mathf.Max(fastest, Quaternion.Angle(previous, now) / step);
+                    previous = now;
+                }
+                Assert.Greater(fastest, 0.05f, "Hareket ediyor");
+                Assert.Less(fastest, 2f, "Saniyede 2 dereceden hızlı dönmez");
+            }
+        }
+
+        [Test]
         public void TileSlide_IsSlowerAndEasesInAndOut()
         {
             Assert.AreEqual(0.24f, PlacementController.SlideSeconds, 1e-4f);

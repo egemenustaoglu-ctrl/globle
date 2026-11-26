@@ -34,8 +34,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>
         /// Yıldızların kendi hareketi: 0 yok, 1 tek katman yavaş kayma, 2 iki katman (derinlik) kayma, 3 iki katman yavaş
         /// salınım (yerinde süzülme), 4 kayma + salınım. Reduce motion ya da animasyon kapalıyken hep 0.
+        /// Ege (2026-11-26): D, kayma + salınım.
         /// </summary>
-        public static int DriftStyle = 0;
+        public static int DriftStyle = 4;
 
         public static readonly string[] DriftNames = { "Still (today)", "A  slow drift", "B  two layers drift", "C  gentle sway", "D  drift + sway" };
 
