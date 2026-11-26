@@ -1,4 +1,4 @@
-namespace MarsRomantik.Game.View
+﻿namespace MarsRomantik.Game.View
 {
     /// <summary>
     /// Görsel sadelik anahtarları. 2026-11-24'te beş sade yön denendi (claude/Arastirma/2026-11-24-sade-prototipler);
@@ -58,9 +58,19 @@ namespace MarsRomantik.Game.View
         /// <summary>Rozette sayı yok, yalnızca simge.</summary>
         public static bool BadgeIconOnly = true;
 
+        /// <summary>
+        /// Görev getiren eldeki karonun işareti (prototip, Ege 2026-11-26: "görev oluşturan karoları nasıl ayırt edebiliriz"):
+        /// 0 eski rozet, 1 bayrak, 2 hale, 3 konuşma balonu, 4 parıltı, 5 kurdele, 6–10 balon çeşitleri, 11–15 iki satırlı balon.
+        /// </summary>
+        public static int QuestTileStyle = DefaultQuestTileStyle;
+
+        /// <summary>Seçilen işaret (Ege, 2026-11-26): D5, başlık şeritli iki satırlı "NEW QUEST" balonu ("GROW TO 5").</summary>
+        public const int DefaultQuestTileStyle = 14;
+
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()
         {
+            QuestTileStyle = DefaultQuestTileStyle;
             Symbols = SymbolMode.PerRun;
             SymbolColor = SymbolInk.Paper;
             SymbolOutline = true;

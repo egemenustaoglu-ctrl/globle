@@ -165,7 +165,7 @@ namespace MarsRomantik.Core.Play
         /// Başlangıç destesinin gezegene oranı, yüzde. Denge laboratuvarı (2026-11-19, 96 hücre, Planlayıcı): görev ödülü 6
         /// ile görevlerin çoğunu (≥%50) başaran oyunların %70'i gezegeni kaplar, azını (&lt;%30) başaranların hiçbiri.
         /// </summary>
-        public const int DeckSharePercent = 45;
+        public const int DeckSharePercent = 50; // 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
 
         /// <summary>96 hücrelik gezegenin destesi (95 hücrenin %45'i).</summary>
         public static readonly int DefaultDeck96 = DefaultDeckFor(2);
@@ -220,14 +220,14 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 12; // 11: skor biriken puan; 12: enerji kalktı (Şimşek, Enerji görevi, enerji puanı); eski rekorlar ayrı
+        public const int RulesVersion = 13; // 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
         public const int DefaultQuestDecayPercent = 85;
         public const int DefaultGrowBase = 4;
         public const int DefaultGrowBaseStep = 40; // eğri paketi: Büyütme eğrisi yumuşar
-        public const int DefaultQuestReward = 6; // seviyeler (2026-11-19): görevlerde başarılı oyuncu gezegeni tamamlasın (önce 4)
+        public const int DefaultQuestReward = 5; // Ege (2026-11-26): görev tamamlanınca her zaman 5 karo (önce 6; daha önce 4)
 
         /// <summary>Görev sayılarını denetler; geçersizse ArgumentOutOfRangeException.</summary>
         public static void ValidateQuests(int chancePercent, int decayPercent, int growBase, int growBaseStep, int reward)
@@ -287,7 +287,7 @@ namespace MarsRomantik.Core.Play
         public static QuestVariant DefaultQuestVariant => new QuestVariant(flagReward: DefaultFlagReward, softEnergy: true);
 
         /// <summary>Bayrak (Kapatma) görevinin ödülü, karo (kural paketi 1).</summary>
-        public const int DefaultFlagReward = 2;
+        public const int DefaultFlagReward = 5; // her görev aynı: 5 karo (2026-11-26; önce 2)
 
         public int StartingDeckSize { get; }
         public int ArcSplitPercent { get; }

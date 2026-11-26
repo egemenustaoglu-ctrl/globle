@@ -440,8 +440,7 @@ namespace MarsRomantik.Game.Play
             if (session.HasHand && session.Quests.TryGetHandQuest(out Quest hand))
             {
                 // Eldeki karonun görevi (2026-11-26): "NEW", boş halka ve ödülü; hedef sayısı haritaya konunca görünür.
-                items.Add(new QuestStripItem(hand, true, QuestTags.NewQuestText, default, -1f,
-                    session.Quests.Rules.RewardFor(hand, session.PlacedCount)));
+                items.Add(new QuestStripItem(hand, true, QuestTags.NewQuestText, default, -1f, 0));
             }
             foreach (Quest quest in session.Quests.OpenQuests)
             {
@@ -458,8 +457,9 @@ namespace MarsRomantik.Game.Play
                     }
                 }
                 int progress = change.Grows ? change.After : session.Quests.ProgressNow(session.Map, quest);
+                // Ödül yazmaz (Ege, 2026-11-26): her görev 5 karo verir; tamamlanınca efektle gösterilir.
                 items.Add(new QuestStripItem(quest, false, QuestTags.ProgressText(quest, progress), change,
-                    QuestTags.ProgressFraction(quest, progress), session.Quests.Rules.RewardFor(quest, session.PlacedCount)));
+                    QuestTags.ProgressFraction(quest, progress), 0));
             }
             return items;
         }
@@ -758,6 +758,7 @@ namespace MarsRomantik.Game.Play
             ClearConfirms();
             _toastUntil = 0f;
             _popups.Clear();
+            _questFx.Clear();
             _bannerUntil = 0f;
             _scoreFrom = _scoreTo = _session != null ? _session.Score : 0;
             _scoreAt = -100f;
@@ -1562,6 +1563,191 @@ namespace MarsRomantik.Game.Play
                 _bannerUntil = _bannerAt + BannerSeconds;
                 StartConfetti(reward.NewBest ? ConfettiCount : ConfettiCount / 3);
             }
+        }
+
+        // ---------- Görev tamamlandı (Ege, 2026-11-26: efekt ve yazı, sonra karolar desteye uçar) ----------
+
+        /// <summary>"QUEST COMPLETE!" yazısının görünme süresi (saniye).</summary>
+        public const float QuestTextSeconds = 1.5f;
+
+        /// <summary>Karoların uçuşa başlama anı (yazıdan sonra), aralarındaki gecikme ve tek uçuşun süresi (saniye).</summary>
+        public const float QuestFlyStart = 0.55f;
+        public const float QuestFlyStagger = 0.09f;
+        public const float QuestFlySeconds = 0.75f;
+
+        /// <summary>Görev tamamlanınca ekranda çıkan yazı.</summary>
+        public const string QuestCompleteText = "QUEST COMPLETE!";
+
+        private readonly List<(CellCoord cell, float at, int tiles, InkSurface color)> _questFx = new List<(CellCoord, float, int, InkSurface)>();
+
+        /// <summary>Görev efekti sürüyor mu (testler için).</summary>
+        public bool QuestFxActive => _questFx.Count > 0;
+
+        /// <summary>Görev efektinin süresi (yazı ve bütün karoların uçuşu).</summary>
+        public static float QuestFxSeconds(int tiles) =>
+            Mathf.Max(QuestTextSeconds, QuestFlyStart + QuestFlyStagger * Mathf.Max(0, tiles - 1) + QuestFlySeconds);
+
+        /// <summary>
+        /// Uçan <paramref name="index"/>. karonun <paramref name="t"/> (görev bitişinden beri saniye) anındaki yeri: görevin
+        /// yerinden desteye yukarı kavisli bir yol; henüz kalkmadıysa ya da indiyse false.
+        /// </summary>
+        public static bool FlyingTile(int index, float t, Vector2 from, Vector2 to, out Vector2 position, out float u)
+        {
+            float start = QuestFlyStart + QuestFlyStagger * index;
+            u = (t - start) / QuestFlySeconds;
+            position = from;
+            if (u < 0f || u >= 1f)
+            {
+                return false;
+            }
+            float e = u * u * (3f - 2f * u);
+            Vector2 control = (from + to) * 0.5f + new Vector2(0f, 60f + 12f * index);
+            position = Vector2.Lerp(Vector2.Lerp(from, control, e), Vector2.Lerp(control, to, e), e);
+            return true;
+        }
+
+        private void StartQuestFx(MoveReport report)
+        {
+            int tiles = report.QuestTilesGained;
+            Quest quest = report.CompletedQuests.Count > 0 ? report.CompletedQuests[0] : default;
+            CellCoord cell = report.CompletedQuests.Count > 0 && quest.IsOnMap ? quest.Cell : report.Cell;
+            InkSurface color = report.CompletedQuests.Count > 0 && quest.Kind != QuestKind.Track ? PixelUi.NeedColor(quest.Type) : InkSurface.PlusColor;
+            float at = Time.unscaledTime + PlacementController.DropSeconds;
+            _questFx.Add((cell, at, tiles, color));
+            // Her karo desteye inerken yükselen bir "ding"; son karo inince sayaç zıplar ve "+n" yükselir.
+            for (int i = 0; i < tiles; i++)
+            {
+                GameAudio.PlayDelayed(Sound.Streak, PlacementController.DropSeconds + QuestFlyStart + QuestFlyStagger * i + QuestFlySeconds,
+                    1f + 0.08f * i);
+            }
+            _pulseAt = at + QuestFlyStart + QuestFlyStagger * Mathf.Max(0, tiles - 1) + QuestFlySeconds;
+            _pulseTiles = tiles;
+        }
+
+        /// <summary>QA çekimi: görev efektini <paramref name="seconds"/> saniye ilerlemiş gösterir.</summary>
+        public void ShowQuestFxForQa(CellCoord cell, int tiles, float seconds)
+        {
+            _questFx.Clear();
+            _questFx.Add((cell, Time.unscaledTime - seconds, tiles, InkSurface.SquareColor));
+            _shownText = null;
+            Refresh();
+        }
+
+        // Görev efekti: yazı (görevin yerinde, hafif yükselir), genişleyen halka ve parıltılar, sonra desteye uçan karolar.
+        private void AddQuestFx(MeshBuffer buffer, int width, int height)
+        {
+            float now = Time.unscaledTime;
+            _questFx.RemoveAll(fx => now - fx.at >= QuestFxSeconds(fx.tiles));
+            if (_questFx.Count == 0)
+            {
+                return;
+            }
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            Vector2 deck = _hasDeckRect ? new Vector2(_deckRect.x + 28f, _deckRect.y + _deckRect.height * 0.55f)
+                : new Vector2(width / 2f - 60f, -height / 2f + 40f);
+            bool animate = GameSettings.Current.Animations;
+            foreach ((CellCoord cell, float at, int tiles, InkSurface color) in _questFx)
+            {
+                float t = now - at;
+                if (t < 0f)
+                {
+                    continue;
+                }
+                Vector2 origin = Vector2.zero;
+                if (viewCamera != null && mapView != null && QuestTagLayer.FacesCamera(viewCamera, mapView, cell))
+                {
+                    Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f)));
+                    origin = new Vector2((viewport.x - 0.5f) * width, (viewport.y - 0.5f) * height);
+                }
+                // Patlama: genişleyen halka ve dört parıltı (ilk 0,5 sn).
+                if (animate && t < 0.5f)
+                {
+                    float u = t / 0.5f;
+                    float radius = 8f + 34f * (1f - (1f - u) * (1f - u));
+                    float thick = 4f * (1f - u) + 0.8f;
+                    QuestTagLayerArc(buffer, origin, radius - thick, radius, color);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = (45f + 90f * i) * Mathf.Deg2Rad;
+                        Vector2 p = origin + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (radius + 6f);
+                        AddStar(buffer, p, 6f * (1f - u) + 1.5f, InkSurface.TriangleColor);
+                    }
+                }
+                // Yazı: görevin üstünde, hafifçe yükselir; sonunda incelerek kapanır.
+                if (t < QuestTextSeconds)
+                {
+                    float u = t / QuestTextSeconds;
+                    float lift = animate ? 22f + 14f * (1f - (1f - u) * (1f - u)) : 28f;
+                    int scale = 2;
+                    int tw = PixelFont.Measure(QuestCompleteText) * scale;
+                    int th = PixelFont.GlyphHeight * scale;
+                    int shrink = u > 0.85f && animate ? Mathf.RoundToInt((u - 0.85f) / 0.15f * (th / 2f + 4)) : 0;
+                    var pill = new RectInt(Mathf.RoundToInt(origin.x - tw / 2f) - 6, Mathf.RoundToInt(origin.y + lift) - 4 + shrink,
+                        tw + 12, th + 8 - 2 * shrink);
+                    if (pill.height > 4)
+                    {
+                        PixelUi.AddRect(buffer, new RectInt(pill.x - 2, pill.y - 2, pill.width + 4, pill.height + 4), InkSurface.Paper);
+                        PixelUi.AddRect(buffer, pill, InkSurface.PlusColor);
+                        if (shrink == 0)
+                        {
+                            PixelUi.AddText(buffer, QuestCompleteText, new Vector2Int(pill.x + 6, pill.y + 4), scale, InkSurface.Paper);
+                        }
+                    }
+                }
+                // Uçan karolar: küçük beşgenler, görevin renginde şeritli; desteye yaklaştıkça küçülür.
+                for (int i = 0; i < tiles; i++)
+                {
+                    if (!animate)
+                    {
+                        break;
+                    }
+                    if (FlyingTile(i, t, origin + new Vector2(0f, 10f), deck, out Vector2 p, out float u))
+                    {
+                        float size = Mathf.Lerp(8f, 5f, u);
+                        AddFlyingTile(buffer, p, size, color);
+                    }
+                }
+            }
+        }
+
+        // Halka (tam): QuestTagLayer'daki yay çiziminin tam halka hâli.
+        private static void QuestTagLayerArc(MeshBuffer buffer, Vector2 center, float inner, float outer, InkSurface surface)
+        {
+            const int segments = 28;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = 2f * Mathf.PI * i / segments, a1 = 2f * Mathf.PI * (i + 1) / segments;
+                var d0 = new Vector2(Mathf.Cos(a0), Mathf.Sin(a0));
+                var d1 = new Vector2(Mathf.Cos(a1), Mathf.Sin(a1));
+                PixelUi.AddPolygon(buffer, new[] { center + d0 * outer, center + d1 * outer, center + d1 * inner, center + d0 * inner }, surface);
+            }
+        }
+
+        private static void AddStar(MeshBuffer buffer, Vector2 p, float size, InkSurface surface)
+        {
+            float t = size * 0.3f;
+            PixelUi.AddPolygon(buffer, new[] { p + new Vector2(0, size), p + new Vector2(t, 0), p + new Vector2(0, -size), p + new Vector2(-t, 0) }, surface);
+            PixelUi.AddPolygon(buffer, new[] { p + new Vector2(size, 0), p + new Vector2(0, t), p + new Vector2(-size, 0), p + new Vector2(0, -t) }, surface);
+        }
+
+        // Küçük karo: koyu çerçeveli beyaz beşgen, alt yarısı görevin renginde.
+        private static void AddFlyingTile(MeshBuffer buffer, Vector2 c, float size, InkSurface color)
+        {
+            Vector2[] Pentagon(float s)
+            {
+                var pts = new Vector2[5];
+                for (int k = 0; k < 5; k++)
+                {
+                    float a = Mathf.PI * 0.5f + 2f * Mathf.PI * k / 5f;
+                    pts[k] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * s;
+                }
+                return pts;
+            }
+            PixelUi.AddPolygon(buffer, Pentagon(size + 1.5f), InkSurface.Paper);
+            PixelUi.AddPolygon(buffer, Pentagon(size), InkSurface.Ink);
+            Vector2[] p = Pentagon(size);
+            PixelUi.AddPolygon(buffer, new[] { (p[1] + p[2]) * 0.5f, p[2], p[3], (p[3] + p[4]) * 0.5f }, color);
         }
 
         // ---------- Yeni gezegen açıldı (Ege, 2026-11-25: tebrik, geçiş ve yönlendirme) ----------
@@ -2408,16 +2594,16 @@ namespace MarsRomantik.Game.Play
             {
                 _tutorialMoves.Add(report); // bir kare sonra işlenir (UpdateTutorial)
             }
-            if (report.QuestTilesGained > 0 && !report.EndedGame && controller != null && controller.LastWaveSeconds > 0f)
+            if (report.QuestTilesGained > 0 && !report.EndedGame)
             {
-                // Dalga bütün karolardan geçince deste sayacı zıplar ve kazanılan karo üstünde belirir.
-                _pulseAt = Time.unscaledTime + controller.LastWaveSeconds * 0.7f;
-                _pulseTiles = report.QuestTilesGained;
+                // Görev tamamlandı (Ege, 2026-11-26): görevin yerinde "QUEST COMPLETE!" ve patlama, ardından kazanılan karolar
+                // tek tek deste kutusuna uçar; son karo inince sayaç zıplar ve "+5" yükselir.
+                StartQuestFx(report);
             }
-            if ((report.TilesGained > 0 || report.QuestTilesGained > 0) && !report.EndedGame)
+            if (report.TilesGained > 0 && !report.EndedGame)
             {
                 _toastGained = report.TilesGained;
-                _toastQuests = report.QuestTilesGained;
+                _toastQuests = 0; // görev ödülü üstteki bildirimde değil, uçan karolarla gösterilir
                 _toastStart = Time.unscaledTime;
                 _toastUntil = _toastStart + ToastSeconds;
             }
@@ -2443,6 +2629,7 @@ namespace MarsRomantik.Game.Play
             }
             _toastUntil = 0f; // geri alınan kusursuzun bildirimi kalmasın
             _popups.Clear();
+            _questFx.Clear();
             _scoreFrom = _scoreTo = _session != null ? _session.Score : 0; // geri almada skor hemen iner
             _pulseAt = -1f;
             Refresh();
@@ -2644,7 +2831,7 @@ namespace MarsRomantik.Game.Play
             float rising = playing ? TilesRisePhase() : -1f;
             int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
             int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
-            if (_popups.Count > 0 || BannerActive || shownScore != (_session != null ? _session.Score : 0))
+            if (_popups.Count > 0 || _questFx.Count > 0 || BannerActive || shownScore != (_session != null ? _session.Score : 0))
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
             }
@@ -2772,6 +2959,7 @@ namespace MarsRomantik.Game.Play
                     }
                 }
                 AddPopups(buffer, width, fullHeight);
+                AddQuestFx(buffer, width, fullHeight);
                 AddConfetti(buffer, width, fullHeight); // tutorial sonu kutlaması (bitince yeni oyunda da sürer)
                 height = fullHeight;
                 AddBanner(buffer, height, toast && (_toastGained > 0 || _toastQuests > 0));

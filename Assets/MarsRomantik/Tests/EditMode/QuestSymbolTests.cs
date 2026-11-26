@@ -1,4 +1,4 @@
-using MarsRomantik.Core.Grid;
+﻿using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
@@ -35,7 +35,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, strip.Count);
             Assert.IsTrue(strip[0].Hand);
             Assert.AreEqual(QuestTags.NewQuestText, strip[0].Text, "Henüz konmamış görev: NEW");
-            Assert.Greater(strip[0].Reward, 0, "Ödül görünür");
+            Assert.AreEqual(0, strip[0].Reward, "Görevde ödül yazmaz (Ege, 2026-11-26: her görev 5 karo)");
             Assert.AreEqual(-1f, strip[0].Progress);
         }
 
@@ -59,9 +59,39 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(progress / (float)quest.Target, strip[0].Progress, 1e-4f, "Halka yamanın büyüklüğü kadar dolu");
             Assert.Greater(strip[0].Progress, 0f);
             Assert.Less(strip[0].Progress, 1f);
-            Assert.Greater(strip[0].Reward, 0);
-            Assert.Greater(QuestTags.RewardChipWidth(strip[0].Reward), 0);
+            Assert.AreEqual(0, strip[0].Reward, "Görevde ödül yazmaz");
+            Assert.Greater(QuestTags.RewardChipWidth(5), 0);
             Assert.AreEqual(0, QuestTags.RewardChipWidth(0));
+        }
+
+        [Test]
+        public void EveryQuest_GivesFiveTiles()
+        {
+            PlacementSession session = QuestSession();
+            Assert.IsTrue(session.Quests.TryGetHandQuest(out Quest quest));
+            Assert.AreEqual(5, GameConfig.DefaultQuestReward);
+            Assert.AreEqual(5, GameConfig.Default.QuestVariant.RewardFor(QuestKind.Grow, GameConfig.DefaultQuestReward, 0));
+            Assert.AreEqual(5, GameConfig.Default.QuestVariant.RewardFor(QuestKind.Track, GameConfig.DefaultQuestReward, 40));
+            Assert.AreEqual(5, GameConfig.Default.QuestVariant.RewardFor(QuestKind.Close, GameConfig.DefaultQuestReward, 80), "Bayrak da 5");
+        }
+
+        [Test]
+        public void QuestComplete_TilesFlyOneByOne_IntoThePile()
+        {
+            var from = new UnityEngine.Vector2(0f, 0f);
+            var to = new UnityEngine.Vector2(250f, -150f);
+            Assert.IsFalse(HudView.FlyingTile(0, 0.1f, from, to, out _, out _), "Önce yazı: karolar henüz kalkmadı");
+            Assert.IsTrue(HudView.FlyingTile(0, HudView.QuestFlyStart + 0.05f, from, to, out var early, out _));
+            Assert.Less(UnityEngine.Vector2.Distance(early, from), UnityEngine.Vector2.Distance(early, to), "Görevin yerinden kalkar");
+            Assert.IsTrue(HudView.FlyingTile(0, HudView.QuestFlyStart + HudView.QuestFlySeconds * 0.95f, from, to, out var late, out _));
+            Assert.Less(UnityEngine.Vector2.Distance(late, to), 15f, "Desteye iner");
+            Assert.IsFalse(HudView.FlyingTile(4, HudView.QuestFlyStart + 0.05f, from, to, out _, out _), "Beşinci karo sonra kalkar");
+            Assert.IsTrue(HudView.FlyingTile(4, HudView.QuestFlyStart + 4 * HudView.QuestFlyStagger + 0.1f, from, to, out _, out _));
+            Assert.GreaterOrEqual(HudView.QuestFxSeconds(5), HudView.QuestFlyStart + 4 * HudView.QuestFlyStagger + HudView.QuestFlySeconds);
+            foreach (char c in HudView.QuestCompleteText)
+            {
+                Assert.IsTrue(c == ' ' || MarsRomantik.Game.View.PixelFont.Supports(c));
+            }
         }
 
         [Test]

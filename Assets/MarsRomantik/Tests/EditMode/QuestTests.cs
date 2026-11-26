@@ -46,7 +46,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(85, config.QuestDecayPercent);
             Assert.AreEqual(4, config.GrowBase);
             Assert.AreEqual(40, config.GrowBaseStep); // eğri paketi (GDD: 25)
-            Assert.AreEqual(6, config.QuestReward); // seviyeler (2026-11-19; önce 4)
+            Assert.AreEqual(5, config.QuestReward); // Ege (2026-11-26): her görev 5 karo (önce 6)
             var rules = QuestRules.From(config, 3);
             Assert.AreEqual(4, rules.GrowBaseAt(0));
             Assert.AreEqual(4, rules.GrowBaseAt(39));

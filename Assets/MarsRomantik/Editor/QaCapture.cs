@@ -381,6 +381,41 @@ namespace MarsRomantik.EditorTools
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "22-odul");
             hud.ShowConfettiAt(100f);
 
+            // Görev getiren karonun işareti: aynı sahne, beş prototip (Ege, 2026-11-26) ve bugünkü rozet (0).
+            questSession.Quests.ScriptNext(3);
+            questSession.ReplaceHand(new Tile(EdgeType.Square, EdgeType.Square, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral));
+            playController.RefreshScene();
+            CellCoord questCell = questSession.Map.StartCell;
+            foreach (CellCoord cell in questSession.Map.GetFrontierSorted())
+            {
+                // Görev bozmayan, ortaya yakın bir hücre (QUEST BREAKER yazısı sahneyi kapatmasın).
+                if (questSession.CheckHand(cell) == Core.Map.PlacementResult.Ok
+                    && questSession.TryPreviewPlacement(cell, out Core.Play.PlacementPreview preview) && !preview.BreaksQuest && !preview.FinishesQuest)
+                {
+                    questCell = cell;
+                    break;
+                }
+            }
+            playController.MapView.Rebuild(questSession.Map);
+            hud.Bind();
+            Face(camera, playController.MapView, questCell);
+            foreach (int style in new[] { 0, 14 }) // 14: seçilen D5 balonu (2026-11-26)
+            {
+                StylePrototype.QuestTileStyle = style;
+                playController.HoverAt(playController.MapView.Layout.CellToWorld(questCell));
+                hud.SyncHover();
+                CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.3f, hud, "24-gorev-karosu-" + style);
+            }
+            StylePrototype.QuestTileStyle = StylePrototype.DefaultQuestTileStyle;
+
+            // Görev tamamlandı (2026-11-26): yazı ve patlama, sonra karolar desteye uçar.
+            playController.HoverAt(new Vec3(0, 0, 0));
+            hud.ShowQuestFxForQa(questCell, 5, 0.25f);
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "25-gorev-tamam-a");
+            hud.ShowQuestFxForQa(questCell, 5, 0.95f);
+            CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "25-gorev-tamam-b");
+            hud.ShowQuestFxForQa(questCell, 5, 100f);
+
             // QUEST FINISHER: oyunu görevi bitirecek bir hamle bulunana dek sürdür; el o hücrede, tıklamadan önce.
             bool finisherFound = false;
             CellCoord finisherCell = default;
