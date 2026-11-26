@@ -105,18 +105,23 @@ namespace MarsRomantik.Game.View
         /// <paramref name="origin"/>): mavi daire, sarı üçgen, kırmızı kare, yeşil artı. Zemin aynı renkteyse biçim kömür
         /// (kömür zeminde kırık beyaz) çizilir, kaybolmasın.
         /// </summary>
+        /// <summary>İhtiyaç tipinin arayüz rengi (daire mavi, üçgen sarı, kare mercan, artı nane); öbürleri kömür.</summary>
+        public static InkSurface NeedColor(Core.Tiles.EdgeType type)
+        {
+            switch (type)
+            {
+                case Core.Tiles.EdgeType.Circle: return InkSurface.CircleColor;
+                case Core.Tiles.EdgeType.Triangle: return InkSurface.TriangleColor;
+                case Core.Tiles.EdgeType.Square: return InkSurface.SquareColor;
+                case Core.Tiles.EdgeType.Cross: return InkSurface.PlusColor;
+                default: return UiCharcoal;
+            }
+        }
+
         public static void AddNeedIcon(MeshBuffer buffer, Core.Tiles.EdgeType type, Vector2 origin, float size, InkSurface background)
         {
             Vector2 c = origin + new Vector2(size, size) * 0.5f;
-            InkSurface color;
-            switch (type)
-            {
-                case Core.Tiles.EdgeType.Circle: color = InkSurface.CircleColor; break;
-                case Core.Tiles.EdgeType.Triangle: color = InkSurface.TriangleColor; break;
-                case Core.Tiles.EdgeType.Square: color = InkSurface.SquareColor; break;
-                case Core.Tiles.EdgeType.Cross: color = InkSurface.PlusColor; break;
-                default: color = UiCharcoal; break;
-            }
+            InkSurface color = NeedColor(type);
             if (color == background)
             {
                 color = background == UiCharcoal ? UiCream : UiCharcoal;

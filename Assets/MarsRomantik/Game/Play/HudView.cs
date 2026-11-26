@@ -397,13 +397,21 @@ namespace MarsRomantik.Game.Play
         /// <summary>Sağ üstteki görev sütununun bir rozeti.</summary>
         public readonly struct QuestStripItem
         {
-            public QuestStripItem(Quest quest, bool hand, string text, QuestChange change)
+            public QuestStripItem(Quest quest, bool hand, string text, QuestChange change, float progress = -1f, int reward = 0)
             {
                 Quest = quest;
                 Hand = hand;
                 Text = text;
                 Change = change;
+                Progress = progress;
+                Reward = reward;
             }
+
+            /// <summary>İlerleme halkasının doluluğu 0..1; hedefsiz ya da eldeki görevde -1.</summary>
+            public float Progress { get; }
+
+            /// <summary>Görev bitince kazanılacak karo (nane "+n" çipi).</summary>
+            public int Reward { get; }
 
             public Quest Quest { get; }
             public bool Hand { get; }
@@ -431,7 +439,9 @@ namespace MarsRomantik.Game.Play
             }
             if (session.HasHand && session.Quests.TryGetHandQuest(out Quest hand))
             {
-                items.Add(new QuestStripItem(hand, true, QuestTags.HandProgressText(hand), default));
+                // Eldeki karonun görevi (2026-11-26): "NEW", boş halka ve ödülü; hedef sayısı haritaya konunca görünür.
+                items.Add(new QuestStripItem(hand, true, QuestTags.NewQuestText, default, -1f,
+                    session.Quests.Rules.RewardFor(hand, session.PlacedCount)));
             }
             foreach (Quest quest in session.Quests.OpenQuests)
             {
@@ -448,7 +458,8 @@ namespace MarsRomantik.Game.Play
                     }
                 }
                 int progress = change.Grows ? change.After : session.Quests.ProgressNow(session.Map, quest);
-                items.Add(new QuestStripItem(quest, false, QuestTags.ProgressText(quest, progress), change));
+                items.Add(new QuestStripItem(quest, false, QuestTags.ProgressText(quest, progress), change,
+                    QuestTags.ProgressFraction(quest, progress), session.Quests.Rules.RewardFor(quest, session.PlacedCount)));
             }
             return items;
         }
@@ -471,10 +482,10 @@ namespace MarsRomantik.Game.Play
             for (int i = 0; i < shown; i++)
             {
                 QuestStripItem item = items[i];
-                int w = QuestTags.BadgeWidth(item.Quest.Kind, item.Text);
+                int w = QuestTags.BadgeWidth(item.Quest.Kind, item.Text) + QuestTags.RewardChipWidth(item.Reward);
                 var r = new RectInt(right - w, y - QuestTags.BadgeHeight, w, QuestTags.BadgeHeight);
                 QuestTagLayer.AddBadge(buffer, new QuestTag(item.Hand ? QuestTags.HandTag : item.Quest.Id, r, item.Text, item.Quest.Kind),
-                    item.Quest, item.Hand, false, item.Change);
+                    item.Quest, item.Hand, false, item.Change, item.Progress, item.Reward);
                 minX = Mathf.Min(minX, r.x - 3);
                 y = r.y - QuestStripGap - (item.Hand ? 3 : 0);
                 minY = y;

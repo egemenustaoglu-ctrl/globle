@@ -37,7 +37,7 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Oyun çalışırken her yeni oyun yeni bir tohumla başlar (aynı desteyi ezberlemek olmasın). Kapalıysa hep yukarıdaki tohum.")]
         [SerializeField] private bool newSeedEachGame = true;
         [Tooltip("Eldeki karonun hücrenin üstünde ne kadar yüksekte durduğu (hücre boyutu 1 iken).")]
-        [SerializeField, Range(0f, 1f)] private float handLift = 0.18f;
+        [SerializeField, Range(0f, 1f)] private float handLift = 0.3f; // 2026-11-26: biraz daha havada (konmadığı belli olsun)
         [Tooltip("İmleç bir boş hücrenin merkezine en çok bu kadar uzaktayken el o hücreye oturur (hücre boyutu 1 iken).")]
         [SerializeField, Range(1f, 3f)] private float snapDistance = 1.25f;
         [Tooltip("Bir yerleştirmeden sonra yeni tıklamanın kabul edilmesi için imlecin kaç piksel oynaması gerektiği.")]
@@ -46,6 +46,18 @@ namespace MarsRomantik.Game.Play
 
         // Eldeki karo konamayacağı bir hücrenin üstündeyken küçülür; altındaki kapalı işareti (⊘) görünür kalır.
         private const float BlockedHandScale = 0.7f;
+
+        /// <summary>
+        /// Eldeki karo konabilir hücrenin üstünde biraz küçük durur ve havada hafifçe süzülür (Ege, 2026-11-26: "konmadığı
+        /// belli olsun"); konunca tam boyuyla yerine iner.
+        /// </summary>
+        public const float FloatingHandScale = 0.86f;
+
+        /// <summary>Süzülmenin yüksekliği (karo boyuna oranla) ve bir iniş-çıkışın süresi (saniye).</summary>
+        public const float FloatBob = 0.045f;
+        public const float FloatSeconds = 1.8f;
+
+        private Vector3 _handRest, _handNormal, _dropScale;
 
 
         private int _lastGained;
@@ -795,6 +807,16 @@ namespace MarsRomantik.Game.Play
             return _spinFrom * ViewEasing.Remaining(Time.unscaledTime - _spinStart, SpinSeconds);
         }
 
+        /// <summary>Süzülen elin <paramref name="time"/> anındaki yükselişi (karo boyuna oranla, 0..2×FloatBob); animasyon kapalıysa 0.</summary>
+        public static float FloatOffset(float time)
+        {
+            if (!Application.isPlaying || !GameSettings.Current.Animations)
+            {
+                return 0f;
+            }
+            return FloatBob * (1f + Mathf.Sin(time * 2f * Mathf.PI / FloatSeconds));
+        }
+
         private void LateUpdate()
         {
             UpdateSlide();
@@ -807,11 +829,16 @@ namespace MarsRomantik.Game.Play
                 }
                 _handObject.transform.localRotation = (_hasHover ? _mapView.CellRotation(_hoverCell) : Quaternion.identity)
                     * Quaternion.Euler(0f, spin, 0f);
+                if (_hasHover && _handObject.activeSelf)
+                {
+                    _handObject.transform.localPosition = _handRest + _handNormal * (FloatOffset(Time.unscaledTime) * _mapView.HexSize);
+                }
             }
             if (_dropObject != null)
             {
                 float left = ViewEasing.Remaining(Time.unscaledTime - _dropStart, DropSeconds);
                 _dropObject.transform.localPosition = _dropRest + _dropNormal * (_dropHeight * left);
+                _dropObject.transform.localScale = Vector3.LerpUnclamped(_dropScale, _dropScale * FloatingHandScale, left); // süzülen boydan tam boya
                 if (left <= 0f)
                 {
                     _dropObject = null;
@@ -863,6 +890,8 @@ namespace MarsRomantik.Game.Play
             }
             _dropObject = tileObject;
             _dropRest = tileObject.transform.localPosition;
+            _dropScale = tileObject.transform.localScale;
+            tileObject.transform.localScale = _dropScale * FloatingHandScale;
             _dropNormal = _mapView.CellNormal(cell);
             _dropHeight = handLift * _mapView.HexSize;
             _dropStart = Time.unscaledTime;
@@ -874,6 +903,7 @@ namespace MarsRomantik.Game.Play
             if (_dropObject != null)
             {
                 _dropObject.transform.localPosition = _dropRest;
+                _dropObject.transform.localScale = _dropScale;
             }
             _dropObject = null;
         }
@@ -1171,7 +1201,9 @@ namespace MarsRomantik.Game.Play
             float size = _mapView.HexSize;
             _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, _hoverCell); // hücreye biçimlenir
             bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;
-            _mapView.PlaceOnCell(_handObject.transform, _hoverCell, handLift * size, blocked ? size * BlockedHandScale : size);
+            _mapView.PlaceOnCell(_handObject.transform, _hoverCell, handLift * size, blocked ? size * BlockedHandScale : size * FloatingHandScale);
+            _handRest = _handObject.transform.localPosition;
+            _handNormal = _mapView.CellNormal(_hoverCell);
             _handObject.SetActive(true);
 
             // Dorfromantik'teki gibi: komşusuyla uyuşan kenarlar yanar (kapalı hücrede el küçük olduğu için yanmaz).

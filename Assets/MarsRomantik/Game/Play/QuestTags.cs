@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Game.View;
@@ -54,8 +54,27 @@ namespace MarsRomantik.Game.Play
         /// <summary>Rozetin iç boşluğu.</summary>
         public const int BadgePadding = 3;
 
-        /// <summary>Simgenin boyu.</summary>
-        public const int IconSize = 9;
+        /// <summary>Simge kutusunun boyu: ilerleme halkası (2026-11-26: görev sembolü yenilendi) ve içinde biçim.</summary>
+        public const int IconSize = 11;
+
+        /// <summary>Halkanın içindeki biçimin boyu.</summary>
+        public const int InnerIconSize = 6;
+
+        /// <summary>Ödül çipinin genişliği ("+6": karo ödülü; nane zemin).</summary>
+        public static int RewardChipWidth(int reward) => reward > 0 ? IconGap + PixelFont.Measure("+" + reward) + 6 : 0;
+
+        /// <summary>İlerleme oranı 0..1 (halka); hedefi olmayan görevde -1.</summary>
+        public static float ProgressFraction(Quest quest, int progress)
+        {
+            if ((quest.Kind != QuestKind.Grow && quest.Kind != QuestKind.Track) || quest.Target <= 0)
+            {
+                return -1f;
+            }
+            return Mathf.Clamp01(progress / (float)quest.Target);
+        }
+
+        /// <summary>Eldeki (henüz konmamış) görevin sütundaki yazısı.</summary>
+        public const string NewQuestText = "NEW";
 
         /// <summary>Simge ile sayı arası.</summary>
         public const int IconGap = 2;

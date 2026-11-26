@@ -213,7 +213,13 @@ namespace MarsRomantik.Game.Play
                     quest = FindQuest(tag.QuestId);
                 }
                 _changes.TryGetValue(tag.QuestId, out QuestChange change);
-                AddBadge(buffer, tag, quest, hand, tag.QuestId == _hoveredQuest, hand ? default : change);
+                float progress = -1f;
+                if (!hand)
+                {
+                    int now = change.Grows ? change.After : _session.Quests.ProgressNow(_session.Map, quest);
+                    progress = QuestTags.ProgressFraction(quest, now); // halka: yama ne kadar büyüdü
+                }
+                AddBadge(buffer, tag, quest, hand, tag.QuestId == _hoveredQuest, hand ? default : change, progress, 0);
             }
             _tagMesh = buffer.ToMesh("Görev etiketleri");
             if (_tagObject == null)
@@ -367,6 +373,17 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         internal static void AddBadge(MeshBuffer buffer, QuestTag tag, Quest quest, bool hand, bool hovered, QuestChange change)
         {
+            AddBadge(buffer, tag, quest, hand, hovered, change, -1f, 0);
+        }
+
+        /// <summary>
+        /// Görev rozeti (2026-11-26, Ege: "questler anlaşılmadı, daha iyi sembolize et"): renkli biçim bir ilerleme
+        /// halkasının içinde; halka yama büyüdükçe nane renkle dolar (hedef = tam halka). <paramref name="progress"/> 0..1,
+        /// hedefsiz görevde -1 (halka yok). <paramref name="reward"/> &gt; 0 ise sağda nane "+n" karo çipi (görev sütunu).
+        /// </summary>
+        internal static void AddBadge(MeshBuffer buffer, QuestTag tag, Quest quest, bool hand, bool hovered, QuestChange change,
+            float progress, int reward)
+        {
             RectInt r = tag.Rect;
             InkSurface fill = Cream;
             InkSurface text = Charcoal;
@@ -405,13 +422,28 @@ namespace MarsRomantik.Game.Play
 
             var icon = new Vector2(r.x + QuestTags.BadgePadding, r.y + (r.height - QuestTags.IconSize) * 0.5f);
             int x = r.x + QuestTags.BadgePadding;
+            // İlerleme halkası: soluk tam halka, üstünde tepeden saat yönünde dolan nane yay.
+            var center = new Vector2(icon.x + QuestTags.IconSize * 0.5f, icon.y + QuestTags.IconSize * 0.5f);
+            float outer = QuestTags.IconSize * 0.5f + 0.5f, inner = outer - 2.4f;
+            if (progress >= 0f)
+            {
+                // Yay görevin kendi renginde (kare görevi mercan dolar): "bu rengi büyüt" okunsun.
+                InkSurface arc = quest.Kind == QuestKind.Track ? Charcoal : PixelUi.NeedColor(quest.Type);
+                AddArc(buffer, center, inner, outer, 1f, fill == Charcoal ? InkSurface.Grid : InkSurface.Muted);
+                AddArc(buffer, center, inner, outer, progress, change.Breaks ? Cream : arc);
+            }
+            else if (hand)
+            {
+                AddArc(buffer, center, inner, outer, 1f, InkSurface.Muted); // yeni görev: boş halka
+            }
+            var innerIcon = new Vector2(center.x - QuestTags.InnerIconSize * 0.5f, center.y - QuestTags.InnerIconSize * 0.5f);
             if (quest.Kind == QuestKind.Track)
             {
-                AddRailIcon(buffer, icon, fill == Charcoal ? Cream : Charcoal);
+                PixelUi.AddRailIcon(buffer, innerIcon, QuestTags.InnerIconSize, fill == Charcoal ? Cream : Charcoal);
             }
             else
             {
-                AddShapeIcon(buffer, quest.Type, icon, fill);
+                PixelUi.AddNeedIcon(buffer, quest.Type, innerIcon, QuestTags.InnerIconSize, fill);
             }
             x += QuestTags.IconSize;
             if (quest.Kind == QuestKind.Energy)
@@ -425,6 +457,16 @@ namespace MarsRomantik.Game.Play
                 x += QuestTags.IconGap;
                 int baseline = r.y + (r.height - PixelFont.GlyphHeight) / 2;
                 PixelUi.AddText(buffer, tag.Text, new Vector2Int(x, baseline), 1, text);
+                x += PixelFont.Measure(tag.Text);
+            }
+            if (reward > 0)
+            {
+                // Ödül çipi: nane zeminde "+6" (bitince kazanılan karo).
+                string label = "+" + reward;
+                int w = QuestTags.RewardChipWidth(reward) - QuestTags.IconGap;
+                var chip = new RectInt(r.xMax - w - 1, r.y + 1, w, r.height - 2);
+                PixelUi.AddRect(buffer, chip, InkSurface.PlusColor);
+                PixelUi.AddText(buffer, label, new Vector2Int(chip.x + 3, r.y + (r.height - PixelFont.GlyphHeight) / 2), 1, Charcoal);
             }
 
             if (change.Grows && !change.Completes && !change.Breaks)
@@ -437,6 +479,25 @@ namespace MarsRomantik.Game.Play
                 PixelUi.AddRect(buffer, new RectInt(p.x - 1, p.y - 1, p.width + 2, p.height + 2), Charcoal);
                 PixelUi.AddRect(buffer, p, InkSurface.TriangleColor);
                 PixelUi.AddText(buffer, plus, new Vector2Int(p.x + 2, p.y + 2), 1, Charcoal);
+            }
+        }
+
+        // Halka dilimi: tepeden (saat 12) saat yönünde, oranın kadarı; dörtgen parçalarla (her biri dışbükey).
+        private static void AddArc(MeshBuffer buffer, Vector2 center, float inner, float outer, float fraction, InkSurface surface)
+        {
+            if (fraction <= 0f)
+            {
+                return;
+            }
+            int segments = Mathf.Max(1, Mathf.CeilToInt(24 * Mathf.Clamp01(fraction)));
+            float sweep = Mathf.Clamp01(fraction) * 2f * Mathf.PI;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = Mathf.PI * 0.5f - sweep * i / segments;
+                float a1 = Mathf.PI * 0.5f - sweep * (i + 1) / segments;
+                var d0 = new Vector2(Mathf.Cos(a0), Mathf.Sin(a0));
+                var d1 = new Vector2(Mathf.Cos(a1), Mathf.Sin(a1));
+                PixelUi.AddPolygon(buffer, new[] { center + d0 * outer, center + d1 * outer, center + d1 * inner, center + d0 * inner }, surface);
             }
         }
 
