@@ -291,6 +291,8 @@ namespace MarsRomantik.Game.Play
             }
             Keyboard keyboard = Keyboard.current;
             float seconds = Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
+            SyncMotion();
+            Vector2 keyVelocity = Vector2.zero;
             if (keyboard != null)
             {
                 if (keyboard.homeKey.wasPressedThisFrame)
@@ -307,10 +309,11 @@ namespace MarsRomantik.Game.Play
                 {
                     LastUserTurnTime = Time.unscaledTime;
                     _flying = false;
-                    float step = keyPanSpeed * 2f * TargetCamera.orthographicSize * seconds;
-                    Pan(direction.normalized * step);
+                    // Tuşla çevirme hızı (derece/sn); yumuşak hareket ivmelenip yavaşlatır (Ege, 2026-11-26: baş döndürmesin).
+                    keyVelocity = SurfaceToDegrees(direction.normalized * (keyPanSpeed * 2f * TargetCamera.orthographicSize));
                 }
             }
+            StepMotion(keyVelocity, seconds);
             UpdateFlight();
 
             Mouse mouse = Mouse.current;
@@ -338,7 +341,7 @@ namespace MarsRomantik.Game.Play
                     LastUserTurnTime = Time.unscaledTime;
                     _flying = false;
                     float leftViewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
-                    Pan(-CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, leftViewHeight));
+                    DragBy(-CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, leftViewHeight), seconds);
                 }
             }
 
@@ -348,7 +351,7 @@ namespace MarsRomantik.Game.Play
                 _flying = false;
                 float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
                 Vector2 surface = CameraMath.ScreenDeltaToSurface(mouse.delta.ReadValue(), TargetCamera.orthographicSize, viewHeight);
-                Pan(-surface); // yüzey imleçle birlikte sürüklenir
+                DragBy(-surface, seconds); // yüzey imleçle birlikte sürüklenir (yumuşak takip ve süzülme)
             }
 
             // Shift basılıyken tekerlek eldeki karoyu döndürür (RotationInput), yakınlaştırmaz.
@@ -483,6 +486,62 @@ namespace MarsRomantik.Game.Play
         /// Kamerayı yüzey boyunca çevirir: <paramref name="surfaceDelta"/> ekranın sağı ve yukarısı yönünde, gezegenin
         /// yüzeyinde dünya birimi. Gezegen bilinmiyorsa birim yarıçap varsayılır.
         /// </summary>
+        // ---------- Yumuşak çevirme (Ege, 2026-11-26: "baş döndürüyor"; seçilen: yumuşak takip + süzülme) ----------
+
+        /// <summary>Oyuncunun çevirmesinin yumuşaklığı (MotionFeel): 2 yumuşak takip + süzülme. Animasyonlar kapalıyken anında.</summary>
+        public const int TurnStyle = 2;
+
+        private OrbitMotion _motion;
+        private Vector2 _motionWritten;
+
+        private int CurrentTurnStyle => GameSettings.Current.Animations ? TurnStyle : 0;
+
+        /// <summary>Yüzeydeki kaymanın (dünya birimi) yörünge açısı karşılığı (derece): <see cref="Pan"/> ile aynı yön.</summary>
+        private Vector2 SurfaceToDegrees(Vector2 surfaceDelta)
+        {
+            float radius = PlanetRadius != null ? Mathf.Max(0.5f, PlanetRadius()) : 5f;
+            return new Vector2(-surfaceDelta.x / radius * Mathf.Rad2Deg, surfaceDelta.y / radius * Mathf.Rad2Deg);
+        }
+
+        // Açılar başka yoldan değiştiyse (uçuş, Home, yüze çevirme, boşta dönme) yumuşak hareket oradan sürer.
+        private void SyncMotion()
+        {
+            if (_motion == null)
+            {
+                _motion = new OrbitMotion(_yaw, _pitch);
+                _motionWritten = new Vector2(_yaw, _pitch);
+                return;
+            }
+            if (Mathf.Abs(_motionWritten.x - _yaw) > 1e-4f || Mathf.Abs(_motionWritten.y - _pitch) > 1e-4f || _flying)
+            {
+                _motion.Reset(_yaw, _pitch);
+                _motionWritten = new Vector2(_yaw, _pitch);
+            }
+        }
+
+        private void DragBy(Vector2 surfaceDelta, float seconds)
+        {
+            SyncMotion();
+            _motion.Drag(SurfaceToDegrees(surfaceDelta), seconds);
+            if (CurrentTurnStyle == 0)
+            {
+                StepMotion(Vector2.zero, seconds); // anında: bu karede uygula
+            }
+        }
+
+        private void StepMotion(Vector2 keyVelocity, float seconds)
+        {
+            if (_motion == null || _flying || (!_motion.Moving && keyVelocity == Vector2.zero))
+            {
+                return;
+            }
+            _motion.Step(CurrentTurnStyle, keyVelocity, seconds, MaxPitch);
+            _yaw = _motion.Yaw;
+            _pitch = _motion.Pitch;
+            ApplyOrbit();
+            _motionWritten = new Vector2(_yaw, _pitch);
+        }
+
         public void Pan(Vector2 surfaceDelta)
         {
             float radius = PlanetRadius != null ? Mathf.Max(0.5f, PlanetRadius()) : 5f;

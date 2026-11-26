@@ -305,6 +305,11 @@ namespace MarsRomantik.EditorTools
             hud.SetMenuDemo(false);
             hud.Press(Game.Play.HudButton.Play);
             playController.HighScores = null;
+            if (MotionOnly)
+            {
+                CaptureMotion(camera, playController); // yalnızca hareket videoları (2026-11-26)
+                goto Cleanup;
+            }
             // Yeni oyuncunun ilk oyunu (2026-11-25): 24 hücrelik küçük gezegen, oyunun açılış yakınlığında ve en yakında.
             Face(camera, playController.MapView, playController.Session.Map.StartCell);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23-kucuk-gezegen");
@@ -463,6 +468,7 @@ namespace MarsRomantik.EditorTools
                 Debug.LogWarning("QA: görevi bitiren hamle bulunamadı; 17-quest-finisher çekilmedi.");
             }
             CaptureTutorial(camera, uiCamera, hud, playController);
+        Cleanup:
             hud.Unbind();
             hud.ReleaseResources();
             playController.ReleaseResources();
@@ -593,6 +599,103 @@ namespace MarsRomantik.EditorTools
             Debug.LogWarning("QA tutorial: ders " + (hud.Tutorial != null ? hud.Tutorial.Step.ToString() : "-") + " için hamle bulunamadı");
         }
 
+        /// <summary>Yalnızca hareket videolarının karelerini çeker (Unity -qaHareket).</summary>
+        public static bool MotionOnly;
+
+        /// <summary>Komut satırı: sahneyi kurar, yalnızca hareket videolarının karelerini çeker.</summary>
+        public static void RunMotionAfterSetup()
+        {
+            MotionOnly = true;
+            RunAfterSetup();
+        }
+
+        /// <summary>
+        /// Hareket seçeneklerinin videoları (Ege, 2026-11-26: "baş döndürüyor; ease ekle, kısa videolarla seçeyim"): aynı girdi
+        /// her seçenekte oynatılır, kareler QA-Captures/hareket altına yazılır (GIF'e scratchpad betiği çevirir).
+        /// Gezegen: önce elle sürükleme (insan eli gibi düzensiz), bırakma, sonra W tuşu basılı tutup bırakma.
+        /// Karo: eldeki dört renkli karo üç kez döndürülür.
+        /// </summary>
+        private static void CaptureMotion(Camera camera, Game.Play.PlacementController play)
+        {
+            const float fps = 25f;
+            const float dt = 1f / fps;
+            // Dolu, renkli bir gezegen: dönerken hareket okunsun.
+            CellMap map = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(2, 120), 7, 70);
+            play.MapView.Rebuild(map);
+            for (int style = 0; style < 4; style++)
+            {
+                var motion = new Game.Play.OrbitMotion(20f, 10f);
+                var rng = new System.Random(3);
+                int frame = 0;
+                for (float time = 0f; time < 3.2f; time += dt, frame++)
+                {
+                    Vector2 keys = Vector2.zero;
+                    if (time >= 0.3f && time < 1.0f)
+                    {
+                        // Sürükleme: saniyede ~110 derece sağa, hafif yukarı; kareden kareye düzensiz (insan eli).
+                        float jitter = 0.65f + 0.7f * (float)rng.NextDouble();
+                        motion.Drag(new Vector2(-110f * dt * jitter, 18f * dt * (0.5f + (float)rng.NextDouble())), dt);
+                    }
+                    if (time >= 1.8f && time < 2.5f)
+                    {
+                        keys = new Vector2(0f, -70f); // W: gezegen yukarı doğru çevrilir
+                    }
+                    motion.Step(style, keys, dt, Game.Play.CameraController.MaxPitch);
+                    camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(motion.Yaw, motion.Pitch);
+                    camera.transform.position = -camera.transform.forward * 40f;
+                    Capture(camera, MainSceneSetup.CameraOrthographicSize, "hareket/gezegen-" + style + "/" + frame.ToString("000"), false);
+                }
+            }
+
+            // Karo döndürme: oyunun kendi oturumunda, ilk sınır hücresinin üstünde dört renkli karo.
+            Core.Play.PlacementSession session = play.Session;
+            play.MapView.Rebuild(session.Map);
+            session.ReplaceHand(new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral));
+            play.RefreshScene();
+            CellCoord cell = session.Map.GetFrontierSorted()[0];
+            play.HoverAt(play.MapView.Layout.CellToWorld(cell));
+            Face(camera, play.MapView, cell);
+            MeshFilter handFilter = play.HandObject.GetComponent<MeshFilter>();
+            Vector3 handScale = play.HandObject.transform.localScale;
+            float[] presses = { 0.3f, 0.95f, 1.6f };
+            for (int style = 0; style < 4; style++)
+            {
+                session.ReplaceHand(new Tile(EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross, EdgeType.Neutral));
+                int frame = 0;
+                int done = 0;
+                float lastPress = -10f;
+                Mesh slide = null;
+                for (float time = 0f; time < 2.4f; time += dt, frame++)
+                {
+                    if (done < presses.Length && time >= presses[done])
+                    {
+                        session.RotateHandClockwise();
+                        lastPress = presses[done];
+                        done++;
+                    }
+                    float since = time - lastPress;
+                    float seconds = Game.Play.MotionFeel.SlideSeconds(style);
+                    Object.DestroyImmediate(slide);
+                    if (seconds > 0f && since < seconds)
+                    {
+                        float eased = Game.Play.MotionFeel.SlideEase(style, since / seconds);
+                        slide = TileMeshBuilder.BuildSlidingMesh(session.Hand, play.MapView.Palette, play.MapView.ShapeOf(cell), 1, eased);
+                        handFilter.sharedMesh = slide;
+                    }
+                    else
+                    {
+                        slide = null;
+                        handFilter.sharedMesh = play.MapView.GetTileMesh(session.Hand, cell);
+                    }
+                    float breath = style == 3 ? Game.Play.MotionFeel.BreathScale(since) : 1f;
+                    play.HandObject.transform.localScale = handScale * breath;
+                    Capture(camera, Game.Play.CameraController.DefaultMinSize * 0.75f, "hareket/karo-" + style + "/" + frame.ToString("000"), false);
+                }
+                Object.DestroyImmediate(slide);
+                play.HandObject.transform.localScale = handScale;
+            }
+        }
+
         internal static void Face(Camera camera, MapView view, CellCoord cell)
         {
             Vector2 angles = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(cell)));
@@ -721,7 +824,9 @@ namespace MarsRomantik.EditorTools
             }
             big.SetPixels32(pixels);
             big.Apply();
-            File.WriteAllBytes(Path.Combine(OutputFolder, name + ".png"), big.EncodeToPNG());
+            string path = Path.Combine(OutputFolder, name + ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(path)); // alt klasörlü adlar (hareket videoları)
+            File.WriteAllBytes(path, big.EncodeToPNG());
             Object.DestroyImmediate(big);
         }
     }

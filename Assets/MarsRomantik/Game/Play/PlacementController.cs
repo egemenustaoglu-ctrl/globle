@@ -96,7 +96,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Konan karonun yerine inme süresi (saniye).</summary>
         public const float DropSeconds = 0.14f;
         /// <summary>Döndürmede sembollerin kenar boyunca kayma süresi (saniye).</summary>
-        public const float SlideSeconds = 0.16f;
+        public const float SlideSeconds = 0.24f; // 2026-11-26 (Ege, "baş döndürmesin"): 0,16 sn hızlı kayma yerine yumuşak (MotionFeel B)
         private int _slideSteps;      // kayan döndürme: sembollerin geldiği adım (0: kayma yok)
         private float _slideStart;
         private Mesh _slideMesh;      // kayma sürerken elin mesh'i (denetleyiciye ait)
@@ -861,7 +861,7 @@ namespace MarsRomantik.Game.Play
             }
             ViewObjects.Destroy(_slideMesh);
             _slideMesh = TileMeshBuilder.BuildSlidingMesh(_session.Hand, _mapView.Palette, _mapView.ShapeOf(_hoverCell),
-                _slideSteps, ViewEasing.EaseOutCubic(u));
+                _slideSteps, MotionFeel.SlideEase(1, u)); // yavaş başlar, yavaş biter
             _handFilter.sharedMesh = _slideMesh;
         }
 
