@@ -18,12 +18,14 @@ namespace MarsRomantik.Game.Play
         /// <summary>Dalga: halka başına gecikme (saniye) ve bir karonun kıpraşma süresi.</summary>
         public const float WaveRingDelay = 0.05f;
         public const float WaveBumpSeconds = 0.5f;
-        public const float WaveHeight = 0.24f; // karo boyutuna oran
+        // Hareket hastalığı turu (2026-11-26): bütün haritadan geçen dalga zemin kayıyormuş gibi hissettiriyordu; yükseklik
+        // yarıya (0,24 → 0,12), çöküş derinliği 0,35 → 0,2.
+        public const float WaveHeight = 0.12f; // karo boyutuna oran
 
         /// <summary>Çöküş: daha yavaş, aşağı doğru.</summary>
         public const float CollapseRingDelay = 0.07f;
         public const float CollapseBumpSeconds = 0.7f;
-        public const float CollapseDepth = 0.35f;
+        public const float CollapseDepth = 0.2f;
 
         /// <summary>Başlangıç karosunun inişi.</summary>
         public const float IntroDropSeconds = 0.8f;

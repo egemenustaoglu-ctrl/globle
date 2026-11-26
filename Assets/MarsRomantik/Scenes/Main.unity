@@ -300,7 +300,7 @@ MonoBehaviour:
   minSize: 2.5
   maxSize: 4.5
   zoomStep: 0.12
-  keyPanSpeed: 0.5
+  keyPanSpeed: 0.38
   display: {fileID: 545586214}
   distance: 40
 --- !u!81 &1005606275

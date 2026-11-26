@@ -403,8 +403,9 @@ namespace MarsRomantik.Tests.EditMode
             var to = new Vector3(0f, 25f, 4f);
             Assert.AreEqual(from, CameraMath.IntroPose(0f, from, to));
             Assert.AreEqual(to, CameraMath.IntroPose(1f, from, to));
-            Assert.LessOrEqual(CameraController.IntroDriftDegrees, 30f, "Dönme yok, hafif sürüklenme");
-            Assert.GreaterOrEqual(CameraController.IntroDistance, 4f, "Çok uzaktan başlar");
+            Assert.LessOrEqual(CameraController.IntroDriftDegrees, 8f, "Dönme yok, çok hafif sürüklenme (baş döndürmesin)");
+            Assert.GreaterOrEqual(CameraController.IntroDistance, 2.5f, "Uzaktan başlar");
+            Assert.LessOrEqual(CameraController.IntroDistance, 3.5f, "Ama çok uzaktan değil: yaklaşma sakin");
             Assert.GreaterOrEqual(CameraController.IntroSeconds, 3f, "Yavaş süzülüş");
             float previous = from.z;
             float biggestStep = 0f, firstStep = -1f, lastStep = 0f;

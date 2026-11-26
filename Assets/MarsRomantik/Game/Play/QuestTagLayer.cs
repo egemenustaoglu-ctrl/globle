@@ -372,8 +372,14 @@ namespace MarsRomantik.Game.Play
         private static int BobStep()
         {
             return Application.isPlaying && GameSettings.Current.Animations
-                ? Mathf.RoundToInt(1.5f * Mathf.Sin(Time.unscaledTime * 8f)) : 0;
+                ? Mathf.RoundToInt(1.5f * Mathf.Sin(Time.unscaledTime * BobRadiansPerSecond)) : 0;
         }
+
+        /// <summary>
+        /// Rozet ve işaretlerin iniş-çıkış hızı (radyan/sn). Hareket hastalığı turu (2026-11-26): 8–9 (saniyede ~1,4 kez,
+        /// titreşim gibi) → 3,5 (~0,55 kez, sakin nefes).
+        /// </summary>
+        public const float BobRadiansPerSecond = 3.5f;
 
         /// <summary>
         /// Görev rozeti: [simge][sayı].
@@ -912,7 +918,7 @@ namespace MarsRomantik.Game.Play
             Vector2Int point = ToUi(viewCamera, mapView.transform.TransformPoint(local));
             EndAnchors(viewCamera);
             int bob = Application.isPlaying && GameSettings.Current.Animations
-                ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * 9f)) : 0;
+                ? Mathf.RoundToInt(2f * Mathf.Sin(Time.unscaledTime * BobRadiansPerSecond)) : 0;
             var anchor = new Vector2Int(point.x, point.y + bob);
             if (anchor == _finisherShown && breaker == _shownBreaker && finisher == _shownFinisher && _finisherObject != null
                 && _finisherObject.activeSelf)

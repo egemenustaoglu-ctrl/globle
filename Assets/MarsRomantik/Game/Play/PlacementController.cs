@@ -54,8 +54,8 @@ namespace MarsRomantik.Game.Play
         public const float FloatingHandScale = 0.86f;
 
         /// <summary>Süzülmenin yüksekliği (karo boyuna oranla) ve bir iniş-çıkışın süresi (saniye).</summary>
-        public const float FloatBob = 0.045f;
-        public const float FloatSeconds = 1.8f;
+        public const float FloatBob = 0.03f;     // hareket hastalığı turu (2026-11-26): 0,045 → 0,03
+        public const float FloatSeconds = 2.4f;  // 1,8 → 2,4: daha yavaş, sakin
 
         private Vector3 _handRest, _handNormal, _dropScale;
 
@@ -423,7 +423,7 @@ namespace MarsRomantik.Game.Play
         public bool IsShowingDemo { get; private set; }
 
         /// <summary>Ana menünün arkasındaki gezegenin dönme hızı (derece/saniye).</summary>
-        public const float MenuSpinDegreesPerSecond = 5f;
+        public const float MenuSpinDegreesPerSecond = 2f; // hareket hastalığı turu (2026-11-26): 5 → 2
 
         /// <summary>Örnek haritanın tohumu ve karo sayısı (ana menü arka planı).</summary>
         public const int DemoSeed = 20261117;

@@ -12,8 +12,8 @@ namespace MarsRomantik.Game.Play
     public sealed class TutorialFocusView : MonoBehaviour
     {
         /// <summary>Nabız periyodu (saniye) ve genliği (ölçek oranı).</summary>
-        public const float PulseSeconds = 1.1f;
-        public const float PulseAmount = 0.06f;
+        public const float PulseSeconds = 1.8f;  // hareket hastalığı turu (2026-11-26): 1,1 → 1,8
+        public const float PulseAmount = 0.04f;  // 0,06 → 0,04
 
         private GameObject _ring;
         private Mesh _mesh;

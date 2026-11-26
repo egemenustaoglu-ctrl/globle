@@ -98,7 +98,10 @@ namespace MarsRomantik.Game.Play
         [Tooltip("Tekerleğin bir çentiğinde boyutun küçülme oranı.")]
         [SerializeField, Range(0.02f, 0.5f)] private float zoomStep = 0.12f;
         [Tooltip("Tuşlarla çevirme hızı: saniyede kaç ekran yüksekliği.")]
-        [SerializeField, Min(0.1f)] private float keyPanSpeed = 0.5f;
+        [SerializeField, Min(0.1f)] private float keyPanSpeed = DefaultKeyPanSpeed;
+
+        /// <summary>Tuşla çevirme hızı (saniyede ekran yüksekliği); hareket hastalığı turunda 0,5 → 0,38.</summary>
+        public const float DefaultKeyPanSpeed = 0.38f;
         [Tooltip("Kamera düşük çözünürlüklü piksel ekrana çiziyorsa o ekran; sürükleme ekran boyuna göre ölçülür.")]
         [SerializeField] private PixelDisplay display;
         [Tooltip("Kameranın gezegenin merkezine uzaklığı (ortografik; yalnızca kırpma için).")]
@@ -114,9 +117,11 @@ namespace MarsRomantik.Game.Play
         public const float MaxPitch = 85f;
 
         private const float MaxFrameSeconds = 0.1f;
-        private const float MaxNotchesPerFrame = 3f;
-        private const float ZoomSharpness = 18f;
-        private const float HomeSeconds = 0.3f;
+        // Hareket hastalığı turu (Ege, 2026-11-26: "motion sickness yaratabilecek her yeri düzelt"): yakınlaştırma daha
+        // yumuşak (keskinlik 18 → 10, karede en çok 2 çentik), kamera geçişleri daha uzun ve yumuşak (0,3 → 0,5 sn).
+        private const float MaxNotchesPerFrame = 2f;
+        private const float ZoomSharpness = 10f;
+        public const float HomeSeconds = 0.5f;
 
         private Camera _camera;
         private bool _hasHome;
@@ -445,11 +450,20 @@ namespace MarsRomantik.Game.Play
         /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
         public const float IntroSeconds = 3.4f;
 
-        /// <summary>Süzülüşte kameranın yana kayması (derece): dönme değil, hafif bir sürüklenme.</summary>
-        public const float IntroDriftDegrees = 18f;
+        /// <summary>
+        /// Süzülüşte kameranın yana kayması (derece): dönme değil, çok hafif bir sürüklenme. Hareket hastalığı turu
+        /// (2026-11-26): 18 → 6; yaklaşma ile yana kayma birlikte olunca göz yoruluyordu.
+        /// </summary>
+        public const float IntroDriftDegrees = 6f;
 
-        /// <summary>Süzülüşün başında gezegenin ekrandaki boyu: bütün gezegen çerçevesinin bu kadar katı uzaktan (küçük nokta).</summary>
-        public const float IntroDistance = 5f; // yıldız küresi (yarıçap 52) bu genişlikte de ekranı doldurur
+        /// <summary>Süzülüşte kameranın yukarıdan gelme payı (derece); 10 → 4.</summary>
+        public const float IntroTiltDegrees = 4f;
+
+        /// <summary>
+        /// Süzülüşün başında gezegenin ekrandaki boyu: bütün gezegen çerçevesinin bu kadar katı uzaktan. Hareket hastalığı
+        /// turu (2026-11-26): 5 → 3; aynı sürede daha az yakınlaşma, daha sakin bir yaklaşma.
+        /// </summary>
+        public const float IntroDistance = 3f; // yıldız küresi (yarıçap 52) bu genişlikte de ekranı doldurur
 
         /// <summary>
         /// Oyun başı (Ege, 2026-11-24: uzayda süzülür gibi uzaktan yaklaşma): kamera çok uzaktan başlar (gezegen yıldızların
@@ -466,7 +480,7 @@ namespace MarsRomantik.Game.Play
             float frame = PlanetRadius != null ? CameraMath.PlanetFrameSize(PlanetRadius(), TargetCamera.aspect) : _homeSize * 2f;
             float far = Mathf.Max(_homeSize, frame * IntroDistance);
             _yaw = _homeYaw - IntroDriftDegrees;
-            _pitch = Mathf.Clamp(_homePitch + 10f, -MaxPitch, MaxPitch);
+            _pitch = Mathf.Clamp(_homePitch + IntroTiltDegrees, -MaxPitch, MaxPitch);
             TargetCamera.orthographicSize = far;
             ApplyOrbit();
             _zooming = false;

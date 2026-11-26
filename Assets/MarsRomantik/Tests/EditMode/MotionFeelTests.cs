@@ -64,6 +64,22 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void MotionSickness_NothingMovesFastOrJitters()
+        {
+            // Ege (2026-11-26): "motion sickness yaratabilecek her yeri düzelt".
+            Assert.GreaterOrEqual(CameraController.HomeSeconds, 0.45f, "Kamera geçişleri ani değil");
+            Assert.LessOrEqual(PlacementController.MenuSpinDegreesPerSecond, 2f, "Menüde gezegen çok yavaş döner");
+            Assert.LessOrEqual(CameraController.DefaultKeyPanSpeed, 0.4f, "Tuşla çevirme sakin");
+            Assert.LessOrEqual(CameraController.IntroDriftDegrees, 8f, "Açılışta yana kayma çok az");
+            Assert.LessOrEqual(QuestTagLayer.BobRadiansPerSecond / (2f * Mathf.PI), 0.6f, "İşaretler saniyede 0,6 kezden hızlı sallanmaz");
+            Assert.GreaterOrEqual(PlacementController.FloatSeconds, 2f, "El yavaş süzülür");
+            Assert.LessOrEqual(PlacementController.FloatBob, 0.03f, "El az süzülür");
+            Assert.GreaterOrEqual(TutorialFocusView.PulseSeconds, 1.5f, "Hedef halkası yavaş nabız atar");
+            Assert.LessOrEqual(MapEffects.WaveHeight, 0.12f, "Harita dalgası zemini oynatmaz");
+            Assert.LessOrEqual(MapEffects.CollapseDepth, 0.2f, "Çöküş hafif");
+        }
+
+        [Test]
         public void TileSlide_IsSlowerAndEasesInAndOut()
         {
             Assert.AreEqual(0.24f, PlacementController.SlideSeconds, 1e-4f);

@@ -409,13 +409,14 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void CameraController_ScrollToNotches_CountsOnePerNotch_AndCapsAtThree()
+        public void CameraController_ScrollToNotches_CountsOnePerNotch_AndCapsAtTwo()
         {
+            // Hareket hastalığı turu (2026-11-26): karede en çok iki çentik (önceden üç).
             Assert.AreEqual(1f, CameraController.ScrollToNotches(1f), Tolerance);
             Assert.AreEqual(-2f, CameraController.ScrollToNotches(-2f), Tolerance);
             Assert.AreEqual(0.1f, CameraController.ScrollToNotches(0.1f), Tolerance);
-            Assert.AreEqual(3f, CameraController.ScrollToNotches(30f), Tolerance);
-            Assert.AreEqual(-3f, CameraController.ScrollToNotches(-30f), Tolerance);
+            Assert.AreEqual(2f, CameraController.ScrollToNotches(30f), Tolerance);
+            Assert.AreEqual(-2f, CameraController.ScrollToNotches(-30f), Tolerance);
             Assert.AreEqual(0f, CameraController.ScrollToNotches(float.NaN), Tolerance);
         }
 
