@@ -26,6 +26,67 @@ namespace MarsRomantik.Game.Play
 
         private GameObject _object;
         private Mesh _mesh;
+        private readonly GameObject[] _layers = new GameObject[2];
+        private readonly Mesh[] _layerMeshes = new Mesh[2];
+
+        // ---------- Süzülme (Ege, 2026-11-26: "arka plan uzayı hafif hareket etsin, uzayda süzülür gibi") ----------
+
+        /// <summary>
+        /// Yıldızların kendi hareketi: 0 yok, 1 tek katman yavaş kayma, 2 iki katman (derinlik) kayma, 3 iki katman yavaş
+        /// salınım (yerinde süzülme), 4 kayma + salınım. Reduce motion ya da animasyon kapalıyken hep 0.
+        /// </summary>
+        public static int DriftStyle = 0;
+
+        public static readonly string[] DriftNames = { "Still (today)", "A  slow drift", "B  two layers drift", "C  gentle sway", "D  drift + sway" };
+
+        private static readonly Vector3 DriftAxis = new Vector3(0.25f, 1f, 0.15f).normalized;
+
+        /// <summary>Katmanın (0 uzak, 1 yakın) <paramref name="time"/> anındaki dönüşü.</summary>
+        public static Quaternion LayerRotation(int style, int layer, float time)
+        {
+            float drift = 0f, swayX = 0f, swayZ = 0f;
+            switch (style)
+            {
+                case 1:
+                    drift = 0.3f * time;
+                    break;
+                case 2:
+                    drift = (layer == 0 ? 0.18f : 0.45f) * time;
+                    break;
+                case 3:
+                case 4:
+                    float amount = layer == 0 ? 1.2f : 2.4f;
+                    swayX = amount * Mathf.Sin(time * 2f * Mathf.PI / (layer == 0 ? 17f : 13f));
+                    swayZ = amount * 0.7f * Mathf.Sin(time * 2f * Mathf.PI / (layer == 0 ? 23f : 19f) + 1.3f);
+                    if (style == 4)
+                    {
+                        drift = (layer == 0 ? 0.12f : 0.3f) * time;
+                    }
+                    break;
+            }
+            return Quaternion.AngleAxis(drift, DriftAxis) * Quaternion.Euler(swayX, 0f, swayZ);
+        }
+
+        /// <summary>Katmanları verilen ana göre yerleştirir (oyun Update'te çağırır; QA videoları doğrudan).</summary>
+        public void ApplyDrift(int style, float time)
+        {
+            for (int layer = 0; layer < _layers.Length; layer++)
+            {
+                if (_layers[layer] != null)
+                {
+                    _layers[layer].transform.localRotation = LayerRotation(style, layer, time);
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying || _object == null)
+            {
+                return;
+            }
+            ApplyDrift(GameSettings.Current.AmbientMotion ? DriftStyle : 0, Time.unscaledTime);
+        }
 
         /// <summary>Yıldızlar çiziliyor mu.</summary>
         public bool IsShowing => _object != null && _object.activeSelf;
@@ -35,20 +96,34 @@ namespace MarsRomantik.Game.Play
         {
             if (_object == null)
             {
-                _mesh = BuildMesh();
                 _object = new GameObject("Yıldızlar");
                 _object.transform.SetParent(transform, false);
-                _object.AddComponent<MeshFilter>().sharedMesh = _mesh;
-                var meshRenderer = _object.AddComponent<MeshRenderer>();
-                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                meshRenderer.receiveShadows = false;
+                for (int layer = 0; layer < _layers.Length; layer++)
+                {
+                    _layerMeshes[layer] = BuildMesh(layer);
+                    _layers[layer] = new GameObject(layer == 0 ? "Uzak yıldızlar" : "Yakın yıldızlar");
+                    _layers[layer].transform.SetParent(_object.transform, false);
+                    _layers[layer].AddComponent<MeshFilter>().sharedMesh = _layerMeshes[layer];
+                    var meshRenderer = _layers[layer].AddComponent<MeshRenderer>();
+                    meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                    meshRenderer.receiveShadows = false;
+                }
             }
-            _object.GetComponent<MeshRenderer>().sharedMaterial = material;
+            foreach (GameObject layer in _layers)
+            {
+                layer.GetComponent<MeshRenderer>().sharedMaterial = material;
+            }
             _object.SetActive(true);
         }
 
-        /// <summary>Yıldızların mesh'i: her yıldız gezegenin merkezine bakan küçük bir kare (kamera hep merkeze bakar).</summary>
-        public static Mesh BuildMesh()
+        /// <summary>Bütün yıldızların mesh'i (iki katman birlikte).</summary>
+        public static Mesh BuildMesh() => BuildMesh(-1);
+
+        /// <summary>
+        /// Yıldızların mesh'i: her yıldız gezegenin merkezine bakan küçük bir kare (kamera hep merkeze bakar).
+        /// <paramref name="layer"/> 0 uzak (küçük soluk noktalar), 1 yakın (iri ve renkli noktalar), −1 hepsi.
+        /// </summary>
+        public static Mesh BuildMesh(int layer)
         {
             var random = new System.Random(Seed);
             var buffer = new MeshBuffer();
@@ -67,9 +142,13 @@ namespace MarsRomantik.Game.Play
                     : tint < 0.026 ? InkSurface.TriangleColor
                     : tint < 0.04 ? InkSurface.SquareColor
                     : InkSurface.Muted;
-                AddStar(buffer, direction * distance, size * 0.5f, surface);
+                int starLayer = size > 0.1f || surface != InkSurface.Muted ? 1 : 0;
+                if (layer < 0 || layer == starLayer)
+                {
+                    AddStar(buffer, direction * distance, size * 0.5f, surface);
+                }
             }
-            return buffer.ToMesh("Yıldızlar");
+            return buffer.ToMesh(layer == 0 ? "Uzak yıldızlar" : layer == 1 ? "Yakın yıldızlar" : "Yıldızlar");
         }
 
         private static void AddStar(MeshBuffer buffer, Vector3 center, float half, InkSurface surface)
@@ -87,6 +166,12 @@ namespace MarsRomantik.Game.Play
         {
             ViewObjects.Destroy(_object);
             ViewObjects.Destroy(_mesh);
+            for (int layer = 0; layer < _layers.Length; layer++)
+            {
+                ViewObjects.Destroy(_layerMeshes[layer]);
+                _layerMeshes[layer] = null;
+                _layers[layer] = null;
+            }
             _object = null;
             _mesh = null;
         }

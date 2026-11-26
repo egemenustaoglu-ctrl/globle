@@ -615,8 +615,51 @@ namespace MarsRomantik.EditorTools
         /// Gezegen: önce elle sürükleme (insan eli gibi düzensiz), bırakma, sonra W tuşu basılı tutup bırakma.
         /// Karo: eldeki dört renkli karo üç kez döndürülür.
         /// </summary>
+        /// <summary>Yalnızca yıldız süzülmesi videoları (Ege, 2026-11-26: "arka plan uzayı hafif hareket etsin").</summary>
+        public static bool StarsOnly;
+
+        /// <summary>Komut satırı: sahneyi kurar, yalnızca yıldız süzülmesi seçeneklerinin karelerini çeker.</summary>
+        public static void RunStarsAfterSetup()
+        {
+            StarsOnly = true;
+            RunMotionAfterSetup();
+        }
+
+        // Her seçenek gerçek hızında 8 saniye: kamera durur, yalnızca yıldızlar oynar. Menüdeki gibi bütün gezegen görünür.
+        private static void CaptureStars(Camera camera, Game.Play.PlacementController play)
+        {
+            const float fps = 12.5f;
+            CellMap map = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(2, 120), 7, 70);
+            play.MapView.Rebuild(map);
+            camera.transform.rotation = Game.Play.CameraMath.OrbitRotation(20f, 18f);
+            camera.transform.position = -camera.transform.forward * 40f;
+            float size = Game.Play.CameraMath.PlanetFrameSize(play.MapView.PlanetRadius, 16f / 9f) * 1.25f;
+            var all = Object.FindObjectsByType<Game.Play.StarfieldView>(FindObjectsSortMode.None);
+            for (int style = 1; style <= 4; style++)
+            {
+                int frame = 0;
+                for (float time = 0f; time < 8f; time += 1f / fps, frame++)
+                {
+                    foreach (Game.Play.StarfieldView stars in all)
+                    {
+                        stars.ApplyDrift(style, time);
+                    }
+                    Capture(camera, size, "yildiz/yildiz-" + (style - 1) + "/" + frame.ToString("000"), false);
+                }
+            }
+            foreach (Game.Play.StarfieldView stars in all)
+            {
+                stars.ApplyDrift(0, 0f);
+            }
+        }
+
         private static void CaptureMotion(Camera camera, Game.Play.PlacementController play)
         {
+            if (StarsOnly)
+            {
+                CaptureStars(camera, play);
+                return;
+            }
             const float fps = 25f;
             const float dt = 1f / fps;
             // Dolu, renkli bir gezegen: dönerken hareket okunsun.
