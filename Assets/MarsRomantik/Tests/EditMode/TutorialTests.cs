@@ -177,6 +177,81 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Match_ShowsARing_WhereTheHandTouchesTheSameColor()
+        {
+            // Oynanış turu (2026-11-26): "renkleri eşleştir" dendi ama nereye koyunca eşleşeceği görünmüyordu.
+            Start();
+            PlaceWhere(r => true);
+            Assert.AreEqual(TutorialStep.Match, _tutorial.Step);
+            Assert.IsTrue(_tutorial.HasFocus, "Eşleşme dersinde halka");
+            Assert.IsTrue(Tutorial.FindColorMatch(_session, out CellCoord spot));
+            Assert.AreEqual(spot, _tutorial.Focus);
+            PlaceWhere(ColorMatch);
+            Assert.AreNotEqual(TutorialStep.Match, _tutorial.Step);
+        }
+
+        [Test]
+        public void UpcomingPreview_ShowsTheFriendlyTiles_ThatWillReallyCome()
+        {
+            // Oynanış turu (2026-11-26): kutu desteden gelecek karoyu gösteriyordu, ama el dost karoyla değişiyordu.
+            Start();
+            Assert.IsTrue(_tutorial.TryPeekUpcoming(0, out Tile next));
+            Assert.AreEqual(Tutorial.FriendlyHands[1], next);
+            Assert.IsTrue(_tutorial.TryPeekUpcoming(1, out Tile after));
+            Assert.AreEqual(Tutorial.FriendlyHands[2], after);
+            PlaceWhere(r => true);
+            Assert.AreEqual(next, _session.Hand, "Kutuda görünen karo gerçekten ele geldi");
+
+            // Dost eller bitince desteden gelen karo.
+            while (_session.PlacedCount < Tutorial.FriendlyHands.Length)
+            {
+                PlaceWhere(r => true);
+            }
+            Assert.IsTrue(_tutorial.TryPeekUpcoming(0, out Tile deck));
+            Assert.IsTrue(_session.TryPeekNext(0, out Tile real));
+            Assert.AreEqual(real, deck);
+        }
+
+        [Test]
+        public void QuestOnTheMap_NamesThePatchAndTarget_WithARing()
+        {
+            Start();
+            _tutorial.OnRotated();
+            _tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
+            PlaceWhere(r => true);
+            PlaceWhere(ColorMatch);
+            PlaceWhere(r => true);
+            Assert.AreEqual(TutorialStep.Quest, _tutorial.Step);
+            Assert.IsFalse(_tutorial.HasFocus, "Görev elde: halka yok");
+            Assert.IsTrue(_session.Quests.TryGetHandQuest(out Quest inHand));
+            Assert.AreEqual("Then grow its square patch to " + inHand.Target, _tutorial.Line2);
+            PlaceWhere(r => true);
+            Assume.That(_session.Quests.OpenQuests.Count > 0 && _tutorial.Step == TutorialStep.Quest, "Görev ilk karoda bitmedi");
+            Quest quest = _session.Quests.OpenQuests[0];
+            Assert.IsTrue(_tutorial.HasFocus, "Görev haritada: halka görevin karosunda");
+            Assert.AreEqual(quest.Cell, _tutorial.Focus);
+            Assert.AreEqual("Quest: grow this square patch to " + quest.Target, _tutorial.Line1);
+            int progress = _session.Quests.ProgressNow(_session.Map, quest);
+            Assert.AreEqual("Now " + progress + "/" + quest.Target + ". Done quests give tiles", _tutorial.Line2);
+        }
+
+        [Test]
+        public void QuestLines_FitTheCard_ForEveryShape()
+        {
+            foreach (EdgeType type in new[] { EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
+            {
+                var quest = new Quest(1, QuestKind.Grow, type, 99, 0, 1, default, 0);
+                string line1 = Tutorial.QuestText(quest), line2 = Tutorial.QuestSubText(99, 99);
+                Assert.LessOrEqual(line1.Length, 40, line1);
+                Assert.LessOrEqual(line2.Length, 42, line2);
+                foreach (char c in line1 + line2)
+                {
+                    Assert.IsTrue(c == ' ' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: " + c);
+                }
+            }
+        }
+
+        [Test]
         public void LearnedLessons_CarryOver_ToTheNextGame()
         {
             Start();

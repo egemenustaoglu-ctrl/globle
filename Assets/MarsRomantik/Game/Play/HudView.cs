@@ -2057,6 +2057,7 @@ namespace MarsRomantik.Game.Play
             _tutorialSession = _session;
             _tutorial = new Core.Play.Tutorial(_session, GameSettings.Current.TutorialLessons);
             _tutorial.StepChanged += OnTutorialStep;
+            _tutorial.FocusChanged += ShowTutorialFocus;
             _tutorial.Learned += OnLessonLearned;
             _tutorial.PrepareHand(); // ilk el dost karo
             _tutorial.Refresh();
@@ -2112,6 +2113,7 @@ namespace MarsRomantik.Game.Play
             if (_tutorial != null)
             {
                 _tutorial.StepChanged -= OnTutorialStep;
+                _tutorial.FocusChanged -= ShowTutorialFocus;
                 _tutorial.Learned -= OnLessonLearned;
                 controller?.HideTutorialFocus();
             }
@@ -2154,15 +2156,7 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            // Hedef hücre (kusursuz delik): yalnızca halka; kamera kendiliğinden dönmez (araştırma: dikkati bölüyordu).
-            if (_tutorial.HasFocus)
-            {
-                controller?.ShowTutorialFocus(_tutorial.Focus);
-            }
-            else
-            {
-                controller?.HideTutorialFocus();
-            }
+            ShowTutorialFocus();
             if (!_lessonJustLearned)
             {
                 _cardPrevLine = null; // ders yapılmadan değişti (ör. görev geldi): yeni kart yalnızca kayarak gelir
@@ -2175,6 +2169,20 @@ namespace MarsRomantik.Game.Play
             _lessonJustLearned = false;
             _shownText = null;
             Refresh();
+        }
+
+        // Hedef hücre (eşleşme yeri, görevin alanı, kusursuz delik): yalnızca halka; kamera kendiliğinden dönmez
+        // (araştırma: dikkati bölüyordu).
+        private void ShowTutorialFocus()
+        {
+            if (_tutorial != null && _tutorial.HasFocus)
+            {
+                controller?.ShowTutorialFocus(_tutorial.Focus);
+            }
+            else
+            {
+                controller?.HideTutorialFocus();
+            }
         }
 
         // Dersler gezegeni çevirmeyi öğrettiyse hatırlatma sayacının biri sayılır (toplam 3; tasarım §5).
@@ -3437,15 +3445,29 @@ namespace MarsRomantik.Game.Play
         }
 
         // Sıradaki karolar değişince arayüz yeniden çizilsin diye tutulan anahtar (görünen metinden ayrı).
-        private static string UpcomingKey(PlacementSession session)
+        private string UpcomingKey(PlacementSession session)
         {
             var key = new System.Text.StringBuilder();
             for (int i = 0; i < UpcomingCount; i++)
             {
-                key.Append(session.TryPeekNext(i, out Core.Tiles.Tile tile) ? tile.PackedKey : -1).Append(',');
+                key.Append(PeekUpcoming(session, i, out Core.Tiles.Tile tile) ? tile.PackedKey : -1).Append(',');
             }
             return key.ToString();
         }
+
+        /// <summary>
+        /// Kutuda gösterilecek sıradaki karo. Derslerde ilk eller dost karoyla değiştirildiğinden önizleme de onları
+        /// gösterir (oynanış turu, 2026-11-26: kutu hiç gelmeyecek karoyu gösteriyordu).
+        /// </summary>
+        public bool PeekUpcoming(PlacementSession session, int offset, out Core.Tiles.Tile tile)
+        {
+            return _tutorial != null && session == _tutorialSession
+                ? _tutorial.TryPeekUpcoming(offset, out tile)
+                : session.TryPeekNext(offset, out tile);
+        }
+
+        /// <summary>Sıradaki karoların tepsisindeki küçük başlık (karo eldeki sanılmasın).</summary>
+        public const string UpcomingLabel = "Next";
 
         /// <summary>Deste kutusu: kalan karo sayacı (KALAN) ve sıradaki iki karonun yukarıdan görünüşü.</summary>
         private void AddDeckPanel(MeshBuffer buffer, int width, int height)
@@ -3508,9 +3530,11 @@ namespace MarsRomantik.Game.Play
             int trayX = rect.x + DeckTrayLeft;
             PixelUi.AddRect(buffer, new RectInt(trayX, rect.y + 2, rect.xMax - 2 - trayX, rect.height - 4), InkSurface.Planet);
             int centerY = rect.y + rect.height / 2;
+            // Başlık sağ üst köşede, küçük karonun üstünde (büyük karonun tepesi ortada boşluk bırakmıyor).
+            PixelUi.AddCenteredText(buffer, UpcomingLabel, rect.x + UpcomingOffsetX[1], rect.yMax - 13, 1, InkSurface.Paper);
             for (int i = 0; i < UpcomingCount; i++)
             {
-                if (!_session.TryPeekNext(i, out Core.Tiles.Tile tile))
+                if (!PeekUpcoming(_session, i, out Core.Tiles.Tile tile))
                 {
                     continue;
                 }

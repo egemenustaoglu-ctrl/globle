@@ -183,3 +183,16 @@ Bu bölüm 1–12'deki kurgulu tutorial'ın yerini alır.
   (`HintCoach.Tip.Lines`, oyunda bir kez, beklemeden).
 - **Testler:** `TutorialTests` (ders sırası, dost eller, görev, kalıcılık, kusursuz deliği), `MenuTests` (soru ekranı
   yok, kart, H gizler, yalnız gerçek ilk oyunda, bitiş şeridi, Replay), `HintCoachTests` (Line ipucu). QA: `20-tutorial-*`.
+## 14. Anlaşılırlık turu (2026-11-26)
+
+Ege: "tutorial'ı daha da anlaşılır kıl". Tarayıcıda baştan oynandı; bulunanlar ve yapılanlar:
+
+- **Hata:** deste kutusu desteden gelecek karoyu gösteriyordu, ama dersler eli dost karoyla değiştiriyordu; kutudaki karo
+  hiç gelmiyordu. Kutu artık gerçekten gelecek karoyu gösterir (`Tutorial.TryPeekUpcoming`, `HudView.PeekUpcoming`).
+- **Kutu başlığı:** tepside küçük "NEXT" (kutudaki karo eldeki sanılıyordu; eldeki karo yalnızca imleçle görünür).
+- **Place ikinci satırı:** "Point at a spot to preview your tile" (eldeki karo ekranda yok, imleçle görünür).
+- **Match:** eldeki karonun bir rengi aynı renge değecek hücrede nane halka (önce döndürmeden; `FindColorMatch`).
+- **Quest:** görev haritadayken halka görevin karosunda; satırlar somut: "Quest: grow this square patch to 9",
+  "Now 3/9. Done quests give tiles"; görev eldeyken "Your tile brings a quest: place it" / "Then grow its square patch to 4".
+- Halka ders değişmeden yer değiştirince `Tutorial.FocusChanged`.
+- **Testler:** `TutorialTests` (eşleşme halkası, kutudaki karo gerçekten gelir, görev satırları ve halka, satırlar karta sığar).

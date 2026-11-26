@@ -235,7 +235,7 @@ namespace MarsRomantik.Core.Play
         public bool LearnedTurn => IsLearned(TutorialStep.Turn);
 
         /// <summary>Görev elde ama haritada henüz görev yok: önce karoyu koy (görev dersinin ilk hâli).</summary>
-        public const string QuestInHandText = "This tile brings a quest: place it";
+        public const string QuestInHandText = "Your tile brings a quest: place it";
 
         /// <summary>Görev elde iken ikinci satır.</summary>
         public const string QuestInHandSubText = "Then grow its color patch to the number";
@@ -243,10 +243,94 @@ namespace MarsRomantik.Core.Play
         private bool QuestOnlyInHand => Step == TutorialStep.Quest && _session.Quests != null && _session.Quests.OpenQuests.Count == 0;
 
         /// <summary>Kartın satırı (≤ 40 harf); ders yoksa boş.</summary>
-        public string Line1 => QuestOnlyInHand ? QuestInHandText : Text(Step);
+        public string Line1 => QuestOnlyInHand ? QuestInHandText
+            : Step == TutorialStep.Quest && TryGetMapQuest(out Quest quest) ? QuestText(quest)
+            : Text(Step);
 
         /// <summary>Kartın küçük ikinci satırı (boş olabilir).</summary>
-        public string Line2 => QuestOnlyInHand ? QuestInHandSubText : SubText(Step);
+        public string Line2 => QuestOnlyInHand ? QuestInHandSub()
+            : Step == TutorialStep.Quest && TryGetMapQuest(out Quest quest) ? QuestSubText(_session.Quests.ProgressNow(_session.Map, quest), quest.Target)
+            : SubText(Step);
+
+        /// <summary>
+        /// Haritadaki görevin satırı: hangi renk alanı, kaça (oynanış turu, 2026-11-26: "this patch to the number" hangi
+        /// alan, hangi sayı belli değildi). Örnek: "Quest: grow this square patch to 9".
+        /// </summary>
+        public static string QuestText(Quest quest)
+        {
+            string name = ShapeName(quest.Type);
+            return quest.Kind == QuestKind.Grow && name.Length > 0 && quest.Target > 0
+                ? "Quest: grow this " + name + " patch to " + quest.Target
+                : Text(TutorialStep.Quest);
+        }
+
+        /// <summary>Haritadaki görevin ikinci satırı: şimdiki ilerleme ve ödül. Örnek: "Now 3/9. Done quests give tiles".</summary>
+        public static string QuestSubText(int progress, int target)
+        {
+            return target > 0 ? "Now " + progress + "/" + target + ". Done quests give tiles" : SubText(TutorialStep.Quest);
+        }
+
+        // Görev elde: hangi renk alanı, kaça ("Then grow its square patch to 4").
+        private string QuestInHandSub()
+        {
+            QuestBook quests = _session.Quests;
+            if (quests != null && quests.TryGetHandQuest(out Quest quest) && quest.Kind == QuestKind.Grow
+                && ShapeName(quest.Type).Length > 0 && quest.Target > 0)
+            {
+                return "Then grow its " + ShapeName(quest.Type) + " patch to " + quest.Target;
+            }
+            return QuestInHandSubText;
+        }
+
+        /// <summary>Kenar türünün oyuncuya görünen adı (sembolün adı); renkli değilse boş.</summary>
+        public static string ShapeName(EdgeType type)
+        {
+            switch (type)
+            {
+                case EdgeType.Circle: return "circle";
+                case EdgeType.Triangle: return "triangle";
+                case EdgeType.Square: return "square";
+                case EdgeType.Cross: return "plus";
+                default: return string.Empty;
+            }
+        }
+
+        // Haritadaki ilk açık görev (derslerde tek görev vardır).
+        private bool TryGetMapQuest(out Quest quest)
+        {
+            QuestBook quests = _session.Quests;
+            if (quests != null)
+            {
+                foreach (Quest open in quests.OpenQuests)
+                {
+                    if (open.IsOnMap)
+                    {
+                        quest = open;
+                        return true;
+                    }
+                }
+            }
+            quest = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Kutuda gösterilecek sıradaki karo: dost eller sürerken onlar (el koyunca dost karoyla değiştirilir), sonra
+        /// destenin sıradakileri. Her hamle desteden bir karo çeker; dost karo yalnızca onun yerini alır.
+        /// </summary>
+        public bool TryPeekUpcoming(int offset, out Tile tile)
+        {
+            if (!_session.TryPeekNext(offset, out tile))
+            {
+                return false;
+            }
+            int index = _session.PlacedCount + 1 + offset;
+            if (!IsFinished && index < FriendlyHands.Length)
+            {
+                tile = FriendlyHands[index];
+            }
+            return true;
+        }
 
         public static string Text(TutorialStep step)
         {
@@ -266,7 +350,7 @@ namespace MarsRomantik.Core.Play
         {
             switch (step)
             {
-                case TutorialStep.Place: return "Cover the whole planet, tile by tile";
+                case TutorialStep.Place: return "Point at a spot to preview your tile";
                 case TutorialStep.Match: return "Put a color next to the same color";
                 case TutorialStep.Quest: return "Finished quests give extra tiles";
                 default: return string.Empty;
@@ -376,6 +460,7 @@ namespace MarsRomantik.Core.Play
         public void Refresh()
         {
             TutorialStep next = Choose(out CellCoord focus, out bool hasFocus);
+            bool focusMoved = hasFocus != HasFocus || (hasFocus && !focus.Equals(Focus));
             HasFocus = hasFocus;
             Focus = focus;
             if (next != Step)
@@ -383,7 +468,14 @@ namespace MarsRomantik.Core.Play
                 Step = next;
                 StepChanged?.Invoke(Step);
             }
+            else if (focusMoved)
+            {
+                FocusChanged?.Invoke();
+            }
         }
+
+        /// <summary>Ders aynı kaldı ama hedef halkası yer değiştirdi ya da kalktı.</summary>
+        public event Action FocusChanged;
 
         private TutorialStep Choose(out CellCoord focus, out bool hasFocus)
         {
@@ -399,6 +491,12 @@ namespace MarsRomantik.Core.Play
             }
             if (!IsLearned(TutorialStep.Quest) && HasQuest())
             {
+                // Görev haritadaysa halka görevin karosunda: "this patch" hangisi belli olsun.
+                if (TryGetMapQuest(out Quest quest))
+                {
+                    focus = quest.Cell;
+                    hasFocus = true;
+                }
                 return TutorialStep.Quest;
             }
             if (!IsLearned(TutorialStep.Perfect) && HandFitsAHole(_session, out CellCoord hole))
@@ -409,6 +507,13 @@ namespace MarsRomantik.Core.Play
             }
             if (!IsLearned(TutorialStep.Match))
             {
+                // Halka, eldeki karonun bir rengi aynı renge değecek bir hücrede (oynanış turu, 2026-11-26: nereye
+                // koyunca eşleşeceği görünmüyordu).
+                if (FindColorMatch(_session, out CellCoord spot))
+                {
+                    focus = spot;
+                    hasFocus = true;
+                }
                 return TutorialStep.Match;
             }
             if (!IsLearned(TutorialStep.Rotate) && HandHasColor())
@@ -462,6 +567,42 @@ namespace MarsRomantik.Core.Play
                 if (fits[i] == EdgeFit.Match && type != EdgeType.Neutral && type != EdgeType.Track)
                 {
                     return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Eldeki karonun bir renkli kenarı aynı renge değecek bir hücre: önce şimdiki dönüşüyle (döndürmeden olsun),
+        /// yoksa herhangi bir dönüşüyle. Yoksa false.
+        /// </summary>
+        public static bool FindColorMatch(PlacementSession session, out CellCoord spot)
+        {
+            spot = default;
+            if (!session.HasHand)
+            {
+                return false;
+            }
+            Tile hand = session.Hand;
+            for (int r = 0; r < CellEdges.Count; r++)
+            {
+                Tile turned = hand.RotatedClockwise(r);
+                foreach (CellCoord cell in session.Map.GetFrontierSorted())
+                {
+                    if (session.Map.CheckPlacement(cell, turned) != PlacementResult.Ok)
+                    {
+                        continue;
+                    }
+                    EdgeFit[] fits = session.Map.GetEdgeFits(cell, turned);
+                    for (int i = 0; i < CellEdges.Count; i++)
+                    {
+                        EdgeType type = turned[(CellEdge)i];
+                        if (fits[i] == EdgeFit.Match && type != EdgeType.Neutral && type != EdgeType.Track)
+                        {
+                            spot = cell;
+                            return true;
+                        }
+                    }
                 }
             }
             return false;
