@@ -2949,10 +2949,10 @@ namespace MarsRomantik.Game.Play
                     var strip = new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8, PixelFont.LineHeight + 6);
                     // QUEST BREAKER (Ege, 2026-11-20): bozacak hamlede şerit kırmızı, yazı kırık beyaz.
                     bool warn = (hovering && _placement.BreaksQuest) || lineBlocked;
-                    if (celebrate || warn)
-                    {
-                        PixelUi.AddRect(buffer, new RectInt(strip.x - 1, strip.y - 1, strip.width + 2, strip.height + 2), InkSurface.Ink);
-                    }
+                    // Görsel QA (2026-11-26): çerçevesiz beyaz şerit beyaz karoların üstünde kayboluyordu. Her şeride koyu
+                    // çerçeve ve dışında ince beyaz pay (arayüz malzemesinde Paper koyu, Ink beyaz çizer).
+                    PixelUi.AddRect(buffer, new RectInt(strip.x - 3, strip.y - 3, strip.width + 6, strip.height + 6), InkSurface.Ink);
+                    PixelUi.AddRect(buffer, new RectInt(strip.x - 2, strip.y - 2, strip.width + 4, strip.height + 4), InkSurface.Paper);
                     PixelUi.AddRect(buffer, strip, warn ? InkSurface.SquareColor : celebrate ? InkSurface.Paper : InkSurface.Ink);
                     PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
                         celebrate || warn ? InkSurface.Ink : InkSurface.Paper);
