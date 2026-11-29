@@ -187,6 +187,29 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
+        /// Görevin düz cümlesi (görsel tur, 2026-11-29; rozetin ya da listedeki satırın üzerine gelince alt şeritte). Büyütme
+        /// kenar sayar ("sides"): "Grow this square patch to 9 sides (now 3)"; Hat karo sayar; Kapatma kalan açık kenarı.
+        /// </summary>
+        public static string QuestSentence(Quest quest, int progress)
+        {
+            string name = Tutorial.ShapeName(quest.Type);
+            string patch = name.Length > 0 ? "this " + name + " patch" : "this patch";
+            switch (quest.Kind)
+            {
+                case QuestKind.Grow:
+                    return "Grow " + patch + " to " + quest.Target + " sides (now " + progress + ")";
+                case QuestKind.Track:
+                    return "Extend this line to " + quest.Target + " tiles (now " + progress + ")";
+                case QuestKind.Close:
+                    return quest.IsTrack
+                        ? "Close this line: " + progress + (progress == 1 ? " open end left" : " open ends left")
+                        : "Close " + patch + ": " + progress + (progress == 1 ? " open side left" : " open sides left");
+                default:
+                    return "Energize " + patch;
+            }
+        }
+
+        /// <summary>
         /// Alt şerit, ayarlarla: <paramref name="hints"/> kapalıysa öğretici ipuçları, <paramref name="fitLine"/> kapalıysa
         /// "Uyum m/n" satırı gösterilmez. Kusursuz önizlemesi her zaman gösterilir.
         /// </summary>

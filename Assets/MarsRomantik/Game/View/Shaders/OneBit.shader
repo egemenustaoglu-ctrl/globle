@@ -4,7 +4,7 @@
 //   0 kâğıt (kırık beyaz), 1 mürekkep (kömür),
 //   2–5 eski 1-bit desenleri (kâğıt), 6 dama (soluk), 7 mürekkepte nokta (mürekkep), 8 regolit (kâğıt), 9 yan yüz (mürekkep),
 //   10 Daire (kobalt), 11 Üçgen (hardal), 12 Kare (kırmızı), 13 Artı (yeşil), 14 gezegen gövdesi, 15 ızgara çizgisi,
-//   16 soluk, 17 vurgu.
+//   16 soluk, 17 vurgu, 18–22 yumuşak yan yüzler (Daire, Üçgen, Kare, Artı, Nötr: rengin mürekkeple koyu tonu).
 // Renkler malzemeden gelir (BauhausPalette.Apply / ApplyUi). Arayüz malzemesinde mürekkep ve kâğıt yer değiştirir.
 // Tanımsız bir değer eflatun çizilir (hata görünür olsun).
 Shader "MarsRomantik/OneBit"
@@ -96,6 +96,12 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 15.5) return _Grid.rgb;     // ızgara çizgisi
                 if (surface < 16.5) return _Muted.rgb;    // soluk
                 if (surface < 17.5) return _Accent.rgb;   // vurgu
+                // Yumuşak yan yüzler (görsel tur, 2026-11-29): dilim renginin mürekkeple karışmış koyu tonu.
+                if (surface < 18.5) return lerp(_Circle.rgb, _Ink.rgb, 0.45);
+                if (surface < 19.5) return lerp(_Triangle.rgb, _Ink.rgb, 0.45);
+                if (surface < 20.5) return lerp(_Square.rgb, _Ink.rgb, 0.45);
+                if (surface < 21.5) return lerp(_Plus.rgb, _Ink.rgb, 0.45);
+                if (surface < 22.5) return lerp(_Paper.rgb, _Ink.rgb, 0.55);
                 return half3(1.0, 0.0, 1.0);              // hata
             }
 

@@ -264,7 +264,7 @@ namespace MarsRomantik.Game.View
                 {
                     Vector3 a = body.EdgePoint(i, s);
                     Vector3 b = body.EdgePoint(i, s + 1);
-                    buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurface, interior);
+                    buffer.AddQuadOutward(a + lift, b + lift, b, a, TilePalette.SideSurfaceFor(tile.GetEdge(i)), interior);
                 }
             }
         }

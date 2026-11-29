@@ -28,11 +28,11 @@ namespace MarsRomantik.Game.View
 
         [Header("Çizgi (hat)")]
         [Tooltip("Çizginin yarı genişliği (hücre boyutu 1 iken). Ege (2026-11-20): ray yerine minimal ince çizgi.")]
-        [SerializeField, Range(0.02f, 0.14f)] private float trackHalfWidth = 0.035f;
+        [SerializeField, Range(0.02f, 0.14f)] private float trackHalfWidth = 0.05f; // görsel tur (2026-11-29): uzakta kayboluyordu
         [Tooltip("Çizginin ve göbeğinin yüksekliği.")]
         [SerializeField, Range(0.01f, 0.08f)] private float trackHeight = 0.02f;
         [Tooltip("Merkezdeki yuvarlak göbeğin yarıçapı.")]
-        [SerializeField, Range(0.05f, 0.28f)] private float hubRadius = 0.085f;
+        [SerializeField, Range(0.05f, 0.28f)] private float hubRadius = 0.1f;
 
         public float Thickness => thickness;
 
@@ -72,5 +72,22 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Karonun yan yüzleri: kömür; karo kum zeminde ve koyu gezegende net bir siluetle durur.</summary>
         public static InkSurface SideSurface => InkSurface.Ink;
+
+        /// <summary>
+        /// Dilimin yan yüzü (görsel tur, 2026-11-29: kömür yan yüzler gezegenin kenarında siyah bloklar gibi duruyordu):
+        /// dilim renginin koyu tonu. Şimşek kömür kalır.
+        /// </summary>
+        public static InkSurface SideSurfaceFor(EdgeType type)
+        {
+            switch (type)
+            {
+                case EdgeType.Circle: return InkSurface.CircleSide;
+                case EdgeType.Triangle: return InkSurface.TriangleSide;
+                case EdgeType.Square: return InkSurface.SquareSide;
+                case EdgeType.Cross: return InkSurface.PlusSide;
+                case EdgeType.Bolt: return InkSurface.Ink;
+                default: return InkSurface.PaperSide;
+            }
+        }
     }
 }

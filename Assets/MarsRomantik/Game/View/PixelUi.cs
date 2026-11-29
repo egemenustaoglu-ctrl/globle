@@ -147,9 +147,20 @@ namespace MarsRomantik.Game.View
         /// <summary>Çizgi (Line) simgesi: ince yatay çizgi ve ortada küçük daire (karodaki çizgi gibi).</summary>
         public static void AddRailIcon(MeshBuffer buffer, Vector2 origin, float size, InkSurface color)
         {
+            // Görsel tur (2026-11-29): ortada noktalı çizgi küçükken ok gibi okunuyordu; iki ucu düğümlü kısa bir hat.
             Vector2 c = origin + new Vector2(size, size) * 0.5f;
-            AddPolygon(buffer, Box(c, size * 0.5f, size * 0.08f), color);
-            AddCircle(buffer, c, size * 0.2f, color);
+            AddPolygon(buffer, Box(c, size * 0.42f, size * 0.09f), color);
+            AddCircle(buffer, c - new Vector2(size * 0.4f, 0f), size * 0.17f, color);
+            AddCircle(buffer, c + new Vector2(size * 0.4f, 0f), size * 0.17f, color);
+        }
+
+        /// <summary>Bayrak simgesi (Kapatma görevi): direk ve üçgen flama.</summary>
+        public static void AddFlagIcon(MeshBuffer buffer, Vector2 o, float size, InkSurface color)
+        {
+            float k = size / 9f;
+            AddPolygon(buffer, new[] { o + new Vector2(2f, 0.5f) * k, o + new Vector2(3.2f, 0.5f) * k, o + new Vector2(3.2f, 8.5f) * k,
+                o + new Vector2(2f, 8.5f) * k }, color);
+            AddPolygon(buffer, new[] { o + new Vector2(3.2f, 8.5f) * k, o + new Vector2(8f, 6.5f) * k, o + new Vector2(3.2f, 4.5f) * k }, color);
         }
 
         /// <summary>Şimşek simgesi: iki dışbükey üçgen (üst ve alt yarım).</summary>

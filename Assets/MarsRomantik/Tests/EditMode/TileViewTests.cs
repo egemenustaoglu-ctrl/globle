@@ -96,7 +96,11 @@ namespace MarsRomantik.Tests.EditMode
             }
             Assert.AreEqual(InkSurface.Ink, TilePalette.SliceSurface(EdgeType.Bolt), "Şimşek kömür dilim.");
             Assert.AreEqual(InkSurface.Paper, TilePalette.SliceSurface(EdgeType.Neutral), "Nötr kırık beyaz.");
-            Assert.IsFalse(colors.Contains(TilePalette.SideSurface), "Yan yüz bir ihtiyacın rengiyle karışmamalı.");
+            foreach (EdgeType type in new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
+            {
+                Assert.IsFalse(colors.Contains(TilePalette.SideSurfaceFor(type)), "Yan yüz bir ihtiyacın üst rengiyle karışmamalı.");
+                Assert.AreNotEqual(TilePalette.SliceSurface(type), TilePalette.SideSurfaceFor(type), "Yan yüz üstten koyu");
+            }
         }
 
         [Test]
@@ -259,7 +263,9 @@ namespace MarsRomantik.Tests.EditMode
             for (int index = TileMeshBuilder.TopTriangleCount * 3; index < buffer.Vertices.Count; index++)
             {
                 Assert.AreEqual(0f, buffer.Normals[index].y, Tolerance, "Yan yüz dik değil.");
-                Assert.AreEqual(TilePalette.SideSurface, buffer.SurfaceAt(index));
+                // Her kenarın yan yüzü (iki üçgen) o dilimin renginin koyu tonu (görsel tur, 2026-11-29).
+                int edge = (index / 3 - TileMeshBuilder.TopTriangleCount) / 2;
+                Assert.AreEqual(TilePalette.SideSurfaceFor(FiveDifferent.GetEdge(edge)), buffer.SurfaceAt(index));
                 reachesGround |= Mathf.Abs(buffer.Vertices[index].y) < Tolerance;
             }
             Assert.IsTrue(reachesGround, "Yan yüzler zemine inmiyor; karo kalın görünmez.");

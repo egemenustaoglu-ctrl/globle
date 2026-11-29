@@ -475,6 +475,13 @@ namespace MarsRomantik.Game.Play
                 AddBoltIcon(buffer, new Vector2(x, icon.y), fill == Charcoal ? Cream : Charcoal);
                 x += QuestTags.IconSize;
             }
+            else if (quest.Kind == QuestKind.Close)
+            {
+                // Kapatma görevi bayrakla ayrılır (görsel tur, 2026-11-29: Büyütme rozetinden ayırt edilmiyordu).
+                x += QuestTags.IconGap;
+                PixelUi.AddFlagIcon(buffer, new Vector2(x, icon.y), QuestTags.IconSize, fill == Charcoal ? Cream : Charcoal);
+                x += QuestTags.IconSize;
+            }
             if (!string.IsNullOrEmpty(tag.Text))
             {
                 x += QuestTags.IconGap;

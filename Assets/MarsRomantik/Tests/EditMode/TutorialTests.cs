@@ -224,7 +224,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(TutorialStep.Quest, _tutorial.Step);
             Assert.IsFalse(_tutorial.HasFocus, "Görev elde: halka yok");
             Assert.IsTrue(_session.Quests.TryGetHandQuest(out Quest inHand));
-            Assert.AreEqual("Then grow its square patch to " + inHand.Target, _tutorial.Line2);
+            Assert.AreEqual("Then grow its square patch to " + inHand.Target + " sides", _tutorial.Line2);
             PlaceWhere(r => true);
             Assume.That(_session.Quests.OpenQuests.Count > 0 && _tutorial.Step == TutorialStep.Quest, "Görev ilk karoda bitmedi");
             Quest quest = _session.Quests.OpenQuests[0];
@@ -232,7 +232,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(quest.Cell, _tutorial.Focus);
             Assert.AreEqual("Quest: grow this square patch to " + quest.Target, _tutorial.Line1);
             int progress = _session.Quests.ProgressNow(_session.Map, quest);
-            Assert.AreEqual("Now " + progress + "/" + quest.Target + ". Done quests give tiles", _tutorial.Line2);
+            Assert.AreEqual("Now " + progress + "/" + quest.Target + " sides. Done quests give tiles", _tutorial.Line2);
         }
 
         [Test]

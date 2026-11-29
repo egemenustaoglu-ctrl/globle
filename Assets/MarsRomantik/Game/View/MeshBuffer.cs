@@ -70,6 +70,23 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Vurgu (koyu kırmızı).</summary>
         Accent = 17,
+
+        // ---------- Yumuşak yan yüzler (görsel tur, 2026-11-29): dilimin renginin koyu tonu, kömür yerine ----------
+
+        /// <summary>Daire diliminin yan yüzü.</summary>
+        CircleSide = 18,
+
+        /// <summary>Üçgen diliminin yan yüzü.</summary>
+        TriangleSide = 19,
+
+        /// <summary>Kare diliminin yan yüzü.</summary>
+        SquareSide = 20,
+
+        /// <summary>Artı diliminin yan yüzü.</summary>
+        PlusSide = 21,
+
+        /// <summary>Nötr ve hat diliminin yan yüzü.</summary>
+        PaperSide = 22,
     }
 
     /// <summary>
@@ -79,7 +96,7 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 18;
+        public const int SurfaceCount = 23;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 

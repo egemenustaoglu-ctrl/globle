@@ -464,6 +464,7 @@ namespace MarsRomantik.Game.Play
             _effects.Bind(_mapView, _session.Map);
             _energy.ReleaseResources(); // palet ya da boyut değiştiyse işaretler de yeniden üretilsin (MapView gibi)
             _energy.Refresh(_session.Map);
+            RefreshSeams(_session.Map);
             _grid.Refresh(_session.Map);
             ShowStars();
             RefreshHighlight();
@@ -582,6 +583,7 @@ namespace MarsRomantik.Game.Play
             {
                 _energy.Refresh(map);
             }
+            RefreshSeams(map);
             if (_grid == null)
             {
                 _grid = GetComponent<PlanetGridView>();
@@ -1166,6 +1168,7 @@ namespace MarsRomantik.Game.Play
                 _handFilter.sharedMesh = null; // el mesh'i karoya devredildi; geri almada karo onu yok eder
             }
             _energy.Refresh(_session.Map);
+            RefreshSeams(_session.Map);
             _grid.Refresh(_session.Map);
         }
 
@@ -1183,6 +1186,7 @@ namespace MarsRomantik.Game.Play
             {
                 _mapView.RemoveTile(report.Cell);
                 _energy.Refresh(_session.Map);
+                RefreshSeams(_session.Map);
                 _grid.Refresh(_session.Map);
             }
             _lastGained = _session.TilesGained;
@@ -1255,6 +1259,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             _mapView.SyncTiles(_session.Map); // efektler aynı haritaya bağlı kalır (Bind etkileri silerdi)
+            RefreshSeams(_session.Map);
             _grid?.Refresh(_session.Map);
             RefreshHighlight();
             _shownHandKey = int.MinValue; // el karosu değişmiş olabilir: yeniden çiz
@@ -1282,7 +1287,13 @@ namespace MarsRomantik.Game.Play
             GetComponent<TutorialFocusView>()?.Hide();
         }
 
-        /// <summary>Kamerayı hücreye çevirir (tutorial odağı).</summary>
+        // Dikişsiz renk alanları (görsel tur, 2026-11-29): eşleşen kenarlardaki boşluk köprülenir.
+        private void RefreshSeams(CellMap map)
+        {
+            _mapView?.RefreshSeams(map);
+        }
+
+        /// <summary>Kamerayı hücreye çevirir (tutorial odağı, görev listesi).</summary>
         public void FocusOn(CellCoord cell)
         {
             CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;

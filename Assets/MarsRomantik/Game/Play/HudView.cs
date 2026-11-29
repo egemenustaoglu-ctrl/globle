@@ -1889,6 +1889,18 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
+        /// <summary>
+        /// Düşen görevin şeridi: "Quest lost: patch closed at 6/9" (Büyütme), "Quest lost: line closed at 2/6" (Hat).
+        /// </summary>
+        public static string QuestLostText(Quest quest, int progress)
+        {
+            if ((quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track) && quest.Target > 0)
+            {
+                return "Quest lost: " + (quest.Kind == QuestKind.Track ? "line" : "patch") + " closed at " + progress + "/" + quest.Target;
+            }
+            return "Quest lost";
+        }
+
         /// <summary>Üstte büyük şerit (ödül şeridiyle aynı): <paramref name="delay"/> saniye sonra kayarak gelir.</summary>
         public void ShowBanner(string text, float delay)
         {
@@ -2580,7 +2592,18 @@ namespace MarsRomantik.Game.Play
             Vector2Int tagPointer = default;
             bool hasPointer = mouse != null && TryScreenToUi(mouse.position.ReadValue(), out tagPointer);
             UpdateQuestTags(hasPointer, tagPointer);
+            int explained = ExplainedQuest;
+            if (explained != _shownExplained)
+            {
+                _shownExplained = explained; // alt şeritteki görev cümlesi (görsel tur, 2026-11-29)
+                Refresh();
+            }
         }
+
+        private int _shownExplained = -1;
+
+        /// <summary>Alt şeritte cümlesi yazılan görev: listede ya da haritada üzerine gelinen; yoksa −1.</summary>
+        public int ExplainedQuest => _stripHover >= 0 ? _stripHover : HoveredQuest;
 
         private void OnDestroy()
         {
@@ -2679,6 +2702,24 @@ namespace MarsRomantik.Game.Play
             return -1;
         }
 
+        private bool TryGetOpenQuest(int questId, out Quest quest)
+        {
+            quest = default;
+            if (questId < 0 || _session?.Quests == null)
+            {
+                return false;
+            }
+            foreach (Quest open in _session.Quests.OpenQuests)
+            {
+                if (open.Id == questId)
+                {
+                    quest = open;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         /// <summary>Görevin karosuna kamerayı yumuşakça çevirir (görev haritada değilse false).</summary>
         public bool FocusQuest(int questId)
         {
@@ -2750,6 +2791,12 @@ namespace MarsRomantik.Game.Play
             if (_tutorial != null && _session == _tutorialSession)
             {
                 _tutorialMoves.Add(report); // bir kare sonra işlenir (UpdateTutorial)
+            }
+            if (report.DroppedQuests.Count > 0 && !report.EndedGame && _session?.Quests != null)
+            {
+                // Görev kaybedildi (görsel tur, 2026-11-29): alan hedefe varmadan kapandı; sessizce düşmesin, oyuncu öğrensin.
+                Quest lost = report.DroppedQuests[0];
+                ShowBanner(QuestLostText(lost, _session.Quests.ProgressNow(_session.Map, lost)), PlacementController.DropSeconds);
             }
             if (report.QuestTilesGained > 0 && !report.EndedGame)
             {
@@ -2902,6 +2949,11 @@ namespace MarsRomantik.Game.Play
             if (lineBlocked)
             {
                 hint = HudText.BlockedLine(_blockReason);
+            }
+            else if (playing && TryGetOpenQuest(ExplainedQuest, out Quest explainedQuest))
+            {
+                // Rozetin ya da listedeki satırın üzerine gelince görev düz cümleyle (görsel tur, 2026-11-29).
+                hint = HudText.QuestSentence(explainedQuest, _session.Quests.ProgressNow(_session.Map, explainedQuest));
             }
             else if (playing && Time.unscaledTime < _hintToggleUntil)
             {

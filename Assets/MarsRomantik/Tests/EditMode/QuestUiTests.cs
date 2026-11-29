@@ -164,8 +164,12 @@ namespace MarsRomantik.Tests.EditMode
                 {
                     continue;
                 }
-                // En sade görünüm (Ege, 2026-11-24): rozette sayı yok, yalnızca simge.
-                Assert.AreEqual(string.Empty, QuestTags.Text(session, quest));
+                // Sade rozet (görsel tur, 2026-11-29): simge, ilerleme halkası ve hedef ("9"); kesir yalnızca üzerine gelince.
+                Assert.AreEqual(QuestTags.MapText(quest, session.Quests.ProgressNow(session.Map, quest)), QuestTags.Text(session, quest));
+                if (quest.Kind == QuestKind.Grow)
+                {
+                    Assert.AreEqual(quest.Target.ToString(), QuestTags.Text(session, quest));
+                }
                 // Üzerine gelinen rozet ilerlemeyi yazar: klasik rozetin sayısıyla aynı (Ege, 2026-11-24).
                 string hoverText = QuestTags.ProgressText(quest, session.Quests.ProgressNow(session.Map, quest));
                 StylePrototype.UseClassic();

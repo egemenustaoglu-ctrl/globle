@@ -43,3 +43,22 @@ Taranan: tarayıcıda (WebGL) tutorial baştan oynandı, QA ekran görüntüleri
 - Kalan karo 5 ya da azsa sayacın zemini mercan (`HudView.LowOnTiles`). QA: `26-az-karo.png`.- Görev listesinden göreve git: sağ üstteki satırın üstüne gelince satır vurgulanır ve haritada görevin açık kenarları
   yanar (rozetin üstüne gelmek gibi); tıklayınca kamera görevin karosuna yumuşakça döner (Reduce motion: anında).
   Eldeki görev tıklanmaz. Testler: `QuestUiTests` (satırlar, tıklayınca kamera göreve bakar).
+## Görsel tur (2026-11-29): grafik, semboller, görevler
+
+Uygulandı:
+- **Dikişsiz renk alanları** (`Game/View/SeamLayer.cs`, MapView'a ait): aynı tipte birleşen kenarlarda boşluk o rengin
+  köprüsüyle kapanır; köprü yarısı karonun çocuğudur (zıplarken onunla gider), kürede üst yüzler ayrıldığı için ortak
+  çizginin biraz ötesine uzanır (`Overreach`). Hat köprüde de sürer.
+- **Yumuşak yan yüzler**: kömür yerine dilim renginin koyu tonu (yüzeyler 18–22, shader'da `lerp(renk, mürekkep)`).
+- **Hat** biraz kalın (`trackHalfWidth` 0.05, göbek 0.1).
+- **Görev rozeti** haritada hedefi yazar ("9"; ilerlemeyi halka gösterir). Kapatma görevinde bayrak; Hat simgesi iki ucu
+  düğümlü kısa çizgi.
+- **Rozetin ya da listedeki satırın üzerine gelince** alt şeritte düz cümle: "Grow this square patch to 9 sides (now 3)".
+- Birim: büyütme kenar sayar; tutorial satırları "sides" der.
+- **Kaybedilen görev** şeridi: "Quest lost: patch closed at 6/9".
+
+Ertelendi (neden):
+- Kare/elmas tutarlılığı: semboller her hücrenin kendi "yukarı"sına göre dik; kürede hücreler farklı açıda durduğu için
+  kare yer yer elmas görünüyor. Düzeltmek hücre başına kuzeye göre açı hesabı ister.
+- Alan başına tek sembol, kenarlarda derinlik/gölge, eşleşme parıltısı, ilk renk tanıtımı: sonraki tur.
+- Görev alanı çerçevesi: dikişsiz alanlar alanı zaten tek parça gösteriyor; üzerine gelince açık kenarlar yanıyor.

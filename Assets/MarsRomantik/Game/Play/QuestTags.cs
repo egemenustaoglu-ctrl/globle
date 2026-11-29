@@ -88,7 +88,26 @@ namespace MarsRomantik.Game.Play
         /// <summary>Verilen ilerlemeyle rozet sayısı (önizlemede hamleden sonraki ilerleme).</summary>
         public static string Text(Quest quest, int progress)
         {
-            return StylePrototype.BadgeIconOnly ? string.Empty : ProgressText(quest, progress);
+            return StylePrototype.BadgeIconOnly ? MapText(quest, progress) : ProgressText(quest, progress);
+        }
+
+        /// <summary>
+        /// Sade rozetin sayısı (görsel tur, 2026-11-29: haritadaki rozette hedef görünmüyordu, liste ile harita arasında göz
+        /// gidip geliyordu): Büyüt ve Hat hedefi ("9"; ne kadar büyüdüğünü halka gösterir), Kapatma kalan açık kenarı,
+        /// Enerji boş.
+        /// </summary>
+        public static string MapText(Quest quest, int progress)
+        {
+            switch (quest.Kind)
+            {
+                case QuestKind.Grow:
+                case QuestKind.Track:
+                    return quest.Target > 0 ? quest.Target.ToString() : string.Empty;
+                case QuestKind.Energy:
+                    return string.Empty;
+                default:
+                    return progress.ToString();
+            }
         }
 
         /// <summary>
@@ -137,9 +156,9 @@ namespace MarsRomantik.Game.Play
         public static int BadgeWidth(QuestKind kind, string text)
         {
             int width = 2 * BadgePadding + IconSize;
-            if (kind == QuestKind.Energy)
+            if (kind == QuestKind.Energy || kind == QuestKind.Close)
             {
-                width += IconGap + IconSize; // biçim + şimşek
+                width += IconGap + IconSize; // biçim + şimşek ya da bayrak
             }
             if (!string.IsNullOrEmpty(text))
             {

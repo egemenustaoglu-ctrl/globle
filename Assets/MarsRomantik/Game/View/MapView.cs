@@ -174,6 +174,25 @@ namespace MarsRomantik.Game.View
                     SetTile(cell, tile);
                 }
             }
+            RefreshSeams(map);
+        }
+
+        private readonly SeamLayer _seams = new SeamLayer();
+
+        /// <summary>Eşleşen kenarlardaki köprüler (dikişsiz renk alanları).</summary>
+        public SeamLayer Seams => _seams;
+
+        /// <summary>
+        /// Eşleşen kenarların köprülerini haritayla eşitler (hamle ve geri almadan sonra; <see cref="Rebuild"/> ve
+        /// <see cref="SyncTiles"/> kendisi çağırır).
+        /// </summary>
+        public void RefreshSeams(CellMap map)
+        {
+            if (map == null)
+            {
+                throw new ArgumentNullException(nameof(map));
+            }
+            _seams.Refresh(this, map);
         }
 
         /// <summary>Son <see cref="SetTile"/> eldeki karonun mesh'ini devraldı mı (el o mesh'i artık göstermemeli).</summary>
@@ -323,6 +342,7 @@ namespace MarsRomantik.Game.View
                     SetTile(cell, tile);
                 }
             }
+            RefreshSeams(map);
         }
 
         /// <summary>Hücrenin karo nesnesini verir; yoksa false döner.</summary>
@@ -340,6 +360,7 @@ namespace MarsRomantik.Game.View
             }
             _tileObjects.Clear();
             _ownedMeshes.Clear();
+            _seams.Clear();
         }
 
         /// <summary>Karo nesnelerini ve üretilen mesh'leri bırakır. Nesne yok edilirken kendiliğinden çağrılır.</summary>

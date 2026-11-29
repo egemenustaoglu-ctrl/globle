@@ -264,10 +264,11 @@ namespace MarsRomantik.Core.Play
                 : Text(TutorialStep.Quest);
         }
 
-        /// <summary>Haritadaki görevin ikinci satırı: şimdiki ilerleme ve ödül. Örnek: "Now 3/9. Done quests give tiles".</summary>
+        /// <summary>Haritadaki görevin ikinci satırı: şimdiki ilerleme ve ödül. Örnek: "Now 3/9 sides. Done quests give tiles".</summary>
         public static string QuestSubText(int progress, int target)
         {
-            return target > 0 ? "Now " + progress + "/" + target + ". Done quests give tiles" : SubText(TutorialStep.Quest);
+            // Büyütme kenar sayar, karo değil (görsel tur, 2026-11-29: "9" karo sanılıyordu).
+            return target > 0 ? "Now " + progress + "/" + target + " sides. Done quests give tiles" : SubText(TutorialStep.Quest);
         }
 
         // Görev elde: hangi renk alanı, kaça ("Then grow its square patch to 4").
@@ -277,7 +278,7 @@ namespace MarsRomantik.Core.Play
             if (quests != null && quests.TryGetHandQuest(out Quest quest) && quest.Kind == QuestKind.Grow
                 && ShapeName(quest.Type).Length > 0 && quest.Target > 0)
             {
-                return "Then grow its " + ShapeName(quest.Type) + " patch to " + quest.Target;
+                return "Then grow its " + ShapeName(quest.Type) + " patch to " + quest.Target + " sides";
             }
             return QuestInHandSubText;
         }
