@@ -194,3 +194,13 @@ Uyarılar (Globle 2):
   "çökmüş" sayılıyor. Gerçek bir çöküş değil, bonusun iki tepeli dağılımı.
 - **D12 geç oyunda Hat görevi %29** (hedef ≥ %35, 190 örnek): Globle 2'nin sonunda Line'ları uzatmak zor. Globle 3'te %57.
   Seçenek: geç oyunda Hat görevi hedefi daha yavaş artsın (`hatGorevAdim`).
+### Line görevleri ve son ayar (2026-11-29)
+
+Ege: geç oyunda Line görevleri kolaylaşsın. Sebep: şanslı karo Line ucuna konunca Line'ı kapatıyordu (renk alanlarında olduğu
+gibi). Artık şanslı karo değdiği Line'a da katılır ve boşa bakan kenarlarından sürer (`CellMap.EffectiveTile`, gruplar ve
+hatlar aynı çözümü kullanır). Globle 2: geç oyunda Hat görevi %29 → **%42** (D12 geçti), bütün Hat görevleri %40 → %54; hedefin
+daha yavaş büyümesi (hatGorevAdim 160 ya da sabit) fark yaratmadı (Globle 2 oyunları 80 karoyu nadiren geçer), değiştirilmedi.
+
+Globle 1 destesi 19: 18 karoda oyunların %5,4'ü çok düşük skorla bitiyordu (D7 kaldı); 19'da Uyumcu %86, Planlayıcı %95, çöküş %1,4.
+
+Son eğri (Uyumcu / Planlayıcı kaplama): Globle 1 (19) %86 / %95 · Globle 2 (45) %35 / %62 · Globle 3 (94) %24 / %47.

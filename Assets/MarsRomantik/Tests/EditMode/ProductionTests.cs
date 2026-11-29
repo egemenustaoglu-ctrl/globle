@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -306,7 +306,8 @@ namespace MarsRomantik.Tests.EditMode
             int joined = 0;
             foreach (int seed in new[] { 5, 77, 1234 })
             {
-                var session = new PlacementSession(new TileDeck(seed, GameConfig.Default));
+                // Baştan hesap hamle sırasını bilmez; şanslı beşgenin Line'a katılması konduğu andaki komşulara bağlı (ayrı test).
+                var session = new PlacementSession(new TileDeck(seed, GameConfig.Default.WithLuckyEvery(0)));
                 int moves = 0;
                 while (session.HasHand && moves < 60)
                 {

@@ -167,7 +167,7 @@ namespace MarsRomantik.Core.Play
             {
                 return false;
             }
-            map.Groups.OnPlaced(cell, tile);
+            map.Groups.OnPlaced(cell, map.EffectiveTile(cell, tile)); // şanslı beşgen alanlara katılır
             try
             {
                 NeedValues(map, energyPercent, into);

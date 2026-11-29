@@ -21,10 +21,11 @@ namespace MarsRomantik.Game.Play
         /// <summary>
         /// İlk (küçük) gezegenin destesi: 23 boş hücrenin 20'si. Denge laboratuvarı (2026-11-25, 300 oyun, Line yok):
         /// Planlayıcı %85, Uyumcu %78, Rastgele %11 kaplar.
-        /// Şanslı beşgenle (2026-11-29; ilk şanslı karo 4.–9. karoda) 20 karoda %95 / %98 kaplanıyordu; 18 karoda Uyumcu %77,
-        /// Planlayıcı %88, Rastgele %19 (eski karardaki zorluk).
+        /// Şanslı beşgenle (2026-11-29; ilk şanslı karo 4.–9. karoda) 20 karoda %95 / %98 kaplanıyordu. 18 karoda %77 / %88
+        /// ama oyunların %5'i çok düşük skorla bitiyordu (karolar erken tükeniyor; ilk gezegende can sıkıcı); 19 karoda Uyumcu
+        /// %86, Planlayıcı %95, çöküş %1,4.
         /// </summary>
-        public const int FirstPlanetDeck = 18;
+        public const int FirstPlanetDeck = 19;
 
         /// <summary>
         /// Üçüncü gezegenin (216 hücre) destesi. Şanslı beşgenle (2026-11-29) varsayılan deste (108) Globle 3'ü Globle 2'den

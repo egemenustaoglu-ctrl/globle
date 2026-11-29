@@ -315,6 +315,63 @@ namespace MarsRomantik.Core.Map
             return track && !IsHole(cell) ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;
         }
 
+        private readonly Dictionary<CellCoord, Tile> _effective = new Dictionary<CellCoord, Tile>();
+
+        /// <summary>
+        /// Şanslı beşgenin gruplar ve hatlar için tipi (Ege, 2026-11-29: "değdiği alanlara katılsın"; Line'lar da sürsün):
+        /// konacağı anda her şanslı kenar değdiği element ya da Hat kenarının tipini alır (komşu da şanslıysa onun aldığı
+        /// tipi); kalan şanslı kenarlar bunların en çoğunu alır (eşitlikte küçük tip değeri). Hiçbir şeye değmiyorsa şanslı
+        /// kalır. Şanslı kenarı olmayan karo aynen döner. Haritada karo şanslı kalır (uyum kuralı her kenarla uyar).
+        /// </summary>
+        public Tile EffectiveTile(CellCoord cell, Tile tile)
+        {
+            if (tile.CountOf(EdgeType.Lucky) == 0)
+            {
+                return tile;
+            }
+            var edges = tile.ToArray();
+            var votes = new int[EdgeTypes.Count];
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (edges[i] != EdgeType.Lucky)
+                {
+                    continue;
+                }
+                var direction = (CellEdge)i;
+                CellCoord neighbor = cell.Neighbor(direction);
+                if (!_tiles.TryGetValue(neighbor, out Tile other))
+                {
+                    continue;
+                }
+                if (_effective.TryGetValue(neighbor, out Tile resolved))
+                {
+                    other = resolved;
+                }
+                EdgeType theirs = other[CellEdges.Opposite(direction)];
+                if (EdgeTypes.IsElement(theirs) || theirs == EdgeType.Track)
+                {
+                    edges[i] = theirs;
+                    votes[(int)theirs]++;
+                }
+            }
+            int best = -1;
+            for (int t = 0; t < votes.Length; t++)
+            {
+                if (votes[t] > 0 && (best < 0 || votes[t] > votes[best]))
+                {
+                    best = t;
+                }
+            }
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (edges[i] == EdgeType.Lucky && best >= 0)
+                {
+                    edges[i] = (EdgeType)best;
+                }
+            }
+            return Tile.FromEdges(edges);
+        }
+
         /// <summary>
         /// Karoyu (dönüşü uygulanmış haliyle) hücreye koymayı dener. Reddedilirse harita değişmez.
         /// </summary>
@@ -330,16 +387,22 @@ namespace MarsRomantik.Core.Map
 
         private void AddTile(CellCoord cell, Tile tile)
         {
+            // Şanslı beşgen gruplara ve hatlara komşularından aldığı tiplerle girer (haritada şanslı kalır: her kenarla uyar).
+            Tile effective = EffectiveTile(cell, tile);
             // Önce gruplar ve hatlar: hata çıkarsa karo haritaya hiç girmez ve gruplar geri sarılır.
-            Groups.OnPlaced(cell, tile);
+            Groups.OnPlaced(cell, effective);
             try
             {
-                Tracks.OnPlaced(cell, tile);
+                Tracks.OnPlaced(cell, effective);
             }
             catch
             {
                 Groups.OnRemoved(cell);
                 throw;
+            }
+            if (effective != tile)
+            {
+                _effective[cell] = effective;
             }
             _tiles.Add(cell, tile);
             _placed.Add(cell);
@@ -368,6 +431,7 @@ namespace MarsRomantik.Core.Map
             }
             _placed.RemoveAt(_placed.Count - 1);
             _tiles.Remove(cell);
+            _effective.Remove(cell);
             Groups.OnRemoved(cell);
             Tracks.OnRemoved(cell);
             if (HasOccupiedNeighbor(cell))

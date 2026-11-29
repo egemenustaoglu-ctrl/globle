@@ -160,6 +160,50 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Lucky_ContinuesALine_ItTouches()
+        {
+            // Ege (2026-11-29): Line görevleri geç oyunda zordu; şanslı karo Line'ın ucuna konunca Line kapanmasın, sürsün.
+            var map = new CellMap(Planet.Get(Planet.DefaultSize));
+            var track = new Tile(EdgeType.Track, EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral);
+            CellCoord trackCell = default;
+            bool placed = false;
+            foreach (CellCoord cell in map.GetFrontierSorted())
+            {
+                for (int r = 0; r < CellEdges.Count && !placed; r++)
+                {
+                    if (map.TryPlace(cell, track.RotatedClockwise(r)) == PlacementResult.Ok)
+                    {
+                        trackCell = cell;
+                        placed = true;
+                    }
+                }
+                if (placed)
+                {
+                    break;
+                }
+            }
+            Assert.IsTrue(placed);
+            Assert.IsTrue(map.Tracks.TryGetLine(trackCell, out TrackLine before));
+            Assert.AreEqual(1, before.Length);
+
+            map.TryGetTile(trackCell, out Tile onMap);
+            CellCoord end = default;
+            for (int e = 0; e < CellEdges.Count; e++)
+            {
+                CellCoord neighbor = trackCell.Neighbor((CellEdge)e);
+                if (onMap[(CellEdge)e] == EdgeType.Track && !map.IsOccupied(neighbor))
+                {
+                    end = neighbor;
+                    break;
+                }
+            }
+            Assert.AreEqual(PlacementResult.Ok, map.TryPlace(end, EdgeTypes.LuckyTile));
+            Assert.IsTrue(map.Tracks.TryGetLine(trackCell, out TrackLine after));
+            Assert.AreEqual(2, after.Length, "Şanslı karo Line'a katıldı");
+            Assert.Greater(after.OpenEnds, 0, "Line kapanmadı, şanslı karodan sürer");
+        }
+
+        [Test]
         public void LevelDecks_KeepTheDifficultyCurve()
         {
             // Şanslı beşgenle Globle 3 Globle 2'den kolaylaşıyordu; destesi 100 (lab, 2026-11-29).
