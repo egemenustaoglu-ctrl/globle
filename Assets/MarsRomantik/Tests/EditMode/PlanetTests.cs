@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -310,7 +310,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Config_PlanetSizeAndDeck()
         {
-            Assert.AreEqual(13, GameConfig.RulesVersion);
+            Assert.AreEqual(14, GameConfig.RulesVersion);
             Assert.AreEqual(48, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %50'si");
             Assert.AreEqual(108, GameConfig.DefaultDeckFor(3)); // 215 × %50
             Assert.AreEqual(192, GameConfig.DefaultDeckFor(4)); // 383 × %50

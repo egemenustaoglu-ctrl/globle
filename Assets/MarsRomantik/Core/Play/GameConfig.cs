@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using MarsRomantik.Core.Tiles;
 
 namespace MarsRomantik.Core.Play
@@ -39,8 +39,13 @@ namespace MarsRomantik.Core.Play
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
             int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null,
             int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent,
-            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors)
+            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors, int luckyEvery = DefaultLuckyEvery)
         {
+            if (luckyEvery < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(luckyEvery), luckyEvery, "Şanslı beşgen aralığı negatif olamaz (0 kapalı).");
+            }
+            LuckyEvery = luckyEvery;
             if (holeNeighbors < 1 || holeNeighbors > 6)
             {
                 throw new ArgumentOutOfRangeException(nameof(holeNeighbors), holeNeighbors, "Delik eşiği 1 ile 6 arasında olmalı.");
@@ -147,8 +152,17 @@ namespace MarsRomantik.Core.Play
             return new GameConfig(deck, (int[])_typeCountWeights.Clone(), typeWeights, ArcSplitPercent, TrackEdgesMin,
                 TrackEdgesMax, FreeSends, EnergyPercent, QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep,
                 QuestReward, TrackQuestBase, TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent,
-                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors);
+                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors, LuckyEvery);
         }
+
+        /// <summary>
+        /// Şanslı beşgen (Ege, 2026-11-29): destenin her bu kadarıncı karosu şanslıdır (değdiği her kenarla uyar); 0 kapalı.
+        /// Ödül karoları da sayıya girer.
+        /// </summary>
+        public int LuckyEvery { get; }
+
+        /// <summary>Şanslı beşgen aralığının başlangıç değeri.</summary>
+        public const int DefaultLuckyEvery = 12;
 
         /// <summary>
         /// Gezegen boyunun başlangıç destesi: doldurulacak hücrelerin (başlangıç hücresi hariç) <see cref="DeckSharePercent"/>
@@ -220,7 +234,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 13; // 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
+        public const int RulesVersion = 14; // 14: şanslı beşgen (Ege, 2026-11-29); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

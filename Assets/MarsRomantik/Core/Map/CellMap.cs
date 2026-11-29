@@ -307,9 +307,9 @@ namespace MarsRomantik.Core.Map
             }
             EdgeType mine = tile[direction];
             EdgeType theirs = neighbor[CellEdges.Opposite(direction)];
-            if (mine == theirs)
+            if (EdgeTypes.Fits(mine, theirs))
             {
-                return EdgeFit.Match;
+                return EdgeFit.Match; // şanslı beşgen her kenarla uyar (Ege, 2026-11-29)
             }
             bool track = mine == EdgeType.Track || theirs == EdgeType.Track;
             return track && !IsHole(cell) ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;

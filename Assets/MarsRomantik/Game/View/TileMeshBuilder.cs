@@ -212,6 +212,13 @@ namespace MarsRomantik.Game.View
             return StylePrototype.ColorFields ? TilePalette.SliceSurface(type) : InkSurface.Paper;
         }
 
+        /// <summary>Karonun i. diliminin üst rengi: şanslı beşgende her dilim başka renk (gökkuşağı).</summary>
+        public static InkSurface SliceAt(Tile tile, int i)
+        {
+            EdgeType type = tile.GetEdge(i);
+            return type == EdgeType.Lucky && StylePrototype.ColorFields ? TilePalette.LuckySlice(i) : TopSurface(type);
+        }
+
         // Gövde: boşluğu açılmış şekil.
         private static void AddBaseBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
         {
@@ -238,9 +245,9 @@ namespace MarsRomantik.Game.View
             for (int i = 0; i < TileGeometry.SliceCount && body.IsRegular; i++)
             {
                 buffer.SetClearing(clearings[i]);
-                InkSurface surface = TopSurface(tile.GetEdge(i));
-                InkSurface before = TopSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
-                InkSurface after = TopSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
+                InkSurface surface = SliceAt(tile, i);
+                InkSurface before = SliceAt(tile, (i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount);
+                InkSurface after = SliceAt(tile, (i + 1) % TileGeometry.SliceCount);
                 bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
                 for (int s = 0; s + 1 < points; s++)
                 {
@@ -305,10 +312,10 @@ namespace MarsRomantik.Game.View
             var boundary = new List<bool>(8);
             for (int i = 0; i < n; i++)
             {
-                InkSurface surface = TopSurface(tile.GetEdge(i));
+                InkSurface surface = SliceAt(tile, i);
                 bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
-                bool before = symbol || TopSurface(tile.GetEdge((i + n - 1) % n)) != surface;
-                bool after = symbol || TopSurface(tile.GetEdge((i + 1) % n)) != surface;
+                bool before = symbol || SliceAt(tile, (i + n - 1) % n) != surface;
+                bool after = symbol || SliceAt(tile, (i + 1) % n) != surface;
                 polygon.Clear();
                 boundary.Clear();
                 polygon.Add(Vector3.zero); boundary.Add(before);   // merkez → kıvrım

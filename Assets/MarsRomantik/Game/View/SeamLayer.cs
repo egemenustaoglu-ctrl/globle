@@ -39,7 +39,9 @@ namespace MarsRomantik.Game.View
             for (int i = 0; i < CellEdges.Count; i++)
             {
                 var edge = (CellEdge)i;
-                if (map.TryGetTile(cell.Neighbor(edge), out Tile neighbor) && neighbor[CellEdges.Opposite(edge)] == tile[edge])
+                // Şanslı beşgen her kenarla uyar ama rengi yoktur: dikişi kalır, alanı birleştirmez.
+                if (map.TryGetTile(cell.Neighbor(edge), out Tile neighbor) && neighbor[CellEdges.Opposite(edge)] == tile[edge]
+                    && tile[edge] != EdgeType.Lucky)
                 {
                     mask |= 1 << i;
                 }

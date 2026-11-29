@@ -65,8 +65,24 @@ namespace MarsRomantik.Game.View
                 case EdgeType.Cross: return InkSurface.PlusColor;
                 case EdgeType.Bolt: return InkSurface.Ink;
                 case EdgeType.Track: return InkSurface.Paper;
+                case EdgeType.Lucky: return InkSurface.Paper; // dilimleri LuckySlice ile gökkuşağı
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Geçersiz kenar tipi.");
+            }
+        }
+
+        /// <summary>
+        /// Şanslı beşgenin dilimleri (Ege, 2026-11-29): her dilim başka renk, "her şeye uyar" okunsun; ortada yıldız.
+        /// </summary>
+        public static InkSurface LuckySlice(int index)
+        {
+            switch (((index % 5) + 5) % 5)
+            {
+                case 0: return InkSurface.CircleColor;
+                case 1: return InkSurface.TriangleColor;
+                case 2: return InkSurface.SquareColor;
+                case 3: return InkSurface.PlusColor;
+                default: return InkSurface.Paper;
             }
         }
 

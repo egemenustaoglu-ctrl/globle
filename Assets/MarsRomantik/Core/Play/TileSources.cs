@@ -125,6 +125,11 @@ namespace MarsRomantik.Core.Play
         // sayım her seferinde listeden yapıldığı için geri alma (liste kısalır) ayrıca durum gerektirmez.
         private Tile Generate()
         {
+            // Şanslı beşgen (Ege, 2026-11-29): her LuckyEvery'inci karo; üreteç ilerlemez, öbür karolar kaymaz.
+            if (Config.LuckyEvery > 0 && (_tiles.Count + 1) % Config.LuckyEvery == 0)
+            {
+                return EdgeTypes.LuckyTile;
+            }
             if (Config.DeckBalancePercent == 0)
             {
                 return TileGenerator.Generate(_random, Config);
