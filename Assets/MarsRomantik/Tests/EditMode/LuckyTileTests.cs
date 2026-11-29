@@ -89,6 +89,46 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Lucky_JoinsTheColorPatchItTouches_AndKeepsItOpen()
+        {
+            // Ege (2026-11-29): şanslı karo değdiği renk alanına katılsın; görev alanı kapanıp düşmesin.
+            var map = new CellMap(Planet.Get(Planet.DefaultSize));
+            CellCoord square = PlaceNextToStart(map, Tile.Uniform(EdgeType.Square));
+            Assert.IsTrue(map.Groups.TryGetGroup(square, CellEdge.Base, out ElementGroup before));
+            Assert.AreEqual(5, before.Size);
+            int openBefore = before.OpenEdges;
+
+            CellCoord lucky = default;
+            for (int e = 0; e < CellEdges.Count; e++)
+            {
+                CellCoord candidate = square.Neighbor((CellEdge)e);
+                if (!map.IsOccupied(candidate) && map.TryPlace(candidate, EdgeTypes.LuckyTile) == PlacementResult.Ok)
+                {
+                    lucky = candidate;
+                    break;
+                }
+            }
+            Assert.IsTrue(map.IsOccupied(lucky));
+            Assert.IsTrue(map.Groups.TryGetGroup(square, CellEdge.Base, out ElementGroup after));
+            Assert.AreEqual(EdgeType.Square, after.Type);
+            Assert.AreEqual(10, after.Size, "Şanslı karonun beş kenarı da kare alana katıldı");
+            Assert.Greater(after.OpenEdges, 0, "Alan açık kaldı: şanslı karonun boşa bakan kenarlarından büyümeye devam eder");
+            Assert.IsTrue(map.Groups.TryGetGroup(lucky, CellEdge.Base, out ElementGroup same));
+            Assert.AreEqual(after.Id, same.Id);
+
+            // Geri alma (son karo kalkar) alanı eski haline döndürür.
+            Assert.IsTrue(map.TryRemove(lucky));
+            Assert.IsTrue(map.Groups.TryGetGroup(square, CellEdge.Base, out ElementGroup undone));
+            Assert.AreEqual(5, undone.Size);
+            Assert.AreEqual(openBefore, undone.OpenEdges);
+
+            // Hiçbir renge değmeyen şanslı karo alana katılmaz.
+            var plain = new CellMap(Planet.Get(Planet.DefaultSize));
+            CellCoord alone = PlaceNextToStart(plain, EdgeTypes.LuckyTile);
+            Assert.IsFalse(plain.Groups.TryGetGroup(alone, CellEdge.Base, out _));
+        }
+
+        [Test]
         public void LevelDecks_KeepTheDifficultyCurve()
         {
             // Şanslı beşgenle Globle 3 Globle 2'den kolaylaşıyordu; destesi 100 (lab, 2026-11-29).

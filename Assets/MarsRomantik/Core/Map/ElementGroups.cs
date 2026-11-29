@@ -149,6 +149,54 @@ namespace MarsRomantik.Core.Map
             return count;
         }
 
+        /// <summary>
+        /// Şanslı beşgen renk alanlarına katılır (Ege, 2026-11-29): konduğu anda değdiği her element kenarının tipini alır;
+        /// kalan şanslı kenarları (boşa ya da Nötr'e bakan) bunların en çoğunu alır (eşitlikte tip sırası). Hiç elemente
+        /// değmiyorsa şanslı kalır (alana katılmaz). Şanslı kenarı olmayan karo aynen döner.
+        /// </summary>
+        public Tile ResolveLucky(CellCoord cell, Tile tile)
+        {
+            if (tile.CountOf(EdgeType.Lucky) == 0)
+            {
+                return tile;
+            }
+            var edges = tile.ToArray();
+            var votes = new int[EdgeTypes.Count];
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (edges[i] != EdgeType.Lucky)
+                {
+                    continue;
+                }
+                var direction = (CellEdge)i;
+                if (_edgeBlocks.TryGetValue(cell.Neighbor(direction), out int[] neighborBlocks))
+                {
+                    int theirs = neighborBlocks[(int)CellEdges.Opposite(direction)];
+                    if (theirs >= 0)
+                    {
+                        edges[i] = _type[theirs];
+                        votes[(int)edges[i]]++;
+                    }
+                }
+            }
+            int best = -1;
+            for (int t = 0; t < votes.Length; t++)
+            {
+                if (votes[t] > 0 && (best < 0 || votes[t] > votes[best]))
+                {
+                    best = t;
+                }
+            }
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (edges[i] == EdgeType.Lucky && best >= 0)
+                {
+                    edges[i] = (EdgeType)best;
+                }
+            }
+            return Tile.FromEdges(edges);
+        }
+
         /// <summary>Hücredeki karonun bu kenarı bir element grubundaysa grubunu verir.</summary>
         public bool TryGetGroup(CellCoord cell, CellEdge edge, out ElementGroup group)
         {
@@ -275,6 +323,7 @@ namespace MarsRomantik.Core.Map
         /// </summary>
         internal void OnPlaced(CellCoord cell, Tile tile)
         {
+            tile = ResolveLucky(cell, tile);
             _forest.BeginFrame();
             _frames.Add(new Frame(cell, _energizedLog.Count));
 

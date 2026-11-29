@@ -161,6 +161,15 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public int LuckyEvery { get; }
 
+        /// <summary>Aynı ayarlar, başka şanslı beşgen aralığıyla (0 kapalı).</summary>
+        public GameConfig WithLuckyEvery(int every)
+        {
+            return new GameConfig(StartingDeckSize, (int[])_typeCountWeights.Clone(), (int[])_typeWeights.Clone(), ArcSplitPercent,
+                TrackEdgesMin, TrackEdgesMax, FreeSends, EnergyPercent, QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep,
+                QuestReward, TrackQuestBase, TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent,
+                QuestVariant, PlanetSize, PlanetBonusPercent, HoleNeighbors, every);
+        }
+
         /// <summary>Şanslı beşgen aralığının başlangıç değeri.</summary>
         public const int DefaultLuckyEvery = 12;
 
