@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -1019,10 +1019,16 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(hud.Press(HudButton.Undo));
                 Assert.AreEqual(5, controller.Session.FreeSendsLeft, "Geri alınca hak iade edilir.");
                 Assert.AreEqual(handBefore, controller.Session.Hand);
-                Assert.AreEqual("Skip tile (-1 tile)", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
+                Assert.AreEqual("Skip tile (costs 1 tile)", HudView.SendLabel(new PlacementSession(new ListSource(Blanks(3)), 0)),
                     "Haklar bitince düğme bedeli gösterir.");
                 Assert.IsFalse(HudView.Buttons(new PlacementSession(new ListSource(Blanks(1))), false)
                     .Find(b => b.Id == HudButton.SendToBottom).Enabled, "Gönderilemiyorsa düğme kapalı.");
+                // Karo azalınca sayaç mercan zeminde (UI turu, 2026-11-29).
+                Assert.IsTrue(HudView.LowOnTiles(new PlacementSession(new ListSource(Blanks(HudView.LowTilesAt)))));
+                Assert.IsFalse(HudView.LowOnTiles(new PlacementSession(new ListSource(Blanks(HudView.LowTilesAt + 1)))));
+                var over = new PlacementSession(new ListSource(Blanks(2)));
+                over.EndGame();
+                Assert.IsFalse(HudView.LowOnTiles(over), "Biten oyunda uyarı yok");
                 // Bir hak harcanır (4); yeni oyun hakları 5'e döndürmeli (aşağıda).
                 Assert.IsTrue(hud.Press(HudButton.SendToBottom));
 

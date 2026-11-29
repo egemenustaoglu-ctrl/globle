@@ -36,3 +36,8 @@ Taranan: tarayıcıda (WebGL) tutorial baştan oynandı, QA ekran görüntüleri
 - Kaydedilmez: tutorial oyunu (dost karo eli değiştirir). Kural sürümü değişen, kilitli seviyeli ya da oynanamayan
   kayıt sessizce silinir. WebGL'de PlayerPrefs (IndexedDB), her kayıtta `PlayerPrefs.Save()`.
 - Testler: `SavedGameTests`. WebGL'de sayfa yenileyerek deneme henüz yapılmadı.
+## Uygulandı: küçük UI düzeltmeleri (2026-11-29)
+
+- Puan yazısındaki seri "x4" çarpan sanılıyordu (seri puanı çarpmaz, yalnızca ses ve kutlama): artık "+45  4 in a row".
+- Skip tile, ücretsiz haklar bitince "Skip tile (costs 1 tile)" (önce "-1 tile").
+- Kalan karo 5 ya da azsa sayacın zemini mercan (`HudView.LowOnTiles`). QA: `26-az-karo.png`.

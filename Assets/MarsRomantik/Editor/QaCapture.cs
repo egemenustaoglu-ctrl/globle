@@ -357,6 +357,30 @@ namespace MarsRomantik.EditorTools
                 Game.Play.LevelProgress.Current = new Game.Play.LevelProgress(new Game.Play.MemorySettingsStore());
             }
 
+            // Karo azaldı (UI turu, 2026-11-29): sayaç mercan zeminde; haklar bitmiş, Skip bedeli yazıyor.
+            playController.Begin(new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default), 0);
+            Core.Play.PlacementSession lowSession = playController.Session;
+            while (lowSession.HasHand && lowSession.TilesLeft > 4)
+            {
+                bool placedLow = false;
+                foreach (CellCoord cell in lowSession.Map.GetFrontierSorted())
+                {
+                    if (lowSession.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                    {
+                        placedLow = true;
+                        break;
+                    }
+                }
+                if (!placedLow && !lowSession.TrySendHandToBottom())
+                {
+                    break;
+                }
+            }
+            playController.MapView.Rebuild(lowSession.Map);
+            hud.Bind();
+            Face(camera, playController.MapView, lowSession.Map.StartCell);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "26-az-karo");
+
             // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
             var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);
             playController.Begin(questDeck, Core.Play.GameConfig.DefaultFreeSends, Core.Play.GameConfig.DefaultEnergyPercent,

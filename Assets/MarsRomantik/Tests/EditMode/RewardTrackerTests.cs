@@ -156,7 +156,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Texts_AreDrawable()
         {
-            var texts = new List<string> { RewardTracker.NewBestText, "+35  x3" };
+            var texts = new List<string> { RewardTracker.NewBestText, HudView.PopupText(new RewardEvent(default, 35, 2, 3, false, 0, false)) };
             foreach (int p in RewardTracker.MilestonePercents)
             {
                 texts.Add(RewardTracker.MilestoneText(p));
@@ -169,7 +169,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.AreEqual("+35", HudView.PopupText(new RewardEvent(default, 35, 2, 1, false, 0, false)));
-            Assert.AreEqual("+35  x4", HudView.PopupText(new RewardEvent(default, 35, 2, 4, false, 0, false)));
+            Assert.AreEqual("+35  4 in a row", HudView.PopupText(new RewardEvent(default, 35, 2, 4, false, 0, false)), "Seri çarpan sanılmasın");
         }
 
         [Test]

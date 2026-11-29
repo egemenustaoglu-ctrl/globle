@@ -1601,11 +1601,14 @@ namespace MarsRomantik.Game.Play
         /// <summary>Uçan puan yazıları (testler için).</summary>
         public int PopupCount => _popups.Count;
 
-        /// <summary>Hamlenin puan yazısı: "+35", seride "+35  x3".</summary>
+        /// <summary>
+        /// Hamlenin puan yazısı: "+35", seride "+35  3 in a row". Seri puanı çarpmaz; "x3" çarpan sanılıyordu (UI turu,
+        /// 2026-11-29).
+        /// </summary>
         public static string PopupText(RewardEvent reward)
         {
             string text = "+" + reward.Points;
-            return reward.ShowsStreak ? text + "  x" + reward.Streak : text;
+            return reward.ShowsStreak ? text + "  " + reward.Streak + " in a row" : text;
         }
 
         private void OnReward(RewardEvent reward)
@@ -3168,7 +3171,7 @@ namespace MarsRomantik.Game.Play
         public static string SendLabel(PlacementSession session)
         {
             return session.SendCost > 0
-                ? "Skip tile (-" + session.SendCost + " tile)"
+                ? "Skip tile (costs " + session.SendCost + " tile)" // "-1 tile" okunmuyordu (UI turu, 2026-11-29)
                 : "Skip tile (" + session.FreeSendsLeft + " free)";
         }
 
@@ -3491,6 +3494,15 @@ namespace MarsRomantik.Game.Play
             return (level > 0 ? LevelProgress.Name(level) + " · " : "Planet ") + session.Map.Count + "/" + session.Map.Planet.CellCount;
         }
 
+        /// <summary>Kalan karo bu kadar ya da azsa sayaç mercan zeminde.</summary>
+        public const int LowTilesAt = 5;
+
+        /// <summary>Karo azaldı mı (sürmekte olan, sınırlı destede <see cref="LowTilesAt"/> ya da az).</summary>
+        public static bool LowOnTiles(PlacementSession session)
+        {
+            return session != null && !session.IsOver && session.TilesLeft != TileSources.Unlimited && session.TilesLeft <= LowTilesAt;
+        }
+
         /// <summary>Deste kutusundaki sayaç: oyuncunun koyabileceği karo (eldeki dahil); sınırsız destede boş.</summary>
         public static string CounterText(PlacementSession session)
         {
@@ -3531,6 +3543,11 @@ namespace MarsRomantik.Game.Play
             _deckRect = rect;
             _hasDeckRect = true;
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
+            if (LowOnTiles(_session))
+            {
+                // Karo azaldı (UI turu, 2026-11-29): sayacın zemini mercan; oyun sonu sürpriz olmasın.
+                PixelUi.AddRect(buffer, new RectInt(rect.x + 2, rect.y + 2, DeckTrayLeft - 2, rect.height - 4), InkSurface.SquareColor);
+            }
             string counter = CounterText(_session);
             int counterX = rect.x + DeckTrayLeft / 2; // sayaç tepsinin solundaki alanın ortasında
             float pulse = PulsePhase();
