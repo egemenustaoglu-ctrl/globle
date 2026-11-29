@@ -188,7 +188,7 @@ namespace MarsRomantik.Core.Play
         /// Başlangıç destesinin gezegene oranı, yüzde. Denge laboratuvarı (2026-11-19, 96 hücre, Planlayıcı): görev ödülü 6
         /// ile görevlerin çoğunu (≥%50) başaran oyunların %70'i gezegeni kaplar, azını (&lt;%30) başaranların hiçbiri.
         /// </summary>
-        public const int DeckSharePercent = 50; // 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
+        public const int DeckSharePercent = 47; // 2026-11-29: şanslı beşgen alanlara katılınca Globle 2 kolaylaştı (Uyumcu %50 / Planlayıcı %71); %47 = 45 karo → %38 / %62. 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
 
         /// <summary>96 hücrelik gezegenin destesi (95 hücrenin %45'i).</summary>
         public static readonly int DefaultDeck96 = DefaultDeckFor(2);

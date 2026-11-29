@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using MarsRomantik.Core.Grid;
 using UnityEngine;
 
@@ -27,9 +27,10 @@ namespace MarsRomantik.Game.Play
         /// <summary>
         /// Üçüncü gezegenin (216 hücre) destesi. Şanslı beşgenle (2026-11-29) varsayılan deste (108) Globle 3'ü Globle 2'den
         /// kolay yapıyordu (Uyumcu %46 / Planlayıcı %54 kaplar; Globle 2 %37 / %52). 100 karoda Globle 2'den biraz zor
-        /// (lab: 98 → %25 / %31, 104 → %37 / %46).
+        /// (lab: 98 → %25 / %31, 104 → %37 / %46). Şanslı beşgen alanlara katılınca (2026-11-29) 94: Uyumcu %30, Planlayıcı %53
+        /// (Globle 2, 45 karo: %38 / %62).
         /// </summary>
-        public const int ThirdPlanetDeck = 100;
+        public const int ThirdPlanetDeck = 94;
 
         /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
         public static bool HasLines(int level) => level > 1;

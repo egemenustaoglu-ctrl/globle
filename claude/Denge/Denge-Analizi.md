@@ -158,3 +158,16 @@ Açık noktalar (Ege'ye):
    %29). Seçenek: şanslı kenar değdiği alanlara katılsın (alanı büyütür); grup kuralında değişiklik ister.
 2. Globle 2 önceki karardan (%22 / %36) kolay. Eski zorluk istenirse deste ~44.
 3. Büyütme tabanı 4 → 3: görev düşmesi azalır, kaplama +7 / +11 puan (Globle 2, şanslısız ölçüldü).
+### Şanslı beşgen alanlara katılıyor (2026-11-29, Ege: "Yes, join patches")
+
+Şanslı karo konduğu anda değdiği her renk kenarının tipini alır, kalan kenarları en çok değdiği rengi (`ElementGroups.ResolveLucky`).
+Görev alanını kapatmak yerine büyütür ve açık tutar. Büyütme başarısı geri geldi (Uyumcu %29 → %35, Planlayıcı %39 → %47) ama
+gezegenler kolaylaştı (Globle 2 %50 / %71, Globle 3 deste 100: %42 / %67). Desteler yeniden ayarlandı:
+
+| Seviye | Deste | Kaplama Uyumcu / Planlayıcı | Denenenler |
+|---|---|---|---|
+| Globle 1 | 20 (aynı) | %86 / %95 | 18: %69 / %83 (ilk gezegen için zor) |
+| Globle 2 | **45** (`DeckSharePercent` %47) | **%38 / %62** | 48: %50 / %71; 42: %28 / %51 |
+| Globle 3 | **94** (`ThirdPlanetDeck`) | **%30 / %53** | 88: %17 / %38 |
+
+Eğri: Globle 1 kolay, Globle 2 şanslı beşgen öncesinden (%22 / %36) yumuşak (uçurum azaldı), Globle 3 Globle 2'den biraz zor.

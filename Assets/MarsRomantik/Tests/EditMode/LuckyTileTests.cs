@@ -134,7 +134,7 @@ namespace MarsRomantik.Tests.EditMode
             // Şanslı beşgenle Globle 3 Globle 2'den kolaylaşıyordu; destesi 100 (lab, 2026-11-29).
             Assert.AreEqual(LevelProgress.FirstPlanetDeck, LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
             Assert.AreEqual(GameConfig.Default.StartingDeckSize, LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
-            Assert.AreEqual(100, LevelProgress.ConfigFor(GameConfig.Default, 3).StartingDeckSize);
+            Assert.AreEqual(94, LevelProgress.ConfigFor(GameConfig.Default, 3).StartingDeckSize);
             Assert.AreEqual(12, GameConfig.Default.LuckyEvery);
         }
 

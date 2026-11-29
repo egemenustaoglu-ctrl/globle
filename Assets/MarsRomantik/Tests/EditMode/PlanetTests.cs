@@ -311,9 +311,9 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_PlanetSizeAndDeck()
         {
             Assert.AreEqual(14, GameConfig.RulesVersion);
-            Assert.AreEqual(48, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %50'si");
-            Assert.AreEqual(108, GameConfig.DefaultDeckFor(3)); // 215 × %50
-            Assert.AreEqual(192, GameConfig.DefaultDeckFor(4)); // 383 × %50
+            Assert.AreEqual(45, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %47'si");
+            Assert.AreEqual(101, GameConfig.DefaultDeckFor(3)); // 215 × %47 (Globle 3 seviyesi 94 kullanır)
+            Assert.AreEqual(180, GameConfig.DefaultDeckFor(4)); // 383 × %47
             Assert.AreEqual(4, GameConfig.Default.HoleNeighbors);
             Assert.AreEqual(0, GameConfig.Default.FlagPercent, "Gezegende bayrak görevi yok");
             Assert.AreEqual(Planet.DefaultSize, GameConfig.Default.PlanetSize);
