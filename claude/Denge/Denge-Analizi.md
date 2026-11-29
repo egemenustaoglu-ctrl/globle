@@ -171,3 +171,26 @@ gezegenler kolaylaştı (Globle 2 %50 / %71, Globle 3 deste 100: %42 / %67). Des
 | Globle 3 | **94** (`ThirdPlanetDeck`) | **%30 / %53** | 88: %17 / %38 |
 
 Eğri: Globle 1 kolay, Globle 2 şanslı beşgen öncesinden (%22 / %36) yumuşak (uçurum azaldı), Globle 3 Globle 2'den biraz zor.
+### Genel kontrol (2026-11-29, şanslı beşgen rastgele yerde)
+
+Ege: "şanslı beşgenin yeri de mantıklı bir randomize'de olsun; genel denge için baştan bir kontrol daha yap". Şanslı karo artık
+her 12 karoluk dilimde bir tane, dilimin orta yarısında (4.–9. karo) tohuma göre rastgele (`TileDeck.IsLuckyIndex`; art arda
+gelmez, en çok ~1,5 dilim beklenir, deste üreteci kaymaz). Lab: 3 seviye × 3 bot × 800 oyun, tohum 5000–5799.
+
+| Seviye | Deste | Kaplama Rastgele / Uyumcu / Planlayıcı | Denetim (geçti/uyarı/kaldı) |
+|---|---|---|---|
+| Globle 1 | 20 → **18** | %19 / %77 / %88 (20'de %26 / %95 / %98) | 11/0/0 |
+| Globle 2 | 45 | %0 / %32 / %61 | 11/2/0 |
+| Globle 3 | 94 | %0 / %28 / %50 | 13/0/0 |
+
+İlk şanslı karo artık 12. değil 4.–9. karoda geldiği için küçük gezegen (20 karo) çoğu oyunda iki şanslı karo alıyor ve neredeyse
+hep kaplanıyordu; deste 18 eski karardaki zorluğu (Uyumcu %78, Planlayıcı %85) geri getirdi.
+
+Sağlıklı: darboğaz adaleti (her ihtiyaç %20–%30), beceri farkı (×2,2–×5,5), şans payı (r² ≤ 0,06), Büyütme görevi başarısı
+%47–%49, anında görev %1'in altında, konamayan karo ~%0, Hat kısıtı %11.
+
+Uyarılar (Globle 2):
+- **D7 erken çöküş %3,8** (hedef ≤ %2): gezegeni kaplayan oyunlar ×1,5 bonus aldığı için ortanca yükseliyor; kaplayamayan oyunlar
+  "çökmüş" sayılıyor. Gerçek bir çöküş değil, bonusun iki tepeli dağılımı.
+- **D12 geç oyunda Hat görevi %29** (hedef ≥ %35, 190 örnek): Globle 2'nin sonunda Line'ları uzatmak zor. Globle 3'te %57.
+  Seçenek: geç oyunda Hat görevi hedefi daha yavaş artsın (`hatGorevAdim`).
