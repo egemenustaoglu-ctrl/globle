@@ -48,6 +48,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Ayarlar: hareketi azalt (Ege, 2026-11-26).</summary>
         ToggleReduceMotion = 28,
+
+        /// <summary>Ana menü: yarım kalan oyuna devam (Ege, 2026-11-29).</summary>
+        Continue = 29,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -256,7 +259,7 @@ namespace MarsRomantik.Game.Play
             _screen = MenuScreen.Main;
             _returnScreen = MenuScreen.Main;
             ClearConfirms();
-            _keySelected = HudButton.Play; // Enter hemen oynatır
+            _keySelected = controller != null && controller.HasSavedGame ? HudButton.Continue : HudButton.Play; // Enter hemen oynatır
             GameAudio.PlayMusic(Music.Menu);
             if ((Application.isPlaying || _menuDemo) && controller != null)
             {
@@ -296,7 +299,10 @@ namespace MarsRomantik.Game.Play
             _confirmEndGame = false;
             _confirmMainMenu = false;
             _confirmClear = false;
+            _confirmPlay = false;
         }
+
+        private bool _confirmPlay;
 
         private void Awake()
         {
@@ -557,12 +563,22 @@ namespace MarsRomantik.Game.Play
         /// <summary>Oyunun görünen adı (Ege, 2026-11-19: "MarsRomantik" hiçbir yerde yazmasın, "Globle" yazsın).</summary>
         public const string GameTitle = "GLOBLE";
 
+        /// <summary>Kayıt varken New game'in onay hali (ikinci basış kaydı siler, yeni oyun açar).</summary>
+        public const string NewGameOverSaveText = "Lose your save? Press again";
+
+        /// <summary>Devam düğmesi: "Continue · Globle 2 31/96".</summary>
+        public static string ContinueLabel(SavedGame saved)
+        {
+            return "Continue · " + LevelProgress.Name(saved.Level) + " " + saved.Covered + "/" + saved.CellCount;
+        }
+
         /// <summary>Oyunun adı metin içinde (seviye adları: "Globle 1").</summary>
         public const string GameTitleWord = "Globle";
 
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
-            bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null)
+            bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null,
+            SavedGame saved = null, bool confirmPlay = false)
         {
             lines.Clear();
             buttons.Clear();
@@ -573,7 +589,13 @@ namespace MarsRomantik.Game.Play
                     lines.Add(GameTitle);
                     lines.Add(table != null && table.Count > 0 ? LevelProgress.Name(progress.Selected) + " high score " + table[0].Score : "A quiet tile-laying game");
                     // Kilit ipucu artık seviye düğmesinin açılır kutusunda (TryLevelPopupRect).
-                    buttons.Add(new HudButtonSlot(HudButton.Play, "Play", true, default));
+                    // Yarım kalan oyun (Ege, 2026-11-29): en üstte "Continue"; Play yeni oyun olduğunu söyler.
+                    if (saved != null)
+                    {
+                        buttons.Add(new HudButtonSlot(HudButton.Continue, ContinueLabel(saved), true, default));
+                    }
+                    // Kayıt varken yeni oyun kaydı siler: ilk basış onay ister (Ege, 2026-11-29).
+                    buttons.Add(new HudButtonSlot(HudButton.Play, saved == null ? "Play" : confirmPlay ? NewGameOverSaveText : "New game", true, default));
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
                     bool canCycle = progress.Unlocked > 1 || LevelProgress.IsDemo;
@@ -935,10 +957,25 @@ namespace MarsRomantik.Game.Play
                 case HudButton.EndGame:
                     RequestEndGame();
                     return true;
+                case HudButton.Continue:
+                    return ContinueGame();
                 case HudButton.Play:
                     if (controller == null)
                     {
                         return false;
+                    }
+                    if (_screen == MenuScreen.Main && controller.HasSavedGame)
+                    {
+                        if (!_confirmPlay)
+                        {
+                            ClearConfirms();
+                            _confirmPlay = true;
+                            Refresh();
+                            return true;
+                        }
+                        controller.ClearSavedGame();
+                        ClearConfirms();
+                        controller.Begin(); // kayıtlı oyunun oturumu açık olabilir: her durumda temiz yeni oyun
                     }
                     // Tutorial = ilk oyun (Ege, 2026-11-25): soru ekranı yok; dersler ilk oyunun içinde gelir.
                     return StartGame();
@@ -964,6 +1001,22 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Oyunu başlatır (Play; tutorial sorusundan sonra Skip).</summary>
+        // Yarım kalan oyun kurulur ve oyuna geçilir (kayıt yoksa ya da artık geçersizse menü yenilenir).
+        private bool ContinueGame()
+        {
+            if (controller == null || !controller.TryContinue())
+            {
+                Refresh();
+                return false;
+            }
+            StopTutorial();
+            _screen = MenuScreen.None;
+            ClearConfirms();
+            SetInput();
+            Refresh();
+            return true;
+        }
+
         private bool StartGame()
         {
             // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
@@ -2034,6 +2087,7 @@ namespace MarsRomantik.Game.Play
         {
             return session != null && !session.IsOver && !GameSettings.Current.TutorialDone
                 && (Application.isPlaying || ForceGuide) && controller != null && controller.IsRealGame && !controller.IsShowingDemo
+                && !controller.IsContinued
                 && LevelProgress.LevelOf(session.Map.Planet.Size) == 1;
         }
 
@@ -2829,7 +2883,7 @@ namespace MarsRomantik.Game.Play
                     settings.Set(GameSetting.Fullscreen, UnityEngine.Screen.fullScreen); // Alt+Enter gibi dışarıdan değişti (konsey)
                 }
                 ScreenContent(_screen, settings, table, _confirmClear, lines, buttons,
-                    Application.platform != RuntimePlatform.WebGLPlayer);
+                    Application.platform != RuntimePlatform.WebGLPlayer, null, controller != null ? controller.Saved : null, _confirmPlay);
                 if (_screen == MenuScreen.HighScores)
                 {
                     // Son biten oyunun satırı ters renkte (menü cilası).

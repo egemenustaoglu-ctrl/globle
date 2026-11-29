@@ -25,3 +25,14 @@ Taranan: tarayıcıda (WebGL) tutorial baştan oynandı, QA ekran görüntüleri
 | 4 | **Çok adımlı geri alma** | Şimdi yalnızca son hamle. 3 adıma kadar geri alma hata korkusunu azaltır. Tasarım kararı: tek adım bilinçliyse kalsın. | Orta |
 
 Önerilen sıra: 3 (hızlı kazanç), 2, 1.
+
+## Uygulandı: Kaydet ve Continue (2026-11-29)
+
+- Gerçek oyun her eylemden sonra kaydedilir: seviye, tohum ve eylem listesi (`Core/Play/SavedGame.cs`,
+  `PlacementSession.Actions/Replay`; geri alınan eylem listeden çıkar). Oyun bitince kayıt silinir.
+- Ana menüde en üstte "Continue · Globle 2 31/96" (Enter onu seçer); Play "New game" olur. Kayıt varken New game ilk
+  basışta "Lose your save? Press again" der, ikinci basışta kaydı siler.
+- Continue eylemleri sessizce yeniden oynar, kamera son karoya bakar; devam eden oyun rekora girer, dersler başlamaz.
+- Kaydedilmez: tutorial oyunu (dost karo eli değiştirir). Kural sürümü değişen, kilitli seviyeli ya da oynanamayan
+  kayıt sessizce silinir. WebGL'de PlayerPrefs (IndexedDB), her kayıtta `PlayerPrefs.Save()`.
+- Testler: `SavedGameTests`. WebGL'de sayfa yenileyerek deneme henüz yapılmadı.

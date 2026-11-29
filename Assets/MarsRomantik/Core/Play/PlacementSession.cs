@@ -556,6 +556,7 @@ namespace MarsRomantik.Core.Play
                 return PlacementResult.NoHand;
             }
             Tile placed = Hand;
+            int rotation = _rotation;
             var before = new Checkpoint(this);
             Map.GetEdgeFits(cell, placed, _fits); // puan için: konmadan önce komşulara göre kenarlar
             PlacementResult result = Map.TryPlace(cell, placed);
@@ -640,6 +641,7 @@ namespace MarsRomantik.Core.Play
                 Cell = cell,
                 RewardedCells = perfect.ToArray(), // rapordaki liste abonelere açık; kayıt kendi kopyasını tutar
             };
+            _actions.Add(PlaceAction(cell, rotation));
             bool ended = !HasHand;
             if (ended)
             {
@@ -698,6 +700,7 @@ namespace MarsRomantik.Core.Play
                 Before = before,
                 RewardedCells = Array.Empty<CellCoord>(),
             };
+            _actions.Add(SendAction);
             Version++;
             HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
             return true;
@@ -743,6 +746,10 @@ namespace MarsRomantik.Core.Play
                     throw new InvalidOperationException("Bilinmeyen eylem türü: " + undo.Kind);
             }
             undo.Before.RestoreInto(this); // deste, görevler, el, dönüş ve sayaçlar tek yerden
+            if (_actions.Count > 0)
+            {
+                _actions.RemoveAt(_actions.Count - 1); // geri alınan eylem kayıttan da çıkar
+            }
             report = new UndoReport(undo.Kind, undo.Cell, undo.RewardedCells, revoked);
             Version++;
             MoveUndone?.Invoke(report);
@@ -762,6 +769,7 @@ namespace MarsRomantik.Core.Play
                 return false;
             }
             _undo = null;
+            IsReplayable = false;
             Version++;
             return true;
         }
@@ -774,6 +782,7 @@ namespace MarsRomantik.Core.Play
                 return false;
             }
             _undo = null;
+            IsReplayable = false;
             Version++;
             return true;
         }
@@ -792,7 +801,87 @@ namespace MarsRomantik.Core.Play
             _rotation = 0;
             Quests?.OnDrawn(-1, tile, Map, PlacedCount);
             _undo = null;
+            IsReplayable = false;
             Version++;
+        }
+
+        // ---------- Kayıt ve devam (Ege, 2026-11-29: "Save and Continue") ----------
+
+        private readonly List<int> _actions = new List<int>();
+
+        /// <summary>Kayıtta alta göndermenin kodu.</summary>
+        public const int SendAction = -1;
+
+        /// <summary>Kayıtta yerleştirmenin kodu: hücre indeksi ve dönüş (≥ 0).</summary>
+        public static int PlaceAction(CellCoord cell, int rotation) => cell.Index * CellEdges.Count + rotation;
+
+        /// <summary>
+        /// Oyunun eylemleri sırayla (yerleştirme ve alta gönderme; geri alınan eylem çıkar). Aynı ayar ve tohumla kurulan
+        /// oturumda <see cref="Replay"/> aynı oyunu verir: deste, görevler ve ödüller tohumdan gelir.
+        /// </summary>
+        public IReadOnlyList<int> Actions => _actions;
+
+        /// <summary>
+        /// Eylem kaydı oyunu yeniden kurabilir mi: tutorial eli ya da haritayı kendisi değiştirdiyse (dost karo, sahne)
+        /// hayır; o oyun kaydedilmez.
+        /// </summary>
+        public bool IsReplayable { get; private set; } = true;
+
+        /// <summary>
+        /// Kaydedilmiş eylemleri sırayla oynar. Biri oynanamazsa (kural değişti, kayıt bozuk) durur ve false döner;
+        /// oturum o eylemden önceki halde kalır.
+        /// </summary>
+        public bool Replay(IReadOnlyList<int> actions)
+        {
+            if (actions == null)
+            {
+                return false;
+            }
+            foreach (int action in actions)
+            {
+                if (IsOver || !HasHand)
+                {
+                    return false;
+                }
+                if (action == SendAction)
+                {
+                    if (!TrySendHandToBottom())
+                    {
+                        return false;
+                    }
+                    continue;
+                }
+                int index = action / CellEdges.Count, rotation = action % CellEdges.Count;
+                if (action < 0 || index >= Map.Planet.CellCount)
+                {
+                    return false;
+                }
+                while (_rotation != rotation)
+                {
+                    RotateHandClockwise();
+                }
+                if (TryPlaceHand(new CellCoord(Map.Planet.Size, index)) != PlacementResult.Ok)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>Kayıttaki son yerleştirmenin hücresi; yerleştirme yoksa başlangıç hücresi.</summary>
+        public CellCoord LastPlacedCell
+        {
+            get
+            {
+                for (int i = _actions.Count - 1; i >= 0; i--)
+                {
+                    if (_actions[i] >= 0)
+                    {
+                        return new CellCoord(Map.Planet.Size, _actions[i] / CellEdges.Count);
+                    }
+                }
+                return Map.StartCell;
+            }
         }
 
         /// <summary>

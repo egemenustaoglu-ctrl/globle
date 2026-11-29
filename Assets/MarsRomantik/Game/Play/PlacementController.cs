@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -233,6 +234,36 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public void Begin(bool playIntro)
         {
+            // Oyuncunun başlattığı her oyun yeni tohum (gözden geçirme A1); editör testleri ve QA sabit tohumla oynar.
+            if (newSeedEachGame && Application.isPlaying)
+            {
+                seed = NewSeed();
+            }
+            BeginLevel(LevelProgress.Current.Selected, null);
+            if (playIntro)
+            {
+                GameAudio.PlayMusic(Music.Game);
+                PlayIntro();
+            }
+            LogDeck();
+        }
+
+        // Seviyenin gerçek oyunu bu denetleyicinin tohumuyla; eylemler verilirse oturum kurulunca yeniden oynanır.
+        private void BeginLevel(int level, IReadOnlyList<int> replay)
+        {
+            GameConfig gameConfig = LevelConfig(level);
+            _replay = replay;
+            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
+                Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
+            _replay = null;
+            _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
+            _level = level;
+            IsContinued = replay != null;
+        }
+
+        /// <summary>Seviyenin oyun ayarları (ayar varlığı geçersizse GDD'deki varsayılanlar).</summary>
+        public GameConfig LevelConfig(int level)
+        {
             GameConfig gameConfig = GameConfig.Default;
             if (config != null)
             {
@@ -245,23 +276,119 @@ namespace MarsRomantik.Game.Play
                     Debug.LogError("Oyun ayarları geçersiz; GDD'deki varsayılanlar kullanılıyor. " + exception.Message, config);
                 }
             }
-            // Oyuncunun başlattığı her oyun yeni tohum (gözden geçirme A1); editör testleri ve QA sabit tohumla oynar.
-            if (newSeedEachGame && Application.isPlaying)
-            {
-                seed = NewSeed();
-            }
-            // Gezegen boyu seçili seviyeden (Ege'nin kararı, 2026-11-19: üç gezegen üç seviye); destesi boya göre.
+            // Gezegen boyu seviyeden (Ege'nin kararı, 2026-11-19: üç gezegen üç seviye); destesi boya göre.
             // İlk küçük gezegen (2026-11-25): cömert deste, Line yok (LevelProgress.ConfigFor).
-            gameConfig = LevelProgress.ConfigFor(gameConfig, LevelProgress.Current.Selected);
-            Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
-                Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
-            _recordHighScore = true; // yalnızca gerçek oyun (tohumlu deste, oyunun kuralları) rekora girer
-            if (playIntro)
+            return LevelProgress.ConfigFor(gameConfig, level);
+        }
+
+        // ---------- Kayıt ve devam (Ege, 2026-11-29: "Save and Continue") ----------
+
+        private IReadOnlyList<int> _replay;
+        private int _level;
+        private SavedGame _saved;
+        private bool _savedChecked;
+
+        /// <summary>
+        /// Yarım kalan oyunun saklandığı yer. Atanmazsa yalnızca oyun çalışırken PlayerPrefs kullanılır; editör testleri
+        /// kayıt yazmaz.
+        /// </summary>
+        public ISavedGameStore SavedGames { get; set; }
+
+        private ISavedGameStore SaveStore => SavedGames ?? (Application.isPlaying ? _prefsSaves ?? (_prefsSaves = new PlayerPrefsSavedGameStore()) : null);
+
+        private ISavedGameStore _prefsSaves;
+
+        /// <summary>Bu oyun kayıttan devam ettirildi (dersler başlamaz).</summary>
+        public bool IsContinued { get; private set; }
+
+        /// <summary>
+        /// Devam ettirilebilecek kayıt; yoksa null. İlk soruşta okunur ve denenir: kural sürümü ya da açık seviyeler
+        /// uymuyorsa ya da eylemler oynanamıyorsa kayıt silinir.
+        /// </summary>
+        public SavedGame Saved
+        {
+            get
             {
-                GameAudio.PlayMusic(Music.Game);
-                PlayIntro();
+                if (!_savedChecked)
+                {
+                    _savedChecked = true;
+                    _saved = LoadValidSave();
+                }
+                return _saved;
             }
+        }
+
+        /// <summary>Devam ettirilebilecek bir oyun var mı.</summary>
+        public bool HasSavedGame => Saved != null;
+
+        private SavedGame LoadValidSave()
+        {
+            ISavedGameStore store = SaveStore;
+            if (store == null)
+            {
+                return null;
+            }
+            if (!SavedGame.TryParse(store.Load(), out SavedGame saved))
+            {
+                return null;
+            }
+            bool valid = saved.RulesVersion == GameConfig.RulesVersion && LevelProgress.Current.IsUnlocked(saved.Level);
+            if (valid)
+            {
+                PlacementSession test = PlacementSession.ForGame(LevelConfig(saved.Level), saved.Seed);
+                valid = test.Replay(saved.Actions) && !test.IsOver && test.Map.Count == saved.Covered;
+            }
+            if (!valid)
+            {
+                store.Clear(); // eski kurallar ya da bozuk kayıt: sessizce bırakılır
+                return null;
+            }
+            return saved;
+        }
+
+        /// <summary>
+        /// Kaydedilmiş oyunu kurar: seviye seçilir, aynı tohumla oturum açılır ve eylemler yeniden oynanır; kamera son
+        /// konan karoya bakar. Kayıt yoksa false.
+        /// </summary>
+        public bool TryContinue()
+        {
+            SavedGame saved = Saved;
+            if (saved == null)
+            {
+                return false;
+            }
+            LevelProgress.Current.Select(saved.Level);
+            seed = saved.Seed;
+            BeginLevel(saved.Level, saved.Actions);
+            if (_session.Actions.Count != saved.Actions.Count)
+            {
+                ClearSavedGame(); // beklenmedik: doğrulanan kayıt oynanamadı; yeni oyun
+                Begin(false);
+            }
+            GameAudio.PlayMusic(Music.Game);
             LogDeck();
+            return true;
+        }
+
+        // Her eylemden sonra: gerçek, sürmekte olan ve yeniden kurulabilen oyun kaydedilir (tutorial oyunu değil).
+        private void SaveProgress()
+        {
+            ISavedGameStore store = SaveStore;
+            if (store == null || !_recordHighScore || _session == null || _session.IsOver || !_session.IsReplayable)
+            {
+                return;
+            }
+            _saved = SavedGame.Of(_session, _level, seed);
+            _savedChecked = true;
+            store.Save(_saved.Serialize());
+        }
+
+        /// <summary>Kaydı siler (oyun bitti).</summary>
+        public void ClearSavedGame()
+        {
+            SaveStore?.Clear();
+            _saved = null;
+            _savedChecked = true;
         }
 
         /// <summary>Verilen karo kaynağıyla yeni bir oturum başlatır ve haritayı çizer (gezegen verilmezse 96 hücre).</summary>
@@ -310,7 +437,12 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom -= OnHandSent;
             }
             _session = new PlacementSession(source, freeSends, energyPercent, quests, planet, planetBonusPercent, holeNeighbors);
-            _lastPlacedCell = _session.Map.StartCell;
+            IsContinued = false;
+            if (_replay != null)
+            {
+                _session.Replay(_replay); // kayıttan devam: olaylara abone olmadan (efekt ve ses çalmadan) yeniden oynanır
+            }
+            _lastPlacedCell = _session.LastPlacedCell;
             _session.GameEnded += OnGameEnded;
             // Haritanın görünümü yerleştirmeyi kim yaparsa yapsın olaydan yenilenir (gözden geçirme D3; geri alma gibi).
             _session.MoveCompleted += OnMoveCompleted;
@@ -349,7 +481,7 @@ namespace MarsRomantik.Game.Play
                     _menuZoomed = false;
                 }
                 FitSmallPlanet(cameraController);
-                cameraController.Face(transform.TransformDirection(_mapView.CellNormal(_session.Map.StartCell)));
+                cameraController.Face(transform.TransformDirection(_mapView.CellNormal(_lastPlacedCell))); // devamda son karo
                 cameraController.RememberHome();
             }
             SessionStarted?.Invoke(_session);
@@ -577,6 +709,10 @@ namespace MarsRomantik.Game.Play
             }
             LastUnlockedLevel = 0;
             CompletedDemo = false;
+            if (_recordHighScore)
+            {
+                ClearSavedGame(); // biten oyun devam ettirilmez
+            }
             if (full && _recordHighScore)
             {
                 // Seviye (Ege'nin kararı, 2026-11-19): gezegeni tamamen kaplamak sıradaki seviyenin kilidini açar. Demoda
@@ -969,6 +1105,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnHandSent(SendReport report)
         {
+            SaveProgress();
             GameAudio.Play(Sound.Skip);
             EndSlide();
             _hasHover = false; // yeni karo bir sonraki karede imlecin altına yeniden yerleşir
@@ -986,6 +1123,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnMoveCompleted(MoveReport report)
         {
+            SaveProgress();
             EndSlide();
             _mapView.SetTile(report.Cell, report.Placed); // haritadaki karo çizilir, eldeki kopya değil
             StartDrop(report.Cell);
@@ -1033,6 +1171,7 @@ namespace MarsRomantik.Game.Play
 
         private void OnMoveUndone(UndoReport report)
         {
+            SaveProgress();
             GameAudio.Play(Sound.Undo);
             _rewards.OnUndone();
             FinishDrop(); // geri alınan karo inerken kalkabilir
