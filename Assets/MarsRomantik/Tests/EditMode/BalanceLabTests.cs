@@ -272,7 +272,7 @@ botlar = Uyumcu
             for (int i = 0; i < off.StartingDeckSize; i++)
             {
                 // Şanslı beşgen (2026-11-29) üreteci ilerletmeden araya girer; öbür karolar aynı.
-                Tile expected = off.LuckyEvery > 0 && (i + 1) % off.LuckyEvery == 0
+                Tile expected = TileDeck.IsLuckyIndex(77, i, off.LuckyEvery)
                     ? EdgeTypes.LuckyTile
                     : TileGenerator.Generate(random, off);
                 Assert.AreEqual(expected, zero.Peek(i));

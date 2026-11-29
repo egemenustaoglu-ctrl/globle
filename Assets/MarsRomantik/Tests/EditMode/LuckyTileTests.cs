@@ -73,19 +73,50 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Deck_PutsALuckyTileEveryNthCard()
+        public void Deck_PutsOneLuckyTilePerBlock_AtARandomButSensiblePlace()
         {
+            // Ege (2026-11-29): "şanslı beşgenin yeri de mantıklı bir randomize'de olsun".
             GameConfig config = GameConfig.Default;
-            var deck = new TileDeck(77, config);
-            int lucky = 0;
-            for (int i = 0; i < config.StartingDeckSize; i++)
+            int every = config.LuckyEvery;
+            var firstPlaces = new System.Collections.Generic.HashSet<int>();
+            for (int seed = 1; seed <= 60; seed++)
             {
-                Assert.IsTrue(deck.TryDraw(out Tile tile));
-                bool isLucky = (i + 1) % config.LuckyEvery == 0;
-                Assert.AreEqual(isLucky, tile == EdgeTypes.LuckyTile, "Karo " + i);
-                lucky += isLucky ? 1 : 0;
+                var deck = new TileDeck(seed, config);
+                int previous = -1;
+                for (int block = 0; block < 6; block++)
+                {
+                    int count = 0, place = -1;
+                    for (int k = 0; k < every; k++)
+                    {
+                        int index = block * every + k;
+                        bool lucky = TileDeck.IsLuckyIndex(seed, index, every);
+                        if (index < config.StartingDeckSize)
+                        {
+                            Assert.AreEqual(lucky, deck.Peek(index) == EdgeTypes.LuckyTile, "Deste kuralı uyguluyor");
+                        }
+                        if (lucky)
+                        {
+                            count++;
+                            place = index;
+                        }
+                    }
+                    Assert.AreEqual(1, count, "Her dilimde tam bir şanslı karo");
+                    Assert.GreaterOrEqual(place % every, every / 4, "Dilimin başında değil");
+                    Assert.Less(place % every, every - every / 4, "Dilimin sonunda değil");
+                    if (previous >= 0)
+                    {
+                        Assert.GreaterOrEqual(place - previous, every / 2, "Art arda gelmez");
+                        Assert.LessOrEqual(place - previous, every * 3 / 2, "Çok uzun beklenmez");
+                    }
+                    else
+                    {
+                        firstPlaces.Add(place);
+                    }
+                    previous = place;
+                }
             }
-            Assert.AreEqual(config.StartingDeckSize / config.LuckyEvery, lucky);
+            Assert.GreaterOrEqual(firstPlaces.Count, 4, "Yeri oyundan oyuna değişir");
+            Assert.IsFalse(TileDeck.IsLuckyIndex(5, 3, 0), "0 kapalı");
         }
 
         [Test]
