@@ -24,6 +24,13 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public const int FirstPlanetDeck = 20;
 
+        /// <summary>
+        /// Üçüncü gezegenin (216 hücre) destesi. Şanslı beşgenle (2026-11-29) varsayılan deste (108) Globle 3'ü Globle 2'den
+        /// kolay yapıyordu (Uyumcu %46 / Planlayıcı %54 kaplar; Globle 2 %37 / %52). 100 karoda Globle 2'den biraz zor
+        /// (lab: 98 → %25 / %31, 104 → %37 / %46).
+        /// </summary>
+        public const int ThirdPlanetDeck = 100;
+
         /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
         public static bool HasLines(int level) => level > 1;
 
@@ -34,7 +41,10 @@ namespace MarsRomantik.Game.Play
         public static Core.Play.GameConfig ConfigFor(Core.Play.GameConfig config, int level)
         {
             int size = PlanetSizeOf(level);
-            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : 0;
+            int deck = size == config.PlanetSize ? config.StartingDeckSize
+                : level == 1 ? FirstPlanetDeck
+                : level == 3 ? ThirdPlanetDeck
+                : 0;
             Core.Play.GameConfig result = config.WithPlanet(size, deck);
             return HasLines(level) ? result : result.WithoutLines();
         }

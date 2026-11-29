@@ -130,3 +130,31 @@ Eğri senaryoları (geç oyunda doğan görev başarısı B / H; genel skor):
 **Önerim egri-paket-2:** Hat görevi tabanı her 80 karoda, Büyütme tabanı her 40 karoda +1 artsın. Açılış ve erken oyun aynı kalır; geç oyunda Hat görevi duvar olmaktan çıkar (%21 → %52), Büyütme biraz yumuşar. Bu bir ayar değişikliğidir (kural değil); kabul edilirse kural sürümü 6 (rekorlar ayrı).
 
 **Karar (2026-11-17):** Ege eğri paketini onayladı; oyunun varsayılanı oldu (GameConfig, GameConfig.asset), kural sürümü 6. Önceki ayarlar [kural-5] senaryosunda.
+
+## Seviye akışı ve şanslı beşgen (2026-11-29)
+
+Ege: "gameplay ve balance üstüne geliştirme yap"; ardından "lucky pentagon diye bir şey ekle, kesiştiği her beşgene uyumlu
+sayılsın". Lab: 400–500 oyun, Uyumcu (ortalama oyuncu) / Planlayıcı (iyi oyuncu); ölçü gezegeni tamamen kaplama (sonraki
+seviye yalnızca bununla açılır).
+
+**Bulgu (şanslı beşgen öncesi):** Globle 1'den 2'ye uçurum. Kaplama Globle 1 %77 / %84, Globle 2 %22 / %36, Globle 3
+%18 / %32. Büyütme görevlerinin yarısından çoğu alan hedefe varmadan kapandığı için düşüyor (%50–60).
+
+**Şanslı beşgen** (kural sürümü 14): destenin her 12. karosu (ödül karoları dahil) beş kenarı "şanslı" karo; değdiği her
+kenarla uyar (Hat dahil), renk alanına katılmaz, görev taşımaz. Gökkuşağı dilimler, ortada yıldız; ilk gelişte ipucu.
+
+| Seviye | Şanslısız | Her 12. karo | Her 8. | Her 16. |
+|---|---|---|---|---|
+| Globle 1 (deste 20) | %77 / %84 | **%85 / %90** | | |
+| Globle 2 (deste 48) | %22 / %36 | **%37 / %52** | %41 / %57 | %29 / %47 |
+| Globle 3 (deste 108) | %19 / %33 | %46 / %54 | | |
+| Globle 3 (deste 100) | | **≈%29 / %36** (98: %25 / %31; 104: %37 / %46) | | |
+
+Karar: her 12. karo; Globle 3 destesi 100 (`LevelProgress.ThirdPlanetDeck`), yoksa Globle 3 Globle 2'den kolay oluyordu.
+Eğri: Globle 1 kolay, Globle 2 eskisinden ~15 puan kolay (uçurum yumuşadı), Globle 3 eski Globle 2 zorluğunda.
+
+Açık noktalar (Ege'ye):
+1. Şanslı beşgen bir görev alanının açık kenarına konursa alanı kapatır, görev düşebilir (Uyumcu'da Büyütme başarısı %34 →
+   %29). Seçenek: şanslı kenar değdiği alanlara katılsın (alanı büyütür); grup kuralında değişiklik ister.
+2. Globle 2 önceki karardan (%22 / %36) kolay. Eski zorluk istenirse deste ~44.
+3. Büyütme tabanı 4 → 3: görev düşmesi azalır, kaplama +7 / +11 puan (Globle 2, şanslısız ölçüldü).
