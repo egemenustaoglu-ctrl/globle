@@ -25,7 +25,8 @@ namespace MarsRomantik.Game.View
         public int SeamEdges { get; private set; }
 
         /// <summary>Hücrenin köprülü kenar maskesi (bit i = kenar i); yoksa 0.</summary>
-        public int MaskAt(CellCoord cell) => _shown.TryGetValue(cell, out var entry) && entry.seam != null ? entry.mask : 0;
+        public int MaskAt(CellCoord cell) =>
+            _shown.TryGetValue(cell, out var entry) && entry.seam != null ? entry.mask & ((1 << CellEdges.Count) - 1) : 0;
 
         /// <summary>Hücrenin eşleşen (köprülenecek) kenarları: komşu dolu ve kenar tipleri aynı.</summary>
         public static int MatchMask(CellMap map, CellCoord cell)
@@ -64,7 +65,8 @@ namespace MarsRomantik.Game.View
                     edges++;
                 }
                 _stale.Remove(cell);
-                if (_shown.TryGetValue(cell, out var entry) && entry.mask == mask && entry.owner == owner && entry.seam != null)
+                int key = mask | (LineOwnerMask(cell, mask) << CellEdges.Count);
+                if (_shown.TryGetValue(cell, out var entry) && entry.mask == key && entry.owner == owner && entry.seam != null)
                 {
                     continue;
                 }
@@ -81,7 +83,7 @@ namespace MarsRomantik.Game.View
 
         private void Show(MapView mapView, CellCoord cell, Tile tile, int mask, GameObject owner, GameObject old)
         {
-            Mesh mesh = BuildSeamMesh(tile, mask, mapView.Palette, mapView.ShapeOf(cell));
+            Mesh mesh = BuildSeamMesh(tile, mask, mapView.Palette, mapView.ShapeOf(cell), LineOwnerMask(cell, mask));
             _meshes.Set(cell, mesh);
             GameObject seam = old;
             if (seam == null || seam.transform.parent != owner.transform)
@@ -97,7 +99,7 @@ namespace MarsRomantik.Game.View
                 meshRenderer.receiveShadows = false;
             }
             seam.GetComponent<MeshFilter>().sharedMesh = mesh;
-            _shown[cell] = (owner, seam, mask);
+            _shown[cell] = (owner, seam, mask | (LineOwnerMask(cell, mask) << CellEdges.Count));
         }
 
         /// <summary>
@@ -107,7 +109,24 @@ namespace MarsRomantik.Game.View
         /// <summary>Köprü yarısının ortak kenarın ötesine uzaması, karo kalınlığına oranla.</summary>
         public const float Overreach = 0.5f;
 
-        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape)
+        /// <summary>
+        /// Beyaz alandaki soluk çizgiyi bir eşleşen kenarda iki karodan yalnızca biri çizer (ikisi çizince kürede iki paralel
+        /// çizgi görünüyordu): indeksi küçük olan.
+        /// </summary>
+        public static int LineOwnerMask(CellCoord cell, int mask)
+        {
+            int owned = 0;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if ((mask & (1 << i)) != 0 && cell.Index < cell.Neighbor((CellEdge)i).Index)
+                {
+                    owned |= 1 << i;
+                }
+            }
+            return owned;
+        }
+
+        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape, int lineMask = -1)
         {
             var buffer = new MeshBuffer();
             CellShape body = shape.Inset(palette.Gap);
@@ -140,6 +159,14 @@ namespace MarsRomantik.Game.View
                 {
                     AddTrackBridge(buffer, palette, body, shape, i, lift);
                 }
+                if (surface == InkSurface.Paper && (lineMask & (1 << i)) != 0)
+                {
+                    // Ege (2026-11-29): büyük beyaz alanlarda karolar ayırt edilsin; ortak çizgide soluk ince bir çizgi.
+                    for (int s = 0; s + 1 < points; s++)
+                    {
+                        AddFaintLine(buffer, shape.EdgePoint(i, s), shape.EdgePoint(i, s + 1), lift + Vector3.up * FaintLineLift);
+                    }
+                }
             }
             return buffer.ToMesh("Dikiş");
         }
@@ -160,6 +187,22 @@ namespace MarsRomantik.Game.View
                 new Vector2(-side.x + near.x, -side.z + near.z),
             };
             PrimitiveShapes.ConvexPrism(buffer, polygon, lift, 1f, palette.TrackHeight, InkSurface.Ink, InkSurface.Ink);
+        }
+
+        /// <summary>Beyaz alanlardaki soluk çizginin yarı genişliği (hücre boyutu 1).</summary>
+        public const float FaintLineHalfWidth = 0.02f;
+
+        // Komşunun ortak çizgiyi aşan yarısının üstünde kalsın (kürede o yarı bu karonun düzleminden yüksekte).
+        private const float FaintLineLift = 0.06f;
+
+        /// <summary>Soluk çizginin yüzeyi.</summary>
+        public const InkSurface FaintLineSurface = InkSurface.Muted;
+
+        private static void AddFaintLine(MeshBuffer buffer, Vector3 a, Vector3 b, Vector3 lift)
+        {
+            Vector3 along = (b - a).normalized;
+            Vector3 side = new Vector3(-along.z, 0f, along.x) * FaintLineHalfWidth;
+            buffer.AddQuadOutward(a - side + lift, a + side + lift, b + side + lift, b - side + lift, FaintLineSurface, lift + Vector3.down);
         }
 
         // Merkezden çıkan ışının (y'siz) a–b doğrusuna uzaklığı.

@@ -59,6 +59,11 @@ namespace MarsRomantik.Tests.EditMode
                     reach = Mathf.Max(reach, new Vector2(v.x, v.z).magnitude);
                 }
                 Assert.Greater(reach, 1f, "Ortak kenarın ötesine uzanır (kürede aradan yan yüz görünmesin)");
+                // Beyaz alanda soluk çizgi (Ege, 2026-11-29); renkli alanda yok.
+                Mesh white = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Neutral), 1, palette, CellShape.Regular);
+                CollectionAssert.Contains(SurfaceBytes(white), (byte)SeamLayer.FaintLineSurface, "Beyazda çizgi");
+                CollectionAssert.DoesNotContain(SurfaceBytes(one), (byte)SeamLayer.FaintLineSurface, "Renkte çizgi yok");
+                Object.DestroyImmediate(white);
                 Mesh track = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Track), 1, palette, CellShape.Regular);
                 Assert.Greater(track.vertexCount, one.vertexCount, "Hat köprüde de sürer");
                 Object.DestroyImmediate(none);
@@ -69,6 +74,16 @@ namespace MarsRomantik.Tests.EditMode
             {
                 Object.DestroyImmediate(palette);
             }
+        }
+
+        private static System.Collections.Generic.List<byte> SurfaceBytes(Mesh mesh)
+        {
+            var bytes = new System.Collections.Generic.List<byte>();
+            foreach (Color32 c in mesh.colors32)
+            {
+                bytes.Add(c.r);
+            }
+            return bytes;
         }
 
         [Test]
