@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -212,6 +213,84 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(rect.x, 0, "Sağ yarıda");
             Assert.Greater(rect.y, 0, "Üst yarıda");
             Assert.IsFalse(HudView.AddQuestStrip(new MeshBuffer(), new List<HudView.QuestStripItem>(), 640, 360, out _), "Görev yoksa çizilmez");
+        }
+
+        [Test]
+        public void QuestStrip_RecordsARowPerQuestOnTheMap()
+        {
+            PlacementSession session = PlayedSession(11, 60, new QuestRules(11, chancePercent: 100, decayPercent: 100));
+            List<HudView.QuestStripItem> items = HudView.QuestStrip(session, null);
+            var rows = new List<(RectInt rect, int quest)>();
+            Assert.IsTrue(HudView.AddQuestStrip(new MeshBuffer(), items, PixelDisplay.DefaultWidth, PixelDisplay.DefaultHeight,
+                out RectInt strip, rows, -1));
+            int onMap = 0;
+            for (int i = 0; i < items.Count && i < HudView.QuestStripMax; i++)
+            {
+                onMap += !items[i].Hand && items[i].Quest.IsOnMap ? 1 : 0;
+            }
+            Assert.AreEqual(onMap, rows.Count, "Haritadaki her görevin satırı (eldeki görev tıklanmaz)");
+            foreach ((RectInt rect, int quest) in rows)
+            {
+                Assert.IsTrue(strip.Contains(rect.position) && strip.Contains(rect.max - Vector2Int.one), "Satır sütunun içinde");
+                Assert.IsTrue(session.Quests.OpenQuests.Any(q => q.Id == quest));
+            }
+        }
+
+        [Test]
+        public void ClickingAQuestRow_TurnsTheCameraToTheQuest()
+        {
+            // UI turu (2026-11-29): büyük gezegende görevi aramak zordu; listeden tıklayınca kamera oraya döner.
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            var cameraObject = new GameObject("Görev listesi kamerası");
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            CameraController orbit = cameraObject.AddComponent<CameraController>();
+            var host = new GameObject("Görev listesi testi");
+            var map = host.AddComponent<MapView>();
+            map.Configure(palette, null, 1f);
+            var controller = host.AddComponent<PlacementController>();
+            controller.HighScores = new MemoryHighScoreStore();
+            controller.Configure(camera, null, 7);
+            var hud = host.AddComponent<HudView>();
+            hud.Configure(controller, null, null);
+            try
+            {
+                controller.Begin(new TileDeck(7, GameConfig.Default), GameConfig.DefaultFreeSends, GameConfig.DefaultEnergyPercent,
+                    new QuestRules(7, chancePercent: 100, decayPercent: 100));
+                PlacementSession session = controller.Session;
+                for (int move = 0; move < 14 && session.HasHand; move++)
+                {
+                    foreach (CellCoord cell in session.Map.GetFrontierSorted())
+                    {
+                        if (session.TryPlaceHand(cell) == PlacementResult.Ok)
+                        {
+                            break;
+                        }
+                    }
+                }
+                hud.Bind();
+                Quest quest = session.Quests.OpenQuests.First(q => q.IsOnMap);
+                Assert.IsTrue(hud.TryGetQuestRow(quest.Id, out RectInt row), "Görevin listede satırı var");
+                Assert.AreEqual(quest.Id, hud.QuestRowAt(new Vector2Int(row.x + row.width / 2, row.y + row.height / 2)));
+                Assert.AreEqual(-1, hud.QuestRowAt(new Vector2Int(0, 0)), "Ekranın ortası satır değil");
+
+                Vector3 normal = host.transform.TransformDirection(map.CellNormal(quest.Cell));
+                orbit.Face(-normal); // görev gezegenin arkasında
+                Assert.Less(Vector3.Dot(-camera.transform.forward, normal), 0f);
+                Assert.IsTrue(hud.FocusQuest(quest.Id));
+                Assert.Greater(Vector3.Dot(-camera.transform.forward, normal), 0.95f, "Kamera göreve bakıyor");
+                Assert.IsFalse(hud.FocusQuest(-5), "Olmayan görev");
+            }
+            finally
+            {
+                hud.Unbind();
+                hud.ReleaseResources();
+                controller.ReleaseResources();
+                map.ReleaseResources();
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(cameraObject);
+                Object.DestroyImmediate(palette);
+            }
         }
 
         private static void CheckClassicBadge(PlacementSession session, Quest quest)

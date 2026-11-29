@@ -60,7 +60,7 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public void Update(PlacementSession session, PlacementController controller, PixelDisplay display, Camera viewCamera,
             bool hasPointer, Vector2Int pointer, IReadOnlyList<RectInt> avoid, bool finisher = false,
-            bool breaker = false, IReadOnlyList<QuestChange> changes = null)
+            bool breaker = false, IReadOnlyList<QuestChange> changes = null, int listHovered = -1)
         {
             _session = session;
             _display = display; // ToUi bunu kullanır: QUEST FINISHER yazısından önce kurulsun
@@ -84,6 +84,10 @@ namespace MarsRomantik.Game.Play
             if (hasPointer && QuestTags.TryHit(_tags, pointer, out int hit) && hit != QuestTags.HandTag)
             {
                 hovered = hit;
+            }
+            else if (listHovered >= 0)
+            {
+                hovered = listHovered; // görev listesindeki satırın üstünde (UI turu, 2026-11-29): haritada aynı vurgu
             }
 
             // Önce metin üretmeden durum: görev, türü, ilerleme, hedef ve çapa (bellek ayırmadan karşılaştırılır).

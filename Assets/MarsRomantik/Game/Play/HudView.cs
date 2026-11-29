@@ -477,9 +477,11 @@ namespace MarsRomantik.Game.Play
         /// Görev sütununu sağ üst köşeye çizer: rozetler sağa yaslı, yukarıdan aşağı. <see cref="QuestStripMax"/>'tan fazlası
         /// "+n" yazısıyla özetlenir. Çizilen alan (tıklama ve rozet kaçınması için) <paramref name="rect"/>.
         /// </summary>
-        public static bool AddQuestStrip(MeshBuffer buffer, IReadOnlyList<QuestStripItem> items, int width, int height, out RectInt rect)
+        public static bool AddQuestStrip(MeshBuffer buffer, IReadOnlyList<QuestStripItem> items, int width, int height, out RectInt rect,
+            List<(RectInt rect, int quest)> rows = null, int hoveredQuest = -1)
         {
             rect = default;
+            rows?.Clear();
             if (items == null || items.Count == 0)
             {
                 return false;
@@ -493,8 +495,13 @@ namespace MarsRomantik.Game.Play
                 QuestStripItem item = items[i];
                 int w = QuestTags.BadgeWidth(item.Quest.Kind, item.Text) + QuestTags.RewardChipWidth(item.Reward);
                 var r = new RectInt(right - w, y - QuestTags.BadgeHeight, w, QuestTags.BadgeHeight);
+                bool rowHovered = !item.Hand && item.Quest.Id == hoveredQuest;
                 QuestTagLayer.AddBadge(buffer, new QuestTag(item.Hand ? QuestTags.HandTag : item.Quest.Id, r, item.Text, item.Quest.Kind),
-                    item.Quest, item.Hand, false, item.Change, item.Progress, item.Reward);
+                    item.Quest, item.Hand, rowHovered, item.Change, item.Progress, item.Reward);
+                if (!item.Hand && item.Quest.IsOnMap)
+                {
+                    rows?.Add((r, item.Quest.Id)); // tıklanınca kamera göreve döner
+                }
                 minX = Mathf.Min(minX, r.x - 3);
                 y = r.y - QuestStripGap - (item.Hand ? 3 : 0);
                 minY = y;
@@ -2462,10 +2469,15 @@ namespace MarsRomantik.Game.Play
             // Düğmeler: üstüne gelince renkleri döner, sol tıkla basılır. Tıklama haritaya geçmez (IsPointerOverUi).
             Mouse mouse = Mouse.current;
             HudButton hovered = HudButton.None;
+            bool hasListPointer = false;
+            Vector2Int listPointer = default;
             if (mouse != null && TryScreenToUi(mouse.position.ReadValue(), out Vector2Int pointer))
             {
                 hovered = ButtonAt(pointer);
+                hasListPointer = true;
+                listPointer = pointer;
             }
+            UpdateQuestList(mouse, hasListPointer, listPointer);
             if (hovered != _hovered)
             {
                 _hovered = hovered;
@@ -2628,7 +2640,78 @@ namespace MarsRomantik.Game.Play
             bool previewing = playing && _hoverActive && _hasPlacement;
             _tagLayer.Update(_session, controller, display, playing ? ViewCamera() : null, hasPointer, pointer,
                 TagAvoidRects(), previewing && _placement.FinishesQuest, previewing && _placement.BreaksQuest,
-                previewing ? _questChanges : null);
+                previewing ? _questChanges : null, playing ? _stripHover : -1);
+        }
+
+        // ---------- Görev listesinden göreve git (UI turu, 2026-11-29) ----------
+
+        private readonly List<(RectInt rect, int quest)> _stripRows = new List<(RectInt, int)>();
+        private int _stripHover = -1;
+
+        /// <summary>Görev listesinde üzerine gelinen görev; yoksa −1.</summary>
+        public int ListHoveredQuest => _stripHover;
+
+        /// <summary>Görev listesindeki satırın yeri (arayüz birimi); listede değilse false (testler için).</summary>
+        public bool TryGetQuestRow(int questId, out RectInt rect)
+        {
+            foreach ((RectInt r, int quest) in _stripRows)
+            {
+                if (quest == questId)
+                {
+                    rect = r;
+                    return true;
+                }
+            }
+            rect = default;
+            return false;
+        }
+
+        /// <summary>Listede bu noktadaki haritadaki görev; yoksa −1.</summary>
+        public int QuestRowAt(Vector2Int pointer)
+        {
+            foreach ((RectInt r, int quest) in _stripRows)
+            {
+                if (r.Contains(pointer))
+                {
+                    return quest;
+                }
+            }
+            return -1;
+        }
+
+        /// <summary>Görevin karosuna kamerayı yumuşakça çevirir (görev haritada değilse false).</summary>
+        public bool FocusQuest(int questId)
+        {
+            if (_session?.Quests == null || controller == null)
+            {
+                return false;
+            }
+            foreach (Quest quest in _session.Quests.OpenQuests)
+            {
+                if (quest.Id == questId && quest.IsOnMap)
+                {
+                    controller.FocusOn(quest.Cell);
+                    GameAudio.Play(Sound.Click);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Her kare: imleç görev listesinin bir satırındaysa o görev vurgulanır; tıklanınca kamera oraya döner.
+        private void UpdateQuestList(Mouse mouse, bool hasPointer, Vector2Int pointer)
+        {
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
+            int row = playing && hasPointer ? QuestRowAt(pointer) : -1;
+            if (row != _stripHover)
+            {
+                _stripHover = row;
+                Refresh();
+            }
+            if (row >= 0 && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                FocusQuest(row);
+            }
         }
         /// <summary>Arayüz nesnelerini ve mesh'i bırakır.</summary>
         public void ReleaseResources()
@@ -2864,6 +2947,7 @@ namespace MarsRomantik.Game.Play
                 textBuilder.Append("\n&").Append(item.Hand ? "H" : item.Quest.Id.ToString()).Append(' ').Append(item.Text)
                     .Append(item.Change.Breaks ? " x" : item.Change.Completes ? " v" : item.Change.Grows ? " +" : "");
             }
+            textBuilder.Append("\n@").Append(_stripHover); // listede üzerine gelinen satır (yalnızca anahtar için)
             textBuilder.Append("\n%"); // görev panelinde ters renkli satırlar (QUEST FINISHER), yalnızca anahtar için
             foreach ((string _, bool marked) in questPanel)
             {
@@ -2978,13 +3062,14 @@ namespace MarsRomantik.Game.Play
                     _needsRect = needsRect;
                     _hasNeedsRect = true;
                 }
+                _stripRows.Clear();
                 if (AddCornerPanel(buffer, questPanel, width, height, true, HudText.MinPanelTextWidth, out RectInt questsRect, 1,
                     QuestPanelIcons(_session)))
                 {
                     _questsRect = questsRect;
                     _hasQuestsRect = true;
                 }
-                else if (AddQuestStrip(buffer, _strip, width, height, out RectInt stripRect))
+                else if (AddQuestStrip(buffer, _strip, width, height, out RectInt stripRect, _stripRows, _stripHover))
                 {
                     _questsRect = stripRect;
                     _hasQuestsRect = true;
