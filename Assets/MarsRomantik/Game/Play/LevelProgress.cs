@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using MarsRomantik.Core.Grid;
 using UnityEngine;
 
@@ -22,7 +22,10 @@ namespace MarsRomantik.Game.Play
         /// İlk (küçük) gezegenin destesi: 23 boş hücrenin 20'si. Denge laboratuvarı (2026-11-25, 300 oyun, Line yok):
         /// Planlayıcı %85, Uyumcu %78, Rastgele %11 kaplar.
         /// </summary>
-        public const int FirstPlanetDeck = 20;
+        public const int FirstPlanetDeck = 21; // 2026-12-01 (jokersiz): Uyumcu %87, Planlayıcı %93 (20: %76 / %87)
+
+        /// <summary>Üçüncü gezegenin (216 hücre) destesi: Globle 2'den biraz zor (lab 2026-12-01: Uyumcu %27, Planlayıcı %42).</summary>
+        public const int ThirdPlanetDeck = 114;
 
         /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
         public static bool HasLines(int level) => level > 1;
@@ -34,7 +37,7 @@ namespace MarsRomantik.Game.Play
         public static Core.Play.GameConfig ConfigFor(Core.Play.GameConfig config, int level)
         {
             int size = PlanetSizeOf(level);
-            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : 0;
+            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : level == 3 ? ThirdPlanetDeck : 0;
             Core.Play.GameConfig result = config.WithPlanet(size, deck);
             return HasLines(level) ? result : result.WithoutLines();
         }

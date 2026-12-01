@@ -204,3 +204,17 @@ daha yavaş büyümesi (hatGorevAdim 160 ya da sabit) fark yaratmadı (Globle 2 
 Globle 1 destesi 19: 18 karoda oyunların %5,4'ü çok düşük skorla bitiyordu (D7 kaldı); 19'da Uyumcu %86, Planlayıcı %95, çöküş %1,4.
 
 Son eğri (Uyumcu / Planlayıcı kaplama): Globle 1 (19) %86 / %95 · Globle 2 (45) %35 / %62 · Globle 3 (94) %24 / %47.
+## Şanslı beşgen kaldırıldı (2026-12-01, Ege: "joker karoyu kaldır")
+
+Yukarıdaki şanslı beşgen bölümleri artık yalnızca geçmiştir. Kural sürümü 15; kod şanslı beşgenden önceki haline döndü,
+tutorial'da ve ipuçlarında izi yok. Desteler jokersiz yeniden ölçüldü (lab, 400 oyun, tohum 5000; Uyumcu / Planlayıcı kaplama).
+Hedef, jokerli oyunda kabul edilen eğriydi (%86/%95 · %35/%62 · %24/%47):
+
+| Seviye | Deste | Kaplama | Denenenler |
+|---|---|---|---|
+| Globle 1 | **21** | %87 / %93 | 20: %76/%87 · 22: %97/%98 |
+| Globle 2 | **54** | %35 / %53 | 48: %17/%35 · 52: %27/%47 · 56: %40/%62 |
+| Globle 3 | **114** | %27 / %42 | 110: %19/%34 · 118: %34/%52 |
+
+Açık kalan: Globle 2'de D7 (çok düşük skorlu oyun) %7 ile **kaldı** (hedef ≤ %2; 48 ve 52 karoda kalmıyor), D10 uyarı. Ortancanın
+gezegeni kaplayan oyunlara (×1,5 bonus) kaymasından olduğu düşünülüyor, ayrıca ölçülmedi.

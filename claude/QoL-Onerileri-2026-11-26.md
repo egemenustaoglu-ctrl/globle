@@ -62,3 +62,9 @@ Ertelendi (neden):
   kare yer yer elmas görünüyor. Düzeltmek hücre başına kuzeye göre açı hesabı ister.
 - Alan başına tek sembol, kenarlarda derinlik/gölge, eşleşme parıltısı, ilk renk tanıtımı: sonraki tur.
 - Görev alanı çerçevesi: dikişsiz alanlar alanı zaten tek parça gösteriyor; üzerine gelince açık kenarlar yanıyor.
+## Karolar arası boşluklar (2026-12-01)
+
+Ege: "küçük boşluklar kalıyor, ışık hüzmesi gibi efektle düzelt; glitchy bir yer görmek istemiyorum." `SeamLayer` baştan yazıldı:
+köşe başına tek ortak nokta (`WeldPoint` / `SharedPoint`), eşleşen kenar tek parça, eşleşmeyen kenarda ışık şeridi (yüzeyler
+23–24, shader'da gezinen parıltı; Reduce motion'da durağan). Birleşen kenarın altındaki yan duvar çizilmez. Testler:
+`VisualPassTests` (dört gezegende ortak köşe ve gövde çakışması, yarı dolu haritalar).
