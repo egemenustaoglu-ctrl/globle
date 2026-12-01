@@ -125,11 +125,6 @@ namespace MarsRomantik.Core.Play
         // sayım her seferinde listeden yapıldığı için geri alma (liste kısalır) ayrıca durum gerektirmez.
         private Tile Generate()
         {
-            // Şanslı beşgen (Ege, 2026-11-29): her LuckyEvery karoluk dilimde bir tane, yeri tohuma göre rastgele.
-            if (IsLuckyIndex(Seed, _tiles.Count, Config.LuckyEvery))
-            {
-                return EdgeTypes.LuckyTile;
-            }
             if (Config.DeckBalancePercent == 0)
             {
                 return TileGenerator.Generate(_random, Config);
@@ -143,33 +138,6 @@ namespace MarsRomantik.Core.Play
                 }
             }
             return TileGenerator.Generate(_random, Config, needEdges);
-        }
-
-        /// <summary>
-        /// Destenin <paramref name="index"/>. karosu şanslı beşgen mi (Ege, 2026-11-29: "yeri de mantıklı bir randomize'de
-        /// olsun"). Deste <paramref name="every"/> karoluk dilimlere bölünür; her dilimde tam bir şanslı karo, dilimin orta
-        /// yarısında (12'de: 4.–9. karo) tohuma ve dilime göre rastgele bir yerde. Böylece ortalama aynı kalır, iki şanslı
-        /// karo art arda gelmez (en az yarım dilim arayla) ve bir buçuk dilimden uzun beklenmez. Destenin üretecini
-        /// kullanmaz (öbür karolar kaymaz, geri alma ve kayıt aynı desteyi kurar). <paramref name="every"/> 0 ise kapalı.
-        /// </summary>
-        public static bool IsLuckyIndex(int seed, int index, int every)
-        {
-            if (every <= 0 || index < 0)
-            {
-                return false;
-            }
-            int block = index / every;
-            int low = every / 4, span = Math.Max(1, every - 2 * low);
-            unchecked
-            {
-                uint h = (uint)seed * 0x9E3779B1u ^ (uint)block * 0x85EBCA77u ^ 0x27D4EB2Fu;
-                h ^= h >> 15;
-                h *= 0x2C1B3C6Du;
-                h ^= h >> 12;
-                h *= 0x297A2D39u;
-                h ^= h >> 15;
-                return index % every == low + (int)(h % (uint)span);
-            }
         }
 
         /// <summary>Destenin tohumu.</summary>

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -39,7 +39,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Config_Default_MatchesTheGdd()
         {
             GameConfig config = GameConfig.Default;
-            Assert.AreEqual(45, config.StartingDeckSize); // 96 hücrelik gezegenin %47'si (2026-11-29, şanslı beşgenle; önce %50 = 48)
+            Assert.AreEqual(48, config.StartingDeckSize); // 96 hücrelik gezegenin %50'si (2026-11-26; önce %45 = 43)
             Assert.AreEqual(Core.Grid.Planet.DefaultSize, config.PlanetSize);
             Assert.AreEqual(50, config.DeckBalancePercent); // Paket G
             CollectionAssert.AreEqual(new[] { 10, 50, 27, 10, 3 },

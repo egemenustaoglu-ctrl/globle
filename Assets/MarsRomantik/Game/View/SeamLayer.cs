@@ -8,28 +8,40 @@ using UnityEngine.Rendering;
 namespace MarsRomantik.Game.View
 {
     /// <summary>
-    /// Dikişsiz renk alanları (görsel tur, 2026-11-29): iki karo aynı tipte kenarla birleşince aradaki boşluk o rengin
-    /// köprüsüyle kapanır; renk alanı tek parça okunur ("alanı büyüt" görevleri görünür olur). Her karo kendi yarısını
-    /// çizer: eşleşen kenarında üst yüzü, boşluğu açılmış kenardan hücrenin gerçek kenarına (iki hücrenin ortak çizgisi)
-    /// uzanır. Köprü yarısı karo nesnesinin çocuğudur: karo zıplarken, inerken ya da dalgada onunla gider. MapView'a
-    /// aittir; yalnızca çizer.
+    /// Karolar arası boşluklar (2026-11-29 dikişsiz alanlar; 2026-12-01 baştan: Ege "glitchy bir yer görmek istemiyorum").
+    /// Kürede komşu hücrelerin düzlemleri farklı, beşgenleri eşit değildir; boşluk yer yer genişler, daralır. Bu yüzden her
+    /// köşenin tek bir <see cref="WeldPoint"/> noktası vardır ve o köşeyi paylaşan bütün karolar tam oraya uzanır: ne aralık
+    /// ne üst üste binme kalır. Dolu komşuya bakan her kenarda karonun gövdesi bu ortak çizgiye dek sürer:
+    /// <list type="bullet">
+    /// <item>eşleşen kenarda üst yüz yüksekliğinde, dilimin renginde (alan tek parça; beyazda ortada soluk çizgi; Hat sürer);</item>
+    /// <item>eşleşmeyen kenarda biraz aşağıda, ışık renginde (iki karonun arasından ışık sızıyor gibi).</item>
+    /// </list>
+    /// Uzantının yan yüzleri de vardır (katı): karo zıplarken altı açık görünmez. Karo nesnesinin çocuğudur; yalnızca çizer.
     /// </summary>
     public sealed class SeamLayer
     {
+        private const int EdgeBits = (1 << CellEdges.Count) - 1;
+
         private readonly Dictionary<CellCoord, (GameObject owner, GameObject seam, int mask)> _shown =
             new Dictionary<CellCoord, (GameObject, GameObject, int)>();
         private readonly CellMeshCache _meshes = new CellMeshCache();
         private readonly HashSet<CellCoord> _stale = new HashSet<CellCoord>();
 
-        /// <summary>Köprülenen kenar sayısı (her iki yarı ayrı sayılır).</summary>
+        /// <summary>Eşleştiği için köprülenen kenar sayısı (her iki yarı ayrı sayılır).</summary>
         public int SeamEdges { get; private set; }
 
-        /// <summary>Hücrenin köprülü kenar maskesi (bit i = kenar i); yoksa 0.</summary>
-        public int MaskAt(CellCoord cell) =>
-            _shown.TryGetValue(cell, out var entry) && entry.seam != null ? entry.mask & ((1 << CellEdges.Count) - 1) : 0;
+        /// <summary>Hücrenin köprülü (eşleşen) kenar maskesi (bit i = kenar i); yoksa 0.</summary>
+        public int MaskAt(CellCoord cell) => _shown.TryGetValue(cell, out var entry) && entry.seam != null ? entry.mask & EdgeBits : 0;
+
+        /// <summary>Hücrenin ışıklı (dolu ama eşleşmeyen komşuya bakan) kenar maskesi; yoksa 0.</summary>
+        public int GlowMaskAt(CellCoord cell) =>
+            _shown.TryGetValue(cell, out var entry) && entry.seam != null ? (entry.mask >> CellEdges.Count) & EdgeBits : 0;
 
         /// <summary>Hücrenin eşleşen (köprülenecek) kenarları: komşu dolu ve kenar tipleri aynı.</summary>
-        public static int MatchMask(CellMap map, CellCoord cell)
+        public static int MatchMask(CellMap map, CellCoord cell) => Masks(map, cell) & EdgeBits;
+
+        // Alt beş bit eşleşen, üst beş bit dolu ama eşleşmeyen kenarlar.
+        private static int Masks(CellMap map, CellCoord cell)
         {
             if (!map.TryGetTile(cell, out Tile tile))
             {
@@ -39,17 +51,15 @@ namespace MarsRomantik.Game.View
             for (int i = 0; i < CellEdges.Count; i++)
             {
                 var edge = (CellEdge)i;
-                // Şanslı beşgen her kenarla uyar ama rengi yoktur: dikişi kalır, alanı birleştirmez.
-                if (map.TryGetTile(cell.Neighbor(edge), out Tile neighbor) && neighbor[CellEdges.Opposite(edge)] == tile[edge]
-                    && tile[edge] != EdgeType.Lucky)
+                if (map.TryGetTile(cell.Neighbor(edge), out Tile neighbor))
                 {
-                    mask |= 1 << i;
+                    mask |= 1 << (neighbor[CellEdges.Opposite(edge)] == tile[edge] ? i : i + CellEdges.Count);
                 }
             }
             return mask;
         }
 
-        /// <summary>Haritadaki bütün karoların köprülerini yeniler.</summary>
+        /// <summary>Haritadaki bütün karoların uzantılarını yeniler.</summary>
         public void Refresh(MapView mapView, CellMap map)
         {
             _stale.Clear();
@@ -57,25 +67,38 @@ namespace MarsRomantik.Game.View
             int edges = 0;
             foreach (CellCoord cell in map.OccupiedCells)
             {
-                int mask = MatchMask(map, cell);
+                int mask = Masks(map, cell);
+                for (int i = 0; mask != 0 && i < CellEdges.Count; i++)
+                {
+                    mask |= IsCornerFull(map, cell, i) ? 1 << (i + 2 * CellEdges.Count) : 0; // uç köşe dolunca yer değiştirir
+                }
                 if (mask == 0 || !map.TryGetTile(cell, out Tile tile) || !mapView.TryGetTileObject(cell, out GameObject owner))
                 {
                     continue;
                 }
-                for (int m = mask; m != 0; m &= m - 1)
+                for (int m = mask & EdgeBits; m != 0; m &= m - 1)
                 {
                     edges++;
                 }
                 _stale.Remove(cell);
-                int key = mask | (LineOwnerMask(cell, mask) << CellEdges.Count);
-                if (_shown.TryGetValue(cell, out var entry) && entry.mask == key && entry.owner == owner && entry.seam != null)
+                if (_shown.TryGetValue(cell, out var entry) && entry.mask == mask && entry.owner == owner && entry.seam != null)
                 {
                     continue;
                 }
-                Show(mapView, cell, tile, mask, owner, entry.seam);
+                int before = entry.owner == owner ? entry.mask & EdgeBits : 0;
+                if (before != (mask & EdgeBits))
+                {
+                    mapView.SetOpenWalls(cell, tile, mask & EdgeBits);
+                }
+                Show(mapView, map, cell, tile, mask, owner, entry.seam);
             }
             foreach (CellCoord cell in _stale)
             {
+                // Komşusu kalmayan karo (geri alma): birleşmiş kenarlarının yan yüzleri geri gelir.
+                if ((_shown[cell].mask & EdgeBits) != 0 && map.TryGetTile(cell, out Tile alone))
+                {
+                    mapView.SetOpenWalls(cell, alone, 0);
+                }
                 ViewObjects.Destroy(_shown[cell].seam);
                 _shown.Remove(cell);
                 _meshes.Release(cell);
@@ -83,16 +106,17 @@ namespace MarsRomantik.Game.View
             SeamEdges = edges;
         }
 
-        private void Show(MapView mapView, CellCoord cell, Tile tile, int mask, GameObject owner, GameObject old)
+        private void Show(MapView mapView, CellMap map, CellCoord cell, Tile tile, int mask, GameObject owner, GameObject old)
         {
-            Mesh mesh = BuildSeamMesh(tile, mask, mapView.Palette, mapView.ShapeOf(cell), LineOwnerMask(cell, mask));
+            Mesh mesh = BuildSeamMesh(tile, mask & EdgeBits, mapView.Palette, mapView.ShapeOf(cell),
+                (mask >> CellEdges.Count) & EdgeBits, OuterPoints(mapView, map, cell, mask));
             _meshes.Set(cell, mesh);
             GameObject seam = old;
             if (seam == null || seam.transform.parent != owner.transform)
             {
                 ViewObjects.Destroy(old);
                 seam = new GameObject("Dikiş");
-                // Karo nesnesinin yerel uzayı karonun mesh uzayıdır (boyut 1): köprü de orada çizilir.
+                // Karo nesnesinin yerel uzayı karonun mesh uzayıdır (boyut 1): uzantı da orada çizilir.
                 seam.transform.SetParent(owner.transform, false);
                 seam.AddComponent<MeshFilter>();
                 var meshRenderer = seam.AddComponent<MeshRenderer>();
@@ -101,116 +125,215 @@ namespace MarsRomantik.Game.View
                 meshRenderer.receiveShadows = false;
             }
             seam.GetComponent<MeshFilter>().sharedMesh = mesh;
-            _shown[cell] = (owner, seam, mask | (LineOwnerMask(cell, mask) << CellEdges.Count));
+            _shown[cell] = (owner, seam, mask);
         }
 
-        /// <summary>
-        /// Köprü yarıları: maskedeki her kenarda, karonun üst yüzü yüksekliğinde, boşluğu açılmış kenardan hücrenin ortak
-        /// kenar çizgisine uzanan şerit; dilimin rengiyle. Çağıran mesh'i işi bitince yok etmelidir.
-        /// </summary>
-        /// <summary>Köprü yarısının ortak kenarın ötesine uzaması, karo kalınlığına oranla.</summary>
-        public const float Overreach = 0.5f;
+        // ---------- Ortak noktalar ----------
 
-        /// <summary>
-        /// Beyaz alandaki soluk çizgiyi bir eşleşen kenarda iki karodan yalnızca biri çizer (ikisi çizince kürede iki paralel
-        /// çizgi görünüyordu): indeksi küçük olan.
-        /// </summary>
-        public static int LineOwnerMask(CellCoord cell, int mask)
+        // Her kenarın iki dış ucu (2i: baş, 2i + 1: son), karo yerel uzayında ve kenarın kendi yüksekliğinde.
+        private static Vector3[] OuterPoints(MapView mapView, CellMap map, CellCoord cell, int mask)
         {
-            int owned = 0;
+            var outer = new Vector3[2 * CellEdges.Count];
+            Quaternion toCell = Quaternion.Inverse(mapView.CellRotation(cell));
+            Vector3 center = mapView.CellToLocalPosition(cell);
             for (int i = 0; i < CellEdges.Count; i++)
             {
-                if ((mask & (1 << i)) != 0 && cell.Index < cell.Neighbor((CellEdge)i).Index)
+                bool match = (mask & (1 << i)) != 0;
+                if (!match && (mask & (1 << (i + CellEdges.Count))) == 0)
                 {
-                    owned |= 1 << i;
+                    continue;
+                }
+                float height = match ? 1f : 1f - GlowDepth;
+                for (int end = 0; end < 2; end++)
+                {
+                    outer[2 * i + end] = toCell * (SharedPoint(mapView, map, cell, i, end == 1, height) - center) / mapView.HexSize;
                 }
             }
-            return owned;
+            return outer;
         }
 
-        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape, int lineMask = -1)
+        /// <summary>
+        /// Kenarın bir ucunda iki karonun buluştuğu nokta (haritanın uzayı); iki karodan da aynı çıkar. Köşenin çevresindeki
+        /// bütün hücreler doluysa <see cref="WeldPoint"/>; biri boşsa iki karonun kendi köşelerinin tam ortası (uç boş hücreye
+        /// taşmaz). <paramref name="height"/>: karo kalınlığına oranla yükseklik.
+        /// </summary>
+        public static Vector3 SharedPoint(MapView mapView, CellMap map, CellCoord cell, int edge, bool end, float height)
+        {
+            int corner = end ? (edge + 1) % CellEdges.Count : edge;
+            if (IsCornerFull(map, cell, corner))
+            {
+                return WeldPoint(mapView, cell, corner, height);
+            }
+            CellCoord other = cell.Neighbor((CellEdge)edge);
+            int back = (int)CellEdges.Opposite((CellEdge)edge);
+            return (BodyCorner(mapView, cell, corner, height) + BodyCorner(mapView, other, end ? back : (back + 1) % CellEdges.Count, height)) * 0.5f;
+        }
+
+        private static Vector3 BodyCorner(MapView mapView, CellCoord cell, int corner, float height)
+        {
+            Vector3 local = mapView.ShapeOf(cell).Inset(mapView.Palette.Gap).CornerBefore(corner);
+            return mapView.CellLocalToMap(cell, local + Vector3.up * (mapView.Palette.Thickness * height));
+        }
+
+        // Köşeden çıkan kenarın öbür yanına geçer: ortak kenar komşuda ters yönde, köşe onun kenarının sonudur.
+        private static void StepAround(ref CellCoord cell, ref int corner)
+        {
+            int theirs = (int)CellEdges.Opposite((CellEdge)corner);
+            cell = cell.Neighbor((CellEdge)corner);
+            corner = (theirs + 1) % CellEdges.Count;
+        }
+
+        private static bool IsCornerFull(CellMap map, CellCoord cell, int corner)
+        {
+            CellCoord current = cell;
+            int at = corner;
+            do
+            {
+                if (!map.IsOccupied(current))
+                {
+                    return false;
+                }
+                StepAround(ref current, ref at);
+            }
+            while (current != cell || at != corner);
+            return true;
+        }
+
+        /// <summary>
+        /// Köşenin (hücrenin i. köşesi) ortak noktası, haritanın uzayında: köşe, o köşeyi paylaşan bütün hücrelerin
+        /// <paramref name="heightShare"/> yüksekliğindeki düzlemlerinin ortalamasına dek merkezden dışa kaldırılır. Hangi
+        /// hücreden sorulursa sorulsun aynıdır.
+        /// </summary>
+        public static Vector3 WeldPoint(MapView mapView, CellCoord cell, int corner, float heightShare = 1f)
+        {
+            Vec3 world = mapView.Layout.Corner(cell, corner);
+            Vector3 outward = new Vector3((float)world.X, (float)world.Y, (float)world.Z).normalized;
+            float top = mapView.Palette.Thickness * mapView.HexSize * heightShare;
+            float height = 0f;
+            int count = 0;
+            CellCoord current = cell;
+            int at = corner;
+            do
+            {
+                Vector3 normal = mapView.CellNormal(current);
+                height += (top + Vector3.Dot(normal, mapView.CellToLocalPosition(current))) / Vector3.Dot(normal, outward);
+                count++;
+                StepAround(ref current, ref at);
+            }
+            while (current != cell || at != corner);
+            return outward * (height / count);
+        }
+
+        // ---------- Mesh ----------
+
+        /// <summary>Beyaz alanlardaki soluk çizginin yarı genişliği (hücre boyutu 1); her karo kendi yarısını çizer.</summary>
+        public const float FaintLineHalfWidth = 0.028f;
+
+        /// <summary>Soluk çizginin yüzeyi.</summary>
+        public const InkSurface FaintLineSurface = InkSurface.Muted;
+
+        /// <summary>Işıklı aralığın üst yüzden derinliği, karo kalınlığına oranla.</summary>
+        public const float GlowDepth = 0.1f;
+
+        /// <summary>
+        /// Karonun uzantıları (karo yerel uzayı, boyut 1): <paramref name="mask"/> eşleşen, <paramref name="glowMask"/>
+        /// ışıklı kenarlar. <paramref name="outer"/> kenarların ortak dış uçları (2i, 2i + 1); verilmezse (düzlemsel şekil,
+        /// testler) hücrenin köşelerinin üstü. Çağıran mesh'i işi bitince yok etmelidir.
+        /// </summary>
+        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape, int glowMask = 0, Vector3[] outer = null)
         {
             var buffer = new MeshBuffer();
             CellShape body = shape.Inset(palette.Gap);
             Vector3 lift = Vector3.up * palette.Thickness;
-            Vector3 below = lift + Vector3.down;
-            int points = Mathf.Min(body.EdgePointCount, shape.EdgePointCount);
             for (int i = 0; i < CellEdges.Count; i++)
             {
-                if ((mask & (1 << i)) == 0)
+                bool match = (mask & (1 << i)) != 0;
+                if (!match && (glowMask & (1 << i)) == 0)
                 {
                     continue;
                 }
-                InkSurface surface = TileMeshBuilder.TopSurface(tile.GetEdge(i));
-                for (int s = 0; s + 1 < points; s++)
+                Vector3 drop = match ? Vector3.zero : Vector3.up * (palette.Thickness * GlowDepth);
+                Vector3 a = body.CornerBefore(i) + lift - drop, b = body.CornerAfter(i) + lift - drop;
+                Vector3 outerA = outer != null ? outer[2 * i] : shape.CornerBefore(i) + lift - drop;
+                Vector3 outerB = outer != null ? outer[2 * i + 1] : shape.CornerAfter(i) + lift - drop;
+                EdgeType type = tile.GetEdge(i);
+                InkSurface surface = match ? TileMeshBuilder.TopSurface(type) : InkSurface.GlowSoft;
+                // Dış şerit: beyazda soluk çizginin, ışıkta parlak çekirdeğin bu karodaki yarısı. Ayrı parça; üst üste binmez.
+                bool split = !match || surface == InkSurface.Paper;
+                float share = match ? Mathf.Clamp(1f - FaintLineHalfWidth / Mathf.Max(0.001f, (outerA - a + outerB - b).magnitude * 0.5f), 0.2f, 0.9f) : 0.5f;
+                Vector3 midA = split ? Vector3.Lerp(a, outerA, share) : outerA;
+                Vector3 midB = split ? Vector3.Lerp(b, outerB, share) : outerB;
+                AddTop(buffer, a, b, midB, midA, surface);
+                if (split)
                 {
-                    Vector3 a = shape.EdgePoint(i, s), b = shape.EdgePoint(i, s + 1);
-                    // Küre üstünde komşu karoların üst yüzleri ortak kenarda birbirinden ayrılır (dışbükey kıvrım): yarılar
-                    // ortak çizginin biraz ötesine uzanıp üst üste biner, aradan yan yüz görünmez. Uzama kenara dik.
-                    Vector3 along = (b - a).normalized;
-                    Vector3 outward = new Vector3(along.z, 0f, -along.x);
-                    if (Vector3.Dot(outward, (a + b) * 0.5f) < 0f)
-                    {
-                        outward = -outward;
-                    }
-                    Vector3 reach = outward * (palette.Thickness * Overreach);
-                    buffer.AddQuadOutward(body.EdgePoint(i, s) + lift, body.EdgePoint(i, s + 1) + lift,
-                        b + reach + lift, a + reach + lift, surface, below);
+                    AddTop(buffer, midA, midB, outerB, outerA, match ? FaintLineSurface : InkSurface.Glow);
                 }
-                if (tile.GetEdge(i) == EdgeType.Track)
+                InkSurface side = match ? TilePalette.SideSurfaceFor(type) : InkSurface.GlowSoft;
+                // Komşununkiyle yüz yüze duran iç duvar: yalnızca karo zıplarken görünür; üst kenarı azıcık aşağıda, dikişe sızmaz.
+                Vector3 hidden = Vector3.down * 0.01f;
+                AddWall(buffer, outerA + hidden, outerB + hidden, side, Vector3.zero);
+                Vector3 inside = (a + b + outerA + outerB) * 0.25f;
+                // Yandaki kenar da köprülüyse ve uçları aynı noktadaysa arada duvar yok (tek parça yüzey).
+                int previous = (i + CellEdges.Count - 1) % CellEdges.Count, next = (i + 1) % CellEdges.Count;
+                if (!Joined(outer, mask, glowMask, match, previous, 2 * previous + 1, outerA))
                 {
-                    AddTrackBridge(buffer, palette, body, shape, i, lift);
+                    AddWall(buffer, a, outerA, side, inside);
                 }
-                if (surface == InkSurface.Paper && (lineMask & (1 << i)) != 0)
+                if (!Joined(outer, mask, glowMask, match, next, 2 * next, outerB))
                 {
-                    // Ege (2026-11-29): büyük beyaz alanlarda karolar ayırt edilsin; ortak çizgide soluk ince bir çizgi.
-                    for (int s = 0; s + 1 < points; s++)
-                    {
-                        AddFaintLine(buffer, shape.EdgePoint(i, s), shape.EdgePoint(i, s + 1), lift + Vector3.up * FaintLineLift);
-                    }
+                    AddWall(buffer, b, outerB, side, inside);
+                }
+                if (match && type == EdgeType.Track)
+                {
+                    AddTrackBridge(buffer, palette, body, i, lift, outerA, outerB);
                 }
             }
             return buffer.ToMesh("Dikiş");
         }
 
-        // Hat iki karo arasında kesilmesin: karonun şeridi boşluğu açılmış kenarda biter, köprü onu ortak çizginin ötesine uzatır.
-        private static void AddTrackBridge(MeshBuffer buffer, TilePalette palette, CellShape body, CellShape shape, int edge, Vector3 lift)
+        private static bool Joined(Vector3[] outer, int mask, int glowMask, bool match, int edge, int point, Vector3 at)
+        {
+            return outer != null && ((match ? mask : glowMask) & (1 << edge)) != 0 && (outer[point] - at).sqrMagnitude < 1e-6f;
+        }
+
+        private static void AddTop(MeshBuffer buffer, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, InkSurface surface)
+        {
+            buffer.AddQuadOutward(p0, p1, p2, p3, surface, (p0 + p1 + p2 + p3) * 0.25f + Vector3.down);
+        }
+
+        // Üst kenardan karonun tabanına inen yüz; inside'ın tersine bakar.
+        private static void AddWall(MeshBuffer buffer, Vector3 p, Vector3 q, InkSurface surface, Vector3 inside)
+        {
+            var baseP = new Vector3(p.x, 0f, p.z);
+            var baseQ = new Vector3(q.x, 0f, q.z);
+            buffer.AddQuadOutward(p, q, baseQ, baseP, surface, new Vector3(inside.x, (p.y + q.y) * 0.25f, inside.z));
+        }
+
+        // Hat iki karo arasında kesilmesin: karonun şeridinin bittiği yerden ortak kenarın orta noktasına; komşu da tam oraya uzanır.
+        private static void AddTrackBridge(MeshBuffer buffer, TilePalette palette, CellShape body, int edge, Vector3 lift, Vector3 outerA, Vector3 outerB)
         {
             Vector3 direction = body.PortDirection(edge);
-            Vector3 side = new Vector3(-direction.z, 0f, direction.x) * (palette.TrackHalfWidth * palette.CornerRadius);
-            float from = RayToLine(direction, body.CornerBefore(edge), body.CornerAfter(edge)) - palette.Gap;
-            float to = RayToLine(direction, shape.CornerBefore(edge), shape.CornerAfter(edge)) + palette.Thickness * Overreach;
-            Vector3 near = direction * from, far = direction * to;
-            var polygon = new[]
+            float half = palette.TrackHalfWidth * palette.CornerRadius;
+            Vector3 side = new Vector3(-direction.z, 0f, direction.x) * half;
+            Vector3 a = body.CornerBefore(edge), along = body.CornerAfter(edge) - a;
+            Vector3 left = side + direction * RayToLine(direction, a - side, along) + lift;
+            Vector3 right = -side + direction * RayToLine(direction, a + side, along) + lift;
+            Vector3 middle = (outerA + outerB) * 0.5f, across = (outerB - outerA).normalized * half;
+            Vector3 farLeft = middle + across, farRight = middle - across;
+            if (Vector3.Dot(left - right, across) < 0f)
             {
-                new Vector2(side.x + near.x, side.z + near.z),
-                new Vector2(side.x + far.x, side.z + far.z),
-                new Vector2(-side.x + far.x, -side.z + far.z),
-                new Vector2(-side.x + near.x, -side.z + near.z),
-            };
-            PrimitiveShapes.ConvexPrism(buffer, polygon, lift, 1f, palette.TrackHeight, InkSurface.Ink, InkSurface.Ink);
+                (farLeft, farRight) = (farRight, farLeft);
+            }
+            Vector3 up = Vector3.up * palette.TrackHeight;
+            Vector3 center = (left + right + farLeft + farRight) * 0.25f;
+            AddTop(buffer, left + up, right + up, farRight + up, farLeft + up, InkSurface.Ink);
+            buffer.AddQuadOutward(left, farLeft, farLeft + up, left + up, InkSurface.Ink, center);
+            buffer.AddQuadOutward(right, farRight, farRight + up, right + up, InkSurface.Ink, center);
         }
 
-        /// <summary>Beyaz alanlardaki soluk çizginin yarı genişliği (hücre boyutu 1).</summary>
-        public const float FaintLineHalfWidth = 0.02f;
-
-        // Komşunun ortak çizgiyi aşan yarısının üstünde kalsın (kürede o yarı bu karonun düzleminden yüksekte).
-        private const float FaintLineLift = 0.06f;
-
-        /// <summary>Soluk çizginin yüzeyi.</summary>
-        public const InkSurface FaintLineSurface = InkSurface.Muted;
-
-        private static void AddFaintLine(MeshBuffer buffer, Vector3 a, Vector3 b, Vector3 lift)
+        // Merkezden çıkan ışının (y'siz) a noktasından geçen doğruya uzaklığı.
+        private static float RayToLine(Vector3 direction, Vector3 a, Vector3 along)
         {
-            Vector3 along = (b - a).normalized;
-            Vector3 side = new Vector3(-along.z, 0f, along.x) * FaintLineHalfWidth;
-            buffer.AddQuadOutward(a - side + lift, a + side + lift, b + side + lift, b - side + lift, FaintLineSurface, lift + Vector3.down);
-        }
-
-        // Merkezden çıkan ışının (y'siz) a–b doğrusuna uzaklığı.
-        private static float RayToLine(Vector3 direction, Vector3 a, Vector3 b)
-        {
-            Vector3 along = b - a;
             float denominator = direction.x * along.z - direction.z * along.x;
             return Mathf.Abs(denominator) < 1e-6f ? 0f : (a.x * along.z - a.z * along.x) / denominator;
         }

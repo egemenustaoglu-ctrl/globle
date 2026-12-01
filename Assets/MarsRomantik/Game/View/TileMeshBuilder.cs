@@ -48,11 +48,13 @@ namespace MarsRomantik.Game.View
         /// Karonun verilen hücre şeklindeki mesh'i (organik beşgen; şekil boyut 1 için, boşluksuz). Düzenli şekil
         /// <see cref="BuildMesh(Tile, TilePalette)"/> ile aynı mesh'i verir. Çağıran mesh'i işi bitince yok etmelidir.
         /// </summary>
-        public static Mesh BuildMesh(Tile tile, TilePalette palette, CellShape shape)
+        /// <param name="openWalls">Yan yüzü çizilmeyecek kenarlar (bit i): köprüyle komşuya birleşen kenar
+        /// (<see cref="SeamLayer"/>); altta kalan duvar dikişte piksel piksel sızmasın.</param>
+        public static Mesh BuildMesh(Tile tile, TilePalette palette, CellShape shape, int openWalls = 0)
         {
             RequirePalette(palette);
             var buffer = new MeshBuffer();
-            Build(buffer, tile, palette, shape);
+            Build(buffer, tile, palette, shape, openWalls);
             return buffer.ToMesh("Tile " + tile.PackedKey);
         }
 
@@ -104,13 +106,13 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>Karonun tamamını verilen hücre şekliyle (boyut 1, boşluksuz) biriktiriciye ekler.</summary>
-        public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape)
+        public static void Build(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape shape, int openWalls = 0)
         {
             RequireBuffer(buffer);
             RequirePalette(palette);
 
             CellShape body = shape.Inset(palette.Gap); // boşluk bir kez açılır
-            AddBaseBody(buffer, tile, palette, body);
+            AddBaseBody(buffer, tile, palette, body, openWalls);
             // 1-bit döneminin koyu dilim şeridi (siyah zeminde siluet için) Bauhaus'ta yok: zemin açık, yan yüz kömür.
             if (StylePrototype.Dividers)
             {
@@ -212,15 +214,8 @@ namespace MarsRomantik.Game.View
             return StylePrototype.ColorFields ? TilePalette.SliceSurface(type) : InkSurface.Paper;
         }
 
-        /// <summary>Karonun i. diliminin üst rengi: şanslı beşgende her dilim başka renk (gökkuşağı).</summary>
-        public static InkSurface SliceAt(Tile tile, int i)
-        {
-            EdgeType type = tile.GetEdge(i);
-            return type == EdgeType.Lucky && StylePrototype.ColorFields ? TilePalette.LuckySlice(i) : TopSurface(type);
-        }
-
         // Gövde: boşluğu açılmış şekil.
-        private static void AddBaseBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body)
+        private static void AddBaseBody(MeshBuffer buffer, Tile tile, TilePalette palette, CellShape body, int openWalls = 0)
         {
             // Sembol açıklıkları (görsel tur 2): sembolün halesine değen desen motifi çizilmez; sembol temiz bir açıklıkta durur.
             var clearings = new Vector4[TileGeometry.SliceCount];
@@ -245,9 +240,9 @@ namespace MarsRomantik.Game.View
             for (int i = 0; i < TileGeometry.SliceCount && body.IsRegular; i++)
             {
                 buffer.SetClearing(clearings[i]);
-                InkSurface surface = SliceAt(tile, i);
-                InkSurface before = SliceAt(tile, (i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount);
-                InkSurface after = SliceAt(tile, (i + 1) % TileGeometry.SliceCount);
+                InkSurface surface = TopSurface(tile.GetEdge(i));
+                InkSurface before = TopSurface(tile.GetEdge((i + TileGeometry.SliceCount - 1) % TileGeometry.SliceCount));
+                InkSurface after = TopSurface(tile.GetEdge((i + 1) % TileGeometry.SliceCount));
                 bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
                 for (int s = 0; s + 1 < points; s++)
                 {
@@ -267,7 +262,7 @@ namespace MarsRomantik.Game.View
             buffer.SetClearing(Vector4.zero);
             for (int i = 0; i < TileGeometry.SliceCount; i++)
             {
-                for (int s = 0; s + 1 < points; s++)
+                for (int s = 0; s + 1 < points && (openWalls & (1 << i)) == 0; s++)
                 {
                     Vector3 a = body.EdgePoint(i, s);
                     Vector3 b = body.EdgePoint(i, s + 1);
@@ -312,10 +307,10 @@ namespace MarsRomantik.Game.View
             var boundary = new List<bool>(8);
             for (int i = 0; i < n; i++)
             {
-                InkSurface surface = SliceAt(tile, i);
+                InkSurface surface = TopSurface(tile.GetEdge(i));
                 bool symbol = SymbolShapes.HasSymbol(tile.GetEdge(i)); // sembollü dilimde desen her dilim sınırında kesilir
-                bool before = symbol || SliceAt(tile, (i + n - 1) % n) != surface;
-                bool after = symbol || SliceAt(tile, (i + 1) % n) != surface;
+                bool before = symbol || TopSurface(tile.GetEdge((i + n - 1) % n)) != surface;
+                bool after = symbol || TopSurface(tile.GetEdge((i + 1) % n)) != surface;
                 polygon.Clear();
                 boundary.Clear();
                 polygon.Add(Vector3.zero); boundary.Add(before);   // merkez → kıvrım

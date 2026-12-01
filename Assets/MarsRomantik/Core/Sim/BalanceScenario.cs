@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using MarsRomantik.Core.Play;
@@ -61,7 +61,6 @@ namespace MarsRomantik.Core.Sim
         public static readonly IReadOnlyDictionary<string, string> Known = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             { "deste", "Başlangıç destesi (karo)" },
-            { "sansli", "Şanslı beşgen: destenin her n. karosu (0 kapalı)" },
             { "gezegen", "Gezegen boyu: 2 (96 hücre), 3 (216), 4 (384)" },
             { "gezegenBonus", "Gezegen tamamen kaplanınca skor çarpanı (%)" },
             { "delikKomsu", "Delik kuralı: en az bu kadar komşusu dolu hücrede hat kısıtı yok (5; 6 kapalı)" },
@@ -108,7 +107,6 @@ namespace MarsRomantik.Core.Sim
             int energyQuest = baseConfig.EnergyQuestPercent, flag = baseConfig.FlagPercent;
             int deckBalance = baseConfig.DeckBalancePercent;
             int planet = baseConfig.PlanetSize, planetBonus = baseConfig.PlanetBonusPercent, hole = baseConfig.HoleNeighbors;
-            int lucky = baseConfig.LuckyEvery;
             QuestVariant v = baseConfig.QuestVariant;
             int energyReward = v.EnergyReward, flagReward = v.FlagReward, decayStep = v.RewardDecayStep, rewardMin = v.RewardMin;
             int softEnergy = v.SoftEnergy ? 1 : 0;
@@ -119,7 +117,6 @@ namespace MarsRomantik.Core.Sim
                 switch (pair.Key)
                 {
                     case "deste": deck = Int(pair.Value, where); break;
-                    case "sansli": lucky = Int(pair.Value, where); break;
                     case "gezegen": planet = Int(pair.Value, where); break;
                     case "gezegenBonus": planetBonus = Int(pair.Value, where); break;
                     case "delikKomsu": hole = Int(pair.Value, where); break;
@@ -159,7 +156,7 @@ namespace MarsRomantik.Core.Sim
             {
                 return new GameConfig(deck, typeCount, typeWeights, split, trackMin, trackMax, sends, energy, chance, decay,
                     growBase, growStep, reward, trackBase, trackStep, energyQuest, flag, deckBalance,
-                    new QuestVariant(energyReward, flagReward, decayStep, rewardMin, softEnergy == 1), planet, planetBonus, hole, lucky);
+                    new QuestVariant(energyReward, flagReward, decayStep, rewardMin, softEnergy == 1), planet, planetBonus, hole);
             }
             catch (ArgumentException exception)
             {

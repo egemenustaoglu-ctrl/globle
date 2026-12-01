@@ -770,8 +770,11 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        private static readonly int ShimmerId = Shader.PropertyToID("_GlobeShimmer");
+
         private void Update()
         {
+            Shader.SetGlobalFloat(ShimmerId, GameSettings.Current.AmbientMotion ? 1f : 0f); // karolar arası ışıkta parıltı
             if (_session == null)
             {
                 return;

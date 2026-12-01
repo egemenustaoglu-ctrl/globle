@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
 using MarsRomantik.Core.Play;
@@ -41,9 +41,6 @@ namespace MarsRomantik.Game.Play
 
             /// <summary>İlk Line karosu (Globle 2): Line yalnız Line'a bağlanır. Tutorial artık Line öğretmiyor (2026-11-25).</summary>
             Lines,
-
-            /// <summary>İlk şanslı beşgen (2026-11-29): her kenarla uyar.</summary>
-            Lucky,
         }
 
         private readonly Dictionary<Tip, int> _shown = new Dictionary<Tip, int>();
@@ -67,7 +64,6 @@ namespace MarsRomantik.Game.Play
                 case Tip.Skip: return "Tip: no match? Skip tile sends it down";
                 case Tip.FewTiles: return "Tip: perfect fits and quests give tiles";
                 case Tip.Lines: return "New: Lines must connect to Lines";
-                case Tip.Lucky: return "Lucky tile: it matches every neighbor";
                 default: return string.Empty;
             }
         }
@@ -143,15 +139,6 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public bool Update(float now, PlacementSession session)
         {
-            // İlk şanslı beşgen: hemen ve bir kez (oyuncu ne olduğunu karo eldeyken öğrensin).
-            if (session != null && !session.IsOver && session.HasHand && CanShow(Tip.Lucky) && session.Hand.CountOf(EdgeType.Lucky) > 0)
-            {
-                _current = Tip.Lucky;
-                _until = now + ShowSeconds;
-                _lastShown = now;
-                _shown[Tip.Lucky] = 1;
-                return true;
-            }
             // İlk Line karosu: hemen ve bir kez (sessiz hamleler ve bekleme süresi beklenmez; yeni kural).
             if (session != null && !session.IsOver && session.HasHand && CanShow(Tip.Lines) && session.Hand.CountOf(EdgeType.Track) > 0)
             {
@@ -186,7 +173,7 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles || tip == Tip.Lines || tip == Tip.Lucky ? 1 : MaxPerGame);
+        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles || tip == Tip.Lines ? 1 : MaxPerGame);
 
         // Durumdan doğan ipuçları; el değişince bir kez hesaplanır (döngü her karede çalışmaz).
         private Tip Pick(PlacementSession session)

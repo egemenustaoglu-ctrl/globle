@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using MarsRomantik.Core.Grid;
@@ -276,8 +276,7 @@ namespace MarsRomantik.Tests.EditMode
             int energizedMoves = 0;
             foreach (int seed in new[] { 1, 42, 2026 })
             {
-                // Baştan hesap hamle sırasını bilmez; şanslı beşgenin rengi konduğu andaki komşulardan gelir (ayrı test).
-                var session = new PlacementSession(new TileDeck(seed, GameConfig.Default.WithLuckyEvery(0)));
+                var session = new PlacementSession(new TileDeck(seed, GameConfig.Default));
                 int moves = 0;
                 while (session.HasHand && moves < 60)
                 {

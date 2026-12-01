@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.IO;
 using MarsRomantik.Core.Grid;
 using MarsRomantik.Core.Map;
@@ -174,8 +174,8 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Surfaces_InvalidEdgeType_Throws()
         {
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => TilePalette.SliceSurface((EdgeType)8));
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => SymbolShapes.Of((EdgeType)8));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => TilePalette.SliceSurface((EdgeType)7));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => SymbolShapes.Of((EdgeType)7));
         }
 
         [Test]

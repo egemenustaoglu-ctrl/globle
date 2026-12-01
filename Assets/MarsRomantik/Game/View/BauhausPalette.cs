@@ -47,6 +47,9 @@ namespace MarsRomantik.Game.View
         /// <summary>Vurgu: mercanın bir ton koyusu (seçim, uyarı).</summary>
         public static Color Accent = Hex(0xE58A82);
 
+        /// <summary>Karolar arası ışık (2026-12-01): sıcak krem.</summary>
+        public static readonly Color Glow = Hex(0xFFF0CB);
+
         // Renkler değiştirilebilir: sanat stili denemeleri (ArtStyleCapture, 2026-11-24) geçici olarak başka bir palet
         // kurar; Restore varsayılana döner. Oyun kodu bu alanları yalnızca okur.
         private static readonly Color[] Defaults =
@@ -94,6 +97,7 @@ namespace MarsRomantik.Game.View
             SetIfPresent(material, "_Grid", Grid);
             SetIfPresent(material, "_Muted", Muted);
             SetIfPresent(material, "_Accent", Accent);
+            SetIfPresent(material, "_Glow", Glow);
         }
 
         private static void SetIfPresent(Material material, string property, Color color)

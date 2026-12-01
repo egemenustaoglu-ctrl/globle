@@ -38,27 +38,6 @@ namespace MarsRomantik.Game.View
             new[] { new Vector2(-0.22f, -0.74f), new Vector2(0.22f, -0.74f), new Vector2(0.22f, 0.74f), new Vector2(-0.22f, 0.74f) },
         };
 
-        // Şanslı beşgen (2026-11-29): beş köşeli yıldız; ortada beşgen, çevresinde beş üçgen kol (hepsi dışbükey).
-        private static readonly Vector2[][] StarShape = Star(0.86f, 0.36f);
-
-        private static Vector2[][] Star(float outer, float inner)
-        {
-            var parts = new Vector2[6][];
-            var hub = new Vector2[5];
-            for (int k = 0; k < 5; k++)
-            {
-                float a = (126f + 72f * k) * Mathf.Deg2Rad; // iç köşe: iki kolun arası
-                hub[k] = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * inner;
-            }
-            parts[0] = hub;
-            for (int k = 0; k < 5; k++)
-            {
-                float tip = (90f + 72f * k) * Mathf.Deg2Rad;
-                parts[k + 1] = new[] { hub[(k + 4) % 5], new Vector2(Mathf.Cos(tip), Mathf.Sin(tip)) * outer, hub[k] };
-            }
-            return parts;
-        }
-
         // Şimşek: sola yatık iki paralelkenar; alttaki sağa kaydırılmış (zikzak).
         private static readonly Vector2[][] BoltShape =
         {
@@ -92,7 +71,6 @@ namespace MarsRomantik.Game.View
                 case EdgeType.Cross: return CrossShape;
                 case EdgeType.Bolt: return BoltShape;
                 case EdgeType.Track: return None;
-                case EdgeType.Lucky: return StarShape;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Geçersiz kenar tipi.");
             }

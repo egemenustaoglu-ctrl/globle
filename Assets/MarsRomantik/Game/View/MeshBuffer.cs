@@ -87,6 +87,12 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Nötr ve hat diliminin yan yüzü.</summary>
         PaperSide = 22,
+
+        /// <summary>Karolar arası ışığın parlak çekirdeği (2026-12-01).</summary>
+        Glow = 23,
+
+        /// <summary>Karolar arası ışığın karoya yakın yumuşak yanı.</summary>
+        GlowSoft = 24,
     }
 
     /// <summary>
@@ -96,7 +102,7 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 23;
+        public const int SurfaceCount = 25;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 

@@ -345,6 +345,17 @@ namespace MarsRomantik.Game.View
             RefreshSeams(map);
         }
 
+        /// <summary>Karonun mesh'ini, verilen kenarların yan yüzleri olmadan yeniler (<see cref="SeamLayer"/>: birleşen kenarlar).</summary>
+        internal void SetOpenWalls(CellCoord cell, Tile tile, int openWalls)
+        {
+            if (TryGetTileObject(cell, out GameObject tileObject))
+            {
+                Mesh mesh = TileMeshBuilder.BuildMesh(tile, RequirePalette(), ShapeOf(cell), openWalls);
+                tileObject.GetComponent<MeshFilter>().sharedMesh = mesh;
+                _ownedMeshes.Set(cell, mesh);
+            }
+        }
+
         /// <summary>Hücrenin karo nesnesini verir; yoksa false döner.</summary>
         public bool TryGetTileObject(CellCoord cell, out GameObject tileObject)
         {

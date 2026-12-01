@@ -43,35 +43,124 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void SeamMesh_ReachesPastTheSharedEdge_AtTileTopHeight()
+        public void SeamMesh_FillsMatchedAndGlowingEdges()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();
+            Mesh Build(EdgeType type, int mask, int glow) => SeamLayer.BuildSeamMesh(Tile.Uniform(type), mask, palette, CellShape.Regular, glow);
+            Mesh none = Build(EdgeType.Circle, 0, 0), one = Build(EdgeType.Circle, 1, 0), white = Build(EdgeType.Neutral, 1, 0),
+                track = Build(EdgeType.Track, 1, 0), glow = Build(EdgeType.Circle, 0, 1);
             try
             {
-                Mesh none = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Circle), 0, palette, CellShape.Regular);
-                Assert.AreEqual(0, none.vertexCount, "Eşleşme yoksa köprü yok");
-                Mesh one = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Circle), 1, palette, CellShape.Regular);
-                Assert.Greater(one.vertexCount, 0);
-                float reach = 0f;
-                foreach (Vector3 v in one.vertices)
-                {
-                    Assert.AreEqual(palette.Thickness, v.y, 1e-4f, "Üst yüz yüksekliğinde");
-                    reach = Mathf.Max(reach, new Vector2(v.x, v.z).magnitude);
-                }
-                Assert.Greater(reach, 1f, "Ortak kenarın ötesine uzanır (kürede aradan yan yüz görünmesin)");
-                // Beyaz alanda soluk çizgi (Ege, 2026-11-29); renkli alanda yok.
-                Mesh white = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Neutral), 1, palette, CellShape.Regular);
-                CollectionAssert.Contains(SurfaceBytes(white), (byte)SeamLayer.FaintLineSurface, "Beyazda çizgi");
+                Assert.AreEqual(0, none.vertexCount, "Komşu yoksa uzantı yok");
+                Assert.AreEqual(palette.Thickness, one.bounds.max.y, 1e-4f, "Eşleşen kenar üst yüz yüksekliğinde");
+                Assert.AreEqual(0f, one.bounds.min.y, 1e-4f, "Katı: yan yüzleri tabana iner");
+                CollectionAssert.DoesNotContain(SurfaceBytes(one), (byte)InkSurface.Glow, "Eşleşen kenarda ışık yok");
                 CollectionAssert.DoesNotContain(SurfaceBytes(one), (byte)SeamLayer.FaintLineSurface, "Renkte çizgi yok");
-                Object.DestroyImmediate(white);
-                Mesh track = SeamLayer.BuildSeamMesh(Tile.Uniform(EdgeType.Track), 1, palette, CellShape.Regular);
-                Assert.Greater(track.vertexCount, one.vertexCount, "Hat köprüde de sürer");
-                Object.DestroyImmediate(none);
-                Object.DestroyImmediate(one);
-                Object.DestroyImmediate(track);
+                CollectionAssert.Contains(SurfaceBytes(white), (byte)SeamLayer.FaintLineSurface, "Beyazda soluk çizgi");
+                Assert.Greater(track.vertexCount, white.vertexCount, "Hat köprüde de sürer");
+                CollectionAssert.Contains(SurfaceBytes(glow), (byte)InkSurface.Glow, "Eşleşmeyen kenarda ışık");
+                Assert.AreEqual(palette.Thickness * (1f - SeamLayer.GlowDepth), glow.bounds.max.y, 1e-4f, "Işık karoların biraz altında");
             }
             finally
             {
+                foreach (Mesh mesh in new[] { none, one, white, track, glow })
+                {
+                    Object.DestroyImmediate(mesh);
+                }
+                Object.DestroyImmediate(palette);
+            }
+        }
+
+        [Test]
+        public void Seams_AreWatertight_AndTilesNeverOverlap_OnEveryPlanet()
+        {
+            // Ege (2026-12-01): "glitchy bir yer görmek istemiyorum".
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            var host = new GameObject("Dikiş testi");
+            var view = host.AddComponent<MapView>();
+            try
+            {
+                view.Configure(palette, null, 1f);
+                foreach (int size in LevelProgress.PlanetSizes)
+                {
+                    view.SetPlanet(Planet.Get(size));
+                    for (int index = 0; index < Planet.CellCountFor(size); index++)
+                    {
+                        var cell = new CellCoord(size, index);
+                        CellShape body = view.ShapeOf(cell).Inset(palette.Gap);
+                        for (int e = 0; e < CellEdges.Count; e++)
+                        {
+                            string where = "boy " + size + ", hücre " + index + ", kenar " + e;
+                            CellCoord other = cell.Neighbor((CellEdge)e);
+                            int back = (int)CellEdges.Opposite((CellEdge)e);
+                            Vector3 a = SeamLayer.WeldPoint(view, cell, e), b = SeamLayer.WeldPoint(view, cell, (e + 1) % 5);
+                            Assert.Less(Vector3.Distance(a, SeamLayer.WeldPoint(view, other, (back + 1) % 5)), 1e-3f, where + ": köşe ortak");
+                            Assert.Less(Vector3.Distance(b, SeamLayer.WeldPoint(view, other, back)), 1e-3f, where + ": köşe ortak");
+                            // Merkezden ve ortak kenardan geçen düzlem iki karoyu ayırır; gövde kendi yanında kalmalı.
+                            Vector3 wall = Vector3.Cross(a, b).normalized;
+                            if (Vector3.Dot(wall, view.CellToLocalPosition(cell)) < 0f)
+                            {
+                                wall = -wall;
+                            }
+                            foreach (Vector3 corner in new[] { body.CornerBefore(e), body.CornerAfter(e) })
+                            {
+                                foreach (float y in new[] { 0f, palette.Thickness })
+                                {
+                                    Assert.Greater(Vector3.Dot(wall, view.CellLocalToMap(cell, corner + Vector3.up * y)), 0.002f,
+                                        where + ": gövde komşunun alanına girmez");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                view.ReleaseResources();
+                Object.DestroyImmediate(host);
+                Object.DestroyImmediate(palette);
+            }
+        }
+
+        [Test]
+        public void Seams_BothTilesMeetAtTheSamePoint_OnAHalfFilledPlanet()
+        {
+            var palette = ScriptableObject.CreateInstance<TilePalette>();
+            var host = new GameObject("Dikiş testi");
+            var view = host.AddComponent<MapView>();
+            try
+            {
+                view.Configure(palette, null, 1f);
+                foreach (int seed in new[] { 1, 2, 3 })
+                {
+                    CellMap map = PlacementController.BuildDemoMap(GameConfig.Default, seed, 40);
+                    view.Rebuild(map);
+                    int shared = 0;
+                    foreach (CellCoord cell in map.OccupiedCells)
+                    {
+                        for (int e = 0; e < CellEdges.Count; e++)
+                        {
+                            CellCoord other = cell.Neighbor((CellEdge)e);
+                            if (!map.IsOccupied(other))
+                            {
+                                continue;
+                            }
+                            int back = (int)CellEdges.Opposite((CellEdge)e);
+                            foreach (float height in new[] { 1f, 1f - SeamLayer.GlowDepth })
+                            {
+                                Assert.Less(Vector3.Distance(SeamLayer.SharedPoint(view, map, cell, e, false, height),
+                                    SeamLayer.SharedPoint(view, map, other, back, true, height)), 1e-3f, cell + " kenar " + e);
+                                shared++;
+                            }
+                        }
+                    }
+                    Assert.Greater(shared, 60);
+                }
+            }
+            finally
+            {
+                view.ReleaseResources();
+                Object.DestroyImmediate(host);
                 Object.DestroyImmediate(palette);
             }
         }
