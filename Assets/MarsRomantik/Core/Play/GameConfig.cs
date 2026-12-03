@@ -148,7 +148,7 @@ namespace MarsRomantik.Core.Play
         public int AdaptiveEvery { get; }
 
         /// <summary>Bukalemun aralığının başlangıç değeri.</summary>
-        public const int DefaultAdaptiveEvery = 12;
+        public const int DefaultAdaptiveEvery = 20; // önce 12; seyrek yıldız, büyük deste: kötü giden oyun erken bitmesin (Ege, 2026-12-03)
 
         /// <summary>Aynı ayarlar, başka bukalemun aralığıyla (0 kapalı).</summary>
         public GameConfig WithAdaptiveEvery(int every)
@@ -182,7 +182,7 @@ namespace MarsRomantik.Core.Play
         /// Başlangıç destesinin gezegene oranı, yüzde. Denge laboratuvarı (2026-11-19, 96 hücre, Planlayıcı): görev ödülü 6
         /// ile görevlerin çoğunu (≥%50) başaran oyunların %70'i gezegeni kaplar, azını (&lt;%30) başaranların hiçbiri.
         /// </summary>
-        public const int DeckSharePercent = 42; // 2026-12-03 (bukalemunla, 400 oyun): 40 karo, Uyumcu %34 / Planlayici %60. // 2026-12-01 (jokersiz, lab 400 oyun): 96 hücrede 54 karo, Uyumcu %35 / Planlayıcı %53 kaplar; önce: 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
+        public const int DeckSharePercent = 48; // 2026-12-03 (bukalemun 20'de bir, 400 oyun): 46 karo, Uyumcu %36 / Planlayıcı %59. // 2026-12-01 (jokersiz, lab 400 oyun): 96 hücrede 54 karo, Uyumcu %35 / Planlayıcı %53 kaplar; önce: 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
 
         /// <summary>96 hücrelik gezegenin destesi (95 hücrenin %45'i).</summary>
         public static readonly int DefaultDeck96 = DefaultDeckFor(2);
@@ -237,7 +237,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 16; // 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
+        public const int RulesVersion = 17; // 17: bukalemun 20'de bir, yeni desteler; 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

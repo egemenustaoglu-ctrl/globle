@@ -56,6 +56,7 @@ namespace MarsRomantik.Core.Sim
         public int Unplaceable;        // hiçbir yere hiçbir dönüşle konamayan karo
         public long FrontierCellChecks; // hamle başına sınır hücresi sayılarının toplamı
         public double[] BottleneckShare = new double[ScoreRules.Needs.Count]; // eşit en düşükler arasında paylaştırılır
+        public int BaseScore;           // gezegen bonusundan önceki skor
         public int ScoreWithoutEnergy;  // aynı haritanın enerji çarpanı %100 (etkisiz) iken skoru
         public double MaxEnergyShare;   // en büyük enerjili grubun enerji fazlasının toplam üretime oranı (eski ölçü)
 
@@ -492,6 +493,7 @@ namespace MarsRomantik.Core.Sim
             result.Score = session.Score;
             result.Placed = session.PlacedCount;
             result.Perfect = session.PerfectCount;
+            result.BaseScore = session.BaseScore;
             result.PlanetFull = session.Map.IsFull;
             result.EmptyCells = session.Map.EmptyCount;
             int[] values = session.NeedValues();

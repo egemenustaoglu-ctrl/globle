@@ -29,7 +29,7 @@ namespace MarsRomantik.Core.Sim
         public double BlockedCellRatio;     // hiçbir dönüşte konamayan sınır hücresi / sınır hücresi
         public double SendsPerGame, PaidSendsPerGame;
         public double EnergyScoreShare;     // (skor − elektriksiz skor) / skor
-        public double CollapseRate;         // skoru ortancanın %40'ından düşük oyun
+        public double CollapseRate;         // bonussuz skoru ortancanın %40'ından düşük oyun
         public double NeedGap;              // oyun sonu (en yüksek − en düşük ihtiyaç) / en yüksek, ortalama
         public double QuestsPer10Tiles;     // haritaya çıkan görev / 10 konan karo
         public int[] QuestSpawned = new int[GameResult.QuestKinds];
@@ -107,6 +107,8 @@ namespace MarsRomantik.Core.Sim
             long moves = games.Sum(g => (long)g.Moves);
             long frontier = games.Sum(g => g.FrontierCellChecks);
             int median = Quantile(scores, 0.5);
+            // Çöküş bonussuz skorla: oyunların yarısı gezegeni kaplayınca ortanca ×1,5'e kayar, eşik boş yere yükselirdi (2026-12-03).
+            int baseMedian = Quantile(games.Select(g => g.BaseScore).OrderBy(b => b).ToList(), 0.5);
             var summary = new LabBotSummary
             {
                 Bot = bot,
@@ -136,7 +138,7 @@ namespace MarsRomantik.Core.Sim
                 SendsPerGame = games.Average(g => g.Sends),
                 PaidSendsPerGame = games.Average(g => g.PaidSends),
                 EnergyScoreShare = games.Average(g => g.Score > 0 ? (double)(g.Score - g.ScoreWithoutEnergy) / g.Score : 0),
-                CollapseRate = games.Count(g => g.Score < 0.4 * median) / (double)games.Count,
+                CollapseRate = games.Count(g => g.BaseScore < 0.4 * baseMedian) / (double)games.Count,
                 NeedGap = games.Average(g => g.MaxNeedValue > 0 ? (double)(g.MaxNeedValue - g.MinNeedValue) / g.MaxNeedValue : 0),
                 QuestsPer10Tiles = placed > 0 ? games.Sum(g => (double)g.QuestSpawned.Sum()) * 10 / placed : 0,
             };
@@ -397,7 +399,7 @@ namespace MarsRomantik.Core.Sim
             checks.Add(new BalanceCheck("D6", "Hiçbir yere konamayan karo", P(s.UnplaceableRate, 2),
                 $"≤ {P(BalanceTargets.UnplaceablePass, 1)}", AtMost(s.UnplaceableRate, BalanceTargets.UnplaceablePass, BalanceTargets.UnplaceableWarn)));
 
-            checks.Add(new BalanceCheck("D7", "Erken çöküş (skor < ortancanın %40'ı)", P(s.CollapseRate),
+            checks.Add(new BalanceCheck("D7", "Erken çöküş (bonussuz skor < ortancanın %40'ı)", P(s.CollapseRate),
                 $"≤ {P(BalanceTargets.CollapsePass)}", AtMost(s.CollapseRate, BalanceTargets.CollapsePass, BalanceTargets.CollapseWarn)));
 
             double runaway = (double)s.P99Length / result.Config.StartingDeckSize;
@@ -515,7 +517,7 @@ namespace MarsRomantik.Core.Sim
                           "sayılmaz (konsey). Ham oranlar senaryo ayrıntısında. Enerjili gruba konan Enerji görevi kural gereği Büyütme'ye " +
                           "döner ve Büyütme sayılır; sayısı Enerji denetiminde ayrıca yazılır.");
             md.AppendLine("- **Anında:** görevin haritaya çıktığı hamlede tamamlanması (bedava ödül).");
-            md.AppendLine("- **Erken çöküş:** skoru o botun ortancasının %40'ından düşük oyun. **Kaçak uzama:** %99 dilim oyun uzunluğunun desteye oranı.");
+            md.AppendLine("- **Erken çöküş:** gezegen bonusu öncesi skoru o botun ortancasının %40'ından düşük oyun. **Kaçak uzama:** %99 dilim oyun uzunluğunun desteye oranı.");
             md.AppendLine("- **Evreler:** Açılış 1–10, Erken 11–25, Orta 26–50, Geç 51–80, Uzun 81+ (konmuş karo). Görev başarısı görevin doğduğu evreye göre; **zorluk eğrisi (D12)** geç oyunda doğan Büyütme ve Hat görevlerinin başarısıdır.");
             md.AppendLine("- **Sınır:** botlar alta göndermeyi yalnızca karo hiçbir yere konamıyorsa kullanır (pratikte hiç); alta gönderme hakkının etkisi bu yüzden ölçülemez. Planlayıcı bütün seçenekleri koyup geri alarak tek hamle ileri bakar.");
             return md.ToString();

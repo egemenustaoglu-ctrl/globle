@@ -222,7 +222,7 @@ namespace MarsRomantik.Tests.EditMode
             for (int seed = 1; seed <= 60; seed++)
             {
                 var deck = new TileDeck(seed, GameConfig.Default);
-                for (int block = 0; block < 3; block++)
+                for (int block = 0; block < 2; block++)
                 {
                     int count = 0;
                     for (int k = block * every; k < (block + 1) * every; k++)
