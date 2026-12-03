@@ -55,8 +55,8 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(palette.Thickness, one.bounds.max.y, 1e-4f, "Eşleşen kenar üst yüz yüksekliğinde");
                 Assert.AreEqual(0f, one.bounds.min.y, 1e-4f, "Katı: yan yüzleri tabana iner");
                 CollectionAssert.DoesNotContain(SurfaceBytes(one), (byte)InkSurface.Glow, "Eşleşen kenarda ışık yok");
-                CollectionAssert.DoesNotContain(SurfaceBytes(one), (byte)SeamLayer.FaintLineSurface, "Renkte çizgi yok");
-                CollectionAssert.Contains(SurfaceBytes(white), (byte)SeamLayer.FaintLineSurface, "Beyazda soluk çizgi");
+                CollectionAssert.Contains(SurfaceBytes(one), (byte)InkSurface.Paper, "Renkte beyaz çizgi");
+                CollectionAssert.Contains(SurfaceBytes(white), (byte)InkSurface.Planet, "Beyazda lila çizgi");
                 Assert.Greater(track.vertexCount, white.vertexCount, "Hat köprüde de sürer");
                 CollectionAssert.Contains(SurfaceBytes(glow), (byte)InkSurface.Glow, "Eşleşmeyen kenarda ışık");
                 Assert.AreEqual(palette.Thickness * (1f - SeamLayer.GlowDepth), glow.bounds.max.y, 1e-4f, "Işık karoların biraz altında");

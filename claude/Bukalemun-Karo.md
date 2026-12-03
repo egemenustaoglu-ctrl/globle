@@ -35,7 +35,8 @@ Yıldız iyi oynayana daha çok yarıyor. Açık kalan: çok düşük skorlu oyu
 ≤ %2, kaldı); Globle 1 (%2,8) ve Globle 3 (%3,5) uyarı.
 Globle 4 (demoda yok) ölçülmedi; varsayılan destesi 218 → 161.
 
-## Karo sınırı seçenekleri
+## Karo sınırı
 
-Ege: "karolar arası sınırlar biraz belirginleşebilir." `StylePrototype.TileBorder`: 0 bugünkü, 1 kendi renginin koyusu (A),
-2 beyaz çizgi (B), 3 ince koyu çizgi (C). Karşılaştırma: `Builds/karo-siniri-secenekleri.png`. Varsayılan 0; seçim Ege'de.
+Ege: "karolar arası sınırlar biraz belirginleşebilir." `StylePrototype.TileBorder`: 0 eski, 1 kendi renginin koyusu (A),
+2 beyaz çizgi (B), 3 ince koyu çizgi (C). Karşılaştırma: `Builds/karo-siniri-secenekleri.png`. **Ege B'yi seçti (2026-12-03), varsayılan 2:**
+renklerde beyaz, beyaz alanlarda lila çizgi. Line köprüsünün ucuna kapak eklendi; sınır, Line'ın iki yarısının arasından sızıyordu.

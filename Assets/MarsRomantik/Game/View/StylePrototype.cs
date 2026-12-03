@@ -69,14 +69,17 @@
 
         /// <summary>
         /// Birleşen karolar arasındaki sınır (prototip, Ege 2026-12-03: "karolar arası sınırlar biraz belirginleşebilir"):
-        /// 0 bugünkü (yalnız beyazda soluk çizgi), 1 kendi renginin koyusu, 2 beyaz çizgi, 3 ince mürekkep.
+        /// 0 eski (yalnız beyazda soluk çizgi), 1 kendi renginin koyusu, 2 beyaz çizgi (Ege seçti, 2026-12-03), 3 ince mürekkep.
         /// </summary>
-        public static int TileBorder;
+        public static int TileBorder = DefaultTileBorder;
+
+        /// <summary>Seçilen karo sınırı: renklerde beyaz, beyaz alanlarda lila çizgi.</summary>
+        public const int DefaultTileBorder = 2;
 
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()
         {
-            TileBorder = 0;
+            TileBorder = DefaultTileBorder;
             QuestTileStyle = DefaultQuestTileStyle;
             Symbols = SymbolMode.PerRun;
             SymbolColor = SymbolInk.Paper;

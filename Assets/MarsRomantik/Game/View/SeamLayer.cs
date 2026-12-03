@@ -360,6 +360,8 @@ namespace MarsRomantik.Game.View
             AddTop(buffer, left + up, right + up, farRight + up, farLeft + up, InkSurface.Ink);
             buffer.AddQuadOutward(left, farLeft, farLeft + up, left + up, InkSurface.Ink, center);
             buffer.AddQuadOutward(right, farRight, farRight + up, right + up, InkSurface.Ink, center);
+            // Uç yüzü: iki karonun yukarısı farklı yöne baktığından şeritlerin üstü ayrılır; aralıktan karo sınırı görünmesin.
+            buffer.AddQuadOutward(farLeft, farRight, farRight + up, farLeft + up, InkSurface.Ink, center);
         }
 
         // Merkezden çıkan ışının (y'siz) a noktasından geçen doğruya uzaklığı.
