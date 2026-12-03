@@ -422,6 +422,9 @@ namespace MarsRomantik.Core.Play
             {
                 Quest quest = _open[i];
                 bool closed = IsClosed(map, quest);
+                bool isSealed = IsSealed(map, quest);
+                // Bukalemun karo hiçbir görevi bozmaz (Ege, 2026-12-03): alan onun yüzünden kapandıysa görev başarılmış sayılır.
+                bool rescued = isSealed && quest.Kind != QuestKind.Close && SealedByAdaptive(map, quest);
                 bool done;
                 switch (quest.Kind)
                 {
@@ -438,18 +441,18 @@ namespace MarsRomantik.Core.Play
                     default:
                         throw new InvalidOperationException("Bilinmeyen görev türü: " + quest.Kind);
                 }
-                if (done)
+                if (done || rescued)
                 {
                     completed.Add(quest);
                     // Bayrak zarı görevin kimliğinden türer: aynı görev için ortak üretecin akışından bağımsızdır. Sınır: geri alıp
                     // başka yol seçmek sonraki görevlerin kimliğini kaydırabilir (konsey, kabul edildi).
-                    if ((quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track)
+                    if (done && (quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track)
                         && new SeededRandom(Avalanche(Rules.Seed ^ Avalanche(quest.Id ^ 0x165667B1))).NextInt(100) < Rules.FlagPercent)
                     {
                         _open.Add(quest.FlagOf(_nextId++)); // sonra bu döngüde değerlendirilir
                     }
                 }
-                else if (closed && (quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track
+                else if (isSealed && (quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track
                     || (quest.Kind == QuestKind.Energy && !map.Groups.CanStillBeEnergized(quest.Anchor))))
                 {
                     dropped.Add(quest); // hedefe ulaşamaz: ceza yok, olasılığı düşürmez
@@ -545,17 +548,48 @@ namespace MarsRomantik.Core.Play
             }
             if (quest.IsTrack)
             {
-                map.Tracks.GetOpenEnds(quest.Anchor, into);
+                map.Tracks.GetOpenEnds(quest.Anchor, into, quest.Kind != QuestKind.Close);
             }
             else
             {
-                map.Groups.GetOpenEdges(quest.Anchor, into);
+                map.Groups.GetOpenEdges(quest.Anchor, into, quest.Kind != QuestKind.Close); // bukalemundan da büyür
             }
         }
 
         private static bool IsClosed(CellMap map, Quest quest)
         {
             return quest.IsTrack ? map.Tracks.LineOfNode(quest.Anchor).IsClosed : map.Groups.GroupOfBlock(quest.Anchor).IsClosed;
+        }
+
+        // Alan artık hiç büyüyemez (bukalemun karodaki boş kenarlar da dolu).
+        private static bool IsSealed(CellMap map, Quest quest)
+        {
+            return quest.IsTrack ? map.Tracks.LineOfNode(quest.Anchor).IsSealed : map.Groups.GroupOfBlock(quest.Anchor).IsSealed;
+        }
+
+        // Son hamlede konan karo ya da komşusu, alana değen bir bukalemun mu: kapanma onun yerini doldurmasından geldi.
+        private static bool SealedByAdaptive(CellMap map, Quest quest)
+        {
+            CellCoord last = map.LastPlaced;
+            if (quest.Cell == last)
+            {
+                return false; // görevli karo şimdi kondu: zaten kapalı bir deliğe koymak bedava ödül olmasın
+            }
+            for (int i = -1; i < CellEdges.Count; i++)
+            {
+                CellCoord cell = i < 0 ? last : last.Neighbor((CellEdge)i);
+                if (!map.IsAdaptive(cell))
+                {
+                    continue;
+                }
+                if (quest.IsTrack
+                    ? map.Tracks.NodeAt(cell) >= 0 && map.Tracks.LineOfNode(map.Tracks.NodeAt(cell)).Id == map.Tracks.LineOfNode(quest.Anchor).Id
+                    : map.Groups.TouchesGroup(cell, quest.Anchor))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private int TargetFor(QuestKind kind, EdgeType type, CellMap map, int placedCount, int blockSize)
@@ -582,7 +616,7 @@ namespace MarsRomantik.Core.Play
             int largest = 0;
             foreach (ElementGroup group in _groups)
             {
-                if (group.Type == type && !group.IsClosed && group.Size > largest)
+                if (group.Type == type && !group.IsSealed && group.Size > largest)
                 {
                     largest = group.Size;
                 }

@@ -550,7 +550,7 @@ namespace MarsRomantik.Core.Play
             for (int i = 0; i < CellEdges.Count; i++)
             {
                 EdgeType type = hand[(CellEdge)i];
-                if (type != EdgeType.Neutral && type != EdgeType.Track)
+                if (type != EdgeType.Neutral && type != EdgeType.Track && type != EdgeType.Adaptive)
                 {
                     return true;
                 }
@@ -598,7 +598,7 @@ namespace MarsRomantik.Core.Play
                     for (int i = 0; i < CellEdges.Count; i++)
                     {
                         EdgeType type = turned[(CellEdge)i];
-                        if (fits[i] == EdgeFit.Match && type != EdgeType.Neutral && type != EdgeType.Track)
+                        if (fits[i] == EdgeFit.Match && type != EdgeType.Neutral && type != EdgeType.Track && type != EdgeType.Adaptive)
                         {
                             spot = cell;
                             return true;

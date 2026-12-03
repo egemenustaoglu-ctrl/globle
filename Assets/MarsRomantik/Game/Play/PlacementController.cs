@@ -995,7 +995,7 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             float u = (Time.unscaledTime - _slideStart) / SlideSeconds;
-            if (u >= 1f || !_hasHover || _handObject == null || !_handObject.activeSelf || _session == null || !_session.HasHand)
+            if (u >= 1f || (_session != null && _session.HasHand && _session.Hand.IsAdaptive) || !_hasHover || _handObject == null || !_handObject.activeSelf || _session == null || !_session.HasHand)
             {
                 EndSlide();
                 return;
@@ -1015,7 +1015,7 @@ namespace MarsRomantik.Game.Play
             _slideSteps = 0;
             if (_handFilter != null && _handFilter.sharedMesh == _slideMesh && _session != null && _session.HasHand && _hasHover)
             {
-                _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, _hoverCell);
+                _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Map.AdaptedTile(_hoverCell, _session.Hand), _hoverCell);
             }
             ViewObjects.Destroy(_slideMesh);
             _slideMesh = null;
@@ -1352,7 +1352,8 @@ namespace MarsRomantik.Game.Play
             }
 
             float size = _mapView.HexSize;
-            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Hand, _hoverCell); // hücreye biçimlenir
+            // Hücreye biçimlenir; bukalemun karo daha konmadan oradaki renkleri alır.
+            _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Map.AdaptedTile(_hoverCell, _session.Hand), _hoverCell);
             bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;
             _mapView.PlaceOnCell(_handObject.transform, _hoverCell, handLift * size, blocked ? size * BlockedHandScale : size * FloatingHandScale);
             _handRest = _handObject.transform.localPosition;

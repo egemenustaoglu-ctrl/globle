@@ -39,8 +39,13 @@ namespace MarsRomantik.Core.Play
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
             int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null,
             int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent,
-            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors)
+            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors, int adaptiveEvery = DefaultAdaptiveEvery)
         {
+            if (adaptiveEvery < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(adaptiveEvery), adaptiveEvery, "Bukalemun aralığı negatif olamaz (0 kapalı).");
+            }
+            AdaptiveEvery = adaptiveEvery;
             if (holeNeighbors < 1 || holeNeighbors > 6)
             {
                 throw new ArgumentOutOfRangeException(nameof(holeNeighbors), holeNeighbors, "Delik eşiği 1 ile 6 arasında olmalı.");
@@ -139,15 +144,27 @@ namespace MarsRomantik.Core.Play
             return With(StartingDeckSize, weights, PlanetSize);
         }
 
+        /// <summary>Destenin her bu kadar karosundan biri bukalemundur (ödül karoları sayıya girer); 0 kapalı.</summary>
+        public int AdaptiveEvery { get; }
+
+        /// <summary>Bukalemun aralığının başlangıç değeri.</summary>
+        public const int DefaultAdaptiveEvery = 12;
+
+        /// <summary>Aynı ayarlar, başka bukalemun aralığıyla (0 kapalı).</summary>
+        public GameConfig WithAdaptiveEvery(int every)
+        {
+            return With(StartingDeckSize, (int[])_typeWeights.Clone(), PlanetSize, every);
+        }
+
         /// <summary>Destede Hat kenarlı karo çıkabilir mi.</summary>
         public bool HasLines => _typeWeights[(int)EdgeType.Track] > 0;
 
-        private GameConfig With(int deck, int[] typeWeights, int planetSize)
+        private GameConfig With(int deck, int[] typeWeights, int planetSize, int adaptiveEvery = -1)
         {
             return new GameConfig(deck, (int[])_typeCountWeights.Clone(), typeWeights, ArcSplitPercent, TrackEdgesMin,
                 TrackEdgesMax, FreeSends, EnergyPercent, QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep,
                 QuestReward, TrackQuestBase, TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent,
-                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors);
+                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors, adaptiveEvery < 0 ? AdaptiveEvery : adaptiveEvery);
         }
 
         /// <summary>
@@ -165,7 +182,7 @@ namespace MarsRomantik.Core.Play
         /// Başlangıç destesinin gezegene oranı, yüzde. Denge laboratuvarı (2026-11-19, 96 hücre, Planlayıcı): görev ödülü 6
         /// ile görevlerin çoğunu (≥%50) başaran oyunların %70'i gezegeni kaplar, azını (&lt;%30) başaranların hiçbiri.
         /// </summary>
-        public const int DeckSharePercent = 57; // 2026-12-01 (jokersiz, lab 400 oyun): 96 hücrede 54 karo, Uyumcu %35 / Planlayıcı %53 kaplar; önce: 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
+        public const int DeckSharePercent = 42; // 2026-12-03 (bukalemunla, 400 oyun): 40 karo, Uyumcu %34 / Planlayici %60. // 2026-12-01 (jokersiz, lab 400 oyun): 96 hücrede 54 karo, Uyumcu %35 / Planlayıcı %53 kaplar; önce: 2026-11-26: görev ödülü 6 → 5; deste %45 → %50 (96 hücre: 43 → 48) aynı zorluk (lab: Planlayıcı %36, Uyumcu %22)
 
         /// <summary>96 hücrelik gezegenin destesi (95 hücrenin %45'i).</summary>
         public static readonly int DefaultDeck96 = DefaultDeckFor(2);
@@ -220,7 +237,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 15; // 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
+        public const int RulesVersion = 16; // 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)

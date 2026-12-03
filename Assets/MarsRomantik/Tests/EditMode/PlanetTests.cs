@@ -310,13 +310,13 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Config_PlanetSizeAndDeck()
         {
-            Assert.AreEqual(15, GameConfig.RulesVersion);
-            Assert.AreEqual(54, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %57'si");
-            Assert.AreEqual(21, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
-            Assert.AreEqual(54, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
-            Assert.AreEqual(114, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 3).StartingDeckSize);
-            Assert.AreEqual(123, GameConfig.DefaultDeckFor(3)); // 215 × %57 (Globle 3 kendi destesini kullanır)
-            Assert.AreEqual(218, GameConfig.DefaultDeckFor(4)); // 383 × %57
+            Assert.AreEqual(16, GameConfig.RulesVersion);
+            Assert.AreEqual(40, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %42'si");
+            Assert.AreEqual(19, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
+            Assert.AreEqual(40, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
+            Assert.AreEqual(78, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 3).StartingDeckSize);
+            Assert.AreEqual(90, GameConfig.DefaultDeckFor(3)); // 215 × %42 (Globle 3 kendi destesini kullanır)
+            Assert.AreEqual(161, GameConfig.DefaultDeckFor(4)); // 383 × %42
             Assert.AreEqual(4, GameConfig.Default.HoleNeighbors);
             Assert.AreEqual(0, GameConfig.Default.FlagPercent, "Gezegende bayrak görevi yok");
             Assert.AreEqual(Planet.DefaultSize, GameConfig.Default.PlanetSize);

@@ -105,6 +105,12 @@ namespace MarsRomantik.Tests.EditMode
                 int expected = quest.IsTrack
                     ? session.Map.Tracks.LineOfNode(quest.Anchor).OpenEnds
                     : session.Map.Groups.GroupOfBlock(quest.Anchor).OpenEdges;
+                if (quest.Kind != QuestKind.Close)
+                {
+                    // Alan, değdiği bukalemunun boş kenarlarından da büyür: onlar da yanar.
+                    expected += quest.IsTrack ? session.Map.Tracks.LineOfNode(quest.Anchor).AdaptiveOpen
+                        : session.Map.Groups.GroupOfBlock(quest.Anchor).AdaptiveOpen;
+                }
                 Assert.AreEqual(expected, edges.Count, quest.Kind + " " + quest.Id);
                 open++;
             }

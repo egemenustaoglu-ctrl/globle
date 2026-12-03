@@ -120,6 +120,27 @@ namespace MarsRomantik.Game.View
             }
             AddSymbolsBody(buffer, tile, palette, body);
             AddTrackBody(buffer, tile, palette, body);
+            if (tile.CountOf(EdgeType.Adaptive) > 0)
+            {
+                AddAdaptiveStar(buffer, palette, tile.IsAdaptive ? 2f : 1f);
+            }
+        }
+
+        /// <summary>
+        /// Bukalemun karonun ortasındaki yıldız. Bütün kenarları renk aldıktan sonra da durur (o zaman
+        /// <see cref="SeamLayer"/> çizer): renkler karonun içinden birleşir, oyuncu bunu yıldızdan tanır.
+        /// </summary>
+        public static void AddAdaptiveStar(MeshBuffer buffer, TilePalette palette, float size = 1f)
+        {
+            float height = palette.TrackHeight + 0.014f; // Hat göbeğinin üstünde
+            foreach (Vector2[] part in SymbolShapes.Star(0.22f * size, 0.1f * size))
+            {
+                PrimitiveShapes.ConvexPrism(buffer, part, Up(palette.Thickness), palette.CornerRadius, height, InkSurface.Ink, InkSurface.Ink);
+            }
+            foreach (Vector2[] part in SymbolShapes.Star(0.145f * size, 0.065f * size))
+            {
+                PrimitiveShapes.ConvexPrism(buffer, part, Up(palette.Thickness + height), palette.CornerRadius, 0.004f, InkSurface.TriangleColor, InkSurface.Ink);
+            }
         }
 
         /// <summary>

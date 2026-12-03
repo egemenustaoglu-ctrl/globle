@@ -24,6 +24,7 @@ namespace MarsRomantik.Game.View
 
         private readonly Dictionary<CellCoord, (GameObject owner, GameObject seam, int mask)> _shown =
             new Dictionary<CellCoord, (GameObject, GameObject, int)>();
+        private readonly Dictionary<CellCoord, int> _tileKeys = new Dictionary<CellCoord, int>(); // bukalemun: çizilen son hali
         private readonly CellMeshCache _meshes = new CellMeshCache();
         private readonly HashSet<CellCoord> _stale = new HashSet<CellCoord>();
 
@@ -81,12 +82,18 @@ namespace MarsRomantik.Game.View
                     edges++;
                 }
                 _stale.Remove(cell);
-                if (_shown.TryGetValue(cell, out var entry) && entry.mask == mask && entry.owner == owner && entry.seam != null)
+                // Bukalemun karo komşusu gelince (ya da geri alınınca) renk değiştirir: mesh'i yenilenir.
+                bool recolored = map.IsAdaptive(cell) && (!_tileKeys.TryGetValue(cell, out int key) || key != tile.PackedKey);
+                if (recolored)
+                {
+                    _tileKeys[cell] = tile.PackedKey;
+                }
+                if (_shown.TryGetValue(cell, out var entry) && !recolored && entry.mask == mask && entry.owner == owner && entry.seam != null)
                 {
                     continue;
                 }
                 int before = entry.owner == owner ? entry.mask & EdgeBits : 0;
-                if (before != (mask & EdgeBits))
+                if (recolored || before != (mask & EdgeBits))
                 {
                     mapView.SetOpenWalls(cell, tile, mask & EdgeBits);
                 }
@@ -101,6 +108,7 @@ namespace MarsRomantik.Game.View
                 }
                 ViewObjects.Destroy(_shown[cell].seam);
                 _shown.Remove(cell);
+                _tileKeys.Remove(cell);
                 _meshes.Release(cell);
             }
             SeamEdges = edges;
@@ -109,7 +117,8 @@ namespace MarsRomantik.Game.View
         private void Show(MapView mapView, CellMap map, CellCoord cell, Tile tile, int mask, GameObject owner, GameObject old)
         {
             Mesh mesh = BuildSeamMesh(tile, mask & EdgeBits, mapView.Palette, mapView.ShapeOf(cell),
-                (mask >> CellEdges.Count) & EdgeBits, OuterPoints(mapView, map, cell, mask));
+                (mask >> CellEdges.Count) & EdgeBits, OuterPoints(mapView, map, cell, mask),
+                map.IsAdaptive(cell) && tile.CountOf(EdgeType.Adaptive) == 0);
             _meshes.Set(cell, mesh);
             GameObject seam = old;
             if (seam == null || seam.transform.parent != owner.transform)
@@ -240,9 +249,14 @@ namespace MarsRomantik.Game.View
         /// ışıklı kenarlar. <paramref name="outer"/> kenarların ortak dış uçları (2i, 2i + 1); verilmezse (düzlemsel şekil,
         /// testler) hücrenin köşelerinin üstü. Çağıran mesh'i işi bitince yok etmelidir.
         /// </summary>
-        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape, int glowMask = 0, Vector3[] outer = null)
+        public static Mesh BuildSeamMesh(Tile tile, int mask, TilePalette palette, CellShape shape, int glowMask = 0, Vector3[] outer = null,
+            bool star = false)
         {
             var buffer = new MeshBuffer();
+            if (star)
+            {
+                TileMeshBuilder.AddAdaptiveStar(buffer, palette); // bütün kenarları renk almış bukalemun
+            }
             CellShape body = shape.Inset(palette.Gap);
             Vector3 lift = Vector3.up * palette.Thickness;
             for (int i = 0; i < CellEdges.Count; i++)
@@ -259,14 +273,15 @@ namespace MarsRomantik.Game.View
                 EdgeType type = tile.GetEdge(i);
                 InkSurface surface = match ? TileMeshBuilder.TopSurface(type) : InkSurface.GlowSoft;
                 // Dış şerit: beyazda soluk çizginin, ışıkta parlak çekirdeğin bu karodaki yarısı. Ayrı parça; üst üste binmez.
-                bool split = !match || surface == InkSurface.Paper;
-                float share = match ? Mathf.Clamp(1f - FaintLineHalfWidth / Mathf.Max(0.001f, (outerA - a + outerB - b).magnitude * 0.5f), 0.2f, 0.9f) : 0.5f;
+                InkSurface line = BorderLine(type, surface, out float halfWidth);
+                bool split = !match || line != surface;
+                float share = match ? Mathf.Clamp(1f - halfWidth / Mathf.Max(0.001f, (outerA - a + outerB - b).magnitude * 0.5f), 0.2f, 0.9f) : 0.5f;
                 Vector3 midA = split ? Vector3.Lerp(a, outerA, share) : outerA;
                 Vector3 midB = split ? Vector3.Lerp(b, outerB, share) : outerB;
                 AddTop(buffer, a, b, midB, midA, surface);
                 if (split)
                 {
-                    AddTop(buffer, midA, midB, outerB, outerA, match ? FaintLineSurface : InkSurface.Glow);
+                    AddTop(buffer, midA, midB, outerB, outerA, match ? line : InkSurface.Glow);
                 }
                 InkSurface side = match ? TilePalette.SideSurfaceFor(type) : InkSurface.GlowSoft;
                 // Komşununkiyle yüz yüze duran iç duvar: yalnızca karo zıplarken görünür; üst kenarı azıcık aşağıda, dikişe sızmaz.
@@ -289,6 +304,22 @@ namespace MarsRomantik.Game.View
                 }
             }
             return buffer.ToMesh("Dikiş");
+        }
+
+        // Birleşen kenarın ortasındaki çizginin rengi ve yarı genişliği; dilimin rengi dönerse çizgi yoktur.
+        private static InkSurface BorderLine(EdgeType type, InkSurface slice, out float halfWidth)
+        {
+            halfWidth = FaintLineHalfWidth;
+            bool white = slice == InkSurface.Paper;
+            switch (StylePrototype.TileBorder)
+            {
+                case 1: return white ? InkSurface.Planet : TilePalette.SideSurfaceFor(type);
+                case 2: return white ? InkSurface.Planet : InkSurface.Paper;
+                case 3:
+                    halfWidth *= 0.5f;
+                    return InkSurface.Ink;
+                default: return white ? FaintLineSurface : slice;
+            }
         }
 
         private static bool Joined(Vector3[] outer, int mask, int glowMask, bool match, int edge, int point, Vector3 at)
@@ -346,6 +377,7 @@ namespace MarsRomantik.Game.View
                 ViewObjects.Destroy(entry.seam);
             }
             _shown.Clear();
+            _tileKeys.Clear();
             _meshes.Clear();
             SeamEdges = 0;
         }

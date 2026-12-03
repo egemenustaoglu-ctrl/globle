@@ -84,7 +84,7 @@ botlar = Uyumcu
                 { "gorevOdul", "3" }, { "hatGorevTaban", "4" }, { "hatGorevAdim", "17" }, { "enerjiGorev", "35" },
                 { "bayrak", "60" }, { "desteDengesi", "80" }, { "enerjiOdul", "8" }, { "bayrakOdul", "2" },
                 { "odulAzalmaAdim", "30" }, { "odulEnAz", "1" }, { "enerjiKosul", "1" },
-                { "gezegen", "3" }, { "gezegenBonus", "200" }, { "delikKomsu", "3" },
+                { "gezegen", "3" }, { "gezegenBonus", "200" }, { "delikKomsu", "3" }, { "bukalemun", "5" },
             };
             CollectionAssert.AreEquivalent(BalanceConfigKeys.Known.Keys, values.Keys, "Her anahtar test edilmeli");
             GameConfig c = BalanceConfigKeys.Apply(GameConfig.Default, values, "deneme");
@@ -270,7 +270,8 @@ botlar = Uyumcu
             var random = new SeededRandom(77);
             for (int i = 0; i < off.StartingDeckSize; i++)
             {
-                Assert.AreEqual(TileGenerator.Generate(random, off), zero.Peek(i));
+                Tile expected = TileDeck.IsAdaptiveIndex(77, i, off.AdaptiveEvery) ? EdgeTypes.AdaptiveTile : TileGenerator.Generate(random, off);
+                Assert.AreEqual(expected, zero.Peek(i));
             }
         }
 

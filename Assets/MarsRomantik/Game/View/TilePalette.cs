@@ -65,6 +65,7 @@ namespace MarsRomantik.Game.View
                 case EdgeType.Cross: return InkSurface.PlusColor;
                 case EdgeType.Bolt: return InkSurface.Ink;
                 case EdgeType.Track: return InkSurface.Paper;
+                case EdgeType.Adaptive: return InkSurface.GlowSoft; // bukalemunun renk bekleyen dilimi: ışık (Glow beyazdan ayrılmıyordu)
                 default:
                     throw new ArgumentOutOfRangeException(nameof(type), type, "Geçersiz kenar tipi.");
             }
@@ -86,6 +87,7 @@ namespace MarsRomantik.Game.View
                 case EdgeType.Square: return InkSurface.SquareSide;
                 case EdgeType.Cross: return InkSurface.PlusSide;
                 case EdgeType.Bolt: return InkSurface.Ink;
+                case EdgeType.Adaptive: return InkSurface.TriangleSide;
                 default: return InkSurface.PaperSide;
             }
         }

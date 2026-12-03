@@ -67,9 +67,16 @@
         /// <summary>Seçilen işaret (Ege, 2026-11-26): D5, başlık şeritli iki satırlı "NEW QUEST" balonu ("GROW TO 5").</summary>
         public const int DefaultQuestTileStyle = 14;
 
+        /// <summary>
+        /// Birleşen karolar arasındaki sınır (prototip, Ege 2026-12-03: "karolar arası sınırlar biraz belirginleşebilir"):
+        /// 0 bugünkü (yalnız beyazda soluk çizgi), 1 kendi renginin koyusu, 2 beyaz çizgi, 3 ince mürekkep.
+        /// </summary>
+        public static int TileBorder;
+
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()
         {
+            TileBorder = 0;
             QuestTileStyle = DefaultQuestTileStyle;
             Symbols = SymbolMode.PerRun;
             SymbolColor = SymbolInk.Paper;

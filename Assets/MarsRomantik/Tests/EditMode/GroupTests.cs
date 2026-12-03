@@ -359,7 +359,7 @@ namespace MarsRomantik.Tests.EditMode
 
         // Artımlı yapının grupları, karşılaştırılabilir biçimde: her grup üyeleri (hücre:kenar), tip, büyüklük, açık kenar,
         // blok sayısı; gruplar ilk üyeye göre sıralı.
-        private static string Canonical(CellMap map)
+        internal static string Canonical(CellMap map)
         {
             var members = new Dictionary<int, List<string>>();
             var info = new Dictionary<int, ElementGroup>();
@@ -398,7 +398,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // Aynı grupları haritanın tamamından baştan hesaplar (yalnızca test için, artımlı değil).
-        private static string Recount(CellMap map)
+        internal static string Recount(CellMap map)
         {
             var parent = new Dictionary<string, string>();
             string Find(string x)
@@ -413,7 +413,10 @@ namespace MarsRomantik.Tests.EditMode
             foreach (CellCoord cell in map.OccupiedCells)
             {
                 map.TryGetTile(cell, out Tile tile);
-                int[] blocks = OracleBlocks(tile); // uygulamanın blok hesabına dayanmaz
+                int[] blocks = map.IsAdaptive(cell)
+                    ? Enumerable.Range(0, 5).Select(i => tile[(CellEdge)i] >= EdgeType.Circle && tile[(CellEdge)i] <= EdgeType.Bolt
+                        ? (int)tile[(CellEdge)i] : -1).ToArray() // bukalemun: aynı renk karonun içinden birleşir
+                    : OracleBlocks(tile); // uygulamanın blok hesabına dayanmaz
                 blocksOf[cell] = blocks;
                 foreach (int b in blocks.Where(b => b >= 0))
                 {

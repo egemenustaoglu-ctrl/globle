@@ -122,6 +122,13 @@ namespace MarsRomantik.EditorTools
             grid.Refresh(halfMap);
             Face(camera, view, halfMap.StartCell);
             Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "18-gezegen-96-yarim");
+            for (int border = 0; border <= 3; border++) // karo sınırı seçenekleri (2026-12-03)
+            {
+                StylePrototype.TileBorder = border;
+                view.Rebuild(halfMap);
+                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "28-sinir-" + border);
+            }
+            StylePrototype.Reset();
             foreach (int size in new[] { 1, 2, 3 }) // 24: ilk küçük gezegen (2026-11-25)
             {
                 CellMap planetMap = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(size, 400),
@@ -380,6 +387,70 @@ namespace MarsRomantik.EditorTools
             hud.Bind();
             Face(camera, playController.MapView, lowSession.Map.StartCell);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "26-az-karo");
+
+            // Bukalemun (yıldız) karo (2026-12-03): kutuda sırada, elde hücrenin renklerini almış, konmuş, çevresi dolmuş.
+            playController.Begin(new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default));
+            Core.Play.PlacementSession starSession = playController.Session;
+            void StarShot(string name, CellCoord look)
+            {
+                playController.MapView.SyncTiles(starSession.Map);
+                hud.Bind();
+                Face(camera, playController.MapView, look);
+                CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, name);
+            }
+            CellCoord Best(System.Func<CellCoord, bool> allowed)
+            {
+                CellCoord best = default;
+                int most = -1;
+                foreach (CellCoord cell in starSession.Map.GetFrontierSorted())
+                {
+                    if (starSession.CheckHand(cell) == PlacementResult.Ok && allowed(cell)
+                        && starSession.Map.OccupiedNeighborCount(cell) > most)
+                    {
+                        most = starSession.Map.OccupiedNeighborCount(cell);
+                        best = cell;
+                    }
+                }
+                return best;
+            }
+            while (!starSession.Hand.IsAdaptive)
+            {
+                if (starSession.TryPeekNext(0, out Tile upcoming) && upcoming.IsAdaptive)
+                {
+                    StarShot("27-yildiz-a-sirada", starSession.Map.StartCell);
+                }
+                if (starSession.TryPlaceHand(Best(_ => true)) != PlacementResult.Ok)
+                {
+                    starSession.RotateHandClockwise();
+                }
+            }
+            CellCoord starCell = Best(c => starSession.Map.OccupiedNeighborCount(c) <= 3);
+            playController.HoverAt(playController.MapView.Layout.CellToWorld(starCell));
+            hud.SyncHover();
+            StarShot("27-yildiz-b-elde", starCell);
+            playController.PlaceAtHover();
+            StarShot("27-yildiz-c-kondu", starCell);
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                CellCoord side = starCell.Neighbor((CellEdge)i);
+                for (int turn = 0; turn < 40 && !starSession.Map.IsOccupied(side) && starSession.HasHand; turn++)
+                {
+                    if (starSession.TryPlaceHand(side) == PlacementResult.Ok)
+                    {
+                        break;
+                    }
+                    starSession.RotateHandClockwise();
+                    if (turn % 5 == 4)
+                    {
+                        starSession.TrySendHandToBottom();
+                    }
+                }
+                if (i == 3)
+                {
+                    StarShot("27-yildiz-d-renk-aldi", starCell);
+                }
+            }
+            StarShot("27-yildiz-e-cevresi-dolu", starCell);
 
             // Görev etiketleri ve açık kenar vurgusu (M3-4): görevli bir oyun, ilk etiketin üzerine gelinmiş.
             var questDeck = new Core.Play.TileDeck(Game.Play.PlacementController.DefaultSeed, Core.Play.GameConfig.Default);

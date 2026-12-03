@@ -419,7 +419,8 @@ namespace MarsRomantik.Core.Play
             QuestBook.State saved = Quests?.Save();
             try
             {
-                points = ScoreRules.PlacementPoints(Map, cell, hand, fits);
+                Map.TryGetTile(cell, out Tile onMap); // bukalemun karo komşularının tipini aldı
+                points = ScoreRules.PlacementPoints(Map, cell, onMap, fits);
                 if (Quests == null)
                 {
                     return;
@@ -564,6 +565,7 @@ namespace MarsRomantik.Core.Play
             {
                 return result;
             }
+            Map.TryGetTile(cell, out placed); // bukalemun karo komşularının tipini aldı
 
             var perfect = new List<CellCoord>();
             var completed = new List<Quest>();

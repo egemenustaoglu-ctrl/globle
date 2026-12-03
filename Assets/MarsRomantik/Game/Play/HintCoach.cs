@@ -41,6 +41,9 @@ namespace MarsRomantik.Game.Play
 
             /// <summary>İlk Line karosu (Globle 2): Line yalnız Line'a bağlanır. Tutorial artık Line öğretmiyor (2026-11-25).</summary>
             Lines,
+
+            /// <summary>İlk bukalemun karo (2026-12-03): her yere uyar, komşusunun rengini alır.</summary>
+            Chameleon,
         }
 
         private readonly Dictionary<Tip, int> _shown = new Dictionary<Tip, int>();
@@ -64,6 +67,7 @@ namespace MarsRomantik.Game.Play
                 case Tip.Skip: return "Tip: no match? Skip tile sends it down";
                 case Tip.FewTiles: return "Tip: perfect fits and quests give tiles";
                 case Tip.Lines: return "New: Lines must connect to Lines";
+                case Tip.Chameleon: return "Star tile: fits anywhere, copies colors";
                 default: return string.Empty;
             }
         }
@@ -139,6 +143,15 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public bool Update(float now, PlacementSession session)
         {
+            // İlk bukalemun karo: hemen ve bir kez (karo eldeyken anlaşılsın).
+            if (session != null && !session.IsOver && session.HasHand && CanShow(Tip.Chameleon) && session.Hand.IsAdaptive)
+            {
+                _current = Tip.Chameleon;
+                _until = now + ShowSeconds;
+                _lastShown = now;
+                _shown[Tip.Chameleon] = 1;
+                return true;
+            }
             // İlk Line karosu: hemen ve bir kez (sessiz hamleler ve bekleme süresi beklenmez; yeni kural).
             if (session != null && !session.IsOver && session.HasHand && CanShow(Tip.Lines) && session.Hand.CountOf(EdgeType.Track) > 0)
             {
@@ -173,7 +186,7 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles || tip == Tip.Lines ? 1 : MaxPerGame);
+        private bool CanShow(Tip tip) => tip != Tip.None && ShownCount(tip) < (tip == Tip.FewTiles || tip == Tip.Lines || tip == Tip.Chameleon ? 1 : MaxPerGame);
 
         // Durumdan doğan ipuçları; el değişince bir kez hesaplanır (döngü her karede çalışmaz).
         private Tip Pick(PlacementSession session)

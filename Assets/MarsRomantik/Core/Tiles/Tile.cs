@@ -86,6 +86,9 @@ namespace MarsRomantik.Core.Tiles
         public int PackedKey =>
             (int)_e0 | ((int)_e1 << 3) | ((int)_e2 << 6) | ((int)_e3 << 9) | ((int)_e4 << 12);
 
+        /// <summary>Konmamış bukalemun karo mu (beş kenarı da <see cref="EdgeType.Adaptive"/>).</summary>
+        public bool IsAdaptive => PackedKey == (1 << 15) - 1;
+
         /// <summary>PackedKey'den karoyu geri kurar; geçersiz anahtarda ArgumentOutOfRangeException fırlatır.</summary>
         public static Tile FromPackedKey(int key)
         {

@@ -25,7 +25,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             Assert.AreEqual(7, EdgeTypes.Count);
             var values = Enum.GetValues(typeof(EdgeType)).Cast<EdgeType>().Select(v => (int)v).OrderBy(v => v).ToArray();
-            CollectionAssert.AreEqual(Enumerable.Range(0, EdgeTypes.Count).ToArray(), values,
+            CollectionAssert.AreEqual(Enumerable.Range(0, EdgeTypes.Count + 1).ToArray(), values, // + bukalemun
                 "değerler 0'dan başlayıp boşluksuz sıralanmalı (IsDefined bunu varsayar)");
 
             var elements = AllTypes.Where(EdgeTypes.IsElement).ToArray();
@@ -203,7 +203,7 @@ namespace MarsRomantik.Tests.EditMode
 
             Assert.Throws<ArgumentOutOfRangeException>(() => Tile.FromPackedKey(-1));
             Assert.Throws<ArgumentOutOfRangeException>(() => Tile.FromPackedKey(1 << 15));
-            Assert.Throws<ArgumentOutOfRangeException>(() => Tile.FromPackedKey(7), "3 bitlik alanda tanımsız tip (7)");
+            Assert.AreEqual(EdgeType.Adaptive, Tile.FromPackedKey(7).GetEdge(0));
         }
 
         [Test]
@@ -212,10 +212,10 @@ namespace MarsRomantik.Tests.EditMode
             for (int i = 0; i < 5; i++)
             {
                 var edges = Enumerable.Repeat(EdgeType.Neutral, 5).ToArray();
-                edges[i] = (EdgeType)7;
+                edges[i] = (EdgeType)8;
                 Assert.Throws<ArgumentOutOfRangeException>(() => Tile.FromEdges(edges), $"geçersiz tip kenar {i}");
             }
-            Assert.Throws<ArgumentOutOfRangeException>(() => Mixed.CountOf((EdgeType)7));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Mixed.CountOf((EdgeType)8));
             Assert.Throws<ArgumentOutOfRangeException>(() => { var _ = Mixed[(CellEdge)5]; });
             Assert.Throws<ArgumentOutOfRangeException>(() => Tile.Uniform((EdgeType)200));
             Assert.Throws<ArgumentNullException>(() => Tile.FromEdges(null));

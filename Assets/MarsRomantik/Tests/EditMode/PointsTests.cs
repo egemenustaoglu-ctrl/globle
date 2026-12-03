@@ -130,7 +130,9 @@ namespace MarsRomantik.Tests.EditMode
                             {
                                 questPoints += ScoreRules.QuestPoints(quest);
                             }
-                            int expected = Expected(session.Map, cell, hand, fits, out bool _, out int rail)
+                            // Bukalemun karo komşularının tipini alarak puanlanır; öbür karolarda report.Placed eldekidir.
+                            Assert.IsTrue(hand.IsAdaptive || report.Placed == hand);
+                            int expected = Expected(session.Map, cell, report.Placed, fits, out bool _, out int rail)
                                 + report.PerfectCells.Count * ScoreRules.PerfectPoints + questPoints;
                             Assert.AreEqual(expected, report.PointsGained, "tohum " + seed + ", hamle " + move);
                             Assert.AreEqual(report.PointsGained, preview.Points, "önizleme, tohum " + seed + ", hamle " + move);

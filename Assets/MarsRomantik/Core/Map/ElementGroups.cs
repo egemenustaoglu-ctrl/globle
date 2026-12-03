@@ -8,8 +8,9 @@ namespace MarsRomantik.Core.Map
     /// <summary>Bir element grubunun o anki durumu (GDD bölüm 6–7).</summary>
     public readonly struct ElementGroup
     {
-        public ElementGroup(int id, EdgeType type, int size, int openEdges, int blockCount, bool isEnergized)
+        public ElementGroup(int id, EdgeType type, int size, int openEdges, int blockCount, bool isEnergized, int adaptiveOpen = 0)
         {
+            AdaptiveOpen = adaptiveOpen;
             Id = id;
             Type = type;
             Size = size;
@@ -44,6 +45,15 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>Açık kenarı kalmayan grup kapalıdır.</summary>
         public bool IsClosed => OpenEdges == 0;
+
+        /// <summary>
+        /// Grubun değdiği bukalemun karoların boş hücreye bakan kenarları: grup oradan da büyüyebilir. Kapatma görevine
+        /// yük olmasın diye <see cref="OpenEdges"/>'e katılmaz.
+        /// </summary>
+        public int AdaptiveOpen { get; }
+
+        /// <summary>Grup artık hiç büyüyemez: ne kendi açık kenarı ne de bukalemun karoda boş kenarı kaldı.</summary>
+        public bool IsSealed => OpenEdges == 0 && AdaptiveOpen == 0;
     }
 
     /// <summary>
@@ -77,6 +87,7 @@ namespace MarsRomantik.Core.Map
 
         // Enerjili karolar ve hangi yerleştirmede enerjilendikleri (geri almada sondan silinir).
         private readonly HashSet<CellCoord> _energized = new HashSet<CellCoord>();
+        private readonly HashSet<CellCoord> _adaptive = new HashSet<CellCoord>(); // bukalemun karolar
         private readonly List<CellCoord> _energizedLog = new List<CellCoord>();
         private readonly List<Frame> _frames = new List<Frame>();
         private readonly int[] _scratch = new int[CellEdges.Count];
@@ -217,7 +228,8 @@ namespace MarsRomantik.Core.Map
         /// M3-4: görev işaretinin üzerine gelince vurgulanır). Sayısı <see cref="ElementGroup.OpenEdges"/>'e eşittir.
         /// Haritanın tamamına bakar; yalnızca vurgu değişince çağrılır.
         /// </summary>
-        public void GetOpenEdges(int block, List<(CellCoord cell, CellEdge edge)> into)
+        /// <param name="includeAdaptive">Grubun değdiği bukalemun karoların boş kenarları da eklensin mi (grup oradan büyüyebilir).</param>
+        public void GetOpenEdges(int block, List<(CellCoord cell, CellEdge edge)> into, bool includeAdaptive = false)
         {
             if (into == null)
             {
@@ -229,15 +241,34 @@ namespace MarsRomantik.Core.Map
             foreach (CellCoord cell in cells)
             {
                 int[] blocks = _edgeBlocks[cell];
+                bool throughAdaptive = includeAdaptive && _adaptive.Contains(cell) && IsInGroup(blocks, root);
                 for (int i = 0; i < CellEdges.Count; i++)
                 {
-                    if (blocks[i] >= 0 && _forest.Find(blocks[i]) == root
+                    if ((throughAdaptive || (blocks[i] >= 0 && _forest.Find(blocks[i]) == root))
                         && !_edgeBlocks.ContainsKey(cell.Neighbor((CellEdge)i)))
                     {
                         into.Add((cell, (CellEdge)i));
                     }
                 }
             }
+        }
+
+        private bool IsInGroup(int[] blocks, int root)
+        {
+            foreach (int block in blocks)
+            {
+                if (block >= 0 && _forest.Find(block) == root)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>Hücredeki karonun bir kenarı bu bloğun grubunda mı.</summary>
+        public bool TouchesGroup(CellCoord cell, int block)
+        {
+            return _edgeBlocks.TryGetValue(cell, out int[] blocks) && IsInGroup(blocks, GroupOfBlock(block).Id);
         }
 
         /// <summary>Hücredeki karonun bu kenarının bloğunun kimliği; element değilse ya da hücre boşsa −1.</summary>
@@ -301,6 +332,7 @@ namespace MarsRomantik.Core.Map
                 edgeBlocks[i] = _scratch[i] < 0 ? -1 : first + _scratch[i];
             }
             _edgeBlocks.Add(cell, edgeBlocks);
+            AdaptEdges(cell, edgeBlocks, tile.IsAdaptive);
 
             _newlyEnergized.Clear();
             for (int i = 0; i < CellEdges.Count; i++)
@@ -319,7 +351,7 @@ namespace MarsRomantik.Core.Map
 
                 // Komşunun bu hücreye bakan kenarı az önce boşa bakıyordu (açıktı); artık kapandı.
                 int theirs = neighborBlocks[(int)CellEdges.Opposite(direction)];
-                if (theirs >= 0)
+                if (theirs >= 0 && !_adaptive.Contains(neighborCell)) // bukalemunun bu kenarı açık sayılmıyordu
                 {
                     _forest.AddOpen(_forest.Find(theirs), -1);
                 }
@@ -355,6 +387,74 @@ namespace MarsRomantik.Core.Map
             }
         }
 
+        // Bukalemun karo (Ege, 2026-12-03): yeni karonun ve komşularının bukalemun kenarları karşılarındaki tipi alır. Aynı
+        // karoda aynı tipteki bütün kenarlar, bitişik olmasalar da tek bloktur (renk karonun içinden geçer).
+        private void AdaptEdges(CellCoord cell, int[] edgeBlocks, bool isAdaptive)
+        {
+            if (isAdaptive)
+            {
+                _adaptive.Add(cell);
+            }
+            else if (_adaptive.Count == 0)
+            {
+                return;
+            }
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                if (!_edgeBlocks.TryGetValue(neighbor, out int[] theirs))
+                {
+                    continue;
+                }
+                int back = (int)CellEdges.Opposite((CellEdge)i);
+                if (_adaptive.Contains(neighbor))
+                {
+                    // Komşu bukalemunun bir boş kenarı doldu: ona değen her grup bir çıkış kaybeder.
+                    for (int k = 0; k < CellEdges.Count; k++)
+                    {
+                        if (theirs[k] >= 0 && Array.IndexOf(theirs, theirs[k]) == k)
+                        {
+                            _forest.AddAdaptiveOpen(_forest.Find(theirs[k]), -1);
+                        }
+                    }
+                    if (edgeBlocks[i] >= 0)
+                    {
+                        Adapt(neighbor, theirs, back, _type[edgeBlocks[i]]);
+                    }
+                }
+                else if (isAdaptive && theirs[back] >= 0)
+                {
+                    Adapt(cell, edgeBlocks, i, _type[theirs[back]]);
+                }
+            }
+        }
+
+        private void Adapt(CellCoord cell, int[] blocks, int edge, EdgeType type)
+        {
+            foreach (int block in blocks)
+            {
+                if (block >= 0 && _type[block] == type)
+                {
+                    blocks[edge] = block;
+                    _forest.AddSize(_forest.Find(block), 1);
+                    return;
+                }
+            }
+            int added = _forest.Add(1);
+            _type.Add(type);
+            blocks[edge] = added;
+            int open = 0;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                open += _edgeBlocks.ContainsKey(cell.Neighbor((CellEdge)i)) ? 0 : 1;
+            }
+            _forest.AddAdaptiveOpen(added, open);
+            if (_energized.Contains(cell))
+            {
+                _forest.AddMark(added, 1);
+            }
+        }
+
         private void AddEnergized(CellCoord cell)
         {
             if (_energized.Add(cell))
@@ -383,12 +483,21 @@ namespace MarsRomantik.Core.Map
             }
             _energizedLog.RemoveRange(frame.EnergizedCount, _energizedLog.Count - frame.EnergizedCount);
             _edgeBlocks.Remove(cell);
+            _adaptive.Remove(cell);
+            for (int i = 0; i < CellEdges.Count && _adaptive.Count > 0; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                if (_adaptive.Contains(neighbor))
+                {
+                    _edgeBlocks[neighbor][(int)CellEdges.Opposite((CellEdge)i)] = -1; // kenar yeniden renksiz
+                }
+            }
         }
 
         private ElementGroup Describe(int root)
         {
             return new ElementGroup(root, _type[root], _forest.Size(root), _forest.Open(root), _forest.Count(root),
-                _forest.Mark(root) > 0);
+                _forest.Mark(root) > 0, _forest.AdaptiveOpen(root));
         }
     }
 }

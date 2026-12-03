@@ -307,9 +307,9 @@ namespace MarsRomantik.Core.Map
             }
             EdgeType mine = tile[direction];
             EdgeType theirs = neighbor[CellEdges.Opposite(direction)];
-            if (mine == theirs)
+            if (mine == theirs || mine == EdgeType.Adaptive || theirs == EdgeType.Adaptive)
             {
-                return EdgeFit.Match;
+                return EdgeFit.Match; // bukalemun kenar karşısındakinin tipini alır
             }
             bool track = mine == EdgeType.Track || theirs == EdgeType.Track;
             return track && !IsHole(cell) ? EdgeFit.TrackBlocked : EdgeFit.Mismatch;
@@ -328,6 +328,52 @@ namespace MarsRomantik.Core.Map
             return result;
         }
 
+        private readonly HashSet<CellCoord> _adaptive = new HashSet<CellCoord>();
+
+        /// <summary>
+        /// Hücredeki karo bukalemun mu (Ege, 2026-12-03: "konduğu yere kusursuz uyan"). <see cref="TryGetTile"/> onun o anki
+        /// halini verir: dolu komşuya bakan kenar komşunun tipinde, boşa bakan kenar <see cref="EdgeType.Adaptive"/>; oraya
+        /// karo gelince onun tipini alır, karo geri alınınca bırakır.
+        /// </summary>
+        public bool IsAdaptive(CellCoord cell) => _adaptive.Contains(cell);
+
+        /// <summary>En son konan karonun hücresi (başlangıç karosu dahil).</summary>
+        public CellCoord LastPlaced => _placed[_placed.Count - 1];
+
+        /// <summary>Bukalemun karo hücreye konsaydı nasıl görünürdü; başka karo aynen döner.</summary>
+        public Tile AdaptedTile(CellCoord cell, Tile tile)
+        {
+            if (!tile.IsAdaptive)
+            {
+                return tile;
+            }
+            EdgeType[] edges = tile.ToArray();
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (_tiles.TryGetValue(cell.Neighbor((CellEdge)i), out Tile neighbor))
+                {
+                    edges[i] = neighbor[CellEdges.Opposite((CellEdge)i)];
+                }
+            }
+            return Tile.FromEdges(edges);
+        }
+
+        // Komşu bukalemunların bu hücreye bakan kenarı, hücredeki karonun tipini alır (karo kalkınca yeniden renksiz).
+        private void AdaptNeighbors(CellCoord cell)
+        {
+            bool filled = _tiles.TryGetValue(cell, out Tile tile);
+            for (int i = 0; i < CellEdges.Count && _adaptive.Count > 0; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                if (_adaptive.Contains(neighbor))
+                {
+                    EdgeType[] edges = _tiles[neighbor].ToArray();
+                    edges[(int)CellEdges.Opposite((CellEdge)i)] = filled ? tile[(CellEdge)i] : EdgeType.Adaptive;
+                    _tiles[neighbor] = Tile.FromEdges(edges);
+                }
+            }
+        }
+
         private void AddTile(CellCoord cell, Tile tile)
         {
             // Önce gruplar ve hatlar: hata çıkarsa karo haritaya hiç girmez ve gruplar geri sarılır.
@@ -341,7 +387,12 @@ namespace MarsRomantik.Core.Map
                 Groups.OnRemoved(cell);
                 throw;
             }
-            _tiles.Add(cell, tile);
+            _tiles.Add(cell, AdaptedTile(cell, tile));
+            AdaptNeighbors(cell);
+            if (tile.IsAdaptive)
+            {
+                _adaptive.Add(cell);
+            }
             _placed.Add(cell);
             _frontier.Remove(cell);
             for (int i = 0; i < CellEdges.Count; i++)
@@ -368,6 +419,8 @@ namespace MarsRomantik.Core.Map
             }
             _placed.RemoveAt(_placed.Count - 1);
             _tiles.Remove(cell);
+            _adaptive.Remove(cell);
+            AdaptNeighbors(cell);
             Groups.OnRemoved(cell);
             Tracks.OnRemoved(cell);
             if (HasOccupiedNeighbor(cell))

@@ -22,10 +22,10 @@ namespace MarsRomantik.Game.Play
         /// İlk (küçük) gezegenin destesi: 23 boş hücrenin 20'si. Denge laboratuvarı (2026-11-25, 300 oyun, Line yok):
         /// Planlayıcı %85, Uyumcu %78, Rastgele %11 kaplar.
         /// </summary>
-        public const int FirstPlanetDeck = 21; // 2026-12-01 (jokersiz): Uyumcu %87, Planlayıcı %93 (20: %76 / %87)
+        public const int FirstPlanetDeck = 19; // 2026-12-03 (bukalemunla): Uyumcu %89, Planlayici %94. // 2026-12-01 (jokersiz): Uyumcu %87, Planlayıcı %93 (20: %76 / %87)
 
         /// <summary>Üçüncü gezegenin (216 hücre) destesi: Globle 2'den biraz zor (lab 2026-12-01: Uyumcu %27, Planlayıcı %42).</summary>
-        public const int ThirdPlanetDeck = 114;
+        public const int ThirdPlanetDeck = 78; // 2026-12-03 (bukalemunla): Uyumcu %25, Planlayici %52
 
         /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
         public static bool HasLines(int level) => level > 1;

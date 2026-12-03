@@ -20,6 +20,7 @@ namespace MarsRomantik.Core.Map
         private readonly List<int> _open = new List<int>();
         private readonly List<int> _count = new List<int>();
         private readonly List<int> _mark = new List<int>();
+        private readonly List<int> _adaptiveOpen = new List<int>();
         private readonly List<LogEntry> _log = new List<LogEntry>();
         private readonly List<Frame> _frames = new List<Frame>();
 
@@ -30,6 +31,7 @@ namespace MarsRomantik.Core.Map
             Open,
             Count,
             Mark,
+            AdaptiveOpen,
         }
 
         private readonly struct LogEntry
@@ -96,6 +98,7 @@ namespace MarsRomantik.Core.Map
             _open.RemoveRange(frame.NodeCount, removed);
             _count.RemoveRange(frame.NodeCount, removed);
             _mark.RemoveRange(frame.NodeCount, removed);
+            _adaptiveOpen.RemoveRange(frame.NodeCount, removed);
             RootCount = frame.RootCount;
         }
 
@@ -111,6 +114,7 @@ namespace MarsRomantik.Core.Map
             _open.Add(0);
             _count.Add(1);
             _mark.Add(0);
+            _adaptiveOpen.Add(0);
             RootCount++;
             return node;
         }
@@ -135,6 +139,21 @@ namespace MarsRomantik.Core.Map
         public int Count(int root) => _count[root];
 
         public int Mark(int root) => _mark[root];
+
+        /// <summary>Ağacın bukalemun karolardaki açık (henüz renk almamış, boş hücreye bakan) kenar sayısı.</summary>
+        public int AdaptiveOpen(int root) => _adaptiveOpen[root];
+
+        /// <summary>Kökün bukalemun açık kenar sayısını değiştirir.</summary>
+        public void AddAdaptiveOpen(int root, int delta)
+        {
+            Set(Field.AdaptiveOpen, root, _adaptiveOpen[root] + delta);
+        }
+
+        /// <summary>Kökün büyüklüğünü değiştirir (bukalemun karo sonradan kenar kazanınca).</summary>
+        public void AddSize(int root, int delta)
+        {
+            Set(Field.Size, root, _size[root] + delta);
+        }
 
         /// <summary>Kökün açık kenar sayısını değiştirir.</summary>
         public void AddOpen(int root, int delta)
@@ -166,6 +185,7 @@ namespace MarsRomantik.Core.Map
             Set(Field.Open, rootA, _open[rootA] + _open[rootB]);
             Set(Field.Count, rootA, _count[rootA] + _count[rootB]);
             Set(Field.Mark, rootA, _mark[rootA] + _mark[rootB]);
+            Set(Field.AdaptiveOpen, rootA, _adaptiveOpen[rootA] + _adaptiveOpen[rootB]);
             RootCount--;
             return true;
         }
@@ -191,6 +211,8 @@ namespace MarsRomantik.Core.Map
                     return _count;
                 case Field.Mark:
                     return _mark;
+                case Field.AdaptiveOpen:
+                    return _adaptiveOpen;
                 default:
                     throw new InvalidOperationException("Bilinmeyen alan: " + field);
             }

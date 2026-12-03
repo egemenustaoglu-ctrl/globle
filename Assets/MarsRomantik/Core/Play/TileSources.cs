@@ -125,6 +125,10 @@ namespace MarsRomantik.Core.Play
         // sayım her seferinde listeden yapıldığı için geri alma (liste kısalır) ayrıca durum gerektirmez.
         private Tile Generate()
         {
+            if (IsAdaptiveIndex(Seed, _tiles.Count, Config.AdaptiveEvery))
+            {
+                return EdgeTypes.AdaptiveTile; // üreteci ilerletmez; öbür karolar kaymaz
+            }
             if (Config.DeckBalancePercent == 0)
             {
                 return TileGenerator.Generate(_random, Config);
@@ -138,6 +142,31 @@ namespace MarsRomantik.Core.Play
                 }
             }
             return TileGenerator.Generate(_random, Config, needEdges);
+        }
+
+        /// <summary>
+        /// Destenin <paramref name="index"/>. karosu bukalemun mu. Deste <paramref name="every"/> karoluk dilimlere bölünür;
+        /// her dilimde tam bir bukalemun, dilimin orta yarısında tohuma göre rastgele bir yerde: art arda gelmez, çok da
+        /// beklenmez. 0 kapalı.
+        /// </summary>
+        public static bool IsAdaptiveIndex(int seed, int index, int every)
+        {
+            if (every <= 0 || index < 0)
+            {
+                return false;
+            }
+            int block = index / every;
+            int low = every / 4, span = Math.Max(1, every - 2 * low);
+            unchecked
+            {
+                uint h = (uint)seed * 0x9E3779B1u ^ (uint)block * 0x85EBCA77u ^ 0x27D4EB2Fu;
+                h ^= h >> 15;
+                h *= 0x2C1B3C6Du;
+                h ^= h >> 12;
+                h *= 0x297A2D39u;
+                h ^= h >> 15;
+                return index % every == low + (int)(h % (uint)span);
+            }
         }
 
         /// <summary>Destenin tohumu.</summary>

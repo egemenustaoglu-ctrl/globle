@@ -340,7 +340,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Greater(joined, 0, "Gerçek oyunlarda hat birleşmesi de baştan hesapla karşılaştırılmalı.");
         }
 
-        private static string Lines(CellMap map)
+        internal static string Lines(CellMap map)
         {
             var members = new Dictionary<int, List<string>>();
             var info = new Dictionary<int, TrackLine>();
@@ -362,7 +362,7 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // Hatları haritanın tamamından baştan hesaplar (yalnızca test için).
-        private static string RecountLines(CellMap map)
+        internal static string RecountLines(CellMap map)
         {
             var seen = new HashSet<CellCoord>();
             var lines = new List<(List<string>, int, int)>();

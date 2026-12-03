@@ -8,8 +8,9 @@ namespace MarsRomantik.Core.Map
     /// <summary>Bir hattın o anki durumu (GDD bölüm 6).</summary>
     public readonly struct TrackLine
     {
-        public TrackLine(int id, int length, int openEnds)
+        public TrackLine(int id, int length, int openEnds, int adaptiveOpen = 0)
         {
+            AdaptiveOpen = adaptiveOpen;
             Id = id;
             Length = length;
             OpenEnds = openEnds;
@@ -26,6 +27,12 @@ namespace MarsRomantik.Core.Map
 
         /// <summary>Açık ucu kalmayan hat kapalıdır.</summary>
         public bool IsClosed => OpenEnds == 0;
+
+        /// <summary>Hattın geçtiği bukalemun karoların boş hücreye bakan kenarları: hat oradan da uzayabilir.</summary>
+        public int AdaptiveOpen { get; }
+
+        /// <summary>Hat artık hiç uzayamaz.</summary>
+        public bool IsSealed => OpenEnds == 0 && AdaptiveOpen == 0;
     }
 
     /// <summary>
@@ -43,6 +50,7 @@ namespace MarsRomantik.Core.Map
         private readonly RollbackForest _forest = new RollbackForest();
         private readonly Dictionary<CellCoord, int> _nodeOf = new Dictionary<CellCoord, int>();
         private readonly Dictionary<CellCoord, int> _trackMask = new Dictionary<CellCoord, int>();
+        private readonly HashSet<CellCoord> _adaptive = new HashSet<CellCoord>(); // bukalemun karolar
         private readonly List<CellCoord> _frames = new List<CellCoord>();
         private readonly Func<CellCoord, bool> _isOccupied;
 
@@ -91,7 +99,8 @@ namespace MarsRomantik.Core.Map
         /// M3-4). Sayısı <see cref="TrackLine.OpenEnds"/>'e eşittir. Hat kısıtı gereği hat kenarının karşısı ya boş hücre ya
         /// da başka bir hat kenarıdır.
         /// </summary>
-        public void GetOpenEnds(int node, List<(CellCoord cell, CellEdge edge)> into)
+        /// <param name="includeAdaptive">Hattın geçtiği bukalemun karoların boş kenarları da eklensin mi.</param>
+        public void GetOpenEnds(int node, List<(CellCoord cell, CellEdge edge)> into, bool includeAdaptive = false)
         {
             if (into == null)
             {
@@ -106,7 +115,7 @@ namespace MarsRomantik.Core.Map
                 {
                     continue;
                 }
-                int mask = _trackMask[cell];
+                int mask = includeAdaptive && _adaptive.Contains(cell) ? (1 << CellEdges.Count) - 1 : _trackMask[cell];
                 for (int i = 0; i < CellEdges.Count; i++)
                 {
                     if ((mask & (1 << i)) != 0 && !_trackMask.ContainsKey(cell.Neighbor((CellEdge)i)) && !_isOccupied(cell.Neighbor((CellEdge)i)))
@@ -140,10 +149,14 @@ namespace MarsRomantik.Core.Map
             int mask = 0;
             for (int i = 0; i < CellEdges.Count; i++)
             {
-                if (tile[(CellEdge)i] == EdgeType.Track)
+                if (tile.IsAdaptive ? FacesHere(cell.Neighbor((CellEdge)i), (CellEdge)i) : tile[(CellEdge)i] == EdgeType.Track)
                 {
-                    mask |= 1 << i;
+                    mask |= 1 << i; // bukalemun karo, karşısındaki hattı sürdürür
                 }
+            }
+            if (tile.IsAdaptive)
+            {
+                _adaptive.Add(cell);
             }
             int node = -1;
             if (mask != 0)
@@ -151,15 +164,26 @@ namespace MarsRomantik.Core.Map
                 node = _forest.Add(1); // büyüklük = karo sayısı
                 _nodeOf.Add(cell, node);
                 _trackMask.Add(cell, mask);
+                if (tile.IsAdaptive)
+                {
+                    _forest.AddAdaptiveOpen(node, OpenSides(cell, cell));
+                }
+            }
+            for (int i = 0; i < CellEdges.Count && _adaptive.Count > 0; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                if (_adaptive.Contains(neighbor))
+                {
+                    AdaptNeighbor(neighbor, (int)CellEdges.Opposite((CellEdge)i), (mask & (1 << i)) != 0, cell);
+                }
             }
 
             for (int i = 0; i < CellEdges.Count; i++)
             {
                 var direction = (CellEdge)i;
                 CellCoord neighborCell = cell.Neighbor(direction);
-                bool neighborFacesHere = _trackMask.TryGetValue(neighborCell, out int neighborMask)
-                    && (neighborMask & (1 << (int)CellEdges.Opposite(direction))) != 0;
-                if (neighborFacesHere)
+                bool neighborFacesHere = FacesHere(neighborCell, direction);
+                if (neighborFacesHere && !_adaptive.Contains(neighborCell)) // bukalemunun bu kenarı açık sayılmıyordu
                 {
                     // Komşunun bu hücreye bakan hat ucu artık açık değil.
                     _forest.AddOpen(_forest.Find(_nodeOf[neighborCell]), -1);
@@ -180,6 +204,43 @@ namespace MarsRomantik.Core.Map
             }
         }
 
+        private bool FacesHere(CellCoord neighbor, CellEdge direction)
+        {
+            return _trackMask.TryGetValue(neighbor, out int mask) && (mask & (1 << (int)CellEdges.Opposite(direction))) != 0;
+        }
+
+        // Karonun boş hücreye bakan kenarları; şimdi konan hücre (haritada henüz yok) dolu sayılır.
+        private int OpenSides(CellCoord cell, CellCoord placing)
+        {
+            int open = 0;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                open += neighbor == placing || _isOccupied(neighbor) ? 0 : 1;
+            }
+            return open;
+        }
+
+        // Komşu bukalemunun boş bir kenarı doldu; yeni karonun hat kenarı geldiyse hat onun içinden sürer.
+        private void AdaptNeighbor(CellCoord neighbor, int edge, bool track, CellCoord placing)
+        {
+            if (_nodeOf.TryGetValue(neighbor, out int node))
+            {
+                _forest.AddAdaptiveOpen(_forest.Find(node), -1);
+            }
+            if (!track)
+            {
+                return;
+            }
+            if (!_trackMask.TryGetValue(neighbor, out int mask))
+            {
+                node = _forest.Add(1);
+                _nodeOf.Add(neighbor, node);
+                _forest.AddAdaptiveOpen(node, OpenSides(neighbor, placing));
+            }
+            _trackMask[neighbor] = mask | (1 << edge);
+        }
+
         /// <summary>Son konan karo kaldırıldı (geri alma; harita çağırır).</summary>
         internal void OnRemoved(CellCoord cell)
         {
@@ -191,11 +252,30 @@ namespace MarsRomantik.Core.Map
             _forest.RollbackFrame();
             _nodeOf.Remove(cell);
             _trackMask.Remove(cell);
+            _adaptive.Remove(cell);
+            for (int i = 0; i < CellEdges.Count && _adaptive.Count > 0; i++)
+            {
+                CellCoord neighbor = cell.Neighbor((CellEdge)i);
+                if (!_adaptive.Contains(neighbor) || !_trackMask.TryGetValue(neighbor, out int mask))
+                {
+                    continue;
+                }
+                mask &= ~(1 << (int)CellEdges.Opposite((CellEdge)i)); // kenar yeniden boşa bakıyor
+                if (mask != 0)
+                {
+                    _trackMask[neighbor] = mask;
+                }
+                else
+                {
+                    _trackMask.Remove(neighbor); // hattı bu hamle getirmişti
+                    _nodeOf.Remove(neighbor);
+                }
+            }
         }
 
         private TrackLine Describe(int root)
         {
-            return new TrackLine(root, _forest.Size(root), _forest.Open(root));
+            return new TrackLine(root, _forest.Size(root), _forest.Open(root), _forest.AdaptiveOpen(root));
         }
     }
 }

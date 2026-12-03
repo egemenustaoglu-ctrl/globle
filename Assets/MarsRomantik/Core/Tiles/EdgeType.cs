@@ -29,19 +29,29 @@ namespace MarsRomantik.Core.Tiles
 
         /// <summary>Hat: üretmez, ray gibi kısıtlıdır (Dorfromantik'te ray).</summary>
         Track = 6,
+
+        /// <summary>
+        /// Bukalemun karonun henüz renk almamış kenarı (Ege, 2026-12-03: "konduğu yere kusursuz uyan bir karo ... boş
+        /// kenarlarına konan karolara da sonradan adapte olmalı"). Her kenarla uyar; karşısına karo gelince onun tipini alır
+        /// (<see cref="Map.CellMap.IsAdaptive"/>). Ağırlıkla seçilmez; deste arada beş kenarı da böyle bir karo koyar.
+        /// </summary>
+        Adaptive = 7,
     }
 
     /// <summary>Kenar tiplerinin sınıfları (GDD bölüm 4 tablosu).</summary>
     public static class EdgeTypes
     {
-        /// <summary>Kenar tipi sayısı.</summary>
+        /// <summary>Destede ağırlıkla seçilen kenar tipi sayısı (Nötr–Hat); <see cref="EdgeType.Adaptive"/> dışındadır.</summary>
         public const int Count = 7;
 
-        /// <summary>Tanımlı bir kenar tipi mi.</summary>
+        /// <summary>Tanımlı bir kenar tipi mi (bukalemun dahil).</summary>
         public static bool IsDefined(EdgeType type)
         {
-            return (byte)type < Count;
+            return type <= EdgeType.Adaptive;
         }
+
+        /// <summary>Bukalemun karo: beş kenarı da renk bekler.</summary>
+        public static Tile AdaptiveTile => Tile.Uniform(EdgeType.Adaptive);
 
         /// <summary>Beş elementten biri mi (dört ihtiyaç ve Şimşek).</summary>
         public static bool IsElement(EdgeType type)
