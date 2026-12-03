@@ -35,6 +35,30 @@ Yıldız iyi oynayana daha çok yarıyor. Açık kalan: çok düşük skorlu oyu
 ≤ %2, kaldı); Globle 1 (%2,8) ve Globle 3 (%3,5) uyarı.
 Globle 4 (demoda yok) ölçülmedi; varsayılan destesi 218 → 161.
 
+## Globle 2'de düşük skorlu oyunlar: neden? (2026-12-03, 400 oyun, tohum 5000)
+
+**D7'nin artışı ölçünün kendisinden.** D7, skoru ortancanın %40'ının altında kalan oyunları sayar. Planlayıcı oyunların yarısından
+çoğunu kapladığında ortanca ×1,5 bonuslu gruba geçer, eşik de yükselir (Globle 2: 1618 → 1981). Aynı oyunlarda bonus
+çıkarılınca D7: Globle 2 %10,5 → **%0,8**, Globle 1 %2,8 → %0, Globle 3 (200 oyun) %3,0 → %0. Planlayıcı'nın 1500 altı oyunu
+artmadı: %2,5 → %1,8.
+
+**Gerçek değişim ortalama oyuncuda (Uyumcu).** Kaplama aynı, ama kötü giden oyunlar daha erken bitiyor. Deste küçülünce oyun
+kazanılan karolara daha çok bağlı.
+
+| Globle 2 | Kaplama U / P | U: 1500 altı skor | U: en kısa %5 oyun (hamle) | P: D7 / bonussuz |
+|---|---|---|---|---|
+| Yıldızsız, deste 54 (eski) | %34,8 / %52,8 | %5,3 | 66 | %7,0 / %0,0 |
+| Yıldızsız, deste 40 | %4,0 / %13,8 | %44,0 | 45 | %0,5 / %0,5 |
+| **Bugün: 12'de bir, deste 40** | %34,0 / %60,3 | %11,0 | 52 | %10,5 / %0,8 |
+| 12'de bir, deste 44 | %50,0 / %72,8 | %4,3 | 62 | %4,3 / %0,3 |
+| 16'da bir, deste 44 | %35,0 / %64,3 | %9,0 | 56 | %6,5 / %0,3 |
+| 20'de bir, deste 46 | %35,5 / %59,3 | %6,5 | 59 | %6,3 / %0,5 |
+| 20'de bir, deste 48 | %40,5 / %66,8 | %4,5 | 63 | %4,5 / %0,3 |
+| 24'te bir, deste 48 | %37,3 / %65,8 | %7,5 | 61 | %3,5 / %0,8 |
+| Görev ödülü 4, deste 46 | %38,0 / %59,3 | %2,8 | 63 | %4,5 / %0,3 |
+| Görev ödülü 4, deste 50 | %55,0 / %74,8 | %1,0 | 70 | %1,3 / %0,0 |
+
+Adaylar yalnız Globle 2'de ölçüldü; ödül ve yıldız sıklığı öbür Globle'ları da etkiler. Oyunda hiçbir ayar değişmedi, seçim Ege'de.
 ## Karo sınırı
 
 Ege: "karolar arası sınırlar biraz belirginleşebilir." `StylePrototype.TileBorder`: 0 eski, 1 kendi renginin koyusu (A),
