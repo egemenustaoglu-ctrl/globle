@@ -43,6 +43,7 @@ The lucky pentagon from 0.1 is gone. In its place comes the **Star Tile**, which
 - Its empty sides **wait for a color**: whatever you place next to it later, the star takes that color.
 - Colors run through it, so it can join two patches of the same color.
 - It **never breaks a quest**. If a star closes a patch, the quest counts as done.
+- When a star takes a new color it **sparkles**, with a little chime of its own.
 
 ### New: Planet Chain 🪐
 
