@@ -54,6 +54,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Ana menü: günlük gezegen (Ege, 2026-12-03).</summary>
         Daily = 30,
+
+        /// <summary>Oyun sonu: sonucu panoya kopyala (Ege, 2026-12-07).</summary>
+        Share = 31,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -1009,6 +1012,8 @@ namespace MarsRomantik.Game.Play
                     return ContinueGame();
                 case HudButton.Daily:
                     return StartDaily();
+                case HudButton.Share:
+                    return CopyResult();
                 case HudButton.Play:
                     if (controller == null)
                     {
@@ -1068,6 +1073,46 @@ namespace MarsRomantik.Game.Play
             Refresh();
             return true;
         }
+
+        /// <summary>Oyun sonundaki paylaş düğmesi.</summary>
+        public const string ShareLabel = "Share result";
+
+        /// <summary>Kopyalandıktan sonra düğmenin kısa süre yazdığı.</summary>
+        public const string SharedLabel = "Copied to clipboard!";
+
+        private float _sharedUntil = -1f;
+
+        /// <summary>Biten oyunun paylaşım metni (başlık, kareler, kaplama, görevler; günlükte seri).</summary>
+        public string ShareText()
+        {
+            if (_session == null)
+            {
+                return string.Empty;
+            }
+            if (controller != null && controller.IsDaily)
+            {
+                string streak = controller.HasDailyResult ? "Streak " + controller.LastDaily.Streak + (controller.LastDaily.Streak == 1 ? " day" : " days") : null;
+                return ShareCard.Text(GameTitleWord + " daily " + DailyPlanet.Label(controller.DailyDay), _session, streak);
+            }
+            int level = LevelProgress.LevelOf(_session.Map.Planet.Size);
+            return ShareCard.Text(level > 0 ? LevelProgress.Name(level) : GameTitleWord, _session);
+        }
+
+        // Sonucu panoya yazar; düğme birkaç saniye "kopyalandı" der.
+        private bool CopyResult()
+        {
+            if (_session == null || !_session.IsOver)
+            {
+                return false;
+            }
+            Clipboard.Copy(ShareText());
+            _sharedUntil = Time.unscaledTime + 2.5f;
+            Refresh();
+            return true;
+        }
+
+        /// <summary>Paylaş düğmesi şu an "kopyalandı" diyor mu.</summary>
+        public bool ShowsCopied => _sharedUntil > 0f && (!Application.isPlaying || Time.unscaledTime < _sharedUntil);
 
         // Günlük gezegeni başlatır; yarım kalan bir oyun varsa ilk basış onay ister (kayıt silinir).
         private bool StartDaily()
@@ -2989,6 +3034,10 @@ namespace MarsRomantik.Game.Play
                 lines[0] = DailyTitle(controller.DailyDay); // günlük gezegen: rekor yerine günün sonucu ve seri
                 lines.Insert(Mathf.Min(2, lines.Count), DailyLine(controller.LastDaily));
             }
+            if (_session != null && _session.IsOver && lines.Count > 1 && _tutorial == null)
+            {
+                lines.Insert(2, SwatchMark + ShareCard.Swatch(_session.Map)); // gezegenin renkleri (paylaşılan kareler)
+            }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null,
@@ -3091,6 +3140,15 @@ namespace MarsRomantik.Game.Play
                 && !controller.CompletedDemo)
             {
                 UnlockButtons(buttons, controller.LastUnlockedLevel);
+            }
+            if (_sharedUntil > 0f && Application.isPlaying && Time.unscaledTime >= _sharedUntil)
+            {
+                _sharedUntil = -1f;
+            }
+            int share = buttons.FindIndex(b => b.Id == HudButton.Share);
+            if (share >= 0 && ShowsCopied)
+            {
+                buttons[share] = new HudButtonSlot(HudButton.Share, SharedLabel, true, default);
             }
             if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.IsDaily)
             {
@@ -3354,6 +3412,7 @@ namespace MarsRomantik.Game.Play
             if (session.IsOver)
             {
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "New game", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Share, ShareLabel, true, default)); // paylaşılabilir sonuç (2026-12-07)
                 buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default)); // ses düzeyi oyun sonunda da
                 buttons.Add(new HudButtonSlot(HudButton.MainMenu, "Main menu", true, default));
@@ -3443,8 +3502,8 @@ namespace MarsRomantik.Game.Play
             for (int i = 0; i < lines.Count; i++)
             {
                 int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
-                width = Mathf.Max(width, PixelFont.Measure(lines[i]) * scale);
-                height += PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
+                width = Mathf.Max(width, IsSwatch(lines[i]) ? SwatchWidth : PixelFont.Measure(lines[i]) * scale);
+                height += (IsSwatch(lines[i]) ? SwatchHeight : PixelFont.LineHeight * scale) + (i > 0 ? lineGap : 0);
             }
             if (buttons.Count > 0)
             {
@@ -3462,6 +3521,12 @@ namespace MarsRomantik.Game.Play
             for (int i = 0; i < lines.Count; i++)
             {
                 int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
+                if (IsSwatch(lines[i]))
+                {
+                    top -= SwatchHeight + (i > 0 ? lineGap : 0);
+                    AddSwatch(buffer, lines[i].Substring(SwatchMark.Length), top + SwatchHeight);
+                    continue;
+                }
                 top -= PixelFont.LineHeight * scale + (i > 0 ? lineGap : 0);
                 if (i == highlightLine)
                 {
@@ -3491,6 +3556,47 @@ namespace MarsRomantik.Game.Play
                 top -= ButtonGap;
             }
             return panel;
+        }
+
+        /// <summary>Oyun sonu kutusunda renk karesi satırının başı (metin değil, <see cref="ShareCard"/> kareleri).</summary>
+        public const string SwatchMark = "\u0001";
+
+        /// <summary>Renk karesinin kenarı (arayüz pikseli).</summary>
+        public const int SwatchCell = 9;
+
+        private const int SwatchGap = 2;
+
+        private static int SwatchWidth => ShareCard.RowLength * (SwatchCell + SwatchGap) - SwatchGap;
+
+        private static int SwatchHeight => 2 * SwatchCell + SwatchGap;
+
+        private static bool IsSwatch(string line) => line != null && line.StartsWith(SwatchMark, StringComparison.Ordinal);
+
+        // Kareler iki sıra, ortada; her kare koyu çerçeveli (beyaz kareler beyaz kutuda görünsün). UI malzemesinde
+        // Ink ile Paper yer değiştirir: beyaz için Ink, çerçeve için Paper.
+        private static void AddSwatch(MeshBuffer buffer, string letters, int top)
+        {
+            int left = -(SwatchWidth / 2);
+            for (int i = 0; i < letters.Length; i++)
+            {
+                int x = left + (i % ShareCard.RowLength) * (SwatchCell + SwatchGap);
+                int y = top - (i / ShareCard.RowLength + 1) * SwatchCell - (i / ShareCard.RowLength) * SwatchGap;
+                PixelUi.AddRect(buffer, new RectInt(x, y, SwatchCell, SwatchCell), InkSurface.Paper);
+                PixelUi.AddRect(buffer, new RectInt(x + 1, y + 1, SwatchCell - 2, SwatchCell - 2), SwatchSurface(letters[i]));
+            }
+        }
+
+        private static InkSurface SwatchSurface(char letter)
+        {
+            switch (letter)
+            {
+                case 'C': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Circle);
+                case 'T': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Triangle);
+                case 'S': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Square);
+                case 'P': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Cross);
+                case 'W': return InkSurface.Ink;
+                default: return InkSurface.Planet;
+            }
         }
 
         private HudButton _draggingSlider = HudButton.None;

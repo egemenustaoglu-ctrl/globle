@@ -15,3 +15,12 @@ başarımlar, kolaylıklar, yıldız karo anı, puan önizlemesi, oyun sonu öze
 - Kayıt ve devam günlük oyunu da taşır (kayıtta sonda gün; normal kayıtlar eski biçimde kalır). Kayıt varken düğmeye ilk
   basış onay ister.
 - Testler: `DailyPlanetTests` (6). QA: `29-gunluk-menu`, `29-gunluk-oyun`, `29-gunluk-sonu`.
+## 2. Paylaşılabilir sonuç
+
+- Oyun sonunda **Share result**: skor, gezegenin renklerinden 20 kare (emoji, iki sıra), kaplama, görevler; günlükte seri.
+  Basınca düğme "Copied to clipboard!" der.
+- Kareler: her dilim tipine göre (daire mavi, üçgen sarı, kare kırmızı, artı yeşil, nötr/Line/yıldız beyaz), boş hücreler
+  siyah; paylar en büyük kalan yöntemiyle 20'ye dağıtılır (`ShareCard`). Aynı kareler oyun sonu kutusunda renkli çizilir.
+- Tarayıcıda Unity'nin panosu tarayıcıya ulaşmaz: `Plugins/WebGL/GlobleClipboard.jslib` (navigator.clipboard, olmazsa
+  execCommand). **WebGL'de denenmedi** (aralarda build yok); editörde Unity panosu.
+- Testler: `ShareCardTests` (3). QA: `29-gunluk-sonu` (kareler ve düğme).
