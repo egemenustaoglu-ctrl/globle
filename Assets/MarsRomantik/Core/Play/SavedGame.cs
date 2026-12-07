@@ -16,8 +16,9 @@ namespace MarsRomantik.Core.Play
         /// <summary>Yazım biçiminin başı; biçim değişirse artar.</summary>
         public const string Header = "G1";
 
-        public SavedGame(int rulesVersion, int level, int seed, int covered, int cellCount, IReadOnlyList<int> actions)
+        public SavedGame(int rulesVersion, int level, int seed, int covered, int cellCount, IReadOnlyList<int> actions, int daily = 0)
         {
+            Daily = daily;
             RulesVersion = rulesVersion;
             Level = level;
             Seed = seed;
@@ -38,20 +39,23 @@ namespace MarsRomantik.Core.Play
 
         public int CellCount { get; }
 
+        /// <summary>Günlük gezegen oyunuysa günü (yyyymmdd, <see cref="DailyPlanet"/>); normal oyunda 0.</summary>
+        public int Daily { get; }
+
         /// <summary>Oturumun eylemleri (<see cref="PlacementSession.Actions"/>).</summary>
         public IReadOnlyList<int> Actions { get; }
 
         /// <summary>Oturumdan kayıt (seviye ve tohum oturumu kuranın bildiğidir).</summary>
-        public static SavedGame Of(PlacementSession session, int level, int seed)
+        public static SavedGame Of(PlacementSession session, int level, int seed, int daily = 0)
         {
             if (session == null)
             {
                 throw new ArgumentNullException(nameof(session));
             }
-            return new SavedGame(GameConfig.RulesVersion, level, seed, session.Map.Count, session.Map.Planet.CellCount, session.Actions);
+            return new SavedGame(GameConfig.RulesVersion, level, seed, session.Map.Count, session.Map.Planet.CellCount, session.Actions, daily);
         }
 
-        /// <summary>Tek satır: "G1;sürüm;seviye;tohum;kaplanan;hücre;eylem,eylem,…".</summary>
+        /// <summary>Tek satır: "G1;sürüm;seviye;tohum;kaplanan;hücre;eylem,eylem,…" (günlük oyunda sonda ";gün").</summary>
         public string Serialize()
         {
             var text = new StringBuilder();
@@ -69,6 +73,10 @@ namespace MarsRomantik.Core.Play
                 }
                 text.Append(Actions[i].ToString(CultureInfo.InvariantCulture));
             }
+            if (Daily != 0)
+            {
+                text.Append(';').Append(Daily.ToString(CultureInfo.InvariantCulture));
+            }
             return text.ToString();
         }
 
@@ -81,7 +89,7 @@ namespace MarsRomantik.Core.Play
                 return false;
             }
             string[] parts = text.Split(';');
-            if (parts.Length != 7 || parts[0] != Header)
+            if ((parts.Length != 7 && parts.Length != 8) || parts[0] != Header)
             {
                 return false;
             }
@@ -105,7 +113,12 @@ namespace MarsRomantik.Core.Play
                     actions.Add(action);
                 }
             }
-            game = new SavedGame(numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], actions);
+            int daily = 0;
+            if (parts.Length == 8 && !int.TryParse(parts[7], NumberStyles.Integer, CultureInfo.InvariantCulture, out daily))
+            {
+                return false;
+            }
+            game = new SavedGame(numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], actions, daily);
             return true;
         }
     }

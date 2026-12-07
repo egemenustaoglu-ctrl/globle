@@ -51,6 +51,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Ana menü: yarım kalan oyuna devam (Ege, 2026-11-29).</summary>
         Continue = 29,
+
+        /// <summary>Ana menü: günlük gezegen (Ege, 2026-12-03).</summary>
+        Daily = 30,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -300,7 +303,10 @@ namespace MarsRomantik.Game.Play
             _confirmMainMenu = false;
             _confirmClear = false;
             _confirmPlay = false;
+            _confirmDaily = false;
         }
+
+        private bool _confirmDaily;
 
         private bool _confirmPlay;
 
@@ -576,7 +582,38 @@ namespace MarsRomantik.Game.Play
         /// <summary>Devam düğmesi: "Continue · Globle 2 31/96".</summary>
         public static string ContinueLabel(SavedGame saved)
         {
-            return "Continue · " + LevelProgress.Name(saved.Level) + " " + saved.Covered + "/" + saved.CellCount;
+            string name = saved.Daily != 0 ? "Daily " + DailyPlanet.Label(saved.Daily) : LevelProgress.Name(saved.Level);
+            return "Continue · " + name + " " + saved.Covered + "/" + saved.CellCount;
+        }
+
+        /// <summary>
+        /// Ana menünün günlük gezegen düğmesi: Globle 2 açılana kadar kapalı ("cover all of Globle 1"); bugün oynandıysa
+        /// günün en iyisi, oynanmadıysa günün adı; seri sürüyorsa sonunda.
+        /// </summary>
+        public static HudButtonSlot DailyButton(LevelProgress progress, DailyRecord daily, int today, bool confirm)
+        {
+            if (!progress.IsUnlocked(DailyPlanet.Level))
+            {
+                return new HudButtonSlot(HudButton.Daily, "Daily planet · cover all of " + LevelProgress.Name(DailyPlanet.Level - 1), false, default);
+            }
+            if (confirm)
+            {
+                return new HudButtonSlot(HudButton.Daily, NewGameOverSaveText, true, default);
+            }
+            int streak = daily.StreakOn(today);
+            string tail = streak > 1 ? " · " + streak + " days" : "";
+            return new HudButtonSlot(HudButton.Daily, daily.TryGetBest(today, out int best)
+                ? "Daily planet · best " + best + tail : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
+        }
+
+        /// <summary>Günlük oyunun oyun sonu başlığı: "Daily planet · Dec 3".</summary>
+        public static string DailyTitle(int day) => "Daily planet · " + DailyPlanet.Label(day);
+
+        /// <summary>Günlük oyunun sonuç satırı: "New daily best!" ya da "Today's best 4210", serisiyle.</summary>
+        public static string DailyLine(DailyResult result)
+        {
+            string best = result.IsNewBest ? "New daily best!" : "Today's best " + result.Best;
+            return best + "   Streak " + result.Streak + (result.Streak == 1 ? " day" : " days");
         }
 
         /// <summary>Oyunun adı metin içinde (seviye adları: "Globle 1").</summary>
@@ -585,7 +622,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
             bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null,
-            SavedGame saved = null, bool confirmPlay = false)
+            SavedGame saved = null, bool confirmPlay = false, DailyRecord daily = null, int today = 0, bool confirmDaily = false)
         {
             lines.Clear();
             buttons.Clear();
@@ -603,6 +640,10 @@ namespace MarsRomantik.Game.Play
                     }
                     // Kayıt varken yeni oyun kaydı siler: ilk basış onay ister (Ege, 2026-11-29).
                     buttons.Add(new HudButtonSlot(HudButton.Play, saved == null ? "Play" : confirmPlay ? NewGameOverSaveText : "New game", true, default));
+                    if (daily != null)
+                    {
+                        buttons.Add(DailyButton(progress, daily, today, saved != null && confirmDaily));
+                    }
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
                     bool canCycle = progress.Unlocked > 1 || LevelProgress.IsDemo;
@@ -966,11 +1007,15 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.Continue:
                     return ContinueGame();
+                case HudButton.Daily:
+                    return StartDaily();
                 case HudButton.Play:
                     if (controller == null)
                     {
                         return false;
                     }
+                    bool leftDaily = controller.IsDaily;
+                    controller.LeaveDaily();
                     if (_screen == MenuScreen.Main && controller.HasSavedGame)
                     {
                         if (!_confirmPlay)
@@ -985,7 +1030,7 @@ namespace MarsRomantik.Game.Play
                         controller.Begin(); // kayıtlı oyunun oturumu açık olabilir: her durumda temiz yeni oyun
                     }
                     // Tutorial = ilk oyun (Ege, 2026-11-25): soru ekranı yok; dersler ilk oyunun içinde gelir.
-                    return StartGame();
+                    return StartGame(leftDaily);
                 case HudButton.StartTutorial:
                 case HudButton.ReplayTutorial:
                     StartTutorial();
@@ -1024,11 +1069,38 @@ namespace MarsRomantik.Game.Play
             return true;
         }
 
-        private bool StartGame()
+        // Günlük gezegeni başlatır; yarım kalan bir oyun varsa ilk basış onay ister (kayıt silinir).
+        private bool StartDaily()
+        {
+            if (controller == null || !LevelProgress.Current.IsUnlocked(DailyPlanet.Level))
+            {
+                return false;
+            }
+            if (_screen == MenuScreen.Main && controller.HasSavedGame)
+            {
+                if (!_confirmDaily)
+                {
+                    ClearConfirms();
+                    _confirmDaily = true;
+                    Refresh();
+                    return true;
+                }
+                controller.ClearSavedGame();
+            }
+            StopTutorial();
+            ClearConfirms();
+            controller.BeginDaily();
+            _screen = MenuScreen.None;
+            SetInput();
+            Refresh();
+            return true;
+        }
+
+        private bool StartGame(bool fresh = false)
         {
             // Açılıştaki boş oyun aynen oynanır; bitmiş ya da başlamış oyun yerine yeni oyun.
             // Seçili seviyenin gezegeni değilse de yeni oyun (2026-11-25: küçük ilk gezegen; açılıştaki oyun başka boyda kalmasın).
-            if (_session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo
+            if (fresh || _session == null || _session.IsOver || _session.PlacedCount > 0 || controller.IsShowingDemo
                 || _session.Map.Planet.Size != LevelProgress.Current.SelectedPlanetSize)
             {
                 controller.Begin();
@@ -1881,6 +1953,7 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
+            controller.LeaveDaily();
             controller.Begin();
             if (welcome)
             {
@@ -2161,6 +2234,7 @@ namespace MarsRomantik.Game.Play
             GameSettings.Current.TutorialDone = false;
             GameSettings.Current.TutorialLessons = 0;
             LevelProgress.Current.Select(1);
+            controller.LeaveDaily();
             StopTutorial();
             _screen = MenuScreen.None;
             _returnScreen = MenuScreen.Main;
@@ -2910,6 +2984,11 @@ namespace MarsRomantik.Game.Play
                 lines.Insert(Mathf.Min(2, lines.Count), "Congratulations! You covered all of " + LevelProgress.Name(LevelProgress.DemoLevels));
                 lines.Insert(Mathf.Min(3, lines.Count), "Thanks for playing the Globle demo");
             }
+            if (_session != null && _session.IsOver && controller != null && controller.HasDailyResult && lines.Count > 0)
+            {
+                lines[0] = DailyTitle(controller.DailyDay); // günlük gezegen: rekor yerine günün sonucu ve seri
+                lines.Insert(Mathf.Min(2, lines.Count), DailyLine(controller.LastDaily));
+            }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null,
@@ -3013,6 +3092,14 @@ namespace MarsRomantik.Game.Play
             {
                 UnlockButtons(buttons, controller.LastUnlockedLevel);
             }
+            if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.IsDaily)
+            {
+                int again = buttons.FindIndex(b => b.Id == HudButton.NewGame);
+                if (again >= 0)
+                {
+                    buttons[again] = new HudButtonSlot(HudButton.NewGame, "Daily again", true, default);
+                }
+            }
             int highlightLine = -1;
             if (_screen != MenuScreen.None)
             {
@@ -3022,7 +3109,9 @@ namespace MarsRomantik.Game.Play
                     settings.Set(GameSetting.Fullscreen, UnityEngine.Screen.fullScreen); // Alt+Enter gibi dışarıdan değişti (konsey)
                 }
                 ScreenContent(_screen, settings, table, _confirmClear, lines, buttons,
-                    Application.platform != RuntimePlatform.WebGLPlayer, null, controller != null ? controller.Saved : null, _confirmPlay);
+                    Application.platform != RuntimePlatform.WebGLPlayer, null, controller != null ? controller.Saved : null, _confirmPlay,
+                    DailyRecord.Current, controller != null && controller.DailyDayOverride != 0 ? controller.DailyDayOverride : DailyPlanet.Today,
+                    _confirmDaily);
                 if (_screen == MenuScreen.HighScores)
                 {
                     // Son biten oyunun satırı ters renkte (menü cilası).
@@ -3591,6 +3680,13 @@ namespace MarsRomantik.Game.Play
         }
 
         // Oyun sonu kutusunun yukarıdan inişi: kalan yükseklik (piksel); çöküş sürerken ekranın üstünde bekler.
+        /// <summary>Oyun sonu kutusu inişini atlar (QA çekimleri kutuyu yerinde görsün).</summary>
+        public void SkipGameOverDrop()
+        {
+            _overAt = -1f;
+            Refresh();
+        }
+
         private int GameOverDrop(int screenHeight)
         {
             if (_overAt < 0f || _session == null || !_session.IsOver || _screen != MenuScreen.None)
@@ -3719,7 +3815,8 @@ namespace MarsRomantik.Game.Play
             {
                 // Gezegen sayacı (Ege'nin kararı, 2026-11-19): kaç hücre kaplandı; deste kutusunun hemen üstünde.
                 // "Globle 1 · 16/96" Skip tile düğmesiyle yan yana sığmıyor (2026-11-20): düğmenin üstüne, sağa hizalı.
-                string planet = PlanetCounter(_session);
+                string planet = controller != null && controller.IsDaily
+                    ? "Daily · " + _session.Map.Count + "/" + _session.Map.Planet.CellCount : PlanetCounter(_session);
                 int planetWidth = PixelFont.Measure(planet);
                 int planetY = rect.yMax - 2 + PixelUi.ButtonHeight(1) + 3;
                 int planetX = rect.xMax - planetWidth - 8;

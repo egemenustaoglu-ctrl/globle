@@ -303,6 +303,45 @@ namespace MarsRomantik.EditorTools
             hud.SetMenuDemo(true); // arkada örnek koloni (oyunda her zaman)
             hud.ShowMainMenu();
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "14-ana-menu");
+            // Günlük gezegen (2026-12-03): Globle 2 açık, dün oynanmış (seri); düğme ve günlük oyunun sonu.
+            Game.Play.LevelProgress savedProgress = Game.Play.LevelProgress.Current;
+            Game.Play.DailyRecord savedDaily = Game.Play.DailyRecord.Current;
+            Game.Play.LevelProgress.Current = new Game.Play.LevelProgress(new Game.Play.MemorySettingsStore());
+            Game.Play.LevelProgress.Current.Complete(1);
+            Game.Play.LevelProgress.Current.Select(1);
+            Game.Play.DailyRecord.Current = new Game.Play.DailyRecord(new Game.Play.MemorySettingsStore());
+            Game.Play.DailyRecord.Current.Submit(20261202, 3900);
+            playController.DailyDayOverride = 20261203;
+            hud.ShowMainMenu();
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "29-gunluk-menu");
+            hud.SetMenuDemo(false);
+            hud.Press(Game.Play.HudButton.Daily);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "29-gunluk-oyun");
+            for (int move = 0; move < 30 && playController.Session.HasHand; move++)
+            {
+                bool placed = false;
+                foreach (CellCoord cell in playController.Session.Map.GetFrontierSorted())
+                {
+                    if (playController.Session.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                    {
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed && !playController.Session.TrySendHandToBottom())
+                {
+                    break;
+                }
+            }
+            playController.Session.EndGame();
+            hud.SkipGameOverDrop();
+            CaptureFlat(uiCamera, "29-gunluk-sonu");
+            playController.LeaveDaily();
+            playController.DailyDayOverride = 0;
+            Game.Play.LevelProgress.Current = savedProgress;
+            Game.Play.DailyRecord.Current = savedDaily;
+            hud.SetMenuDemo(true);
+            hud.ShowMainMenu();
             hud.Press(Game.Play.HudButton.Settings);
             CaptureFlat(uiCamera, "15-ayarlar");
             hud.Back();

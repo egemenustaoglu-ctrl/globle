@@ -234,6 +234,12 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public void Begin(bool playIntro)
         {
+            if (playIntro && IsDaily)
+            {
+                BeginDaily(); // günlük oyunda yeniden başlat aynı günün gezegenini açar
+                return;
+            }
+            DailyDay = 0;
             // Oyuncunun başlattığı her oyun yeni tohum (gözden geçirme A1); editör testleri ve QA sabit tohumla oynar.
             if (newSeedEachGame && Application.isPlaying)
             {
@@ -247,6 +253,41 @@ namespace MarsRomantik.Game.Play
             }
             LogDeck();
         }
+
+        /// <summary>Günlük gezegen oyununun günü (yyyymmdd); normal oyunda 0.</summary>
+        public int DailyDay { get; private set; }
+
+        /// <summary>Oynanan oyun günlük gezegen mi.</summary>
+        public bool IsDaily => DailyDay != 0;
+
+        /// <summary>Günlük gezegen için gün (QA ve testler sabit gün verir); 0 ise bugün (UTC).</summary>
+        public int DailyDayOverride { get; set; }
+
+        /// <summary>
+        /// Günlük gezegeni başlatır (Ege, 2026-12-03): bugünün tohumuyla <see cref="DailyPlanet.Level"/>; seçili seviye
+        /// değişmez. Rekor tablosuna ve kilit açmaya girmez, günün sonucu <see cref="DailyRecord"/>'a yazılır.
+        /// </summary>
+        public void BeginDaily()
+        {
+            DailyDay = DailyDayOverride != 0 ? DailyDayOverride : DailyPlanet.Today;
+            seed = DailyPlanet.SeedFor(DailyDay);
+            BeginLevel(DailyPlanet.Level, null);
+            GameAudio.PlayMusic(Music.Game);
+            PlayIntro();
+            LogDeck();
+        }
+
+        /// <summary>Sonraki yeniden başlatma normal oyun açsın (günlük oyundan çıkılıyor).</summary>
+        public void LeaveDaily()
+        {
+            DailyDay = 0;
+        }
+
+        /// <summary>Son biten günlük oyunun sonucu (<see cref="HasDailyResult"/> ise).</summary>
+        public DailyResult LastDaily { get; private set; }
+
+        /// <summary>Son biten oyun günlük gezegendi ve sonucu yazıldı.</summary>
+        public bool HasDailyResult { get; private set; }
 
         // Seviyenin gerçek oyunu bu denetleyicinin tohumuyla; eylemler verilirse oturum kurulunca yeniden oynanır.
         private void BeginLevel(int level, IReadOnlyList<int> replay)
@@ -357,7 +398,11 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
-            LevelProgress.Current.Select(saved.Level);
+            if (saved.Daily == 0)
+            {
+                LevelProgress.Current.Select(saved.Level); // günlük oyun seçili seviyeyi değiştirmez
+            }
+            DailyDay = saved.Daily;
             seed = saved.Seed;
             BeginLevel(saved.Level, saved.Actions);
             if (_session.Actions.Count != saved.Actions.Count)
@@ -378,7 +423,7 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
-            _saved = SavedGame.Of(_session, _level, seed);
+            _saved = SavedGame.Of(_session, _level, seed, DailyDay);
             _savedChecked = true;
             store.Save(_saved.Serialize());
         }
@@ -711,9 +756,22 @@ namespace MarsRomantik.Game.Play
             }
             LastUnlockedLevel = 0;
             CompletedDemo = false;
+            HasDailyResult = false;
             if (_recordHighScore)
             {
                 ClearSavedGame(); // biten oyun devam ettirilmez
+            }
+            if (IsDaily && _recordHighScore)
+            {
+                // Günlük gezegen: yalnızca günün kaydına yazılır; kilit açmaz, rekor tablosuna girmez.
+                LastDaily = DailyRecord.Current.Submit(DailyDay, score);
+                HasDailyResult = true;
+                HasHighScoreResult = false;
+                GameAudio.PlayDelayed(full ? Sound.PlanetComplete : Sound.GameOver, DropSeconds + 0.1f);
+                _hasHover = false;
+                RefreshHighlight();
+                RefreshHand();
+                return;
             }
             if (full && _recordHighScore)
             {
