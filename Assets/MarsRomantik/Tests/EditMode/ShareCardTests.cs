@@ -42,6 +42,10 @@ namespace MarsRomantik.Tests.EditMode
             }
             Assert.IsTrue(session.Map.IsFull);
             Assert.AreEqual(new string('C', ShareCard.Squares - 1) + "W", ShareCard.Swatch(session.Map), "Başlangıç karosu dışında hepsi daire");
+            // Oyun sonu özeti (2026-12-07): bütün daireler tek alan.
+            Assert.Greater(HudView.BiggestPatch(session.Map), 50);
+            StringAssert.StartsWith("Biggest patch " + HudView.BiggestPatch(session.Map) + " sides · Longest line 0 · Perfect ",
+                HudView.SummaryLine(session));
 
             var deck = new PlacementSession(new TileDeck(7, GameConfig.Default));
             for (int move = 0; move < 15 && deck.HasHand; move++)
@@ -96,6 +100,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(hud.TryGetButton(HudButton.Share, out HudButtonSlot share));
             Assert.AreEqual(HudView.ShareLabel, share.Label);
             StringAssert.Contains(HudView.SwatchMark, hud.ShownText, "Oyun sonu kutusunda renk kareleri");
+            StringAssert.Contains("Biggest patch ", hud.ShownText, "Oyun sonu özeti");
             Assert.IsTrue(hud.Press(HudButton.Share));
             StringAssert.StartsWith("Globle 1 · " + controller.Session.Score, Clipboard.Last);
             Assert.IsTrue(hud.TryGetButton(HudButton.Share, out share));

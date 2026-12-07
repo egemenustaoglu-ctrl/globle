@@ -71,3 +71,9 @@ demoda açılsın.
 - Eldeki karo bir hücrenin üstündeyken ve hamle puan getiriyorsa karonun sağ üstünde küçük koyu etiket: "+191" (sol
   üstteki "Score 208 +191" ile aynı sayı). Kamera dönerken etiket hücreyle birlikte kayar.
 - `HudView.TickHover` QA ve testler için önizlemeyi hemen günceller. QA: `33-puan-onizleme`.
+## 8. Oyun sonu özeti
+
+- Oyun sonu kutusunda renk karelerinin altında tek satır döküm: "Biggest patch 21 sides · Longest line 6 · Perfect 9"
+  (`HudView.SummaryLine`; alan boyu görevlerdeki "sides" birimiyle, yalnızca dört renk tipi).
+- Kutu taşmasın diye yeni başarımlar artık tek satır: "Achievement: A", "Achievements: A, B" ya da "4 new achievements".
+- QA: `29-gunluk-sonu`, `30-zincir-kaplandi`, `7-oyun-sonu`.

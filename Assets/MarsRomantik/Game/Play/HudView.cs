@@ -681,16 +681,28 @@ namespace MarsRomantik.Game.Play
             return (earned ? "+ " : "- ") + Achievements.Name(achievement) + ": " + Achievements.Description(achievement);
         }
 
-        /// <summary>Oyun sonu kutusunun yeni başarım satırları (en çok iki; fazlası "+n more").</summary>
+        /// <summary>
+        /// Oyun sonu kutusunun yeni başarım satırı (tek satır; kutu ekrana sığsın): "Achievement: A", "Achievements: A, B"
+        /// ya da üçten fazlaysa "4 new achievements".
+        /// </summary>
         public static void AchievementLines(List<string> lines, IReadOnlyList<Achievement> fresh)
         {
-            for (int i = 0; i < fresh.Count && i < 2; i++)
+            if (fresh.Count == 1)
             {
-                lines.Add("Achievement: " + Achievements.Name(fresh[i]));
+                lines.Add("Achievement: " + Achievements.Name(fresh[0]));
             }
-            if (fresh.Count > 2)
+            else if (fresh.Count <= 3)
             {
-                lines.Add("+" + (fresh.Count - 2) + " more achievements");
+                var names = new List<string>();
+                foreach (Achievement achievement in fresh)
+                {
+                    names.Add(Achievements.Name(achievement));
+                }
+                lines.Add("Achievements: " + string.Join(", ", names));
+            }
+            else
+            {
+                lines.Add(fresh.Count + " new achievements");
             }
         }
 
@@ -3285,6 +3297,7 @@ namespace MarsRomantik.Game.Play
             if (_session != null && _session.IsOver && lines.Count > 1 && _tutorial == null)
             {
                 lines.Insert(2, SwatchMark + ShareCard.Swatch(_session.Map)); // gezegenin renkleri (paylaşılan kareler)
+                lines.Insert(3, SummaryLine(_session)); // oyun sonu özeti (polish, 2026-12-07)
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
             List<(string text, bool bottleneck)> panel = playing
@@ -4059,6 +4072,27 @@ namespace MarsRomantik.Game.Play
         }
 
         // Oyun sonu kutusunun yukarıdan inişi: kalan yükseklik (piksel); çöküş sürerken ekranın üstünde bekler.
+        /// <summary>Gezegendeki en büyük renk alanının boyu (kenar; görevlerdeki "sides" ile aynı birim).</summary>
+        public static int BiggestPatch(Core.Map.CellMap map)
+        {
+            int best = 0;
+            foreach (Core.Map.ElementGroup group in map.Groups.GetGroups())
+            {
+                if (group.Type >= Core.Tiles.EdgeType.Circle && group.Type <= Core.Tiles.EdgeType.Cross)
+                {
+                    best = Mathf.Max(best, group.Size);
+                }
+            }
+            return best;
+        }
+
+        /// <summary>Oyun sonu özeti (polish, Ege 2026-12-07): "Biggest patch 14 sides · Longest line 6 · Perfect 9".</summary>
+        public static string SummaryLine(PlacementSession session)
+        {
+            return "Biggest patch " + BiggestPatch(session.Map) + " sides · Longest line " + ScoreRules.LongestRail(session.Map)
+                + " · Perfect " + session.PerfectCount;
+        }
+
         /// <summary>Puan önizlemesinin yazısı: "+12".</summary>
         public static string PointsLabel(int points) => "+" + points;
 
