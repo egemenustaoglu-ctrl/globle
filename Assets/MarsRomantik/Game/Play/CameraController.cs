@@ -329,9 +329,10 @@ namespace MarsRomantik.Game.Play
                 EaseZoom(seconds);
                 return;
             }
-            if (mouse == null)
+            if (mouse == null || !PointerInput.MouseActive)
             {
-                return;
+                EaseZoom(seconds);
+                return; // dokunmatikte taklit fare olayları kamerayı oynatmasın
             }
 
             // Sol tuşla sürükleme de gezegeni çevirir (polish turu, 2026-11-19): eşiği aşınca başlar; tıklama karo koyar.

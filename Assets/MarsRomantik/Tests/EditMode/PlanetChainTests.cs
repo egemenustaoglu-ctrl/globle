@@ -22,6 +22,8 @@ namespace MarsRomantik.Tests.EditMode
             GameSettings.Current = new GameSettings(new MemorySettingsStore());
             GameSettings.Current.TutorialDone = true;
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            LevelProgress.Current.Complete(1); // zincir Globle 1 kaplanınca açılır
+            LevelProgress.Current.Select(1);
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             _created.Add(palette);
             var material = new Material(Shader.Find("Unlit/Color"));
@@ -54,6 +56,18 @@ namespace MarsRomantik.Tests.EditMode
             ChainTheme.Set(-1);
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             GameSettings.Current = new GameSettings(new MemorySettingsStore());
+        }
+
+        [Test]
+        public void Chain_IsLocked_UntilGlobleOneIsCovered()
+        {
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_hud.TryGetButton(HudButton.Chain, out HudButtonSlot locked));
+            Assert.IsFalse(locked.Enabled, "Yeni oyuncu eğitimi atlamasın");
+            StringAssert.Contains("Globle 1", locked.Label);
+            Assert.IsFalse(_hud.Press(HudButton.Chain));
+            Assert.IsFalse(_controller.IsChain);
         }
 
         [Test]

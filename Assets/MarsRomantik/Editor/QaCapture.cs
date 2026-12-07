@@ -358,6 +358,9 @@ namespace MarsRomantik.EditorTools
             typeof(Game.Play.PlacementController).GetField("seed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(playController, chainSeed);
             playController.ChainScores = new Core.Play.MemoryHighScoreStore();
+            Game.Play.LevelProgress chainProgress = Game.Play.LevelProgress.Current;
+            Game.Play.LevelProgress.Current = new Game.Play.LevelProgress(new Game.Play.MemorySettingsStore());
+            Game.Play.LevelProgress.Current.Complete(1); // zincir Globle 1'den sonra açılır
             hud.ShowMainMenu();
             hud.Press(Game.Play.HudButton.Chain);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "30-zincir-1");
@@ -381,6 +384,7 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "30-zincir-sonu");
             playController.LeaveDaily();
             playController.ChainScores = null;
+            Game.Play.LevelProgress.Current = chainProgress;
             Game.Play.LevelProgress.Current = savedProgress;
             Game.Play.DailyRecord.Current = savedDaily;
             hud.SetMenuDemo(true);

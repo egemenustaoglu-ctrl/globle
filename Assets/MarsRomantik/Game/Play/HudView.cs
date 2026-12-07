@@ -751,8 +751,11 @@ namespace MarsRomantik.Game.Play
                     if (chainBest >= 0)
                     {
                         // Gezegen zinciri (sonsuz mod): en iyi toplam varsa yanında.
-                        buttons.Add(new HudButtonSlot(HudButton.Chain, saved != null && confirmChain ? NewGameOverSaveText
-                            : chainBest > 0 ? "Planet chain · best " + chainBest : "Planet chain", true, default));
+                        // Globle 1 kaplanana kadar kapalı (QA, 2026-12-07): yeni oyuncu ilk oyununu (eğitim) atlamasın.
+                        bool chainOpen = progress.IsUnlocked(2);
+                        buttons.Add(new HudButtonSlot(HudButton.Chain, !chainOpen ? "Planet chain · cover all of " + LevelProgress.Name(1)
+                            : saved != null && confirmChain ? NewGameOverSaveText
+                            : chainBest > 0 ? "Planet chain · best " + chainBest : "Planet chain", chainOpen, default));
                     }
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
@@ -1318,7 +1321,7 @@ namespace MarsRomantik.Game.Play
         // Gezegen zincirini başlatır; yarım kalan bir oyun varsa ilk basış onay ister (kayıt silinir).
         private bool StartChain()
         {
-            if (controller == null)
+            if (controller == null || !LevelProgress.Current.IsUnlocked(2))
             {
                 return false;
             }

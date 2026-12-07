@@ -1064,9 +1064,9 @@ namespace MarsRomantik.Game.Play
                 UpdateTouch(pointer);
                 return;
             }
-            if (mouse == null)
+            if (mouse == null || !PointerInput.MouseActive)
             {
-                return;
+                return; // dokunmatikte fare yok sayılır: dokunuşla seçilen el yerinde kalır
             }
 
             Vector2 screen = mouse.position.ReadValue();

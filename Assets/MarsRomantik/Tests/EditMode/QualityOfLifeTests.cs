@@ -77,6 +77,84 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void RandomPlacesSkipsAndUndos_WithStarTiles_MatchAReplayOfTheRemainingActions()
+        {
+            // QA (2026-12-07): yıldız karo sık (her 4 karoda bir), alta gönderme (ücretli de) ve en çok üç adım geri alma
+            // rastgele karışık; her durakta oturum, kalan eylemlerin baştan oynanmasıyla aynı olmalı.
+            GameConfig config = GameConfig.Default.WithAdaptiveEvery(4);
+            for (int seed = 1; seed <= 20; seed++)
+            {
+                var random = new System.Random(seed * 7919);
+                var session = PlacementSession.ForGame(config, seed);
+                for (int step = 0; step < 60 && !session.IsOver; step++)
+                {
+                    int roll = random.Next(10);
+                    if (roll < 2 && session.CanUndo)
+                    {
+                        int undos = 1 + random.Next(PlacementSession.UndoDepth);
+                        for (int u = 0; u < undos && session.CanUndo; u++)
+                        {
+                            Assert.IsTrue(session.TryUndo());
+                        }
+                    }
+                    else if (roll < 3 && session.CanSendToBottom)
+                    {
+                        Assert.IsTrue(session.TrySendHandToBottom());
+                    }
+                    else
+                    {
+                        var cells = session.Map.GetFrontierSorted().Where(c => session.CheckHand(c) == PlacementResult.Ok).ToList();
+                        if (cells.Count == 0)
+                        {
+                            if (!session.TrySendHandToBottom())
+                            {
+                                break;
+                            }
+                            continue;
+                        }
+                        session.RotateHandClockwise();
+                        CellCoord pick = cells[random.Next(cells.Count)];
+                        if (session.CheckHand(pick) != PlacementResult.Ok)
+                        {
+                            session.RotateHandCounterClockwise();
+                        }
+                        Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(pick), "seed " + seed + " adım " + step);
+                    }
+                    if (step % 6 == 5 && !session.IsOver)
+                    {
+                        AssertSameAsReplay(config, seed, session, "seed " + seed + " adım " + step);
+                    }
+                }
+            }
+        }
+
+        private static void AssertSameAsReplay(GameConfig config, int seed, PlacementSession session, string where)
+        {
+            var replayed = PlacementSession.ForGame(config, seed);
+            Assert.IsTrue(replayed.Replay(session.Actions), where + ": yeniden oynanır");
+            Assert.AreEqual(replayed.Map.Count, session.Map.Count, where);
+            Assert.AreEqual(replayed.Score, session.Score, where + ": skor");
+            Assert.AreEqual(replayed.TilesLeft, session.TilesLeft, where + ": deste");
+            Assert.AreEqual(replayed.FreeSendsLeft, session.FreeSendsLeft, where + ": haklar");
+            // Geri alınan karo dönmüş haliyle ele döner (tasarım); baştan oynanan oyunda dönmemiştir: aynı karo, dönüş farkı serbest.
+            bool sameHand = false;
+            for (int turn = 0; turn < CellEdges.Count && !sameHand; turn++)
+            {
+                sameHand = replayed.Hand.Equals(session.Hand);
+                replayed.RotateHandClockwise();
+            }
+            Assert.IsTrue(sameHand, where + ": el (" + session.Hand + " / " + replayed.Hand + ")");
+            Assert.AreEqual(replayed.PerfectCount, session.PerfectCount, where);
+            Assert.AreEqual(replayed.Quests.CompletedCount, session.Quests.CompletedCount, where + ": görev");
+            Assert.AreEqual(replayed.Quests.OpenQuests.Count, session.Quests.OpenQuests.Count, where + ": açık görev");
+            foreach (CellCoord cell in replayed.Map.OccupiedCells)
+            {
+                Assert.IsTrue(session.Map.TryGetTile(cell, out Tile tile) && replayed.Map.TryGetTile(cell, out Tile other)
+                    && tile.Equals(other), where + ": hücre " + cell.Index);
+            }
+        }
+
+        [Test]
         public void Hand_StaysParked_WhenThePointerLeavesThePlanet()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();

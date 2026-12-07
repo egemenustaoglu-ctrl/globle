@@ -52,6 +52,41 @@ namespace MarsRomantik.Game.Play
         /// <summary>Oyunda en az bir dokunuş görüldü: dokunmatik arayüz öğeleri (Rotate düğmesi, geniş dokunma alanı) açılır.</summary>
         public static bool TouchSeen { get; set; }
 
+        /// <summary>
+        /// Dokunuştan sonra fare olaylarının yok sayıldığı süre (saniye). Telefon tarayıcıları dokunuşun ardından taklit fare
+        /// olayları gönderir; okunsalar karo ilk dokunuşta konar, düğmeye iki kez basılır (QA, 2026-12-07).
+        /// </summary>
+        public const float SyntheticMouseSeconds = 0.8f;
+
+        private static float _lastTouchTime = -100f;
+
+        /// <summary>
+        /// Fare bu karede gerçekten kullanılıyor mu: dokunmatik görülmediyse her zaman; görüldüyse yalnızca son dokunuştan
+        /// yeterince sonra ve fare kıpırdadıysa ya da tuşuna basıldıysa (dokunmatik dizüstü). Değilse farenin eski konumu el
+        /// ve önizlemeyi oynatmasın.
+        /// </summary>
+        public static bool MouseActive
+        {
+            get
+            {
+                Mouse mouse = Mouse.current;
+                if (mouse == null)
+                {
+                    return false;
+                }
+                if (!TouchSeen)
+                {
+                    return true;
+                }
+                if (Time.unscaledTime - _lastTouchTime < SyntheticMouseSeconds)
+                {
+                    return false;
+                }
+                return mouse.delta.ReadValue().sqrMagnitude > 0.01f || mouse.leftButton.isPressed || mouse.rightButton.isPressed
+                    || mouse.leftButton.wasReleasedThisFrame || mouse.scroll.ReadValue().sqrMagnitude > 0.001f;
+            }
+        }
+
         /// <summary>Bu karenin işaretçisi.</summary>
         public static PointerFrame Current
         {
@@ -93,6 +128,7 @@ namespace MarsRomantik.Game.Play
                 if (count > 0 || released)
                 {
                     TouchSeen = true;
+                    _lastTouchTime = Time.unscaledTime;
                     float pinch = 1f;
                     if (first != null && second != null)
                     {
@@ -110,9 +146,9 @@ namespace MarsRomantik.Game.Play
                 _lastPinch = 0f;
             }
             Mouse mouse = Mouse.current;
-            if (mouse == null)
+            if (mouse == null || !MouseActive && TouchSeen)
             {
-                return default;
+                return default; // dokunmatikte taklit fare olayları ve farenin eski konumu yok sayılır
             }
             return new PointerFrame(true, false, mouse.position.ReadValue(), mouse.delta.ReadValue(), mouse.leftButton.isPressed,
                 mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame, 0, 1f);
