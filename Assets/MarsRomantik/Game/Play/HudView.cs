@@ -2669,6 +2669,13 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Tutorial'ın kare işini hemen yapar (Update beklemeden; QA ve testler için).</summary>
+        /// <summary>Eldeki karonun önizlemesini hemen günceller (QA ve testler; oyunda Update yapar).</summary>
+        public void TickHover()
+        {
+            UpdateHover();
+            Refresh();
+        }
+
         public void TickTutorial()
         {
             UpdateTutorial();
@@ -3463,6 +3470,13 @@ namespace MarsRomantik.Game.Play
                 (bool ctlPressed, int ctlSway, int ctlLit) = ControlFrame(Time.unscaledTime - _cardChangedAt, KeyCaps(_tutorial.ControlKeys).Length);
                 animKey = unchecked(((animKey * 3 + (ctlPressed ? 1 : 0)) * 11 + ctlSway + 5) * 7 + ctlLit + 1);
             }
+            // Puan önizlemesi (polish, Ege 2026-12-07): eldeki karonun yanında "+12"; kamera dönerken etiket de kayar.
+            Vector2Int pointsAnchor = default;
+            bool showPoints = hovering && _placement.Points > 0 && TryPointsAnchor(out pointsAnchor);
+            if (showPoints)
+            {
+                animKey = unchecked((animKey * 13 + pointsAnchor.x) * 977 + pointsAnchor.y + _placement.Points * 7 + 1);
+            }
             if (text == _shownText && upcomingKey == _shownUpcomingKey && buttonsKey == _shownButtonsKey
                 && toastSlide == _shownToastSlide && animKey == _shownAnimKey)
             {
@@ -3474,6 +3488,7 @@ namespace MarsRomantik.Game.Play
             _shownUpcomingKey = upcomingKey;
             _shownButtonsKey = buttonsKey;
             _slots.Clear();
+            ShownPointsLabel = string.Empty;
             _hasDeckRect = false;
             _hasGapRect = false;
             _hasNeedsRect = false;
@@ -3488,6 +3503,10 @@ namespace MarsRomantik.Game.Play
             int height = display != null ? display.Height : PixelDisplay.DefaultHeight;
             int width = display != null ? display.Width : PixelDisplay.DefaultWidth;
             HideUpcoming();
+            if (showPoints)
+            {
+                AddPointsLabel(buffer, PointsLabel(_placement.Points), pointsAnchor);
+            }
             if (playing)
             {
                 // Oyun sürerken: sol altta düğmeler (Menü, Geri al), sağ altta deste kutusu; kusursuzda üstte bildirim.
@@ -4040,6 +4059,49 @@ namespace MarsRomantik.Game.Play
         }
 
         // Oyun sonu kutusunun yukarıdan inişi: kalan yükseklik (piksel); çöküş sürerken ekranın üstünde bekler.
+        /// <summary>Puan önizlemesinin yazısı: "+12".</summary>
+        public static string PointsLabel(int points) => "+" + points;
+
+        /// <summary>Puan etiketinin hücreden kayması (arayüz pikseli): sağ üst, karonun sembollerini örtmesin.</summary>
+        public static readonly Vector2Int PointsLabelOffset = new Vector2Int(14, 12);
+
+        /// <summary>Son çizilen puan etiketi var mı ve yazısı (testler).</summary>
+        public string ShownPointsLabel { get; private set; } = string.Empty;
+
+        // Eldeki karonun hücresinin ekrandaki yeri (arayüz birimi, merkez 0); kamera ya da el yoksa false.
+        private bool TryPointsAnchor(out Vector2Int ui)
+        {
+            ui = default;
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (viewCamera == null || mapView == null || controller == null || !controller.HasHover)
+            {
+                return false;
+            }
+            Vector3 world = mapView.transform.TransformPoint(mapView.CellPoint(controller.HoverCell, mapView.Palette.Thickness * mapView.HexSize));
+            Vector3 viewport = viewCamera.WorldToViewportPoint(world);
+            if (viewport.z <= 0f)
+            {
+                return false;
+            }
+            bool logical = display != null && display.IsActive;
+            int uiWidth = logical ? display.Width : PixelDisplay.DefaultWidth;
+            int uiHeight = logical ? display.Height : PixelDisplay.DefaultHeight;
+            ui = new Vector2Int(Mathf.RoundToInt((viewport.x - 0.5f) * uiWidth), Mathf.RoundToInt((viewport.y - 0.5f) * uiHeight));
+            return true;
+        }
+
+        // Koyu küçük etiket, beyaz yazı (arayüz malzemesinde Paper koyu, Ink beyaz çizer).
+        private void AddPointsLabel(MeshBuffer buffer, string label, Vector2Int anchor)
+        {
+            ShownPointsLabel = label;
+            int textWidth = PixelFont.Measure(label);
+            var at = anchor + PointsLabelOffset;
+            PixelUi.AddRect(buffer, new RectInt(at.x - 1, at.y - 1, textWidth + 10, PixelFont.LineHeight + 6), InkSurface.Ink);
+            PixelUi.AddRect(buffer, new RectInt(at.x, at.y, textWidth + 8, PixelFont.LineHeight + 4), InkSurface.Paper);
+            PixelUi.AddText(buffer, label, new Vector2Int(at.x + 4, at.y + 2 + PixelFont.Below), 1, InkSurface.Ink);
+        }
+
         /// <summary>Oyun sonu kutusu inişini atlar (QA çekimleri kutuyu yerinde görsün).</summary>
         public void SkipGameOverDrop()
         {

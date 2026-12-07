@@ -558,6 +558,31 @@ namespace MarsRomantik.EditorTools
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.6f, hud, "13-gorevler");
             // Yakınlaştırmanın iki ucunda rozetler küreyi ne kadar örtüyor (Ege, 2026-11-22: kürenin görünürlüğü azalmasın).
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "13a-gorevler-yakin");
+            // Puan önizlemesi (2026-12-07): en çok puan getiren sınır hücresinin üstünde el ve "+n" etiketi.
+            CellCoord bestCell = default;
+            int bestPoints = -1;
+            foreach (CellCoord cell in questSession.Map.GetFrontierSorted())
+            {
+                if (questSession.CheckHand(cell) == Core.Map.PlacementResult.Ok)
+                {
+                    int points = questSession.TryPreviewPlacement(cell, out Core.Play.PlacementPreview preview) ? preview.Points : 0;
+                    if (points > bestPoints)
+                    {
+                        bestPoints = points;
+                        bestCell = cell;
+                    }
+                }
+            }
+            if (bestPoints > 0)
+            {
+                playController.HoverCellDirect(bestCell);
+                hud.TickHover();
+                Face(camera, playController.MapView, bestCell);
+                hud.TickHover();
+                Debug.Log("QA puan önizlemesi: " + hud.ShownPointsLabel);
+                CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "33-puan-onizleme");
+                playController.ClearHover();
+            }
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMaxSize, hud, "13b-gorevler-uzak");
 
             // Cila (2026-11-25): karonun üstünden yükselen puan (seride "x4") ve gezegen eşiği şeridi, konfetiyle.

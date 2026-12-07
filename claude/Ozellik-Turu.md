@@ -66,3 +66,8 @@ demoda açılsın.
 - Ses `Tools/BauhausMusic --sfx` ile üretildi (öbür sesler aynı kaldı, bayt bayt). KAYNAKLAR.md güncel.
 - Animasyon ve ses sabit QA görüntüsünde görünmez; test (`StarMomentTests`) hangi yıldızların boyandığını ve sesin
   yüklendiğini denetler. Oynanarak denenmedi.
+## 7. Puan önizlemesi
+
+- Eldeki karo bir hücrenin üstündeyken ve hamle puan getiriyorsa karonun sağ üstünde küçük koyu etiket: "+191" (sol
+  üstteki "Score 208 +191" ile aynı sayı). Kamera dönerken etiket hücreyle birlikte kayar.
+- `HudView.TickHover` QA ve testler için önizlemeyi hemen günceller. QA: `33-puan-onizleme`.
