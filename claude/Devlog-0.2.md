@@ -44,7 +44,18 @@ The lucky pentagon from 0.1 is gone. In its place comes the **Star Tile**, which
 - Colors run through it, so it can join two patches of the same color.
 - It **never breaks a quest**. If a star closes a patch, the quest counts as done.
 
-### [ ] New: Globle 4 and Endless mode
+### New: Planet Chain 🪐
+
+An endless way to play. Start on Globle 1; when you cover a planet, **jump to the next, bigger one**, taking your leftover
+tiles with you. Every new planet also brings its own deck, and your score keeps adding up. After Globle 4 the planets stay
+big and the chain goes on until your tiles run out.
+
+Each planet in the chain has **its own mood**: peach dawn, mint, rose dusk, sky and sand. The background, the planet and
+even the menus change color as you travel. Your best chain total gets its own high score.
+
+### All four planets are open
+
+Globle 3 (216 cells) and Globle 4 (384 cells) are now part of the game. Cover a planet to unlock the next one.
 
 ### [ ] New: Achievements
 
@@ -62,7 +73,8 @@ The lucky pentagon from 0.1 is gone. In its place comes the **Star Tile**, which
 
 ### Balance
 
-- Deck sizes were re-tuned for the Star Tile: **Globle 1: 20 tiles, Globle 2: 46, Globle 3: 94**.
+- Deck sizes were re-tuned for the Star Tile: **Globle 1: 20 tiles, Globle 2: 46, Globle 3: 94, Globle 4: 165**. Each planet is a
+  little harder than the one before.
 - The new decks keep the planets about as hard as before, but a bad start no longer ends a Globle 2 game as early.
 - Because the rules changed, games saved in 0.1 can't be continued, and 0.2 starts a fresh high-score table. Your unlocked
   planets stay unlocked.
