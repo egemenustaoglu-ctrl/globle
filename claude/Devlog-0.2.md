@@ -63,9 +63,13 @@ Twelve small goals to chase, from **First steps** to **Giant** (cover all of Glo
 quests or fifteen perfect placements in one run; others for a habit, like playing the Daily Planet three days in a row.
 New achievements pop up on the game-over screen, and **High scores → Achievements** shows the full list.
 
-### [ ] Quality of life
+### Quality of life
 
-<!-- Kısayollar ve kontrol kartı, el hep görünür, çok adımlı geri alma. -->
+- **Undo up to three moves** (Z or the Undo button), not just the last one.
+- **Your tile stays in view.** When the pointer leaves the planet, the tile in your hand waits on its last spot instead of
+  disappearing.
+- **New shortcuts:** X skips a tile, M turns the sound off and on, F toggles fullscreen.
+- **Controls card** in the pause menu lists every key and mouse button in one place.
 
 ### Polish
 
