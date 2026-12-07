@@ -49,3 +49,12 @@ demoda açılsın.
   sürümünden bağımsız). Oyun sonu kutusunda "Achievement: Quest master" (en çok iki, fazlası "+n more") ve kısa ses.
 - Rekorlar ekranında "Achievements 3/12" düğmesi; ekran hepsini "+" (kazanıldı) ve "-" ile listeler, Geri rekorlara döner.
 - Testler: `AchievementTests` (3). QA: `31-basarimlar`, `29-gunluk-sonu` (yeni başarım satırı).
+## 5. Kolaylıklar
+
+- **Üç adım geri alma** (`PlacementSession.UndoDepth = 3`): geri alma kaydı yığın oldu. Test: 12 tohumda 10 hamle, 3 geri
+  alma; sonuç kısaltılmış eylem listesinin baştan oynanmasıyla aynı (harita, skor, deste, el, kusursuz, görevler).
+- **El hep görünür:** imleç gezegenden çıkınca (ya da bir düğmenin üstüne gelince) eldeki karo son hücrede park eder.
+  Tıklama ve önizleme kapalı kalır (kazara karo konmaz); menü açılınca gizlenir.
+- **Kısayollar:** X karoyu atlar (S zaten kamera), M sesi kapatır/eski düzeye açar, F tam ekran.
+- **Kontroller kartı:** duraklatma menüsünde "Controls"; bütün tuşlar ve fare tek ekranda.
+- Testler: `QualityOfLifeTests` (3); eski "geri alma tek adım" beklentileri kaldırıldı. QA: `32-kontroller`, `10-menu`.

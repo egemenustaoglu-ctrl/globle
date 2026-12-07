@@ -168,7 +168,24 @@ namespace MarsRomantik.Game.Play
         public bool ShortcutsHandledByHud { get; set; }
 
         /// <summary>Fare girdisi açık mı; duraklatma menüsü kapatır. Oyun bitince fare girdisi zaten yok sayılır.</summary>
-        public bool InputEnabled { get; set; } = true;
+        public bool InputEnabled
+        {
+            get => _inputEnabled;
+            set
+            {
+                if (_inputEnabled == value)
+                {
+                    return;
+                }
+                _inputEnabled = value;
+                if (_session != null && _parked)
+                {
+                    RefreshHand(); // menü açılınca park eden el gizlenir, kapanınca geri gelir
+                }
+            }
+        }
+
+        private bool _inputEnabled = true;
 
         /// <summary>
         /// İmleç (ekran pikseli) bir arayüz öğesinin üstündeyse true döndüren denetim; o zaman el gizlenir ve tıklama
@@ -1124,10 +1141,19 @@ namespace MarsRomantik.Game.Play
         {
             if (_hasHover)
             {
+                // El hep görünsün (QoL, Ege 2026-12-07): imleç gezegenden çıkınca karo son hücrede park eder. Tıklama ve
+                // önizleme yine kapalıdır (_hasHover false); park yalnızca görünüş.
+                _parked = true;
                 _hasHover = false;
                 RefreshHand();
             }
         }
+
+        private bool _parked;
+        private bool _shownParked;
+
+        /// <summary>El, imleç gezegende değilken son hücrede park etmiş görünüyor mu.</summary>
+        public bool IsHandParked => _shownParked && _handObject != null && _handObject.activeSelf;
 
         /// <summary>Eldeki karoyu saat yönünde 60° döndürür.</summary>
         public void RotateHand()
@@ -1546,15 +1572,23 @@ namespace MarsRomantik.Game.Play
         {
             // Hover her karede çağrılır; hücre, el ve dönüş değişmediyse yeniden çizmeye gerek yok.
             int handKey = _session != null && _session.HasHand ? _session.Hand.PackedKey : -1;
-            if (_hasHover == _shownHover && (!_hasHover || (_hoverCell == _shownCell && handKey == _shownHandKey)))
+            if (_hasHover)
+            {
+                _parked = false;
+            }
+            bool parked = !_hasHover && _parked && InputEnabled && _session != null && _session.HasHand && !_session.IsOver
+                && _session.Map.IsFrontier(_hoverCell);
+            bool show = _hasHover || parked;
+            if (_hasHover == _shownHover && parked == _shownParked && (!show || (_hoverCell == _shownCell && handKey == _shownHandKey)))
             {
                 return;
             }
             _shownHover = _hasHover;
+            _shownParked = parked;
             _shownCell = _hoverCell;
             _shownHandKey = handKey;
 
-            if (!_hasHover)
+            if (!show)
             {
                 if (_handObject != null)
                 {
@@ -1591,7 +1625,7 @@ namespace MarsRomantik.Game.Play
             // Dorfromantik'teki gibi: komşusuyla uyuşan kenarlar yanar (kapalı hücrede el küçük olduğu için yanmaz).
             if (_glow != null)
             {
-                if (blocked)
+                if (blocked || parked)
                 {
                     _glow.Hide();
                 }

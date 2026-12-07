@@ -128,7 +128,20 @@ namespace MarsRomantik.Core.Play
         private readonly EdgeFit[] _fits = new EdgeFit[CellEdges.Count];
         private Tile _drawn;
         private int _rotation;
-        private UndoRecord _undo;
+        private readonly List<UndoRecord> _undos = new List<UndoRecord>();
+
+        /// <summary>Geri alınabilecek en çok adım (QoL, Ege 2026-12-07; önce 1).</summary>
+        public const int UndoDepth = 3;
+
+        // Yeni eylemin geri alma kaydı; en eskisi derinliği aşınca düşer.
+        private void PushUndo(UndoRecord record)
+        {
+            _undos.Add(record);
+            if (_undos.Count > UndoDepth)
+            {
+                _undos.RemoveAt(0);
+            }
+        }
 
         /// <summary>
         /// Oturumun haritası dışındaki bütün değişebilir durumu (gözden geçirme D4: geri alma tek yerde). Harita kendi
@@ -488,7 +501,7 @@ namespace MarsRomantik.Core.Play
         /// Son eylem geri alınabilir mi: bir yerleştirme ya da alta gönderme yapılmış, ardından geri alınmamış ve oyun bitmemiş olmalı.
         /// Geri alma tek adımdır; doğal oyun sonu (son karo) ve menüden bitirme kesindir.
         /// </summary>
-        public bool CanUndo => _undo != null && !IsOver;
+        public bool CanUndo => _undos.Count > 0 && !IsOver;
 
         /// <summary>
         /// Çekmeden, eldeki karodan sonra gelecek karolara bakar (0 = sıradaki). O kadar karo yoksa false. Arayüzdeki
@@ -636,13 +649,13 @@ namespace MarsRomantik.Core.Play
                 }
                 throw;
             }
-            _undo = new UndoRecord
+            PushUndo(new UndoRecord
             {
                 Kind = UndoKind.Place,
                 Before = before,
                 Cell = cell,
                 RewardedCells = perfect.ToArray(), // rapordaki liste abonelere açık; kayıt kendi kopyasını tutar
-            };
+            });
             _actions.Add(PlaceAction(cell, rotation));
             bool ended = !HasHand;
             if (ended)
@@ -696,12 +709,12 @@ namespace MarsRomantik.Core.Play
                 before.RestoreInto(this); // hata güvenliği: deste, görevler ve hak eski haline
                 throw;
             }
-            _undo = new UndoRecord
+            PushUndo(new UndoRecord
             {
                 Kind = UndoKind.SendToBottom,
                 Before = before,
                 RewardedCells = Array.Empty<CellCoord>(),
-            };
+            });
             _actions.Add(SendAction);
             Version++;
             HandSentToBottom?.Invoke(new SendReport(sent, paid, removed));
@@ -727,8 +740,8 @@ namespace MarsRomantik.Core.Play
             {
                 return false;
             }
-            UndoRecord undo = _undo;
-            _undo = null;
+            UndoRecord undo = _undos[_undos.Count - 1];
+            _undos.RemoveAt(_undos.Count - 1);
             int revoked = TilesGained + QuestTilesGained - undo.Before.TilesGained - undo.Before.QuestTilesGained;
             switch (undo.Kind)
             {
@@ -770,7 +783,7 @@ namespace MarsRomantik.Core.Play
             {
                 return false;
             }
-            _undo = null;
+            _undos.Clear();
             IsReplayable = false;
             Version++;
             return true;
@@ -783,7 +796,7 @@ namespace MarsRomantik.Core.Play
             {
                 return false;
             }
-            _undo = null;
+            _undos.Clear();
             IsReplayable = false;
             Version++;
             return true;
@@ -802,7 +815,7 @@ namespace MarsRomantik.Core.Play
             _drawn = tile;
             _rotation = 0;
             Quests?.OnDrawn(-1, tile, Map, PlacedCount);
-            _undo = null;
+            _undos.Clear();
             IsReplayable = false;
             Version++;
         }

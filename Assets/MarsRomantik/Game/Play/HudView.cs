@@ -66,6 +66,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Rekorlar ekranından başarımlar ekranı (Ege, 2026-12-07).</summary>
         Achievements = 34,
+
+        /// <summary>Duraklatma menüsü: kontroller kartı (QoL, Ege 2026-12-07).</summary>
+        Controls = 35,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -77,6 +80,7 @@ namespace MarsRomantik.Game.Play
         HighScores = 3,
         TutorialAsk = 4,
         Achievements = 5,
+        Controls = 6,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -308,9 +312,10 @@ namespace MarsRomantik.Game.Play
                 Refresh();
                 return;
             }
-            if (_screen == MenuScreen.Settings || _screen == MenuScreen.HighScores)
+            if (_screen == MenuScreen.Settings || _screen == MenuScreen.HighScores || _screen == MenuScreen.Controls)
             {
-                _keySelected = _screen == MenuScreen.Settings ? HudButton.Settings : HudButton.HighScores; // geldiği düğmeye döner
+                _keySelected = _screen == MenuScreen.Settings ? HudButton.Settings
+                    : _screen == MenuScreen.Controls ? HudButton.Controls : HudButton.HighScores; // geldiği düğmeye döner
                 _screen = _returnScreen;
                 ClearConfirms();
                 SetInput();
@@ -629,6 +634,47 @@ namespace MarsRomantik.Game.Play
                 ? "Daily planet · best " + best + tail : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
         }
 
+        /// <summary>Kontroller kartının satırları (tuşlar ve fare); tekerlek satırı ayara göre.</summary>
+        public static List<string> ControlLines(bool wheelRotates)
+        {
+            return new List<string>
+            {
+                "Left click: place tile",
+                "Right click / Q / E: rotate tile",
+                WheelHint(wheelRotates),
+                "WASD / arrows: turn the planet · Home: center",
+                "Z: undo (up to " + PlacementSession.UndoDepth + " moves)",
+                "X: skip tile",
+                "H: hints on / off",
+                "M: sound on / off · F: fullscreen",
+                "R: new game after game over · Esc: menu",
+            };
+        }
+
+        // M: ses ve müzik kapanır; ikinci basış eski düzeyleri geri getirir.
+        private int _mutedSound = -1, _mutedMusic = -1;
+
+        /// <summary>Sesi kapatır ya da (kapalıysa) eski düzeylere açar.</summary>
+        public void ToggleMute()
+        {
+            GameSettings settings = GameSettings.Current;
+            if (settings.SoundVolume > 0 || settings.MusicVolume > 0)
+            {
+                _mutedSound = settings.SoundVolume;
+                _mutedMusic = settings.MusicVolume;
+                settings.SetSoundVolume(0);
+                settings.SetMusicVolume(0);
+                ShowBanner("Sound off · M: on", 0f);
+            }
+            else
+            {
+                settings.SetSoundVolume(_mutedSound > 0 ? _mutedSound : 80);
+                settings.SetMusicVolume(_mutedMusic > 0 ? _mutedMusic : 60);
+                ShowBanner("Sound on", 0f);
+            }
+            Refresh();
+        }
+
         /// <summary>Başarımlar ekranının satırı: kazanıldıysa "+ Ad: koşul", değilse "- Ad: koşul".</summary>
         public static string AchievementLine(Achievement achievement, bool earned)
         {
@@ -743,6 +789,11 @@ namespace MarsRomantik.Game.Play
                     }
                     buttons.Add(new HudButtonSlot(HudButton.Achievements, "Achievements " + AchievementBook.Current.UnlockedCount + "/"
                         + Achievements.Count, true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
+                    break;
+                case MenuScreen.Controls:
+                    lines.Add("Controls");
+                    lines.AddRange(ControlLines(settings.WheelRotates));
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.Achievements:
@@ -1079,6 +1130,9 @@ namespace MarsRomantik.Game.Play
                     return CopyResult();
                 case HudButton.Chain:
                     return StartChain();
+                case HudButton.Controls:
+                    OpenScreen(MenuScreen.Controls);
+                    return true;
                 case HudButton.Achievements:
                     _screen = MenuScreen.Achievements;
                     ClearConfirms();
@@ -2721,6 +2775,23 @@ namespace MarsRomantik.Game.Play
             }
             // Bütün kısayollar burada, kuralları GameFlow'da (gözden geçirme D1).
             Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.mKey.wasPressedThisFrame)
+            {
+                ToggleMute(); // M: ses (QoL, 2026-12-07)
+            }
+            if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
+            {
+                GameSettings.Current.Toggle(GameSetting.Fullscreen); // F: tam ekran (her ekranda)
+                if (Application.isPlaying)
+                {
+                    UnityEngine.Screen.fullScreen = GameSettings.Current.Fullscreen;
+                }
+            }
+            if (keyboard != null && keyboard.xKey.wasPressedThisFrame && _screen == MenuScreen.None && !IsPaused
+                && _session != null && !_session.IsOver && controller != null && controller.InputEnabled)
+            {
+                controller.SendHandToBottom(); // X: karoyu atla
+            }
             if (keyboard != null && _screen != MenuScreen.None)
             {
                 // Tam ekran menüde: Esc geri (ana menüde bir şey yapmaz); oyun kısayolları çalışmaz.
@@ -3603,6 +3674,7 @@ namespace MarsRomantik.Game.Play
             {
                 buttons.Add(new HudButtonSlot(HudButton.Resume, "Resume", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
+                buttons.Add(new HudButtonSlot(HudButton.Controls, "Controls", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.EndGame, confirmEndGame ? NewGameConfirmLabel : "End game", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.NewGame, confirmNewGame ? NewGameConfirmLabel : "New game", true, default));
                 buttons.Add(new HudButtonSlot(HudButton.MainMenu, confirmMainMenu ? NewGameConfirmLabel : "Main menu", true, default));

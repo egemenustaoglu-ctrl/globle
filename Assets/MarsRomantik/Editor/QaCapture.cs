@@ -288,6 +288,9 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "9-arayuz");
             hud.TogglePause();
             CaptureFlat(uiCamera, "10-menu");
+            hud.Press(Game.Play.HudButton.Controls); // kontroller kartı (2026-12-07)
+            CaptureFlat(uiCamera, "32-kontroller");
+            hud.Back();
             hud.TogglePause();
 
             // Ana menü, ayarlar ve rekorlar (örnek tabloyla; oyuncunun gerçek rekorlarına dokunulmaz).

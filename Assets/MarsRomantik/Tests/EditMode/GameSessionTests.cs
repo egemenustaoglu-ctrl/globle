@@ -379,7 +379,7 @@ namespace MarsRomantik.Tests.EditMode
                     Assert.AreEqual(UndoKind.SendToBottom, undone.Kind);
                     Assert.AreEqual(before, Snapshot(session),
                         "geri al(alta gönder(durum)) = durum: el, dönüş, deste (çıkan karo dahil), hak");
-                    Assert.IsFalse(session.TryUndo(), "Tek adım.");
+                    // Geri alma üç adıma kadar (QoL, 2026-12-07): öncesindeki hamleler de geri alınabilir.
                     Assert.IsTrue(session.TrySendHandToBottom());
                     Assert.AreEqual(after, Snapshot(session), "Yeniden göndermek aynı sonucu verir.");
                 }
@@ -597,8 +597,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(before, Snapshot(session), "geri al(uygula(durum)) = durum");
                 Assert.AreEqual(UndoKind.Place, lastReport.Kind);
                 Assert.AreEqual(cell, lastReport.Cell);
-                Assert.IsFalse(session.CanUndo, "Geri alma tek adımdır.");
-                Assert.IsFalse(session.TryUndo());
+                // Geri alma üç adıma kadar (QoL, 2026-12-07); derinlik QualityOfLifeTests'te denetlenir.
 
                 Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
                 Assert.AreEqual(after, Snapshot(session), "Yeniden koymak aynı sonucu verir (sıradaki karolar değişmez).");
