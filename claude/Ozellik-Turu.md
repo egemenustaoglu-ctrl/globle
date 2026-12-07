@@ -58,3 +58,11 @@ demoda açılsın.
 - **Kısayollar:** X karoyu atlar (S zaten kamera), M sesi kapatır/eski düzeye açar, F tam ekran.
 - **Kontroller kartı:** duraklatma menüsünde "Controls"; bütün tuşlar ve fare tek ekranda.
 - Testler: `QualityOfLifeTests` (3); eski "geri alma tek adım" beklentileri kaldırıldı. QA: `32-kontroller`, `10-menu`.
+## 6. Yıldız karo anı
+
+- Konan karonun yanındaki yıldız o kenarın rengini aldığında (ya da yıldız dolu komşuların yanına konduğunda) yıldızın
+  hücresinden küçük bir halka yayılır (`PlacementController.PlayStarMoment`, ölçek 0,75) ve özgün **star.wav** çalar:
+  yumuşak pop ve yukarı çıkan üç ince çan (A6, C#7, E7). Aynı hamlede birden çok yıldız boyanırsa perde biraz yükselir.
+- Ses `Tools/BauhausMusic --sfx` ile üretildi (öbür sesler aynı kaldı, bayt bayt). KAYNAKLAR.md güncel.
+- Animasyon ve ses sabit QA görüntüsünde görünmez; test (`StarMomentTests`) hangi yıldızların boyandığını ve sesin
+  yüklendiğini denetler. Oynanarak denenmedi.

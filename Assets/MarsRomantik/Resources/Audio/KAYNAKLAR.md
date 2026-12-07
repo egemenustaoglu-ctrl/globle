@@ -1,7 +1,7 @@
 # Ses kaynakları
 
-Oyundaki 24 sesin hepsi ya CC0 (kamu malı: ticari kullanım serbest, isim vermek zorunlu değil; 16 dosya, Kenney,
-2026-11-19'da indirildi) ya da projenin kendi eseri (8 dosya: müzikler ve özgün efektler, Tools/BauhausMusic ile kodla
+Oyundaki 25 sesin hepsi ya CC0 (kamu malı: ticari kullanım serbest, isim vermek zorunlu değil; 16 dosya, Kenney,
+2026-11-19'da indirildi) ya da projenin kendi eseri (9 dosya: müzikler ve özgün efektler, Tools/BauhausMusic ile kodla
 üretilir). Başka kaynak yok (son denetim 2026-11-25: klasördeki her dosya aşağıdaki tabloda).
 
 | Dosya | Kaynak | Lisans |
@@ -10,6 +10,7 @@ Oyundaki 24 sesin hepsi ya CC0 (kamu malı: ticari kullanım serbest, isim verme
 | menu_open.wav, menu_close.wav | Özgün (Globle, 2026-11-24): yumuşak "blop" (sinüs, 260→430 ve 430→250 Hz kayma, kısa sönüm). Tools/BauhausMusic ile `--sfx` seçeneğiyle üretilir. Kenney open_001/close_001 yerine (Ege: "çok tiz") | Projenin kendi eseri |
 | celebrate.wav | Özgün (Globle, 2026-11-25): tutorial sonu kutlaması; dört yumuşak pop + F majör çan arpeji ve akor (sinüs + üçgen). Tools/BauhausMusic `--sfx` ile üretilir. Dış kaynak yok | Projenin kendi eseri (lisans: proje sahibi) |
 | milestone.wav, new_best.wav, streak.wav | Özgün (Globle, 2026-11-25, oyun cilası): gezegen eşiği çanı (C6→G6), yeni rekor (iki pop + C majör merdiven ve akor), temiz seri "ding"i (E6; oyun perdeyi seriyle yükseltir). Tools/BauhausMusic `--sfx` ile üretilir. Dış kaynak yok | Projenin kendi eseri (lisans: proje sahibi) |
+| star.wav | Özgün (Globle, 2026-12-07, yıldız karo anı): yumuşak pop ve yukarı çıkan üç ince çan (A6, C#7, E7), üstte hafif pırıltı. Tools/BauhausMusic `--sfx` ile üretilir. Dış kaynak yok | Projenin kendi eseri (lisans: proje sahibi) |
 | music_menu.wav | Özgün: "Komposition I" (Globle, 2026-11-20). Tools/BauhausMusic ile kodla sentezlenir (72 BPM, D dorian; daire = sinüs, üçgen = üçgen dalga, kare = kare dalga) | Projenin kendi eseri |
 | music_game.wav | Özgün: "Komposition II" (Globle, 2026-11-20). Tools/BauhausMusic ile kodla sentezlenir (84 BPM, F lydian; 3'e karşı 4 ostinato) | Projenin kendi eseri |
 

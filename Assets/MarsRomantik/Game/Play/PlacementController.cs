@@ -1376,6 +1376,55 @@ namespace MarsRomantik.Game.Play
             LogDeck();
         }
 
+        /// <summary>Yıldız karonun parlamasının ölçeği (yerleştirme halkasına göre).</summary>
+        public const float StarFlashScale = 0.75f;
+
+        /// <summary>Son hamlede renk alan yıldız karolar (testler ve QA için).</summary>
+        public IReadOnlyList<CellCoord> LastStarsColored => _starsColored;
+
+        private readonly List<CellCoord> _starsColored = new List<CellCoord>();
+
+        /// <summary>
+        /// Yıldız karo anı (polish, Ege 2026-12-07): konan karonun yanındaki yıldızlar o kenarın rengini aldı; konan karo
+        /// yıldızsa dolu komşularından renk aldı. Her renk alan yıldızda küçük bir halka, hepsine bir pırıltı sesi.
+        /// </summary>
+        public int PlayStarMoment(CellCoord placed)
+        {
+            _starsColored.Clear();
+            if (_session == null)
+            {
+                return 0;
+            }
+            CellMap map = _session.Map;
+            bool placedStar = map.IsAdaptive(placed);
+            for (int e = 0; e < CellEdges.Count; e++)
+            {
+                CellCoord neighbor = placed.Neighbor((CellEdge)e);
+                if (!map.IsOccupied(neighbor))
+                {
+                    continue;
+                }
+                if (map.IsAdaptive(neighbor) && !_starsColored.Contains(neighbor))
+                {
+                    _starsColored.Add(neighbor);
+                }
+                else if (placedStar && !_starsColored.Contains(placed))
+                {
+                    _starsColored.Add(placed);
+                }
+            }
+            if (_starsColored.Count == 0)
+            {
+                return 0;
+            }
+            foreach (CellCoord star in _starsColored)
+            {
+                _effects?.PlayPlace(star, DropSeconds + 0.05f, StarFlashScale);
+            }
+            GameAudio.PlayDelayed(Sound.Star, DropSeconds + 0.1f, 1f + 0.06f * Mathf.Min(3, _starsColored.Count - 1));
+            return _starsColored.Count;
+        }
+
         private void OnMoveCompleted(MoveReport report)
         {
             SaveProgress();
@@ -1384,6 +1433,7 @@ namespace MarsRomantik.Game.Play
             StartDrop(report.Cell);
             // Her karo (Ege, 2026-11-19): indiği an hücreden halka yayılır, komşular hafifçe zıplar.
             _effects.PlayPlace(report.Cell, DropSeconds);
+            PlayStarMoment(report.Cell);
             // Ses: karo iner; kusursuz ve görev ardından (oyun sonu sesini OnGameEnded çalar).
             // Cila (2026-11-25): eşleşen kenar arttıkça iniş sesi biraz tizleşir; temiz seri "ding"i, eşik ve rekor sesleri.
             RewardEvent reward = _rewards.OnPlaced(_session, report, _recordHighScore, _recordHighScore ? BestAtStart : -1);

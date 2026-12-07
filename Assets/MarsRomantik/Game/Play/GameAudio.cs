@@ -26,6 +26,7 @@ namespace MarsRomantik.Game.Play
         Milestone,      // gezegenin çeyreği kaplandı (özgün)
         NewBest,        // oyun içinde en iyi skor geçildi (özgün)
         Streak,         // temiz yerleştirme serisi; perde seriyle yükselir (özgün)
+        Star,           // yıldız karo bir rengi aldı: yukarı çıkan pırıltı (özgün, 2026-12-07)
     }
 
     /// <summary>Müzik parçaları.</summary>
@@ -89,6 +90,7 @@ namespace MarsRomantik.Game.Play
                 case Sound.Milestone: return new[] { "milestone" };
                 case Sound.NewBest: return new[] { "new_best" };
                 case Sound.Streak: return new[] { "streak" };
+                case Sound.Star: return new[] { "star" };
                 default: return new string[0];
             }
         }

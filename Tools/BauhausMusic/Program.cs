@@ -32,6 +32,7 @@ namespace MarsRomantik.Tools.BauhausMusic
                 WriteWav(Path.Combine(outDir, "milestone.wav"), Milestone());
                 WriteWav(Path.Combine(outDir, "new_best.wav"), NewBest());
                 WriteWav(Path.Combine(outDir, "streak.wav"), Streak());
+                WriteWav(Path.Combine(outDir, "star.wav"), Star());
                 Console.WriteLine("Menü sesleri yazıldı: " + Path.GetFullPath(outDir));
                 return 0;
             }
@@ -393,6 +394,27 @@ namespace MarsRomantik.Tools.BauhausMusic
             var output = new float[(int)(0.6 * Rate)];
             AddBell(output, 0.0, 1318.5, 0.55, 0.22);
             AddBell(output, 0.0, 2637.0, 0.25, 0.05);
+            return Normalize(output, 0.5f);
+        }
+
+        /// <summary>
+        /// Yıldız karo bir rengi aldı (polish, 2026-12-07): yumuşak bir pop ve üstünden hızla yukarı çıkan üç ince çan
+        /// (A6, C#7, E7; A majör), en üstte hafif oktav pırıltısı. Streak "ding"inden yumuşak ve daha "büyülü".
+        /// </summary>
+        private static float[] Star()
+        {
+            var output = new float[(int)(0.9 * Rate)];
+            float[] pop = Blob(300, 560, 0.1);
+            for (int i = 0; i < pop.Length; i++)
+            {
+                output[i] += 0.35f * pop[i];
+            }
+            double[] notes = { 1760.0, 2217.5, 2637.0 };
+            for (int k = 0; k < notes.Length; k++)
+            {
+                AddBell(output, 0.03 + k * 0.045, notes[k], 0.55 - k * 0.08, 0.16);
+            }
+            AddBell(output, 0.12, 5274.0, 0.35, 0.03);
             return Normalize(output, 0.5f);
         }
 
