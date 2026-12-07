@@ -24,3 +24,20 @@ başarımlar, kolaylıklar, yıldız karo anı, puan önizlemesi, oyun sonu öze
 - Tarayıcıda Unity'nin panosu tarayıcıya ulaşmaz: `Plugins/WebGL/GlobleClipboard.jslib` (navigator.clipboard, olmazsa
   execCommand). **WebGL'de denenmedi** (aralarda build yok); editörde Unity panosu.
 - Testler: `ShareCardTests` (3). QA: `29-gunluk-sonu` (kareler ve düğme).
+## 3. Globle 4 ve gezegen zinciri
+
+Ege: "gezegen zinciri tamam, ama arkaplan rengi falan da farklı olsun, tematik olarak havası değişsin"; Globle 3 ve 4
+demoda açılsın.
+
+- **Globle 4 destesi 165** (lab, 100 oyun: Uyumcu %17, Planlayıcı %39; eski 184: %53 / %78). Eğri: Globle 1 %89/%94,
+  Globle 2 %36/%59, Globle 3 %28/%51, Globle 4 %17/%39.
+- **Demo:** dört gezegenin hepsi oynanır (`LevelProgress.DemoLevels = 4`). "End of demo" artık Globle 4'ü kaplayınca.
+- **Gezegen zinciri (ana menü "Planet chain"):** Globle 1'den başlar; gezegen kaplanınca kutu "Planet 1 covered!", zincir
+  toplamı, sıradaki gezegen, tema ve taşınan karo. "Next planet" ile 1 → 2 → 3 → 4, sonra hep 384 hücre. Her gezegen
+  kendi destesini getirir, kalan karolar üstüne eklenir; skor birikir. Deste bitince "Chain over": toplam, kaplanan gezegen,
+  zincir rekoru (ayrı depo). Yeniden başlat yeni zincir açar. Zincir kaydedilmez (Continue yok).
+- **Temalar** (`ChainTheme`, 5 tane, sırayla): şeftali şafak, nane, gül akşamı, gökyüzü, kum. Zemin, boş gezegen,
+  gezegen çizgileri ve soluk renk değişir; karo renkleri aynı. Arayüz de temaya uyar. Zincirden çıkınca lavanta geri gelir.
+- Oyun sonu renk karelerinde boş hücre artık koyu (temalı gezegen rengi yeşil artı karesiyle karışıyordu).
+- Testler: `PlanetChainTests` (3), demo testi 4 gezegene göre. QA: `30-zincir-1`, `30-zincir-kaplandi`, `30-zincir-2`,
+  `30-zincir-sonu`.

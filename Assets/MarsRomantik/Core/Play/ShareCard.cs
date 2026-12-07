@@ -117,10 +117,10 @@ namespace MarsRomantik.Core.Play
         /// Kopyalanan metin: başlık ve skor, kareler, kaplama ve görevler; <paramref name="extra"/> verilirse son satır
         /// (günlükte seri).
         /// </summary>
-        public static string Text(string title, PlacementSession session, string extra = null)
+        public static string Text(string title, PlacementSession session, string extra = null, int score = -1)
         {
             var text = new StringBuilder();
-            text.Append(title).Append(" · ").Append(session.Score).Append('\n');
+            text.Append(title).Append(" · ").Append(score >= 0 ? score : session.Score).Append('\n');
             text.Append(EmojiRows(Swatch(session.Map))).Append('\n');
             text.Append("Planet ").Append(session.Map.Count).Append('/').Append(session.Map.Planet.CellCount);
             if (session.Map.IsFull)

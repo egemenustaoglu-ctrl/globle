@@ -65,6 +65,16 @@ namespace MarsRomantik.Game.View
         /// <summary>Hedef; etkin değilken null.</summary>
         public RenderTexture Target => _target;
 
+        /// <summary>Ekran kenarının (görüntünün dışı) rengini değiştirir (gezegen zinciri temaları).</summary>
+        public void SetLetterbox(Color color)
+        {
+            letterbox = color;
+            if (_screenCamera != null)
+            {
+                _screenCamera.backgroundColor = color;
+            }
+        }
+
         /// <summary>Kaynak kamerayı ve mantıksal boyutu ayarlar (sahne kurulumu ve testler için).</summary>
         public void Configure(Camera camera, int newWidth, int newHeight)
         {

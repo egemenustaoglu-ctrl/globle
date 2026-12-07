@@ -544,17 +544,21 @@ namespace MarsRomantik.Tests.EditMode
             progress.CycleSelected();
             Assert.AreEqual(1, progress.Selected);
             Assert.IsTrue(LevelProgress.IsDemo, "Bu sürüm demo (Ege, 2026-11-20)");
-            StringAssert.Contains("finish the demo", progress.UnlockHint);
+            Assert.AreEqual("Cover all of Globle 2 to unlock Globle 3", progress.UnlockHint);
 
-            // Demo: Globle 2'yi kaplamak sıradaki seviyeyi açmaz, "End of demo" işaretlenir ve saklanır.
-            Assert.AreEqual(0, progress.Complete(2), "Demoda Globle 3 açılmaz");
-            Assert.AreEqual(2, progress.Unlocked);
+            // Demo dört gezegenin hepsini içerir (Ege, 2026-12-07); son gezegen Globle 4: onu kaplamak "End of demo".
+            Assert.AreEqual(3, progress.Complete(2), "Globle 3 açılır");
+            Assert.AreEqual(4, progress.Complete(3), "Globle 4 açılır");
+            StringAssert.Contains("finish the demo", progress.UnlockHint);
+            Assert.AreEqual(0, progress.Complete(4), "Sonrası yok");
+            Assert.AreEqual(4, progress.Unlocked);
             Assert.IsTrue(progress.DemoCompleted);
             StringAssert.Contains("Demo complete", progress.UnlockHint);
+            progress.Select(1);
 
             var reloaded = new LevelProgress(store);
             Assert.IsTrue(reloaded.DemoCompleted, "Saklanır");
-            Assert.AreEqual(2, reloaded.Unlocked, "Yeni kayıt yeniden kaydırılmaz");
+            Assert.AreEqual(4, reloaded.Unlocked, "Yeni kayıt yeniden kaydırılmaz");
             Assert.AreEqual(1, reloaded.Selected);
             Assert.AreEqual(1, LevelProgress.LevelOf(1));
             Assert.AreEqual(2, LevelProgress.LevelOf(2));

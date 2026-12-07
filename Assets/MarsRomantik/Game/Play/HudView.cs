@@ -57,6 +57,12 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun sonu: sonucu panoya kopyala (Ege, 2026-12-07).</summary>
         Share = 31,
+
+        /// <summary>Ana menü: gezegen zinciri (sonsuz mod, Ege 2026-12-07).</summary>
+        Chain = 32,
+
+        /// <summary>Zincirde kaplanan gezegenden sıradakine geç.</summary>
+        ChainNext = 33,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -307,6 +313,7 @@ namespace MarsRomantik.Game.Play
             _confirmClear = false;
             _confirmPlay = false;
             _confirmDaily = false;
+            _confirmChain = false;
         }
 
         private bool _confirmDaily;
@@ -625,7 +632,8 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ekranın satırları ve düğmeleri (saf; testler için). Rekorlar ekranı tabloyu, ana menü en yüksek skoru gösterir.</summary>
         public static void ScreenContent(MenuScreen screen, GameSettings settings, IReadOnlyList<HighScoreEntry> table,
             bool confirmClear, List<string> lines, List<HudButtonSlot> buttons, bool canQuit = true, LevelProgress progress = null,
-            SavedGame saved = null, bool confirmPlay = false, DailyRecord daily = null, int today = 0, bool confirmDaily = false)
+            SavedGame saved = null, bool confirmPlay = false, DailyRecord daily = null, int today = 0, bool confirmDaily = false,
+            int chainBest = -1, bool confirmChain = false)
         {
             lines.Clear();
             buttons.Clear();
@@ -646,6 +654,12 @@ namespace MarsRomantik.Game.Play
                     if (daily != null)
                     {
                         buttons.Add(DailyButton(progress, daily, today, saved != null && confirmDaily));
+                    }
+                    if (chainBest >= 0)
+                    {
+                        // Gezegen zinciri (sonsuz mod): en iyi toplam varsa yanında.
+                        buttons.Add(new HudButtonSlot(HudButton.Chain, saved != null && confirmChain ? NewGameOverSaveText
+                            : chainBest > 0 ? "Planet chain · best " + chainBest : "Planet chain", true, default));
                     }
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
@@ -747,6 +761,12 @@ namespace MarsRomantik.Game.Play
                 {
                     _uiMaterial = new Material(material) { name = "Arayüz malzemesi" };
                     BauhausPalette.ApplyUi(_uiMaterial);
+                    _uiTheme = ChainTheme.Current;
+                }
+                if (_uiMaterial != null && _uiTheme != ChainTheme.Current)
+                {
+                    BauhausPalette.ApplyUi(_uiMaterial); // gezegen zincirinin teması değişti
+                    _uiTheme = ChainTheme.Current;
                 }
                 return _uiMaterial;
             }
@@ -1014,6 +1034,17 @@ namespace MarsRomantik.Game.Play
                     return StartDaily();
                 case HudButton.Share:
                     return CopyResult();
+                case HudButton.Chain:
+                    return StartChain();
+                case HudButton.ChainNext:
+                    if (controller == null || !controller.AdvanceChain())
+                    {
+                        return false;
+                    }
+                    ClearConfirms();
+                    SetInput();
+                    Refresh();
+                    return true;
                 case HudButton.Play:
                     if (controller == null)
                     {
@@ -1094,6 +1125,10 @@ namespace MarsRomantik.Game.Play
                 string streak = controller.HasDailyResult ? "Streak " + controller.LastDaily.Streak + (controller.LastDaily.Streak == 1 ? " day" : " days") : null;
                 return ShareCard.Text(GameTitleWord + " daily " + DailyPlanet.Label(controller.DailyDay), _session, streak);
             }
+            if (controller != null && controller.IsChain)
+            {
+                return ShareCard.Text(GameTitleWord + " chain · planet " + controller.ChainStage, _session, null, controller.ChainTotal);
+            }
             int level = LevelProgress.LevelOf(_session.Map.Planet.Size);
             return ShareCard.Text(level > 0 ? LevelProgress.Name(level) : GameTitleWord, _session);
         }
@@ -1113,6 +1148,75 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Paylaş düğmesi şu an "kopyalandı" diyor mu.</summary>
         public bool ShowsCopied => _sharedUntil > 0f && (!Application.isPlaying || Time.unscaledTime < _sharedUntil);
+
+        private bool _confirmChain;
+
+        private int _uiTheme = -1;
+
+        // Menüdeki zincir düğmesi için en iyi toplam (yoksa 0; düğme yine görünür).
+        private int ChainBest()
+        {
+            IHighScoreStore store = controller != null ? controller.ChainScoreStore : null;
+            if (store == null)
+            {
+                return 0;
+            }
+            HighScore best = store.Load();
+            return best.HasScore ? best.Score : 0;
+        }
+
+        // Gezegen zincirini başlatır; yarım kalan bir oyun varsa ilk basış onay ister (kayıt silinir).
+        private bool StartChain()
+        {
+            if (controller == null)
+            {
+                return false;
+            }
+            if (_screen == MenuScreen.Main && controller.HasSavedGame)
+            {
+                if (!_confirmChain)
+                {
+                    ClearConfirms();
+                    _confirmChain = true;
+                    Refresh();
+                    return true;
+                }
+                controller.ClearSavedGame();
+            }
+            StopTutorial();
+            ClearConfirms();
+            controller.BeginChain();
+            _screen = MenuScreen.None;
+            SetInput();
+            Refresh();
+            return true;
+        }
+
+        /// <summary>Zincirde kaplanan gezegenin kutusu: başlık, toplam, sıradaki gezegen ve taşınan karo.</summary>
+        public static void ChainClearedLines(List<string> lines, int stage, int total, int carry)
+        {
+            int next = PlanetChain.LevelOf(stage + 1);
+            lines[0] = "Planet " + stage + " covered!";
+            lines.Insert(Mathf.Min(2, lines.Count), "Chain total " + total);
+            lines.Insert(Mathf.Min(3, lines.Count), "Next: " + LevelProgress.Name(next) + " · " + PlanetChain.ThemeName(PlanetChain.ThemeOf(stage + 1))
+                + " · +" + carry + (carry == 1 ? " tile" : " tiles") + " carried");
+        }
+
+        /// <summary>Zincir bittiğinde kutu: başlık, toplam skor, kaplanan gezegen ve rekor.</summary>
+        public static void ChainOverLines(List<string> lines, int stage, int total, bool hasResult, HighScoreResult result)
+        {
+            lines[0] = "Chain over";
+            if (lines.Count > 1)
+            {
+                lines[1] = "Score " + total;
+            }
+            lines.Insert(Mathf.Min(2, lines.Count), "Planets covered " + (stage - 1));
+            if (hasResult)
+            {
+                lines.Add(!result.Previous.HasScore ? "First chain score saved"
+                    : result.IsNewBest ? "New chain best!" : "Chain best " + result.Best.Score);
+            }
+        }
 
         // Günlük gezegeni başlatır; yarım kalan bir oyun varsa ilk basış onay ister (kayıt silinir).
         private bool StartDaily()
@@ -2999,6 +3103,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Gösterilecek satırları seçer ve mesh'i yeniden üretir.</summary>
         private void Refresh()
         {
+            _ = UiMaterial; // gezegen zincirinin teması değiştiyse arayüz renkleri de değişir
             bool toast = _toastUntil > 0f;
             bool hasHighScore = controller != null && controller.HasHighScoreResult;
             List<string> lines = Lines(_session, IsPaused, toast ? _toastGained : 0, toast ? _toastQuests : 0, hasHighScore,
@@ -3033,6 +3138,17 @@ namespace MarsRomantik.Game.Play
             {
                 lines[0] = DailyTitle(controller.DailyDay); // günlük gezegen: rekor yerine günün sonucu ve seri
                 lines.Insert(Mathf.Min(2, lines.Count), DailyLine(controller.LastDaily));
+            }
+            if (_session != null && _session.IsOver && controller != null && controller.IsChain && lines.Count > 1)
+            {
+                if (controller.ChainCleared)
+                {
+                    ChainClearedLines(lines, controller.ChainStage, controller.ChainTotal, _session.TilesLeft);
+                }
+                else
+                {
+                    ChainOverLines(lines, controller.ChainStage, controller.ChainTotal, controller.HasChainResult, controller.LastChainResult);
+                }
             }
             if (_session != null && _session.IsOver && lines.Count > 1 && _tutorial == null)
             {
@@ -3150,6 +3266,18 @@ namespace MarsRomantik.Game.Play
             {
                 buttons[share] = new HudButtonSlot(HudButton.Share, SharedLabel, true, default);
             }
+            if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.IsChain)
+            {
+                int again = buttons.FindIndex(b => b.Id == HudButton.NewGame);
+                if (again >= 0 && controller.ChainCleared)
+                {
+                    buttons[again] = new HudButtonSlot(HudButton.ChainNext, "Next planet", true, default);
+                }
+                else if (again >= 0)
+                {
+                    buttons[again] = new HudButtonSlot(HudButton.NewGame, "New chain", true, default);
+                }
+            }
             if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.IsDaily)
             {
                 int again = buttons.FindIndex(b => b.Id == HudButton.NewGame);
@@ -3169,7 +3297,7 @@ namespace MarsRomantik.Game.Play
                 ScreenContent(_screen, settings, table, _confirmClear, lines, buttons,
                     Application.platform != RuntimePlatform.WebGLPlayer, null, controller != null ? controller.Saved : null, _confirmPlay,
                     DailyRecord.Current, controller != null && controller.DailyDayOverride != 0 ? controller.DailyDayOverride : DailyPlanet.Today,
-                    _confirmDaily);
+                    _confirmDaily, ChainBest(), _confirmChain);
                 if (_screen == MenuScreen.HighScores)
                 {
                     // Son biten oyunun satırı ters renkte (menü cilası).
@@ -3595,7 +3723,7 @@ namespace MarsRomantik.Game.Play
                 case 'S': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Square);
                 case 'P': return TilePalette.SliceSurface(Core.Tiles.EdgeType.Cross);
                 case 'W': return InkSurface.Ink;
-                default: return InkSurface.Planet;
+                default: return InkSurface.Paper; // boş hücre koyu (⬛); temalı gezegen rengi yeşil/maviyle karışırdı
             }
         }
 
@@ -3922,7 +4050,10 @@ namespace MarsRomantik.Game.Play
                 // Gezegen sayacı (Ege'nin kararı, 2026-11-19): kaç hücre kaplandı; deste kutusunun hemen üstünde.
                 // "Globle 1 · 16/96" Skip tile düğmesiyle yan yana sığmıyor (2026-11-20): düğmenin üstüne, sağa hizalı.
                 string planet = controller != null && controller.IsDaily
-                    ? "Daily · " + _session.Map.Count + "/" + _session.Map.Planet.CellCount : PlanetCounter(_session);
+                    ? "Daily · " + _session.Map.Count + "/" + _session.Map.Planet.CellCount
+                    : controller != null && controller.IsChain
+                        ? "Chain " + controller.ChainStage + " · " + _session.Map.Count + "/" + _session.Map.Planet.CellCount
+                        : PlanetCounter(_session);
                 int planetWidth = PixelFont.Measure(planet);
                 int planetY = rect.yMax - 2 + PixelUi.ButtonHeight(1) + 3;
                 int planetX = rect.xMax - planetWidth - 8;

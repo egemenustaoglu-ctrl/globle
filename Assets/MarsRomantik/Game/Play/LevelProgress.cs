@@ -27,6 +27,9 @@ namespace MarsRomantik.Game.Play
         /// <summary>Üçüncü gezegenin (216 hücre) destesi: Globle 2'den biraz zor (lab 2026-12-01: Uyumcu %27, Planlayıcı %42).</summary>
         public const int ThirdPlanetDeck = 94; // 2026-12-03 (bukalemun 20'de bir, 200 oyun): Uyumcu %28, Planlayıcı %51
 
+        /// <summary>Dördüncü gezegenin (384 hücre) destesi: en zor gezegen (lab 2026-12-07, 100 oyun: Uyumcu %17, Planlayıcı %39; 184: %53 / %78).</summary>
+        public const int FourthPlanetDeck = 165;
+
         /// <summary>Seviyede Line (hat) kenarlı karo var mı (Ege, 2026-11-25: ilk küçük gezegende yok).</summary>
         public static bool HasLines(int level) => level > 1;
 
@@ -37,7 +40,7 @@ namespace MarsRomantik.Game.Play
         public static Core.Play.GameConfig ConfigFor(Core.Play.GameConfig config, int level)
         {
             int size = PlanetSizeOf(level);
-            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : level == 3 ? ThirdPlanetDeck : 0;
+            int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : level == 3 ? ThirdPlanetDeck : level == 4 ? FourthPlanetDeck : 0;
             Core.Play.GameConfig result = config.WithPlanet(size, deck);
             return HasLines(level) ? result : result.WithoutLines();
         }
@@ -48,8 +51,8 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public const bool IsDemo = true;
 
-        /// <summary>Demoda oynanabilen seviye sayısı.</summary>
-        public const int DemoLevels = 2;
+        /// <summary>Demoda oynanabilen seviye sayısı (Ege, 2026-12-07: dördü de açık; önce 2).</summary>
+        public const int DemoLevels = 4;
 
         /// <summary>Oynanabilen en yüksek seviye (demoda <see cref="DemoLevels"/>).</summary>
         public static int PlayableLevels => IsDemo ? DemoLevels : Count;

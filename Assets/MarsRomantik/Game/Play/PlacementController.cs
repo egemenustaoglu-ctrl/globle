@@ -239,7 +239,12 @@ namespace MarsRomantik.Game.Play
                 BeginDaily(); // günlük oyunda yeniden başlat aynı günün gezegenini açar
                 return;
             }
-            DailyDay = 0;
+            if (playIntro && IsChain)
+            {
+                BeginChain(); // zincirde yeniden başlat yeni bir zincir açar
+                return;
+            }
+            LeaveDaily();
             // Oyuncunun başlattığı her oyun yeni tohum (gözden geçirme A1); editör testleri ve QA sabit tohumla oynar.
             if (newSeedEachGame && Application.isPlaying)
             {
@@ -269,7 +274,8 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public void BeginDaily()
         {
-            DailyDay = DailyDayOverride != 0 ? DailyDayOverride : DailyPlanet.Today;
+            LeaveDaily();
+            DailyDay =DailyDayOverride != 0 ? DailyDayOverride : DailyPlanet.Today;
             seed = DailyPlanet.SeedFor(DailyDay);
             BeginLevel(DailyPlanet.Level, null);
             GameAudio.PlayMusic(Music.Game);
@@ -277,10 +283,119 @@ namespace MarsRomantik.Game.Play
             LogDeck();
         }
 
-        /// <summary>Sonraki yeniden başlatma normal oyun açsın (günlük oyundan çıkılıyor).</summary>
+        /// <summary>Sonraki yeniden başlatma normal oyun açsın (günlük oyundan ya da zincirden çıkılıyor; tema varsayılana döner).</summary>
         public void LeaveDaily()
         {
             DailyDay = 0;
+            HasDailyResult = false;
+            ChainStage = 0;
+            ChainCleared = false;
+            HasChainResult = false;
+            if (ChainTheme.Current >= 0)
+            {
+                ApplyTheme(-1);
+            }
+        }
+
+        // ---------- Gezegen zinciri (sonsuz mod, Ege 2026-12-07) ----------
+
+        /// <summary>Zincirin rekor deposunun gezegen kodu (normal seviyelerin boylarıyla çakışmaz).</summary>
+        public const int ChainScoreCode = 90;
+
+        /// <summary>Zincirde kaçıncı gezegen (1'den); zincir yoksa 0.</summary>
+        public int ChainStage { get; private set; }
+
+        /// <summary>Oynanan oyun gezegen zinciri mi.</summary>
+        public bool IsChain => ChainStage > 0;
+
+        /// <summary>Önceki gezegenlerden biriken skor.</summary>
+        public int ChainBanked { get; private set; }
+
+        /// <summary>Zincirin toplam skoru: biriken ve bu gezegenin skoru.</summary>
+        public int ChainTotal => ChainBanked + (_session != null ? _session.Score : 0);
+
+        /// <summary>Bu gezegen kaplandı, sıradakine geçilmeyi bekliyor.</summary>
+        public bool ChainCleared { get; private set; }
+
+        /// <summary>Bu gezegene önceki gezegenden taşınan karo.</summary>
+        public int ChainCarry { get; private set; }
+
+        /// <summary>Zincir rekorlarının deposu (testler bellek verir); verilmezse oyunda PlayerPrefs.</summary>
+        public IHighScoreStore ChainScores { get; set; }
+
+        /// <summary>Son biten zincirin rekor sonucu (<see cref="HasChainResult"/> ise).</summary>
+        public HighScoreResult LastChainResult { get; private set; }
+
+        /// <summary>Son biten oyun bir zincirdi ve rekoru yazıldı.</summary>
+        public bool HasChainResult { get; private set; }
+
+        /// <summary>Zincirin rekor deposu (menü en iyisini gösterir); editör testlerinde atanmamışsa null.</summary>
+        public IHighScoreStore ChainScoreStore => ChainScores ?? (Application.isPlaying ? new PlayerPrefsHighScoreStore(ChainScoreCode) : null);
+
+        private int _chainSeed;
+
+        /// <summary>Yeni bir gezegen zinciri başlatır: Globle 1, ilk tema.</summary>
+        public void BeginChain()
+        {
+            LeaveDaily();
+            ChainStage = 1;
+            ChainBanked = 0;
+            _chainSeed = newSeedEachGame && Application.isPlaying ? NewSeed() : seed;
+            StartChainStage(0);
+            GameAudio.PlayMusic(Music.Game);
+            PlayIntro();
+            LogDeck();
+        }
+
+        /// <summary>Kaplanan gezegenden sıradakine geçer: kalan karolar taşınır, skor birikir, tema değişir.</summary>
+        public bool AdvanceChain()
+        {
+            if (!IsChain || !ChainCleared || _session == null)
+            {
+                return false;
+            }
+            int carry = Mathf.Max(0, _session.TilesLeft);
+            ChainBanked += _session.Score;
+            ChainStage++;
+            StartChainStage(carry);
+            GameAudio.PlayMusic(Music.Game);
+            PlayIntro();
+            LogDeck();
+            return true;
+        }
+
+        private void StartChainStage(int carry)
+        {
+            int level = PlanetChain.LevelOf(ChainStage);
+            GameConfig stageConfig = LevelConfig(level);
+            stageConfig = stageConfig.WithPlanet(stageConfig.PlanetSize, stageConfig.StartingDeckSize + carry);
+            seed = PlanetChain.SeedFor(_chainSeed, ChainStage);
+            ChainCleared = false;
+            ChainCarry = carry;
+            ApplyTheme(PlanetChain.ThemeOf(ChainStage));
+            BeginWith(stageConfig, level, null);
+        }
+
+        /// <summary>Temayı uygular (−1 varsayılan): karo malzemesi, kamera zemini, ekran kenarı; arayüz kendini yeniler.</summary>
+        public void ApplyTheme(int theme)
+        {
+            ChainTheme.Set(theme);
+            if (_mapView == null)
+            {
+                _mapView = GetComponent<MapView>();
+            }
+            if (_mapView != null)
+            {
+                BauhausPalette.Apply(_mapView.TileMaterial);
+            }
+            if (viewCamera != null)
+            {
+                viewCamera.backgroundColor = BauhausPalette.Background;
+            }
+            if (display != null)
+            {
+                display.SetLetterbox(BauhausPalette.Background);
+            }
         }
 
         /// <summary>Son biten günlük oyunun sonucu (<see cref="HasDailyResult"/> ise).</summary>
@@ -290,9 +405,10 @@ namespace MarsRomantik.Game.Play
         public bool HasDailyResult { get; private set; }
 
         // Seviyenin gerçek oyunu bu denetleyicinin tohumuyla; eylemler verilirse oturum kurulunca yeniden oynanır.
-        private void BeginLevel(int level, IReadOnlyList<int> replay)
+        private void BeginLevel(int level, IReadOnlyList<int> replay) => BeginWith(LevelConfig(level), level, replay);
+
+        private void BeginWith(GameConfig gameConfig, int level, IReadOnlyList<int> replay)
         {
-            GameConfig gameConfig = LevelConfig(level);
             _replay = replay;
             Begin(new TileDeck(seed, gameConfig), gameConfig.FreeSends, gameConfig.EnergyPercent, QuestRules.From(gameConfig, seed),
                 Planet.Get(gameConfig.PlanetSize), gameConfig.PlanetBonusPercent, gameConfig.HoleNeighbors);
@@ -419,7 +535,7 @@ namespace MarsRomantik.Game.Play
         private void SaveProgress()
         {
             ISavedGameStore store = SaveStore;
-            if (store == null || !_recordHighScore || _session == null || _session.IsOver || !_session.IsReplayable)
+            if (store == null || !_recordHighScore || _session == null || _session.IsOver || !_session.IsReplayable || IsChain)
             {
                 return;
             }
@@ -757,9 +873,30 @@ namespace MarsRomantik.Game.Play
             LastUnlockedLevel = 0;
             CompletedDemo = false;
             HasDailyResult = false;
+            HasChainResult = false;
             if (_recordHighScore)
             {
                 ClearSavedGame(); // biten oyun devam ettirilmez
+            }
+            if (IsChain && _recordHighScore)
+            {
+                // Gezegen zinciri: kaplandıysa sıradaki gezegen bekler; deste bittiyse zincir biter ve toplam rekora yazılır.
+                HasHighScoreResult = false;
+                ChainCleared = full;
+                if (!full)
+                {
+                    IHighScoreStore chainStore = ChainScoreStore;
+                    if (chainStore != null)
+                    {
+                        LastChainResult = HighScoreResult.Submit(chainStore, ChainTotal, _chainSeed);
+                        HasChainResult = true;
+                    }
+                }
+                GameAudio.PlayDelayed(full ? Sound.PlanetComplete : Sound.GameOver, DropSeconds + 0.1f);
+                _hasHover = false;
+                RefreshHighlight();
+                RefreshHand();
+                return;
             }
             if (IsDaily && _recordHighScore)
             {
@@ -1283,6 +1420,10 @@ namespace MarsRomantik.Game.Play
 
         private void OnDestroy()
         {
+            if (ChainTheme.Current >= 0)
+            {
+                ApplyTheme(-1); // editörde karo malzemesi (varlık) temalı kalmasın
+            }
             ReleaseResources();
         }
 

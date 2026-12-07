@@ -338,6 +338,41 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "29-gunluk-sonu");
             playController.LeaveDaily();
             playController.DailyDayOverride = 0;
+
+            // Gezegen zinciri (2026-12-07): temalı ilk gezegen, kaplanınca kutu, temalı ikinci gezegen, zincir sonu.
+            Core.Play.GameConfig chainFirst = Game.Play.LevelProgress.ConfigFor(Core.Play.GameConfig.Default, 1);
+            int chainSeed = 1;
+            while (chainSeed < 400 && !Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher,
+                       Core.Play.PlanetChain.SeedFor(chainSeed, 1), chainFirst).PlanetFull)
+            {
+                chainSeed++;
+            }
+            typeof(Game.Play.PlacementController).GetField("seed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .SetValue(playController, chainSeed);
+            playController.ChainScores = new Core.Play.MemoryHighScoreStore();
+            hud.ShowMainMenu();
+            hud.Press(Game.Play.HudButton.Chain);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "30-zincir-1");
+            Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, Core.Play.PlanetChain.SeedFor(chainSeed, 1), chainFirst, playController.Session);
+            hud.SkipGameOverDrop();
+            CaptureFlat(uiCamera, "30-zincir-kaplandi");
+            hud.Press(Game.Play.HudButton.ChainNext);
+            for (int move = 0; move < 25 && playController.Session.HasHand; move++)
+            {
+                foreach (CellCoord cell in playController.Session.Map.GetFrontierSorted())
+                {
+                    if (playController.Session.TryPlaceHand(cell) == Core.Map.PlacementResult.Ok)
+                    {
+                        break;
+                    }
+                }
+            }
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "30-zincir-2");
+            playController.Session.EndGame();
+            hud.SkipGameOverDrop();
+            CaptureFlat(uiCamera, "30-zincir-sonu");
+            playController.LeaveDaily();
+            playController.ChainScores = null;
             Game.Play.LevelProgress.Current = savedProgress;
             Game.Play.DailyRecord.Current = savedDaily;
             hud.SetMenuDemo(true);
