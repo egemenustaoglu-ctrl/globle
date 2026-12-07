@@ -74,6 +74,7 @@ New achievements pop up on the game-over screen, and **High scores → Achieveme
 
 ### Polish
 
+- **See your points before you place.** A small "+12" label floats next to the tile in your hand.
 - **Clearer tile borders.** Tiles in a color patch now have a thin white line between them, and white areas get a soft lilac
   line, so you can always see where one tile ends.
 - **No more gaps.** Tiles meet edge to edge all around the planet; open edges glow softly instead of showing a crack.
