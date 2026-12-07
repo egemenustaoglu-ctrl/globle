@@ -1,8 +1,8 @@
-# Globle 0.2 devlog (taslak)
+# Globle 0.2 devlog
 
 <!--
-Taslak: her madde bittikçe güncellenir. "[ ]" işaretli bölümler henüz oyunda değil; yayından önce ya tamamlanır ya silinir.
-0.1 = 2026-12-01 WebGL sürümü (şanslı beşgen ile). Dil İngilizce (itch oyuncuları için).
+Yayına hazır (2026-12-07). 0.1 = 2026-12-01 WebGL sürümü (şanslı beşgen ile). Dil İngilizce (itch oyuncuları için).
+Yayından önce: WebGL build'inde paylaşım (pano) ve telefonda dokunma denenmeli.
 -->
 
 ## Globle 0.2: the Daily Planet, the Star Tile, and a lot of polish
@@ -85,7 +85,6 @@ pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with
   line, so you can always see where one tile ends.
 - **No more gaps.** Tiles meet edge to edge all around the planet; open edges glow softly instead of showing a crack.
 - **Lines stay unbroken** where they cross from one tile to the next.
-<!-- [ ] Yıldız karo anı, puan önizlemesi, oyun sonu özeti, mobil dokunma, ses ve müzik bittikçe buraya. -->
 
 ### Sound
 
