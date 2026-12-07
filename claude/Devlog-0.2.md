@@ -75,7 +75,7 @@ New achievements pop up on the game-over screen, and **High scores → Achieveme
 ### Play on your phone 📱
 
 Globle now understands touch: **tap a spot** to try your tile there, **tap it again** to place it. Drag to turn the planet,
-pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with a finger, too.
+pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with a finger, too. Hold your phone **sideways**: the game is made for a wide screen.
 
 ### Polish
 
