@@ -72,6 +72,11 @@ New achievements pop up on the game-over screen, and **High scores → Achieveme
 - **New shortcuts:** X skips a tile, M turns the sound off and on, F toggles fullscreen.
 - **Controls card** in the pause menu lists every key and mouse button in one place.
 
+### Play on your phone 📱
+
+Globle now understands touch: **tap a spot** to try your tile there, **tap it again** to place it. Drag to turn the planet,
+pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with a finger, too.
+
 ### Polish
 
 - **See your points before you place.** A small "+12" label floats next to the tile in your hand.
