@@ -41,3 +41,11 @@ demoda açılsın.
 - Oyun sonu renk karelerinde boş hücre artık koyu (temalı gezegen rengi yeşil artı karesiyle karışıyordu).
 - Testler: `PlanetChainTests` (3), demo testi 4 gezegene göre. QA: `30-zincir-1`, `30-zincir-kaplandi`, `30-zincir-2`,
   `30-zincir-sonu`.
+## 4. Başarımlar
+
+- 12 başarım (`Core/Play/Achievements.cs`): ilk oyun, dört gezegenin her birini kaplamak, bir oyunda 8 görev, 15 kusursuz,
+  3 yıldız karo, 12 karoluk Line, 5000 skor, günlük gezegende 3 günlük seri, zincirde 3. gezegen.
+- Yalnızca gerçek oyunların sonunda denetlenir; kazanılan bir daha gelmez (`AchievementBook`, PlayerPrefs, kural
+  sürümünden bağımsız). Oyun sonu kutusunda "Achievement: Quest master" (en çok iki, fazlası "+n more") ve kısa ses.
+- Rekorlar ekranında "Achievements 3/12" düğmesi; ekran hepsini "+" (kazanıldı) ve "-" ile listeler, Geri rekorlara döner.
+- Testler: `AchievementTests` (3). QA: `31-basarimlar`, `29-gunluk-sonu` (yeni başarım satırı).

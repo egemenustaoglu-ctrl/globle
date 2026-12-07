@@ -63,6 +63,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Zincirde kaplanan gezegenden sıradakine geç.</summary>
         ChainNext = 33,
+
+        /// <summary>Rekorlar ekranından başarımlar ekranı (Ege, 2026-12-07).</summary>
+        Achievements = 34,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -73,6 +76,7 @@ namespace MarsRomantik.Game.Play
         Settings = 2,
         HighScores = 3,
         TutorialAsk = 4,
+        Achievements = 5,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -295,6 +299,15 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ayarlar ya da Rekorlar ekranından geri (Esc de yapar).</summary>
         public void Back()
         {
+            if (_screen == MenuScreen.Achievements)
+            {
+                _keySelected = HudButton.Achievements; // başarımlar rekorlar ekranından açılır, oraya döner
+                _screen = MenuScreen.HighScores;
+                ClearConfirms();
+                SetInput();
+                Refresh();
+                return;
+            }
             if (_screen == MenuScreen.Settings || _screen == MenuScreen.HighScores)
             {
                 _keySelected = _screen == MenuScreen.Settings ? HudButton.Settings : HudButton.HighScores; // geldiği düğmeye döner
@@ -616,6 +629,25 @@ namespace MarsRomantik.Game.Play
                 ? "Daily planet · best " + best + tail : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
         }
 
+        /// <summary>Başarımlar ekranının satırı: kazanıldıysa "+ Ad: koşul", değilse "- Ad: koşul".</summary>
+        public static string AchievementLine(Achievement achievement, bool earned)
+        {
+            return (earned ? "+ " : "- ") + Achievements.Name(achievement) + ": " + Achievements.Description(achievement);
+        }
+
+        /// <summary>Oyun sonu kutusunun yeni başarım satırları (en çok iki; fazlası "+n more").</summary>
+        public static void AchievementLines(List<string> lines, IReadOnlyList<Achievement> fresh)
+        {
+            for (int i = 0; i < fresh.Count && i < 2; i++)
+            {
+                lines.Add("Achievement: " + Achievements.Name(fresh[i]));
+            }
+            if (fresh.Count > 2)
+            {
+                lines.Add("+" + (fresh.Count - 2) + " more achievements");
+            }
+        }
+
         /// <summary>Günlük oyunun oyun sonu başlığı: "Daily planet · Dec 3".</summary>
         public static string DailyTitle(int day) => "Daily planet · " + DailyPlanet.Label(day);
 
@@ -708,6 +740,17 @@ namespace MarsRomantik.Game.Play
                             lines.Add((i + 1) + ".  " + entry.Score + placed + date);
                         }
                         buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Clear all? Press again" : "Clear scores", true, default));
+                    }
+                    buttons.Add(new HudButtonSlot(HudButton.Achievements, "Achievements " + AchievementBook.Current.UnlockedCount + "/"
+                        + Achievements.Count, true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
+                    break;
+                case MenuScreen.Achievements:
+                    lines.Add("Achievements");
+                    lines.Add(AchievementBook.Current.UnlockedCount + " of " + Achievements.Count + " earned");
+                    for (int i = 0; i < Achievements.Count; i++)
+                    {
+                        lines.Add(AchievementLine((Achievement)i, AchievementBook.Current.Has((Achievement)i)));
                     }
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
@@ -1036,6 +1079,13 @@ namespace MarsRomantik.Game.Play
                     return CopyResult();
                 case HudButton.Chain:
                     return StartChain();
+                case HudButton.Achievements:
+                    _screen = MenuScreen.Achievements;
+                    ClearConfirms();
+                    _keySelected = HudButton.None;
+                    SetInput();
+                    Refresh();
+                    return true;
                 case HudButton.ChainNext:
                     if (controller == null || !controller.AdvanceChain())
                     {
@@ -3149,6 +3199,10 @@ namespace MarsRomantik.Game.Play
                 {
                     ChainOverLines(lines, controller.ChainStage, controller.ChainTotal, controller.HasChainResult, controller.LastChainResult);
                 }
+            }
+            if (_session != null && _session.IsOver && controller != null && controller.LastAchievements.Count > 0 && lines.Count > 1)
+            {
+                AchievementLines(lines, controller.LastAchievements);
             }
             if (_session != null && _session.IsOver && lines.Count > 1 && _tutorial == null)
             {

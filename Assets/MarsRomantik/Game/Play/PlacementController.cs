@@ -855,7 +855,36 @@ namespace MarsRomantik.Game.Play
         /// <summary>Son biten oyun demonun son seviyesini tamamen kapladı mı ("End of demo" ekranı).</summary>
         public bool CompletedDemo { get; private set; }
 
+        /// <summary>Son biten oyunun yeni kazandırdığı başarımlar.</summary>
+        public IReadOnlyList<Achievement> LastAchievements => _lastAchievements;
+
+        private readonly List<Achievement> _lastAchievements = new List<Achievement>();
+
         private void OnGameEnded(int score)
+        {
+            _lastAchievements.Clear();
+            HandleGameEnded(score);
+            if (_recordHighScore && _session != null)
+            {
+                // Başarımlar (Ege, 2026-12-07): yalnızca gerçek oyunlar.
+                int stars = 0;
+                foreach (CellCoord cell in _session.Map.OccupiedCells)
+                {
+                    stars += _session.Map.IsAdaptive(cell) ? 1 : 0;
+                }
+                var stats = new GameStats(LevelProgress.LevelOf(_session.Map.Planet.Size), _session.Map.IsFull, score,
+                    _session.Quests != null ? _session.Quests.CompletedCount : 0, _session.PerfectCount, stars,
+                    ScoreRules.LongestRail(_session.Map), HasDailyResult ? LastDaily.Streak : 0,
+                    IsChain ? ChainStage + (ChainCleared ? 1 : 0) : 0);
+                _lastAchievements.AddRange(AchievementBook.Current.Unlock(stats));
+                if (_lastAchievements.Count > 0)
+                {
+                    GameAudio.PlayDelayed(Sound.Milestone, DropSeconds + 0.8f);
+                }
+            }
+        }
+
+        private void HandleGameEnded(int score)
         {
             // Oyun sonu (Ege, 2026-11-18): son karodan yayılan çöküş dalgası; gezegen tamamen kaplandıysa onun yerine kutlama:
             // büyük halka ve bütün gezegenden geçen dalga (2026-11-19). Kamera uzaklaşıp bütün gezegeni gösterir; oyun sonu

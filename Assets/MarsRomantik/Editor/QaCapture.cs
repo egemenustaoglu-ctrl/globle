@@ -382,6 +382,14 @@ namespace MarsRomantik.EditorTools
             hud.Back();
             hud.Press(Game.Play.HudButton.HighScores);
             CaptureFlat(uiCamera, "16-rekorlar");
+            // Başarımlar (2026-12-07): üçü kazanılmış örnek.
+            Game.Play.AchievementBook savedBook = Game.Play.AchievementBook.Current;
+            Game.Play.AchievementBook.Current = new Game.Play.AchievementBook(new Game.Play.MemorySettingsStore());
+            Game.Play.AchievementBook.Current.Unlock(new Core.Play.GameStats(1, true, 900, 3, 4, 1, 0, 0, 0));
+            hud.Press(Game.Play.HudButton.Achievements);
+            CaptureFlat(uiCamera, "31-basarimlar");
+            hud.Back();
+            Game.Play.AchievementBook.Current = savedBook;
             hud.Back();
             hud.SetMenuDemo(false);
             hud.Press(Game.Play.HudButton.Play);
