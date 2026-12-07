@@ -22,10 +22,19 @@
     #error { color: #4A4560; max-width: 480px; text-align: center; padding: 0 16px; letter-spacing: 0.5px; font-weight: 500; }
     #status { font-size: 11px; letter-spacing: 2px; min-height: 16px; }
     #error a { color: #4A4560; }
+    /* Telefon dik (QA, 2026-12-07): oyun yatay 16:9; dik ekranda ortada küçük ve kırpık kalıyordu. Yan çevirmesini söyle. */
+    #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #F4F0F7; color: #4A4560;
+      flex-direction: column; align-items: center; justify-content: center; gap: 20px; text-align: center; padding: 24px;
+      font: 600 16px/1.5 "Helvetica Neue", Arial, sans-serif; letter-spacing: 2px; }
+    #rotate .phone { width: 46px; height: 78px; border: 4px solid #4A4560; border-radius: 9px; box-sizing: border-box;
+      animation: turn 2.4s ease-in-out infinite; background: #8FB8E8; }
+    @keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="rotate"><div class="phone"></div><div>TURN YOUR PHONE SIDEWAYS<br>TO PLAY GLOBLE</div></div>
   <div id="loading">
     <div id="mark"><div class="c"></div><div class="t"></div><div class="s"></div></div>
     <div>LOADING</div>
