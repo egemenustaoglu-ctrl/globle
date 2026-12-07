@@ -21,8 +21,16 @@ namespace MarsRomantik.Tools.BauhausMusic
         public static int Main(string[] args)
         {
             bool sfx = args.Length > 0 && args[args.Length - 1] == "--sfx";
-            string outDir = args.Length > 0 && args[0] != "--sfx" ? args[0] : Path.Combine("Assets", "MarsRomantik", "Resources", "Audio");
+            bool ambient = args.Length > 0 && args[args.Length - 1] == "--ambient";
+            string outDir = args.Length > 0 && !args[0].StartsWith("--") ? args[0] : Path.Combine("Assets", "MarsRomantik", "Resources", "Audio");
             Directory.CreateDirectory(outDir);
+            if (ambient)
+            {
+                // Gezegen zinciri ve günlük gezegen için sakin döngü (2026-12-07).
+                WriteWav(Path.Combine(outDir, "music_ambient.wav"), Ambient());
+                Console.WriteLine("Ambiyans yazıldı: " + Path.GetFullPath(outDir));
+                return 0;
+            }
             if (sfx)
             {
                 // Menü açma/kapama (Ege, 2026-11-24: "çok tiz; daha tatlı, blobby"): alçak, yuvarlak "blop" sesleri.
@@ -33,6 +41,7 @@ namespace MarsRomantik.Tools.BauhausMusic
                 WriteWav(Path.Combine(outDir, "new_best.wav"), NewBest());
                 WriteWav(Path.Combine(outDir, "streak.wav"), Streak());
                 WriteWav(Path.Combine(outDir, "star.wav"), Star());
+                WriteWav(Path.Combine(outDir, "seal.wav"), Seal());
                 Console.WriteLine("Menü sesleri yazıldı: " + Path.GetFullPath(outDir));
                 return 0;
             }
@@ -152,6 +161,63 @@ namespace MarsRomantik.Tools.BauhausMusic
                 song.Bell(t, 3.0, Midi(bell[(bar / 2) % bell.Length]), 0.07);
             }
             return song.Render(0.24);
+        }
+
+        // ---------- Parça 3: Komposition III (ambiyans) — 60 BPM, D lydian, 16 ölçü (2026-12-07) ----------
+        // Gezegen zinciri ve günlük gezegen için: nabız yok, uzun dolgular ve seyrek çanlar; döngü yumuşak döner.
+
+        private static float[] Ambient()
+        {
+            const double bpm = 60;
+            double beat = 60.0 / bpm;
+            const int bars = 16;
+            var song = new Song(bars * 4 * beat);
+            // Dmaj9, E/D, Bm9, Gmaj7#11 (iki ölçüde bir, iki tur).
+            int[][] chords =
+            {
+                new[] { 38, 57, 61, 64, 66 }, new[] { 38, 56, 59, 64, 66 }, new[] { 35, 54, 57, 61, 62 }, new[] { 43, 54, 57, 61, 62 },
+            };
+            for (int c = 0; c < bars / 2; c++)
+            {
+                double t0 = c * 8 * beat;
+                int[] ch = chords[c % chords.Length];
+                song.Pad(t0, 8 * beat, Midi(ch[0] - 12), 0.26);
+                for (int k = 1; k < 5; k++)
+                {
+                    song.Pad(t0 + 0.15 * k, 8 * beat, Midi(ch[k]), 0.05);
+                }
+            }
+            // Seyrek çanlar: her ölçünün üçüncü vuruşunda akorun bir notası, iki oktav yukarıda; bazı ölçüler boş.
+            for (int bar = 0; bar < bars; bar++)
+            {
+                if (bar % 4 == 3)
+                {
+                    continue;
+                }
+                int[] ch = chords[(bar / 2) % chords.Length];
+                double t = (bar * 4 + 2) * beat;
+                song.Bell(t, 4.0, Midi(ch[1 + (bar * 3) % 4] + 12), 0.05);
+            }
+            // Yumuşak üçgen ezgi ikinci turda (dokuzuncu ölçüden sonra), yavaş.
+            int[] melody = { 76, 78, 81, 78, 76, 73, 74, 76 };
+            for (int n = 0; n < melody.Length; n++)
+            {
+                song.Mallet((32 + n * 4) * beat, 2.4, Midi(melody[n]), 0.05);
+            }
+            return song.Render(0.2);
+        }
+
+        /// <summary>
+        /// Bir renk alanı tamamen kapandı (ses turu, 2026-12-07): yumuşak, yukarı çıkan iki nota (G5 → D6) ve üstte beşli;
+        /// oyun alan büyüdükçe perdeyi yükseltir.
+        /// </summary>
+        private static float[] Seal()
+        {
+            var output = new float[(int)(1.1 * Rate)];
+            AddBell(output, 0.00, 783.99, 0.7, 0.22);
+            AddBell(output, 0.09, 1174.7, 0.9, 0.22);
+            AddBell(output, 0.09, 1568.0, 0.6, 0.05);
+            return Normalize(output, 0.5f);
         }
 
         private static double Midi(int note) => 440.0 * Math.Pow(2.0, (note - 69) / 12.0);

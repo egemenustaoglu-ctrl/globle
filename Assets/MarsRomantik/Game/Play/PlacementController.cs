@@ -295,7 +295,7 @@ namespace MarsRomantik.Game.Play
             DailyDay =DailyDayOverride != 0 ? DailyDayOverride : DailyPlanet.Today;
             seed = DailyPlanet.SeedFor(DailyDay);
             BeginLevel(DailyPlanet.Level, null);
-            GameAudio.PlayMusic(Music.Game);
+            GameAudio.PlayMusic(Music.Ambient);
             PlayIntro();
             LogDeck();
         }
@@ -359,7 +359,7 @@ namespace MarsRomantik.Game.Play
             ChainBanked = 0;
             _chainSeed = newSeedEachGame && Application.isPlaying ? NewSeed() : seed;
             StartChainStage(0);
-            GameAudio.PlayMusic(Music.Game);
+            GameAudio.PlayMusic(Music.Ambient);
             PlayIntro();
             LogDeck();
         }
@@ -375,7 +375,7 @@ namespace MarsRomantik.Game.Play
             ChainBanked += _session.Score;
             ChainStage++;
             StartChainStage(carry);
-            GameAudio.PlayMusic(Music.Game);
+            GameAudio.PlayMusic(Music.Ambient);
             PlayIntro();
             LogDeck();
             return true;
@@ -543,7 +543,7 @@ namespace MarsRomantik.Game.Play
                 ClearSavedGame(); // beklenmedik: doğrulanan kayıt oynanamadı; yeni oyun
                 Begin(false);
             }
-            GameAudio.PlayMusic(Music.Game);
+            GameAudio.PlayMusic(IsDaily ? Music.Ambient : Music.Game); // günlük oyun kendi sakin döngüsüyle sürer
             LogDeck();
             return true;
         }
@@ -1474,6 +1474,51 @@ namespace MarsRomantik.Game.Play
             return _starsColored.Count;
         }
 
+        /// <summary>Son hamlede tamamen kapanan en büyük renk alanının boyu (kenar); kapanan yoksa 0.</summary>
+        public int LastSealedSize { get; private set; }
+
+        /// <summary>Kapanma tonunun perdesi: alan büyüdükçe yükselir (0,9 … 1,4).</summary>
+        public static float SealPitch(int size) => 0.9f + 0.02f * Mathf.Min(25, Mathf.Max(0, size));
+
+        /// <summary>
+        /// Alan kapandı (ses turu, Ege 2026-12-07): konan karoya değen renk alanlarından biri artık hiç büyüyemiyorsa
+        /// yukarı çıkan iki notalık ton; en büyük kapanan alan perdeyi belirler. Karoya değen alan ancak bu hamleyle
+        /// kapanmış olabilir (önceden bu hücreye açık kenarı vardı).
+        /// </summary>
+        public int PlaySealTone(CellCoord placed)
+        {
+            LastSealedSize = 0;
+            if (_session == null)
+            {
+                return 0;
+            }
+            ElementGroups groups = _session.Map.Groups;
+            for (int e = 0; e < CellEdges.Count; e++)
+            {
+                var edge = (CellEdge)e;
+                ConsiderSealed(groups, placed, edge);
+                CellCoord neighbor = placed.Neighbor(edge);
+                if (_session.Map.IsOccupied(neighbor))
+                {
+                    ConsiderSealed(groups, neighbor, CellEdges.Opposite(edge));
+                }
+            }
+            if (LastSealedSize > 0)
+            {
+                GameAudio.PlayDelayed(Sound.Seal, DropSeconds + 0.18f, SealPitch(LastSealedSize));
+            }
+            return LastSealedSize;
+        }
+
+        private void ConsiderSealed(ElementGroups groups, CellCoord cell, CellEdge edge)
+        {
+            if (groups.TryGetGroup(cell, edge, out ElementGroup group) && group.IsSealed
+                && group.Type >= EdgeType.Circle && group.Type <= EdgeType.Cross)
+            {
+                LastSealedSize = Mathf.Max(LastSealedSize, group.Size);
+            }
+        }
+
         private void OnMoveCompleted(MoveReport report)
         {
             SaveProgress();
@@ -1483,6 +1528,7 @@ namespace MarsRomantik.Game.Play
             // Her karo (Ege, 2026-11-19): indiği an hücreden halka yayılır, komşular hafifçe zıplar.
             _effects.PlayPlace(report.Cell, DropSeconds);
             PlayStarMoment(report.Cell);
+            PlaySealTone(report.Cell);
             // Ses: karo iner; kusursuz ve görev ardından (oyun sonu sesini OnGameEnded çalar).
             // Cila (2026-11-25): eşleşen kenar arttıkça iniş sesi biraz tizleşir; temiz seri "ding"i, eşik ve rekor sesleri.
             RewardEvent reward = _rewards.OnPlaced(_session, report, _recordHighScore, _recordHighScore ? BestAtStart : -1);

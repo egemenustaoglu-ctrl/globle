@@ -27,6 +27,7 @@ namespace MarsRomantik.Game.Play
         NewBest,        // oyun içinde en iyi skor geçildi (özgün)
         Streak,         // temiz yerleştirme serisi; perde seriyle yükselir (özgün)
         Star,           // yıldız karo bir rengi aldı: yukarı çıkan pırıltı (özgün, 2026-12-07)
+        Seal,           // bir renk alanı tamamen kapandı; perde alan büyüdükçe yükselir (özgün, 2026-12-07)
     }
 
     /// <summary>Müzik parçaları.</summary>
@@ -35,6 +36,9 @@ namespace MarsRomantik.Game.Play
         None,
         Menu,
         Game,
+
+        /// <summary>Sakin döngü: gezegen zinciri ve günlük gezegen (özgün "Komposition III", 2026-12-07).</summary>
+        Ambient,
     }
 
     /// <summary>
@@ -91,6 +95,7 @@ namespace MarsRomantik.Game.Play
                 case Sound.NewBest: return new[] { "new_best" };
                 case Sound.Streak: return new[] { "streak" };
                 case Sound.Star: return new[] { "star" };
+                case Sound.Seal: return new[] { "seal" };
                 default: return new string[0];
             }
         }
@@ -102,6 +107,7 @@ namespace MarsRomantik.Game.Play
             {
                 case Music.Menu: return "music_menu";
                 case Music.Game: return "music_game";
+                case Music.Ambient: return "music_ambient";
                 default: return null;
             }
         }

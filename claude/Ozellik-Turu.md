@@ -88,3 +88,13 @@ demoda açılsın.
 - WebGL şablonu: tuvalde `touch-action: none` (tarayıcı parmak hareketlerini kaydırma ya da yakınlaştırma sanmasın).
 - Arayüz büyütülmedi: 640×360 mantıksal ekranda oyun sonu kutusu sığmazdı; onun yerine dokunma payı.
 - **Gerçek telefonda denenmedi** (WebGL build alınmadı). Test: `TouchTests`; QA: `34-dokunmatik`.
+## 10. Ses ve müzik
+
+- **Alan kapanınca yükselen ton:** konan karoya değen bir renk alanı artık hiç büyüyemiyorsa (`ElementGroup.IsSealed`)
+  özgün **seal.wav** çalar (G5 → D6, yukarı çıkan iki nota); alan büyüdükçe perde yükselir (`SealPitch`, 0,9–1,4).
+- **Sakin döngü:** özgün **music_ambient.wav** ("Komposition III", 60 BPM, D lydian, 64 sn; uzun dolgular, seyrek çanlar,
+  nabız yok). Gezegen zinciri ve günlük gezegen bununla çalar; normal oyun eski müzikle. Seviyesi oyun müziğiyle aynı
+  (tepe %65, rms %25).
+- `Tools/BauhausMusic`: `--sfx` artık star.wav ve seal.wav da yazar (öbürleri bayt bayt aynı), `--ambient` yeni parçayı.
+  KAYNAKLAR.md güncel (27 ses).
+- Test: `SealToneTests`. Sesler dinlenerek denenmedi (yalnızca dosya ve seviye denetimi).
