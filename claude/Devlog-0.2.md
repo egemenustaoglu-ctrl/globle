@@ -87,6 +87,12 @@ pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with
 - **Lines stay unbroken** where they cross from one tile to the next.
 <!-- [ ] Yıldız karo anı, puan önizlemesi, oyun sonu özeti, mobil dokunma, ses ve müzik bittikçe buraya. -->
 
+### Sound
+
+- **A rising chime when you close a patch.** The bigger the patch, the higher it sings.
+- **New music: Komposition III**, a slow, calm loop that plays on the Daily Planet and in the Planet Chain.
+- A new sparkle for the Star Tile.
+
 ### Balance
 
 - Deck sizes were re-tuned for the Star Tile: **Globle 1: 20 tiles, Globle 2: 46, Globle 3: 94, Globle 4: 165**. Each planet is a
