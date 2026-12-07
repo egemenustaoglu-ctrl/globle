@@ -57,7 +57,11 @@ even the menus change color as you travel. Your best chain total gets its own hi
 
 Globle 3 (216 cells) and Globle 4 (384 cells) are now part of the game. Cover a planet to unlock the next one.
 
-### [ ] New: Achievements
+### New: Achievements 🏆
+
+Twelve small goals to chase, from **First steps** to **Giant** (cover all of Globle 4). Some ask for a great game, like eight
+quests or fifteen perfect placements in one run; others for a habit, like playing the Daily Planet three days in a row.
+New achievements pop up on the game-over screen, and **High scores → Achievements** shows the full list.
 
 ### [ ] Quality of life
 
