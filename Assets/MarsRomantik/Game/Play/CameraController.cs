@@ -322,6 +322,13 @@ namespace MarsRomantik.Game.Play
             UpdateFlight();
 
             Mouse mouse = Mouse.current;
+            PointerFrame pointer = PointerInput.Current;
+            if (pointer.IsTouch)
+            {
+                UpdateTouch(pointer, seconds); // mobil: tek parmak çevirir, iki parmak yakınlaştırır
+                EaseZoom(seconds);
+                return;
+            }
             if (mouse == null)
             {
                 return;
@@ -369,6 +376,11 @@ namespace MarsRomantik.Game.Play
                 _targetSize = CameraMath.Zoom(from, ScrollToNotches(scroll), zoomStep, MinSize, MaxSize);
                 _zooming = true;
             }
+            EaseZoom(seconds);
+        }
+
+        private void EaseZoom(float seconds)
+        {
             if (_zooming)
             {
                 float size = TargetCamera.orthographicSize;
@@ -377,6 +389,42 @@ namespace MarsRomantik.Game.Play
                     : _targetSize; // Ayarlar → Animasyonlar kapalı: anında
                 TargetCamera.orthographicSize = Mathf.Clamp(next, MinSize, MaxSize);
                 _zooming = next != _targetSize;
+            }
+        }
+
+        // Dokunmatik (mobil, 2026-12-07): tek parmak eşiği aşınca gezegeni çevirir; iki parmak açılıp kapanınca yakınlaştırır.
+        private void UpdateTouch(PointerFrame pointer, float seconds)
+        {
+            if (pointer.WasPressed)
+            {
+                _leftPress = pointer.Position;
+                _leftAllowed = LeftDragAllowed == null || LeftDragAllowed(pointer.Position);
+                _leftDragging = false;
+            }
+            if (pointer.TouchCount >= 2)
+            {
+                _leftDragging = false;
+                if (Mathf.Abs(pointer.PinchRatio - 1f) > 0.0001f)
+                {
+                    _flying = false;
+                    _targetSize = Mathf.Clamp(TargetCamera.orthographicSize / pointer.PinchRatio, MinSize, MaxSize);
+                    _zooming = true;
+                }
+                return;
+            }
+            if (pointer.Pressed && _leftAllowed)
+            {
+                if (!_leftDragging && !PointerRules.IsClick(_leftPress, pointer.Position))
+                {
+                    _leftDragging = true;
+                }
+                if (_leftDragging)
+                {
+                    LastUserTurnTime = Time.unscaledTime;
+                    _flying = false;
+                    float viewHeight = display != null && display.IsActive ? display.ViewRect.height : TargetCamera.pixelHeight;
+                    DragBy(-CameraMath.ScreenDeltaToSurface(pointer.Delta, TargetCamera.orthographicSize, viewHeight), seconds);
+                }
             }
         }
 

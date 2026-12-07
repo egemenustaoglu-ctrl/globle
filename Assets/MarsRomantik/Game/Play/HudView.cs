@@ -69,6 +69,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Duraklatma menüsü: kontroller kartı (QoL, Ege 2026-12-07).</summary>
         Controls = 35,
+
+        /// <summary>Oyun içi: eldeki karoyu döndür (dokunmatikte sağ tık yok; mobil, 2026-12-07).</summary>
+        RotateTile = 36,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -1075,6 +1078,33 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Arayüz pikselindeki düğme (kapalı düğmeler dahil); yoksa None.</summary>
+        /// <summary>Dokunmada düğmenin çevresinde de basılan pay (arayüz pikseli).</summary>
+        public const int TouchSlop = 5;
+
+        /// <summary>Noktadaki düğme; yoksa <paramref name="slop"/> piksel içindeki en yakın düğme (dokunmatik).</summary>
+        public HudButton ButtonNear(Vector2Int pixel, int slop)
+        {
+            HudButton exact = ButtonAt(pixel);
+            if (exact != HudButton.None || slop <= 0)
+            {
+                return exact;
+            }
+            HudButton best = HudButton.None;
+            int bestDistance = int.MaxValue;
+            foreach (HudButtonSlot slot in _slots)
+            {
+                int dx = Mathf.Max(0, Mathf.Max(slot.Rect.xMin - pixel.x, pixel.x - (slot.Rect.xMax - 1)));
+                int dy = Mathf.Max(0, Mathf.Max(slot.Rect.yMin - pixel.y, pixel.y - (slot.Rect.yMax - 1)));
+                int distance = Mathf.Max(dx, dy);
+                if (distance <= slop && distance < bestDistance)
+                {
+                    best = slot.Id;
+                    bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
         public HudButton ButtonAt(Vector2Int pixel)
         {
             foreach (HudButtonSlot slot in _slots)
@@ -1145,6 +1175,10 @@ namespace MarsRomantik.Game.Play
                 case HudButton.Controls:
                     OpenScreen(MenuScreen.Controls);
                     return true;
+                case HudButton.RotateTile:
+                    controller?.RotateHand();
+                    Refresh();
+                    return controller != null;
                 case HudButton.Achievements:
                     _screen = MenuScreen.Achievements;
                     ClearConfirms();
@@ -2843,12 +2877,14 @@ namespace MarsRomantik.Game.Play
 
             // Düğmeler: üstüne gelince renkleri döner, sol tıkla basılır. Tıklama haritaya geçmez (IsPointerOverUi).
             Mouse mouse = Mouse.current;
+            PointerFrame frame = PointerInput.Current; // fare ya da parmak (mobil, 2026-12-07)
             HudButton hovered = HudButton.None;
             bool hasListPointer = false;
             Vector2Int listPointer = default;
-            if (mouse != null && TryScreenToUi(mouse.position.ReadValue(), out Vector2Int pointer))
+            if (frame.Has && TryScreenToUi(frame.Position, out Vector2Int pointer))
             {
-                hovered = ButtonAt(pointer);
+                // Parmak fareden kalındır: dokunmada düğmenin çevresi de sayılır.
+                hovered = frame.IsTouch ? ButtonNear(pointer, TouchSlop) : ButtonAt(pointer);
                 hasListPointer = true;
                 listPointer = pointer;
             }
@@ -2862,7 +2898,7 @@ namespace MarsRomantik.Game.Play
                 }
                 Refresh();
             }
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && hovered != HudButton.None)
+            if (frame.Has && frame.WasPressed && hovered != HudButton.None)
             {
                 _clickFrame = Time.frameCount;
                 if (TryGetButton(hovered, out HudButtonSlot pressed) && pressed.IsSlider)
@@ -2874,13 +2910,13 @@ namespace MarsRomantik.Game.Play
                     Press(hovered);
                 }
             }
-            if (_draggingSlider != HudButton.None && mouse != null)
+            if (_draggingSlider != HudButton.None && frame.Has)
             {
-                if (TryScreenToUi(mouse.position.ReadValue(), out Vector2Int dragPointer) && TryGetButton(_draggingSlider, out HudButtonSlot dragged))
+                if (TryScreenToUi(frame.Position, out Vector2Int dragPointer) && TryGetButton(_draggingSlider, out HudButtonSlot dragged))
                 {
                     SetSlider(_draggingSlider, SliderValueAt(dragged.Rect, dragPointer.x), false);
                 }
-                if (!mouse.leftButton.isPressed)
+                if (!frame.Pressed)
                 {
                     PreviewSlider(_draggingSlider);
                     _draggingSlider = HudButton.None;
@@ -3401,6 +3437,13 @@ namespace MarsRomantik.Game.Play
                 && !controller.CompletedDemo)
             {
                 UnlockButtons(buttons, controller.LastUnlockedLevel);
+            }
+            if (playing && PointerInput.TouchSeen)
+            {
+                // Dokunmatik (mobil, 2026-12-07): Geri al'ın yanında Rotate.
+                int undoIndex = buttons.FindIndex(b => b.Id == HudButton.Undo);
+                buttons.Insert(undoIndex >= 0 ? undoIndex + 1 : buttons.Count,
+                    new HudButtonSlot(HudButton.RotateTile, "Rotate", _session != null && _session.HasHand, default));
             }
             if (_sharedUntil > 0f && Application.isPlaying && Time.unscaledTime >= _sharedUntil)
             {

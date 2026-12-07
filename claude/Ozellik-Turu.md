@@ -77,3 +77,14 @@ demoda açılsın.
   (`HudView.SummaryLine`; alan boyu görevlerdeki "sides" birimiyle, yalnızca dört renk tipi).
 - Kutu taşmasın diye yeni başarımlar artık tek satır: "Achievement: A", "Achievements: A, B" ya da "4 new achievements".
 - QA: `29-gunluk-sonu`, `30-zincir-kaplandi`, `7-oyun-sonu`.
+## 9. Mobil dokunma
+
+- `PointerInput`: fare ve dokunmatik ekran tek yerden (tarayıcıda dokunuşlar ayrı cihaz). Bir dokunuş görülünce
+  dokunmatik arayüz açılır.
+- **Koyma:** ilk dokunuş karoyu hücrenin üstüne getirir (el ve önizleme görünür), aynı hücreye ikinci dokunuş koyar;
+  başka hücreye dokunmak eli taşır. **Kamera:** tek parmak sürükleyince gezegen döner, iki parmak yakınlaştırır.
+- **Düğmeler:** oyun içinde Undo'nun yanında "Rotate"; dokunmada düğmenin 5 piksel çevresi de basar. İlk ipuçları
+  dokunma diliyle ("Tap a spot to try the tile · Tap it again to place").
+- WebGL şablonu: tuvalde `touch-action: none` (tarayıcı parmak hareketlerini kaydırma ya da yakınlaştırma sanmasın).
+- Arayüz büyütülmedi: 640×360 mantıksal ekranda oyun sonu kutusu sığmazdı; onun yerine dokunma payı.
+- **Gerçek telefonda denenmedi** (WebGL build alınmadı). Test: `TouchTests`; QA: `34-dokunmatik`.

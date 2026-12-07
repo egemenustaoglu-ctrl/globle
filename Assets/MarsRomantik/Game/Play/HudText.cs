@@ -129,12 +129,13 @@ namespace MarsRomantik.Game.Play
             {
                 return string.Empty;
             }
+            bool touch = PointerInput.TouchSeen; // mobil (2026-12-07): dokunma dili
             switch (session.PlacedCount)
             {
-                case 0: return "Right click: rotate · Left click: place";
+                case 0: return touch ? "Tap a spot to try the tile · Tap it again to place" : "Right click: rotate · Left click: place";
                 case 1: return "Matching edges score more";
-                case 2: return "Esc: menu · Z: undo";
-                case 3: return "Q / E: rotate · Drag: turn planet";
+                case 2: return touch ? "Rotate button turns the tile · Undo goes back" : "Esc: menu · Z: undo";
+                case 3: return touch ? "Drag: turn planet · Pinch: zoom" : "Q / E: rotate · Drag: turn planet";
                 case 4: return "Cover the whole planet: score x1.5";
                 default: return string.Empty;
             }

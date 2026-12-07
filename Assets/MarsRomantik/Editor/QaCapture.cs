@@ -286,6 +286,11 @@ namespace MarsRomantik.EditorTools
             uiCameraObject.transform.position = new Vector3(0f, -500f, -100f);
             uiCamera.farClipPlane = 200f;
             CaptureFlat(uiCamera, "9-arayuz");
+            Game.Play.PointerInput.TouchSeen = true; // dokunmatik arayüz (2026-12-07): Rotate düğmesi
+            hud.TickHover();
+            CaptureFlat(uiCamera, "34-dokunmatik");
+            Game.Play.PointerInput.TouchSeen = false;
+            hud.TickHover();
             hud.TogglePause();
             CaptureFlat(uiCamera, "10-menu");
             hud.Press(Game.Play.HudButton.Controls); // kontroller kartı (2026-12-07)

@@ -1058,6 +1058,12 @@ namespace MarsRomantik.Game.Play
             {
                 RotateHand(turn);
             }
+            PointerFrame pointer = PointerInput.Current;
+            if (pointer.IsTouch)
+            {
+                UpdateTouch(pointer);
+                return;
+            }
             if (mouse == null)
             {
                 return;
@@ -1110,6 +1116,49 @@ namespace MarsRomantik.Game.Play
             {
                 _armed = false;
                 _lastPlacementScreen = screen;
+            }
+        }
+
+        private Vector2 _touchStart;
+        private bool _touchMoved;
+        private bool _touchOnMap;
+
+        /// <summary>
+        /// Dokunarak oynama (mobil, Ege 2026-12-07): ilk dokunuş karoyu hücrenin üstüne getirir (önizleme ve el görünür),
+        /// aynı hücreye ikinci dokunuş koyar; başka hücreye dokunmak eli oraya taşır. Sürükleme ve iki parmak gezegeni
+        /// çevirir ya da yakınlaştırır (CameraController), karo koymaz. Döndürme arayüzdeki Rotate düğmesiyle.
+        /// </summary>
+        public void HandleTap(Vector2 screen)
+        {
+            if (_session == null || !InputEnabled || _session.IsOver || !TryScreenToMapPoint(screen, out Vec3 point))
+            {
+                return;
+            }
+            bool had = _hasHover;
+            CellCoord before = _hoverCell;
+            HoverAt(point);
+            if (had && _hasHover && _hoverCell == before && PlaceAtHover())
+            {
+                _armed = true; // dokunmada imleç yok: yeni karo bir sonraki dokunuşla gelir
+            }
+        }
+
+        private void UpdateTouch(PointerFrame pointer)
+        {
+            bool blocked = PointerBlocked != null && PointerBlocked(pointer.Position);
+            if (pointer.WasPressed)
+            {
+                _touchStart = pointer.Position;
+                _touchMoved = false;
+                _touchOnMap = !blocked;
+            }
+            if (pointer.TouchCount > 1 || (pointer.Pressed && !PointerRules.IsClick(_touchStart, pointer.Position)))
+            {
+                _touchMoved = true;
+            }
+            if (pointer.WasReleased && !_touchMoved && _touchOnMap && !blocked)
+            {
+                HandleTap(pointer.Position);
             }
         }
 
