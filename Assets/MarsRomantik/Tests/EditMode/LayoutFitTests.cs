@@ -119,6 +119,23 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void FullHighScoresScreen_WithStatsButton_FitsTheScreen()
+        {
+            var lines = new List<string> { "High scores · " + LevelProgress.Label(4), "Rules v17 (new table when the balance changes)" };
+            for (int i = 1; i <= 10; i++)
+            {
+                lines.Add(i + ".  23456   384 tiles   2026-12-31");
+            }
+            var buttons = new List<HudButtonSlot>
+            {
+                B(HudButton.ClearScores, "Clear all? Press again"), B(HudButton.Achievements, "Achievements 12/12"),
+                B(HudButton.Stats, "Stats"), B(HudButton.Back, "Back"),
+            };
+            AssertFits(lines, buttons, 1, "dolu rekor tablosu");
+            AssertFits(new List<string>(new[] { "Stats" }.Concat(new PlayerStats(new MemorySettingsStore()).Lines())),
+                new List<HudButtonSlot> { B(HudButton.Back, "Back") }, 1, "istatistik");
+        }
+        [Test]
         public void FullMainMenu_FitsTheScreen()
         {
             var buttons = new List<HudButtonSlot>

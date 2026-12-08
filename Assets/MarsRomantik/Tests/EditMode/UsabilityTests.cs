@@ -24,6 +24,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             GameSettings.Current = new GameSettings(new MemorySettingsStore());
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            PlayerStats.Current = new PlayerStats(new MemorySettingsStore());
             var palette = ScriptableObject.CreateInstance<TilePalette>();
             _created.Add(palette);
             var host = new GameObject("Kolaylık testi");
@@ -224,6 +225,41 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.HasPointerTile, "boş hücre");
             _hud.UpdatePatchInfo(5f);
             Assert.AreEqual(string.Empty, _hud.ShownPatchInfo);
+        }
+        [Test]
+        public void PlayerStats_AddsUpTotals_AndKeepsTheBests()
+        {
+            var stats = new PlayerStats(new MemorySettingsStore());
+            Assert.AreEqual(1, stats.Lines().Count, "henüz oyun yok");
+            stats.Record(new GameStats(1, true, 300, 2, 3, 0, 4, 0, 0), 20, 9);
+            stats.Record(new GameStats(2, false, 500, 5, 1, 1, 2, 3, 0), 40, 6);
+            Assert.AreEqual(2, stats.GamesPlayed);
+            Assert.AreEqual(1, stats.PlanetsCovered);
+            Assert.AreEqual(60, stats.TilesPlaced);
+            Assert.AreEqual(7, stats.QuestsDone);
+            Assert.AreEqual(4, stats.PerfectFits);
+            Assert.AreEqual(9, stats.BiggestPatch, "en büyük kalır");
+            Assert.AreEqual(4, stats.LongestLine);
+            Assert.AreEqual(3, stats.BestDailyStreak);
+            CollectionAssert.Contains(stats.Lines(), "Tiles placed 60");
+        }
+
+        [Test]
+        public void FinishedGame_IsCounted_AndTheStatsScreenOpensFromHighScores()
+        {
+            GameSettings.Current.TutorialDone = true;
+            _controller.Begin(); // gerçek oyun (yalnızca bunlar sayılır)
+            PlaceAnywhere(_controller.Session);
+            _controller.Session.EndGame();
+            Assert.AreEqual(1, PlayerStats.Current.GamesPlayed, "biten oyun sayıldı");
+            Assert.AreEqual(1, PlayerStats.Current.TilesPlaced);
+            _hud.ShowMainMenu();
+            Assert.IsTrue(_hud.Press(HudButton.HighScores));
+            Assert.IsTrue(_hud.Press(HudButton.Stats));
+            Assert.AreEqual(MenuScreen.Stats, _hud.Screen);
+            StringAssert.Contains("Games played 1", _hud.ShownText);
+            _hud.Back();
+            Assert.AreEqual(MenuScreen.HighScores, _hud.Screen, "geri rekorlara");
         }
         private static void PlaceAnywhere(PlacementSession session)
         {

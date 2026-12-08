@@ -414,6 +414,15 @@ namespace MarsRomantik.EditorTools
             CaptureFlat(uiCamera, "31-basarimlar");
             hud.Back();
             Game.Play.AchievementBook.Current = savedBook;
+            // İstatistik sayfası (QoL, 2026-12-08): örnek iki oyun.
+            Game.Play.PlayerStats savedStats = Game.Play.PlayerStats.Current;
+            Game.Play.PlayerStats.Current = new Game.Play.PlayerStats(new Game.Play.MemorySettingsStore());
+            Game.Play.PlayerStats.Current.Record(new Core.Play.GameStats(1, true, 900, 3, 4, 1, 5, 2, 0), 23, 14);
+            Game.Play.PlayerStats.Current.Record(new Core.Play.GameStats(2, false, 1400, 6, 2, 2, 7, 0, 0), 61, 22);
+            hud.Press(Game.Play.HudButton.Stats);
+            CaptureFlat(uiCamera, "40-istatistik");
+            hud.Back();
+            Game.Play.PlayerStats.Current = savedStats;
             hud.Back();
             hud.SetMenuDemo(false);
             hud.Press(Game.Play.HudButton.Play);

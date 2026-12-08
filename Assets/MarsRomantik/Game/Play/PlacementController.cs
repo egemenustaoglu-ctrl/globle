@@ -894,6 +894,7 @@ namespace MarsRomantik.Game.Play
                     ScoreRules.LongestRail(_session.Map), HasDailyResult ? LastDaily.Streak : 0,
                     IsChain ? ChainStage + (ChainCleared ? 1 : 0) : 0);
                 _lastAchievements.AddRange(AchievementBook.Current.Unlock(stats));
+                PlayerStats.Current.Record(stats, _session.PlacedCount, HudView.BiggestPatch(_session.Map)); // istatistik sayfası
                 if (_lastAchievements.Count > 0)
                 {
                     GameAudio.PlayDelayed(Sound.Milestone, DropSeconds + 0.8f);

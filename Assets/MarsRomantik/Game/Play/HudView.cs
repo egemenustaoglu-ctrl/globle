@@ -81,6 +81,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun sonu: kutuyu gizleyip gezegene bak; bakarken sonuçlara geri dön (QoL, 2026-12-08).</summary>
         ViewPlanet = 39,
+
+        /// <summary>Rekorlar ekranı: istatistik sayfası (QoL, 2026-12-08).</summary>
+        Stats = 40,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -93,6 +96,7 @@ namespace MarsRomantik.Game.Play
         TutorialAsk = 4,
         Achievements = 5,
         Controls = 6,
+        Stats = 7,
     }
 
     /// <summary>Bir düğmenin kimliği, etiketi ve basılabilir olup olmadığı; çizildikten sonra ekrandaki yeri.</summary>
@@ -320,9 +324,10 @@ namespace MarsRomantik.Game.Play
         public void Back()
         {
             MarkScreenChange();
-            if (_screen == MenuScreen.Achievements)
+            if (_screen == MenuScreen.Achievements || _screen == MenuScreen.Stats)
             {
-                _keySelected = HudButton.Achievements; // başarımlar rekorlar ekranından açılır, oraya döner
+                // başarımlar ve istatistikler rekorlar ekranından açılır, oraya döner
+                _keySelected = _screen == MenuScreen.Stats ? HudButton.Stats : HudButton.Achievements;
                 _screen = MenuScreen.HighScores;
                 ClearConfirms();
                 SetInput();
@@ -917,6 +922,12 @@ namespace MarsRomantik.Game.Play
                     }
                     buttons.Add(new HudButtonSlot(HudButton.Achievements, "Achievements " + AchievementBook.Current.UnlockedCount + "/"
                         + Achievements.Count, true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.Stats, "Stats", true, default)); // toplam istatistikler (2026-12-08)
+                    buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
+                    break;
+                case MenuScreen.Stats:
+                    lines.Add("Stats");
+                    lines.AddRange(PlayerStats.Current.Lines());
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.Controls:
@@ -1337,8 +1348,10 @@ namespace MarsRomantik.Game.Play
                     controller?.RotateHand();
                     Refresh();
                     return controller != null;
+                case HudButton.Stats:
                 case HudButton.Achievements:
-                    _screen = MenuScreen.Achievements;
+                    MarkScreenChange();
+                    _screen = id == HudButton.Stats ? MenuScreen.Stats : MenuScreen.Achievements;
                     ClearConfirms();
                     _keySelected = HudButton.None;
                     SetInput();
