@@ -267,6 +267,7 @@ namespace MarsRomantik.Game.Play
             {
                 seed = NewSeed();
             }
+            ApplyTheme(PlanetChain.ThemeOfLevel(LevelProgress.Current.Selected)); // her seviyenin kendi rengi (2026-12-08)
             BeginLevel(LevelProgress.Current.Selected, null);
             if (playIntro)
             {
@@ -294,6 +295,7 @@ namespace MarsRomantik.Game.Play
             LeaveDaily();
             DailyDay =DailyDayOverride != 0 ? DailyDayOverride : DailyPlanet.Today;
             seed = DailyPlanet.SeedFor(DailyDay);
+            ApplyTheme(PlanetChain.ThemeOfLevel(DailyPlanet.Level));
             BeginLevel(DailyPlanet.Level, null);
             GameAudio.PlayMusic(Music.Ambient);
             PlayIntro();
@@ -752,6 +754,10 @@ namespace MarsRomantik.Game.Play
                 _mapView = GetComponent<MapView>();
             }
             // Ayarlardaki gezegen boyunda; büyük gezegende karo sayısı hücreyle orantılı (koloni aynı oranda kaplasın).
+            if (!IsChain && !IsDaily)
+            {
+                ApplyTheme(PlanetChain.ThemeOfLevel(LevelProgress.Current.Selected)); // menüde seçilen gezegenin rengi
+            }
             int size = LevelProgress.Current.SelectedPlanetSize;
             int tiles = DemoTiles * Planet.CellCountFor(size) / Planet.CellCountFor(Planet.DefaultSize);
             GameConfig demoConfig = GameConfig.Default.WithPlanet(size, tiles + 20);

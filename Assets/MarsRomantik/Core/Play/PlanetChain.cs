@@ -29,16 +29,22 @@ namespace MarsRomantik.Core.Play
         /// <summary>Gezegenin tema sırası (0..ThemeCount-1).</summary>
         public static int ThemeOf(int stage) => ((stage < 1 ? 1 : stage) - 1) % ThemeCount;
 
+        /// <summary>
+        /// Seviyenin teması (Ege, 2026-12-08: "her bölümde gezegen rengi ve arkaplan farklı olsun; mor, turuncu, yeşil, mavi,
+        /// kırmızı"): Globle 1 mor, 2 turuncu, 3 yeşil, 4 mavi. Zincirin beşinci gezegeni kırmızı.
+        /// </summary>
+        public static int ThemeOfLevel(int level) => ThemeOf(level);
+
         /// <summary>Temanın adı (menü ve oyun sonu).</summary>
         public static string ThemeName(int theme)
         {
             switch (theme)
             {
-                case 0: return "Peach dawn";
-                case 1: return "Mint";
-                case 2: return "Rose dusk";
+                case 0: return "Lavender";
+                case 1: return "Apricot";
+                case 2: return "Sage";
                 case 3: return "Sky";
-                default: return "Sand";
+                default: return "Rose";
             }
         }
     }

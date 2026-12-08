@@ -909,6 +909,18 @@ namespace MarsRomantik.EditorTools
                     Capture(camera, Game.Play.CameraController.DefaultMinSize, "gorunum/kenar-" + tilt);
                 }
             }
+            // Seviye renkleri (Ege, 2026-12-08): mor, turuncu, yeşil, mavi, kırmızı.
+            for (int theme = 0; theme < Core.Play.PlanetChain.ThemeCount; theme++)
+            {
+                ChainTheme.Set(theme);
+                BauhausPalette.Apply(material);
+                camera.backgroundColor = BauhausPalette.Background;
+                Face(camera, view, map.StartCell);
+                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "gorunum/tema-" + theme);
+            }
+            ChainTheme.Set(-1);
+            BauhausPalette.Apply(material);
+            camera.backgroundColor = BauhausPalette.Background;
             var serialized = new SerializedObject(palette);
             float thickness = palette.Thickness;
             foreach (int shape in new[] { 0, 1, 2 })

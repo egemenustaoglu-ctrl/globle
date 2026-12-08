@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using MarsRomantik.Core.Play;
 using MarsRomantik.Core.Tiles;
 using MarsRomantik.Game.Play;
@@ -96,12 +96,44 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Globle 1'den başlar");
             Assert.AreEqual(0, ChainTheme.Current);
             Assert.AreEqual(ChainTheme.BackgroundOf(0), BauhausPalette.Background, "Zemin temanın rengi");
-            Assert.AreNotEqual(lavender, BauhausPalette.Background);
+            Assert.AreEqual(lavender, BauhausPalette.Background, "İlk gezegen mor (lavanta)");
 
             _controller.Begin(false); // ana menüye dönüş
             Assert.IsFalse(_controller.IsChain);
-            Assert.AreEqual(-1, ChainTheme.Current);
-            Assert.AreEqual(lavender, BauhausPalette.Background, "Varsayılan renkler geri geldi");
+            Assert.AreEqual(lavender, BauhausPalette.Background, "Globle 1'in rengi");
+        }
+
+        [Test]
+        public void EachLevel_HasItsOwnPlanetAndBackgroundColor_InOrder()
+        {
+            // Ege, 2026-12-08: mor, turuncu, yeşil, mavi, kırmızı.
+            for (int theme = 0; theme < PlanetChain.ThemeCount; theme++)
+            {
+                for (int other = theme + 1; other < PlanetChain.ThemeCount; other++)
+                {
+                    Assert.AreNotEqual(ChainTheme.PlanetOf(theme), ChainTheme.PlanetOf(other));
+                    Assert.AreNotEqual(ChainTheme.BackgroundOf(theme), ChainTheme.BackgroundOf(other));
+                }
+            }
+            float Hue(Color c)
+            {
+                Color.RGBToHSV(c, out float h, out _, out _);
+                return h * 360f;
+            }
+            Assert.That(Hue(ChainTheme.PlanetOf(0)), Is.InRange(240f, 290f), "mor");
+            Assert.That(Hue(ChainTheme.PlanetOf(1)), Is.InRange(15f, 45f), "turuncu");
+            Assert.That(Hue(ChainTheme.PlanetOf(2)), Is.InRange(90f, 160f), "yeşil");
+            Assert.That(Hue(ChainTheme.PlanetOf(3)), Is.InRange(200f, 235f), "mavi");
+            Assert.That(Hue(ChainTheme.PlanetOf(4)), Is.InRange(340f, 360f).Or.InRange(0f, 10f), "kırmızı");
+
+            for (int level = 1; level <= 4; level++)
+            {
+                LevelProgress.Current.Complete(level - 1 < 1 ? 1 : level - 1);
+                LevelProgress.Current.Select(level);
+                _controller.Begin(false);
+                Assert.AreEqual(level - 1, ChainTheme.Current, "Globle " + level);
+                Assert.AreEqual(ChainTheme.PlanetOf(level - 1), BauhausPalette.Planet);
+            }
         }
 
         [Test]
