@@ -761,7 +761,8 @@ namespace MarsRomantik.Game.Play
         {
             return new List<string>
             {
-                "Left click: place tile",
+                "Left click / Enter: place tile",
+                "Tab / Shift+Tab: next free spot",
                 "Right click / Q / E: rotate tile",
                 WheelHint(wheelRotates),
                 "WASD / arrows: turn the planet · Home: whole planet",

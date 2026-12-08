@@ -1057,6 +1057,17 @@ namespace MarsRomantik.Game.Play
             {
                 CenterOnLastTile(); // C: son karoya dön
             }
+            // Klavyeyle oynama (QoL, Ege 2026-12-08): Tab / Shift+Tab sıradaki boş yere, Enter ya da Boşluk koyar.
+            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
+            {
+                AimWithKeyboard(shift ? -1 : 1);
+                _keyboardAimMouse = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            }
+            else if (keyboard != null && _keyboardAim && _hasHover && (keyboard.enterKey.wasPressedThisFrame
+                || keyboard.numpadEnterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame))
+            {
+                PlaceAtHover();
+            }
             int turn = RotationInput.Decide(keyboard != null && keyboard.qKey.wasPressedThisFrame,
                 keyboard != null && keyboard.eKey.wasPressedThisFrame, wheelSteps);
             if (turn != 0)
@@ -1075,6 +1086,9 @@ namespace MarsRomantik.Game.Play
             }
 
             Vector2 screen = mouse.position.ReadValue();
+            // Klavyeyle seçilen yer, fare oynayana kadar kalır (fare her karede eli kendi hücresine çekmesin).
+            bool keyboardHold = _keyboardAim && !PointerRules.HasMovedEnough(screen, _keyboardAimMouse, rearmPixels);
+            _keyboardAim = keyboardHold;
             bool blocked = PointerBlocked != null && PointerBlocked(screen);
             if (mouse.leftButton.wasPressedThisFrame)
             {
@@ -1083,10 +1097,17 @@ namespace MarsRomantik.Game.Play
             }
             if (blocked)
             {
-                ClearHover();
+                if (!keyboardHold)
+                {
+                    ClearHover();
+                }
                 return;
             }
-            if (TryScreenToMapPoint(screen, out Vec3 point))
+            if (keyboardHold)
+            {
+                // el klavyenin seçtiği yerde kalır
+            }
+            else if (TryScreenToMapPoint(screen, out Vec3 point))
             {
                 HoverAt(point);
             }
@@ -1725,6 +1746,66 @@ namespace MarsRomantik.Game.Play
             }
             cameraController.FlyToFaceAtHomeZoom(transform.TransformDirection(_mapView.CellNormal(_session.LastPlacedCell)));
             return true;
+        }
+
+        private bool _keyboardAim;
+        private Vector2 _keyboardAimMouse;
+
+        /// <summary>El klavyeyle seçilen yerde mi (fare oynayınca biter).</summary>
+        public bool IsKeyboardAiming => _keyboardAim;
+
+        /// <summary>
+        /// Klavyeyle yer seçme sırası: boş yerler, son konan karoya yakından uzağa (eşitlikte hücre sırası). Oyuncu
+        /// çalıştığı yerin çevresinden başlar; sıra yalnızca harita değişince değişir.
+        /// </summary>
+        public List<CellCoord> KeyboardOrder()
+        {
+            var cells = new List<CellCoord>(_session.Map.GetFrontierSorted());
+            Vec3 from = _mapView.Layout.CellToWorld(_session.LastPlacedCell);
+            cells.Sort((a, b) =>
+            {
+                Vec3 da = _mapView.Layout.CellToWorld(a) - from, db = _mapView.Layout.CellToWorld(b) - from;
+                int byDistance = Vec3.Dot(da, da).CompareTo(Vec3.Dot(db, db));
+                return byDistance != 0 ? byDistance : a.CompareTo(b);
+            });
+            return cells;
+        }
+
+        /// <summary>
+        /// Tab (QoL, 2026-12-08): eli sıradaki (yön −1 ise önceki) boş yere taşır; yer ekranda görünmüyorsa kamera
+        /// oraya döner. Enter ya da Boşluk karoyu koyar. Taşındıysa true.
+        /// </summary>
+        public bool AimWithKeyboard(int direction)
+        {
+            if (_session == null || _session.IsOver || !_session.HasHand || !InputEnabled)
+            {
+                return false;
+            }
+            List<CellCoord> cells = KeyboardOrder();
+            if (cells.Count == 0)
+            {
+                return false;
+            }
+            int at = _hasHover || _keyboardAim ? cells.IndexOf(_hoverCell) : -1;
+            int next = at < 0 ? (direction >= 0 ? 0 : cells.Count - 1) : (at + (direction >= 0 ? 1 : -1) + cells.Count) % cells.Count;
+            _keyboardAim = true;
+            HoverCellDirect(cells[next]);
+            if (viewCamera != null && _mapView != null && !IsCellInView(cells[next]))
+            {
+                FocusOn(cells[next]);
+            }
+            return true;
+        }
+
+        // Hücre kameraya dönük ve görüntünün ortasına yakın mı.
+        private bool IsCellInView(CellCoord cell)
+        {
+            if (!QuestTagLayer.FacesCamera(viewCamera, _mapView, cell))
+            {
+                return false;
+            }
+            Vector3 viewport = viewCamera.WorldToViewportPoint(_mapView.transform.TransformPoint(_mapView.CellPoint(cell, 0f)));
+            return viewport.x > 0.12f && viewport.x < 0.88f && viewport.y > 0.15f && viewport.y < 0.85f;
         }
 
         /// <summary>Kamerayı hücreye çevirir (tutorial odağı, görev listesi).</summary>

@@ -277,6 +277,42 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Mathf.RoundToInt(PixelDisplay.DefaultWidth / HudView.LargeUiScale), _hud.UiWidth);
             Assert.AreEqual(Mathf.RoundToInt(PixelDisplay.DefaultHeight / HudView.LargeUiScale), _hud.UiHeight);
         }
+        [Test]
+        public void KeyboardAim_StepsThroughFreeSpotsNearTheLastTile_AndPlaces()
+        {
+            PlacementSession session = _controller.Session;
+            PlaceAnywhere(session);
+            List<CellCoord> order = _controller.KeyboardOrder();
+            CollectionAssert.AreEquivalent(session.Map.GetFrontierSorted(), order, "bütün boş yerler");
+            Vec3 last = _mapView.Layout.CellToWorld(session.LastPlacedCell);
+            for (int i = 1; i < order.Count; i++)
+            {
+                Vec3 a = _mapView.Layout.CellToWorld(order[i - 1]) - last, b = _mapView.Layout.CellToWorld(order[i]) - last;
+                Assert.LessOrEqual(Vec3.Dot(a, a), Vec3.Dot(b, b) + 1e-9, "yakından uzağa");
+            }
+            Assert.IsTrue(_controller.AimWithKeyboard(1));
+            Assert.IsTrue(_controller.IsKeyboardAiming);
+            Assert.AreEqual(order[0], _controller.HoverCell, "ilk Tab en yakın yer");
+            _controller.AimWithKeyboard(1);
+            Assert.AreEqual(order[1], _controller.HoverCell);
+            _controller.AimWithKeyboard(-1);
+            Assert.AreEqual(order[0], _controller.HoverCell, "Shift+Tab geri");
+            _controller.AimWithKeyboard(-1);
+            Assert.AreEqual(order[order.Count - 1], _controller.HoverCell, "baştan sona döner");
+            CellCoord target = _controller.HoverCell;
+            int placed = session.PlacedCount;
+            if (_controller.PlaceAtHover())
+            {
+                Assert.AreEqual(placed + 1, session.PlacedCount);
+                Assert.AreEqual(target, session.LastPlacedCell, "Enter seçilen yere koyar");
+            }
+        }
+
+        [Test]
+        public void ControlsCard_ListsKeyboardPlay()
+        {
+            Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("Tab")));
+        }
         private static void PlaceAnywhere(PlacementSession session)
         {
             foreach (CellCoord cell in session.Map.GetFrontierSorted())
