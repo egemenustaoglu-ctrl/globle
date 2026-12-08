@@ -44,6 +44,21 @@ namespace MarsRomantik.Core.Play
             }
         }
 
+        /// <summary>Sıradaki günlük gezegene kalan süre (UTC gece yarısına).</summary>
+        public static TimeSpan UntilNext(DateTime utcNow)
+        {
+            DateTime next = utcNow.Date.AddDays(1);
+            return next - utcNow;
+        }
+
+        /// <summary>Kalan sürenin kısa yazısı (UX turu, 2026-12-08): "5h 12m", bir saatten azsa "42m", bir dakikadan azsa "1m".</summary>
+        public static string Countdown(TimeSpan left)
+        {
+            int minutes = Math.Max(1, (int)Math.Ceiling(left.TotalMinutes));
+            int hours = minutes / 60;
+            return hours > 0 ? hours + "h " + (minutes % 60) + "m" : minutes + "m";
+        }
+
         /// <summary>Kısa gün adı: "Dec 3".</summary>
         public static string Label(int key)
         {

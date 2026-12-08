@@ -62,7 +62,7 @@ namespace MarsRomantik.Tests.EditMode
             // Günlük gezegen.
             AssertFits(new List<string>
             {
-                HudView.DailyTitle(20261231), "Score 23456", Swatch, Summary, "Today's best 25000   Streak 12 days", "Planet 95/96",
+                HudView.DailyTitle(20261231), "Score 23456", Swatch, Summary, "Today's best 25000   Streak 12 days", "Next daily planet in 23h 59m", "Planet 95/96",
                 "Tiles placed 94   Quests 12", "Achievements: Regular, High flyer",
             }, normalButtons, 2, "günlük");
         }

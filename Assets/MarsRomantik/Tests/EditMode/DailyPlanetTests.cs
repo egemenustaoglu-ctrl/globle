@@ -102,9 +102,14 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual("Daily planet · Dec 3", HudView.DailyButton(progress, record, Day, false).Label);
             record.Submit(Day - 1, 10);
             record.Submit(Day, 4210);
-            HudButtonSlot played = HudView.DailyButton(progress, record, Day, false);
+            var evening = new System.DateTime(2026, 12, 3, 18, 48, 0, System.DateTimeKind.Utc);
+            HudButtonSlot played = HudView.DailyButton(progress, record, Day, false, evening);
             Assert.IsTrue(played.Enabled);
-            Assert.AreEqual("Daily planet · best 4210 · 2 days", played.Label);
+            Assert.AreEqual("Daily planet · best 4210 · 2 days · new in 5h", played.Label, "Yenisine kalan süre (2026-12-08)");
+            Assert.AreEqual("Next daily planet in 5h 12m", HudView.DailyCountdownLine(evening));
+            Assert.AreEqual("42m", HudView.DailyNextShort(new System.DateTime(2026, 12, 3, 23, 18, 0, System.DateTimeKind.Utc)));
+            Assert.AreEqual("1m", DailyPlanet.Countdown(System.TimeSpan.FromSeconds(5)));
+            Assert.AreEqual("24h 0m", DailyPlanet.Countdown(DailyPlanet.UntilNext(new System.DateTime(2026, 12, 3, 0, 0, 0, System.DateTimeKind.Utc))));
         }
 
         [Test]

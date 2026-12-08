@@ -627,7 +627,7 @@ namespace MarsRomantik.Game.Play
         /// Ana menünün günlük gezegen düğmesi: Globle 2 açılana kadar kapalı ("cover all of Globle 1"); bugün oynandıysa
         /// günün en iyisi, oynanmadıysa günün adı; seri sürüyorsa sonunda.
         /// </summary>
-        public static HudButtonSlot DailyButton(LevelProgress progress, DailyRecord daily, int today, bool confirm)
+        public static HudButtonSlot DailyButton(LevelProgress progress, DailyRecord daily, int today, bool confirm, DateTime? now = null)
         {
             if (!progress.IsUnlocked(DailyPlanet.Level))
             {
@@ -639,9 +639,21 @@ namespace MarsRomantik.Game.Play
             }
             int streak = daily.StreakOn(today);
             string tail = streak > 1 ? " · " + streak + " days" : "";
+            // Bugün oynandıysa yenisine kalan süre (UX turu, 2026-12-08); saat başına yuvarlak, düğme kısa kalsın.
+            string next = DailyNextShort(now ?? DateTime.UtcNow);
             return new HudButtonSlot(HudButton.Daily, daily.TryGetBest(today, out int best)
-                ? "Daily planet · best " + best + tail : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
+                ? "Daily planet · best " + best + tail + " · new in " + next : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
         }
+
+        /// <summary>Menü düğmesindeki kısa geri sayım: "5h", bir saatten azsa "42m".</summary>
+        public static string DailyNextShort(DateTime utcNow)
+        {
+            TimeSpan left = DailyPlanet.UntilNext(utcNow);
+            return left.TotalHours >= 1 ? (int)left.TotalHours + "h" : DailyPlanet.Countdown(left);
+        }
+
+        /// <summary>Günlük oyunun sonunda geri sayım satırı: "Next daily planet in 5h 12m".</summary>
+        public static string DailyCountdownLine(DateTime utcNow) => "Next daily planet in " + DailyPlanet.Countdown(DailyPlanet.UntilNext(utcNow));
 
         /// <summary>Oyun içi yardım düğmesinin yazısı.</summary>
         public const string HelpLabel = "?";
@@ -3395,6 +3407,7 @@ namespace MarsRomantik.Game.Play
             {
                 lines[0] = DailyTitle(controller.DailyDay); // günlük gezegen: rekor yerine günün sonucu ve seri
                 lines.Insert(Mathf.Min(2, lines.Count), DailyLine(controller.LastDaily));
+                lines.Insert(Mathf.Min(3, lines.Count), DailyCountdownLine(DateTime.UtcNow)); // yenisi ne zaman (2026-12-08)
             }
             if (_session != null && _session.IsOver && controller != null && controller.IsChain && lines.Count > 1)
             {
