@@ -155,6 +155,27 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void LastTiles_AreAnnounced_At3AndAtTheLastOne()
+        {
+            // UX turu (2026-12-08): oyun bir anda bitmiş gibi olmasın.
+            var tiles = new Tile[6];
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                tiles[i] = Tile.Uniform(EdgeType.Neutral);
+            }
+            var session = new PlacementSession(new ListSource(tiles), planet: Planet.Get(1));
+            var warnings = new List<string>();
+            session.MoveCompleted += report => warnings.Add(HudView.TilesWarning(session, report));
+            while (session.HasHand)
+            {
+                PlaceAnywhere(session);
+            }
+            CollectionAssert.AreEqual(new[] { "", "", "3 tiles left", "", HudView.LastTileText, "" }, warnings,
+                "6 → 5, 4, 3 (uyarı), 2, 1 (son karo), 0 (oyun bitti, uyarı yok)");
+            Assert.AreEqual(string.Empty, HudView.TilesWarning(null, null));
+        }
+
+        [Test]
         public void Hand_StaysParked_WhenThePointerLeavesThePlanet()
         {
             var palette = ScriptableObject.CreateInstance<TilePalette>();

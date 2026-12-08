@@ -3277,6 +3277,13 @@ namespace MarsRomantik.Game.Play
                 // tek tek deste kutusuna uçar; son karo inince sayaç zıplar ve "+5" yükselir.
                 StartQuestFx(report);
             }
+            string tilesWarning = report.DroppedQuests.Count == 0 && !report.EndedGame ? TilesWarning(_session, report) : string.Empty;
+            if (tilesWarning.Length > 0)
+            {
+                // Son karolar (UX turu, 2026-12-08): oyun bir anda bitmiş gibi olmasın; kısa şerit ve yumuşak ses.
+                ShowBanner(tilesWarning, PlacementController.DropSeconds);
+                GameAudio.PlayDelayed(Sound.NewQuest, PlacementController.DropSeconds + 0.2f, 0.8f);
+            }
             if (report.TilesGained > 0 && !report.EndedGame)
             {
                 _toastGained = report.TilesGained;
@@ -4320,6 +4327,31 @@ namespace MarsRomantik.Game.Play
         public const int LowTilesAt = 5;
 
         /// <summary>Karo azaldı mı (sürmekte olan, sınırlı destede <see cref="LowTilesAt"/> ya da az).</summary>
+        /// <summary>
+        /// Son karolar uyarısı (UX turu, 2026-12-08): hamle kalan karoyu 3'e indirdiyse "3 tiles left", 1'e indirdiyse
+        /// "Last tile!"; kazanılan karolar sayıyı eşiğin üstünde tuttuysa ya da deste sınırsızsa boş.
+        /// </summary>
+        public static string TilesWarning(PlacementSession session, MoveReport report)
+        {
+            if (session == null || report == null || session.IsOver || !session.HasFiniteDeck)
+            {
+                return string.Empty;
+            }
+            int left = session.TilesLeft;
+            int before = left + 1 - report.TilesGained - report.QuestTilesGained;
+            if (left == 1 && before > 1)
+            {
+                return LastTileText;
+            }
+            return left == FewTilesAt && before > FewTilesAt ? FewTilesAt + " tiles left" : string.Empty;
+        }
+
+        /// <summary>Uyarının ilk eşiği.</summary>
+        public const int FewTilesAt = 3;
+
+        /// <summary>Son karo uyarısı.</summary>
+        public const string LastTileText = "Last tile!";
+
         public static bool LowOnTiles(PlacementSession session)
         {
             return session != null && !session.IsOver && session.TilesLeft != TileSources.Unlimited && session.TilesLeft <= LowTilesAt;
