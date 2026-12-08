@@ -56,6 +56,31 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void LosingFocus_PausesTheGame_AndSilencesAudio_UntilFocusReturns()
+        {
+            Assert.IsFalse(_hud.IsPaused);
+            Assert.IsTrue(_hud.CanAutoPause);
+            _hud.HandleFocus(false);
+            Assert.IsTrue(_hud.IsPaused, "oyun duraklar");
+            Assert.IsTrue(AudioListener.pause, "ses susar");
+            _hud.HandleFocus(true);
+            Assert.IsFalse(AudioListener.pause, "ses geri gelir");
+            Assert.IsTrue(_hud.IsPaused, "oyuncu Resume diyene kadar duraklatma kutusu bekler");
+            _hud.HandleFocus(false);
+            _hud.HandleFocus(true);
+            Assert.IsTrue(_hud.IsPaused, "zaten duraklamışken ikinci kez kapanmaz");
+        }
+
+        [Test]
+        public void LosingFocus_OnTheGameOverBox_DoesNotPause()
+        {
+            _controller.Session.EndGame();
+            _hud.HandleFocus(false);
+            Assert.IsFalse(_hud.IsPaused);
+            _hud.HandleFocus(true);
+        }
+
+        [Test]
         public void UndoButton_ShowsHowManyStepsAreLeft()
         {
             var session = PlacementSession.ForGame(GameConfig.Default, 3);

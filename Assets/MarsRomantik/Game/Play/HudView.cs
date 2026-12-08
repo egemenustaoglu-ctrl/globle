@@ -1112,6 +1112,37 @@ namespace MarsRomantik.Game.Play
         /// <summary>İmleçteki hamlenin görevlere etkisi (rozetler; testler için).</summary>
         public IReadOnlyList<QuestChange> QuestChanges => _questChanges;
 
+        // Pencere ya da sekme odağı gidince (QoL, Ege 2026-12-08): oyun duraklar, ses susar; dönünce Paused kutusu bekler.
+        private void OnApplicationFocus(bool hasFocus) => HandleFocus(hasFocus);
+
+        private void OnApplicationPause(bool pauseStatus)
+        {
+            if (pauseStatus)
+            {
+                HandleFocus(false); // telefonda uygulama arka plana geçti
+            }
+        }
+
+        /// <summary>Odak kaybında oyun kendiliğinden duraklar mı (oyun sürüyor, menü ya da başka ekran açık değil).</summary>
+        public bool CanAutoPause => _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
+
+        /// <summary>
+        /// Odak değişti: giderken sürüyorsa oyun sessizce duraklar ve bütün sesler durur; dönünce sesler sürer, oyun
+        /// duraklatma kutusunda bekler (oyuncu Resume'a basar).
+        /// </summary>
+        public void HandleFocus(bool hasFocus)
+        {
+            AudioListener.pause = !hasFocus;
+            if (hasFocus || !CanAutoPause)
+            {
+                return;
+            }
+            IsPaused = true;
+            ClearConfirms();
+            _keySelected = HudButton.None;
+            SetInput();
+            Refresh();
+        }
         /// <summary>Duraklatma menüsünü açar ya da kapatır (Esc). Bitmiş oyunda bir şey yapmaz.</summary>
         public void TogglePause()
         {
