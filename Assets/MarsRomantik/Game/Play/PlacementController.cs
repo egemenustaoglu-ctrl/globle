@@ -1177,8 +1177,19 @@ namespace MarsRomantik.Game.Play
             // Görünen hücre seçilir; dolu hücrenin üstünde en yakın sınır hücresine yapışılır.
             _hasHover = _session.HasHand && FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
                 snapDistance * _mapView.HexSize, out _hoverCell);
+            // İmlecin tam altındaki dolu hücre (bölge bilgisi etiketi, QoL 2026-12-08).
+            _hasPointerTile = _mapView.Layout.TryWorldToCell(mapPoint, out _pointerTile) && _session.Map.TryGetTile(_pointerTile, out _);
             RefreshHand();
         }
+
+        private bool _hasPointerTile;
+        private CellCoord _pointerTile;
+
+        /// <summary>İmleç (ya da son dokunuş) konmuş bir karonun üstünde mi.</summary>
+        public bool HasPointerTile => _hasPointerTile && _session != null && !_session.IsOver;
+
+        /// <summary>İmlecin altındaki konmuş karonun hücresi (<see cref="HasPointerTile"/> doğruysa).</summary>
+        public CellCoord PointerTile => _pointerTile;
 
         /// <summary>Eldeki karoyu hücrenin üstüne taşır (sınır hücresi değilse el gizlenir).</summary>
         public void HoverCellDirect(CellCoord cell)
@@ -1192,6 +1203,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Eldeki karoyu gizler (imleç haritayı göstermiyor).</summary>
         public void ClearHover()
         {
+            _hasPointerTile = false;
             if (_hasHover)
             {
                 // El hep görünsün (QoL, Ege 2026-12-07): imleç gezegenden çıkınca karo son hücrede park eder. Tıklama ve

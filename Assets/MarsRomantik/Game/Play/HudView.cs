@@ -3164,7 +3164,10 @@ namespace MarsRomantik.Game.Play
         }
 
         // Okun arayüzdeki yeri (hücrenin üstü); kamera yoksa false.
-        private bool TryIdleHintAnchor(int width, int height, out Vector2 ui)
+        private bool TryIdleHintAnchor(int width, int height, out Vector2 ui) => TryCellAnchor(_idleHintCell, width, height, out ui);
+
+        // Hücre merkezinin arayüzdeki yeri; kamera yoksa ya da hücre kameranın arkasındaysa false.
+        private bool TryCellAnchor(CellCoord cell, int width, int height, out Vector2 ui)
         {
             ui = default;
             Camera viewCamera = ViewCamera();
@@ -3173,9 +3176,93 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
-            Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(_idleHintCell, 0f)));
+            Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f)));
             ui = new Vector2((viewport.x - 0.5f) * width, (viewport.y - 0.5f) * height);
             return viewport.z > 0f;
+        }
+
+        // Bölge bilgisi (QoL, Ege 2026-12-08): imleç konmuş bir karonun üstünde biraz bekleyince küçük etiket.
+        private bool _patchTracking, _patchShown;
+        private CellCoord _patchCell;
+        private int _patchVersion = -1;
+        private float _patchSince;
+        private string _patchText = string.Empty;
+
+        /// <summary>İmleç bir karonun üstünde bu kadar saniye durunca bölge bilgisi çıkar.</summary>
+        public const float PatchDwellSeconds = 0.5f;
+
+        /// <summary>Gösterilen bölge bilgisi; yoksa boş (testler için).</summary>
+        public string ShownPatchInfo => _patchShown ? _patchText : string.Empty;
+
+        /// <summary>
+        /// Hücredeki karonun en büyük renk bölgesi: "Circle patch · 12 sides · 3 open" (kapandıysa "closed"). Karonun
+        /// renkli kenarı yoksa boş.
+        /// </summary>
+        public static string PatchInfo(Core.Map.CellMap map, CellCoord cell)
+        {
+            if (map == null || !map.TryGetTile(cell, out _))
+            {
+                return string.Empty;
+            }
+            bool found = false;
+            Core.Map.ElementGroup best = default;
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                if (map.Groups.TryGetGroup(cell, (CellEdge)i, out Core.Map.ElementGroup group)
+                    && group.Type >= Core.Tiles.EdgeType.Circle && group.Type <= Core.Tiles.EdgeType.Cross
+                    && (!found || group.Size > best.Size))
+                {
+                    best = group;
+                    found = true;
+                }
+            }
+            if (!found)
+            {
+                return string.Empty;
+            }
+            return HudText.NeedName(best.Type) + " patch · " + best.Size + " sides · "
+                + (best.IsSealed ? "closed" : best.OpenEdges + best.AdaptiveOpen + " open");
+        }
+
+        /// <summary>Bölge bilgisini verilen ana göre ilerletir (oyunda her kare; testler zamanı kendisi verir).</summary>
+        public void UpdatePatchInfo(float now)
+        {
+            bool has = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None && controller != null
+                && controller.HasPointerTile;
+            if (!has)
+            {
+                _patchTracking = false;
+                if (_patchShown)
+                {
+                    _patchShown = false;
+                    Refresh();
+                }
+                return;
+            }
+            CellCoord cell = controller.PointerTile;
+            if (!_patchTracking || cell != _patchCell)
+            {
+                _patchTracking = true;
+                _patchCell = cell;
+                _patchSince = now;
+                if (_patchShown)
+                {
+                    _patchShown = false; // başka karoya geçti: etiket bekleyip yeniden çıkar
+                    Refresh();
+                }
+                return;
+            }
+            if (_patchShown && _patchVersion == _session.Version)
+            {
+                return;
+            }
+            if (now - _patchSince >= PatchDwellSeconds)
+            {
+                _patchVersion = _session.Version;
+                _patchText = PatchInfo(_session.Map, cell);
+                _patchShown = _patchText.Length > 0;
+                Refresh();
+            }
         }
 
         private void Update()
@@ -3184,6 +3271,7 @@ namespace MarsRomantik.Game.Play
             UpdateOrbitReminder();
             UpdateCoach();
             UpdateIdleHint(Time.unscaledTime);
+            UpdatePatchInfo(Time.unscaledTime);
             Keyboard hintKeyboard = Keyboard.current;
             if (hintKeyboard != null && hintKeyboard.hKey.wasPressedThisFrame && CoachPlaying)
             {
@@ -3940,6 +4028,14 @@ namespace MarsRomantik.Game.Play
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
             }
+            bool patchInfo = playing && _patchShown;
+            if (patchInfo)
+            {
+                int pw = display != null ? display.Width : PixelDisplay.DefaultWidth;
+                int ph = display != null ? display.Height : PixelDisplay.DefaultHeight;
+                Vector2Int pat = TryCellAnchor(_patchCell, pw, ph, out Vector2 patchKey) ? Vector2Int.RoundToInt(patchKey) : default;
+                animKey = unchecked(((animKey * 23 + _patchText.GetHashCode()) * 977 + pat.x) * 31 + pat.y + 5);
+            }
             bool idleHint = playing && _idleHintUntil > 0f;
             int idleBob = idleHint && FeelOn && Application.isPlaying
                 ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 5f) : 0; // ok hafifçe zıplar
@@ -4085,6 +4181,13 @@ namespace MarsRomantik.Game.Play
                     {
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
                     }
+                }
+                if (patchInfo && TryCellAnchor(_patchCell, width, fullHeight, out Vector2 patchAt))
+                {
+                    // Bölge bilgisi: karonun üstünde koyu küçük etiket (puan önizlemesi gibi).
+                    int patchWidth = PixelFont.Measure(_patchText) + 8;
+                    AddPointsLabel(buffer, _patchText, new Vector2Int(Mathf.RoundToInt(patchAt.x) - patchWidth / 2,
+                        Mathf.RoundToInt(patchAt.y) + 18) - PointsLabelOffset, false);
                 }
                 if (idleHint && TryIdleHintAnchor(width, fullHeight, out Vector2 hintAt))
                 {
@@ -4754,9 +4857,12 @@ namespace MarsRomantik.Game.Play
         }
 
         // Koyu küçük etiket, beyaz yazı (arayüz malzemesinde Paper koyu, Ink beyaz çizer).
-        private void AddPointsLabel(MeshBuffer buffer, string label, Vector2Int anchor)
+        private void AddPointsLabel(MeshBuffer buffer, string label, Vector2Int anchor, bool isPoints = true)
         {
-            ShownPointsLabel = label;
+            if (isPoints)
+            {
+                ShownPointsLabel = label;
+            }
             int textWidth = PixelFont.Measure(label);
             var at = anchor + PointsLabelOffset;
             PixelUi.AddRect(buffer, new RectInt(at.x - 1, at.y - 1, textWidth + 10, PixelFont.LineHeight + 6), InkSurface.Ink);

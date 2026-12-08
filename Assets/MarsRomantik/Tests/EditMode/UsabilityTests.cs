@@ -192,6 +192,39 @@ namespace MarsRomantik.Tests.EditMode
             _hud.UpdateIdleHint(200f + IdleHint.IdleSeconds * 2f);
             Assert.IsFalse(_hud.TryGetIdleHint(out _), "Hints kapalıyken yok");
         }
+        [Test]
+        public void PatchInfo_DescribesTheBiggestPatchOfTheTile()
+        {
+            PlacementSession session = _controller.Session;
+            PlaceAnywhere(session);
+            PlaceAnywhere(session);
+            CellCoord cell = session.LastPlacedCell;
+            Assert.IsTrue(session.Map.Groups.TryGetGroup(cell, CellEdge.Base, out ElementGroup group));
+            string expected = "Circle patch · " + group.Size + " sides · "
+                + (group.IsSealed ? "closed" : (group.OpenEdges + group.AdaptiveOpen) + " open");
+            Assert.AreEqual(expected, HudView.PatchInfo(session.Map, cell));
+            Assert.AreEqual(string.Empty, HudView.PatchInfo(session.Map, session.Map.GetFrontierSorted()[0]), "boş hücre");
+        }
+
+        [Test]
+        public void PatchInfo_AppearsAfterTheMouseRestsOnATile_AndGoesAwayOffIt()
+        {
+            PlacementSession session = _controller.Session;
+            PlaceAnywhere(session);
+            CellCoord cell = session.LastPlacedCell;
+            _controller.HoverAt(_mapView.Layout.CellToWorld(cell));
+            Assert.IsTrue(_controller.HasPointerTile);
+            Assert.AreEqual(cell, _controller.PointerTile);
+            _hud.UpdatePatchInfo(0f);
+            _hud.UpdatePatchInfo(HudView.PatchDwellSeconds * 0.5f);
+            Assert.AreEqual(string.Empty, _hud.ShownPatchInfo, "hemen değil");
+            _hud.UpdatePatchInfo(HudView.PatchDwellSeconds + 0.01f);
+            Assert.AreEqual(HudView.PatchInfo(session.Map, cell), _hud.ShownPatchInfo);
+            _controller.HoverAt(_mapView.Layout.CellToWorld(session.Map.GetFrontierSorted()[0]));
+            Assert.IsFalse(_controller.HasPointerTile, "boş hücre");
+            _hud.UpdatePatchInfo(5f);
+            Assert.AreEqual(string.Empty, _hud.ShownPatchInfo);
+        }
         private static void PlaceAnywhere(PlacementSession session)
         {
             foreach (CellCoord cell in session.Map.GetFrontierSorted())

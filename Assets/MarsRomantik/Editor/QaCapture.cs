@@ -382,6 +382,11 @@ namespace MarsRomantik.EditorTools
             hud.UpdateIdleHint(0f); // takılınca ipucu (QoL, 2026-12-08): süre dolunca uygun yerde ok
             hud.UpdateIdleHint(Game.Play.IdleHint.IdleSeconds + 1f);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "38-takilinca-ipucu");
+            // Bölge bilgisi (QoL, 2026-12-08): imleç son konan karonun üstünde bekliyor.
+            playController.HoverAt(playController.MapView.Layout.CellToWorld(playController.Session.LastPlacedCell));
+            hud.UpdatePatchInfo(0f);
+            hud.UpdatePatchInfo(1f);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "39-bolge-bilgisi");
             playController.Session.EndGame();
             hud.SkipGameOverDrop();
             CaptureFlat(uiCamera, "30-zincir-sonu");
