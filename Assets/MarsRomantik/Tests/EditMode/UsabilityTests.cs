@@ -81,6 +81,49 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void CenterOnLastTile_TurnsTheCameraToTheLastPlacedTile_AtHomeZoom()
+        {
+            var cameraObject = new GameObject("Ortalama kamerası");
+            _created.Add(cameraObject);
+            Camera camera = cameraObject.AddComponent<Camera>();
+            camera.orthographic = true;
+            CameraController orbit = cameraObject.AddComponent<CameraController>();
+            camera.orthographicSize = 3f;
+            orbit.RememberHome();
+            _controller.Configure(camera, null, 7);
+            _controller.Begin(new FixedTileSource(Tile.Uniform(EdgeType.Circle)));
+            PlacementSession session = _controller.Session;
+            for (int i = 0; i < 4; i++)
+            {
+                PlaceAnywhere(session);
+            }
+            orbit.SetOrbit(170f, -40f);
+            camera.orthographicSize = 4.2f;
+            Assert.IsTrue(_controller.CenterOnLastTile());
+            Vector2 expected = CameraMath.FacePoint(_controller.transform.TransformDirection(_mapView.CellNormal(session.LastPlacedCell)));
+            Assert.AreEqual(0f, Mathf.DeltaAngle(expected.x, orbit.Yaw), 0.01f, "yön");
+            Assert.AreEqual(expected.y, orbit.Pitch, 0.01f);
+            Assert.AreEqual(3f, camera.orthographicSize, 0.001f, "başlangıç yakınlığı");
+        }
+
+        [Test]
+        public void ControlsCard_ListsTheCenterKey()
+        {
+            Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("C:")));
+        }
+        private static void PlaceAnywhere(PlacementSession session)
+        {
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
+            {
+                if (session.TryPlaceHand(cell) == PlacementResult.Ok)
+                {
+                    return;
+                }
+            }
+            Assert.IsTrue(session.TrySendHandToBottom());
+        }
+
+        [Test]
         public void UndoButton_ShowsHowManyStepsAreLeft()
         {
             var session = PlacementSession.ForGame(GameConfig.Default, 3);

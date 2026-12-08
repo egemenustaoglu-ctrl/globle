@@ -456,6 +456,16 @@ namespace MarsRomantik.Game.Play
             FlyTo(angles.x, angles.y, TargetCamera.orthographicSize, seconds);
         }
 
+        /// <summary>
+        /// Kamerayı yüzeydeki noktaya çevirir ve başlangıç yakınlığına getirir (C: son karoya dön, QoL 2026-12-08).
+        /// Başlangıç görünümü yoksa yakınlık değişmez.
+        /// </summary>
+        public void FlyToFaceAtHomeZoom(Vector3 direction, float seconds = HomeSeconds)
+        {
+            Vector2 angles = CameraMath.FacePoint(direction);
+            FlyTo(angles.x, angles.y, _hasHome ? _homeSize : TargetCamera.orthographicSize, seconds);
+        }
+
         private void FlyTo(float yaw, float pitch, float size, float seconds)
         {
             _zooming = false;

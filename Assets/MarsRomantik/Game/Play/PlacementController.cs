@@ -1052,6 +1052,10 @@ namespace MarsRomantik.Game.Play
             bool shift = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
             int wheelSteps = RotationInput.AccumulateWheel(ref _wheelRotation,
                 !RotationInput.WheelZooms(shift, GameSettings.Current.WheelRotates), wheel.y, wheel.x);
+            if (keyboard != null && keyboard.cKey.wasPressedThisFrame)
+            {
+                CenterOnLastTile(); // C: son karoya dön
+            }
             int turn = RotationInput.Decide(keyboard != null && keyboard.qKey.wasPressedThisFrame,
                 keyboard != null && keyboard.eKey.wasPressedThisFrame, wheelSteps);
             if (turn != 0)
@@ -1693,6 +1697,21 @@ namespace MarsRomantik.Game.Play
         private void RefreshSeams(CellMap map)
         {
             _mapView?.RefreshSeams(map);
+        }
+
+        /// <summary>
+        /// C tuşu (QoL, Ege 2026-12-08): kamera son konan karoya (hiç yoksa başlangıç hücresine) döner ve başlangıç
+        /// yakınlığına gelir. Kamera yoksa false.
+        /// </summary>
+        public bool CenterOnLastTile()
+        {
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            if (_session == null || cameraController == null || _mapView == null)
+            {
+                return false;
+            }
+            cameraController.FlyToFaceAtHomeZoom(transform.TransformDirection(_mapView.CellNormal(_session.LastPlacedCell)));
+            return true;
         }
 
         /// <summary>Kamerayı hücreye çevirir (tutorial odağı, görev listesi).</summary>
