@@ -155,6 +155,18 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void PressedButtons_SinkAPixel_AndMenusSlideIn()
+        {
+            // UX turu (2026-12-08): dokunuş hissi; çizim yeri kayar, tıklama alanı aynı kalır.
+            var rect = new RectInt(10, 20, 40, 12);
+            Assert.AreEqual(rect, HudView.PressShift(rect, HudButton.Play), "Basılmamış düğme yerinde");
+            Assert.AreEqual(HudView.ScreenSlidePixels, HudView.ScreenSlide(0f), "Kutu kayarak başlar");
+            Assert.AreEqual(0, HudView.ScreenSlide(HudView.ScreenSlideSeconds), "Sonra yerinde");
+            Assert.Greater(HudView.ScreenSlide(HudView.ScreenSlideSeconds * 0.3f), HudView.ScreenSlide(HudView.ScreenSlideSeconds * 0.7f));
+            Assert.AreEqual(0, HudView.ScreenSlide(-1f));
+        }
+
+        [Test]
         public void LastTiles_AreAnnounced_At3AndAtTheLastOne()
         {
             // UX turu (2026-12-08): oyun bir anda bitmiş gibi olmasın.

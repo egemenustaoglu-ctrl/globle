@@ -285,6 +285,7 @@ namespace MarsRomantik.Game.Play
         {
             StopTutorial(); // ana menüye dönen tutorial'ı bırakır (bitmiş sayılmaz; sonraki Play yine sorar)
             IsPaused = false;
+            MarkScreenChange();
             _screen = MenuScreen.Main;
             _returnScreen = MenuScreen.Main;
             ClearConfirms();
@@ -301,6 +302,7 @@ namespace MarsRomantik.Game.Play
         // Ayarlar ya da Rekorlar ekranını açar; Geri, açıldığı yere (ana menü ya da duraklatma menüsü / oyun sonu) döner.
         private void OpenScreen(MenuScreen screen)
         {
+            MarkScreenChange();
             _returnScreen = _screen == MenuScreen.Main ? MenuScreen.Main : MenuScreen.None;
             _screen = screen;
             ClearConfirms();
@@ -312,6 +314,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ayarlar ya da Rekorlar ekranından geri (Esc de yapar).</summary>
         public void Back()
         {
+            MarkScreenChange();
             if (_screen == MenuScreen.Achievements)
             {
                 _keySelected = HudButton.Achievements; // başarımlar rekorlar ekranından açılır, oraya döner
@@ -673,6 +676,54 @@ namespace MarsRomantik.Game.Play
         {
             return session != null && session.IsOver && !session.Map.IsFull && progress != null && progress.Unlocked < 2
                 && LevelProgress.LevelOf(session.Map.Planet.Size) == 1;
+        }
+
+        // ---------- Dokunuş hissi (UX turu, Ege 2026-12-08) ----------
+
+        /// <summary>Basılan düğmenin içeri çöktüğü süre (saniye).</summary>
+        public const float PressFlashSeconds = 0.12f;
+
+        /// <summary>Menü kutusunun açılırken kaydığı yol (arayüz pikseli) ve süre.</summary>
+        public const int ScreenSlidePixels = 6;
+        public const float ScreenSlideSeconds = 0.14f;
+
+        /// <summary>Şu an içeri çökmüş görünen düğme (çizim yardımcıları için; yoksa None).</summary>
+        public static HudButton PressedNow { get; private set; }
+
+        private float _pressedUntil = -1f;
+        private float _screenAt = -10f;
+
+        // Hareket ayarı Full ise kısa geri bildirimler; Reduced ya da Off ise yok.
+        private static bool FeelOn => GameSettings.Current.Animations && !GameSettings.Current.ReduceMotion;
+
+        /// <summary>Basılan düğme bir piksel içeri çöker (çizim yeri; tıklama alanı değişmez).</summary>
+        public static RectInt PressShift(RectInt rect, HudButton id) =>
+            id != HudButton.None && id == PressedNow ? new RectInt(rect.x, rect.y - 1, rect.width, rect.height) : rect;
+
+        private void FlashPress(HudButton id)
+        {
+            if (!FeelOn)
+            {
+                return;
+            }
+            PressedNow = id;
+            _pressedUntil = Time.unscaledTime + PressFlashSeconds;
+        }
+
+        // Menü ekranı değişti (ayarlar, rekorlar, duraklatma…): kutu kısa bir kaymayla gelir.
+        private void MarkScreenChange()
+        {
+            _screenAt = Time.unscaledTime;
+        }
+
+        /// <summary>Kutunun o anki kayması (arayüz pikseli, yukarı pozitif): başta <see cref="ScreenSlidePixels"/>, sonra 0.</summary>
+        public static int ScreenSlide(float elapsed)
+        {
+            if (elapsed < 0f || elapsed >= ScreenSlideSeconds)
+            {
+                return 0;
+            }
+            return Mathf.RoundToInt(ScreenSlidePixels * ViewEasing.Remaining(elapsed, ScreenSlideSeconds));
         }
 
         /// <summary>Oyun içi yardım düğmesinin yazısı.</summary>
@@ -1055,6 +1106,7 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
+            MarkScreenChange();
             IsPaused = !IsPaused;
             GameAudio.Play(IsPaused ? Sound.PauseOpen : Sound.PauseClose);
             ClearConfirms();
@@ -1170,6 +1222,7 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
+            FlashPress(id); // basılan düğme bir an içeri çöker (UX turu, 2026-12-08)
             // Ses: duraklatma kendi sesini çalar, geri alma ve alta gönderme denetleyicinin olayından; ayarlar "toggle", gerisi tık.
             switch (id)
             {
@@ -3644,10 +3697,16 @@ namespace MarsRomantik.Game.Play
             float pulse = playing ? PulsePhase() : -1f;
             int pulseStep = pulse < 0f ? -1 : Mathf.RoundToInt(pulse * 20f);
             int overDrop = GameOverDrop(display != null ? display.Height : PixelDisplay.DefaultHeight);
+            if (PressedNow != HudButton.None && (!Application.isPlaying || Time.unscaledTime >= _pressedUntil))
+            {
+                PressedNow = HudButton.None; // çöküş bitti
+            }
+            int screenSlide = FeelOn && !playing && Application.isPlaying ? ScreenSlide(Time.unscaledTime - _screenAt) : 0;
             // Kazanılan karo yazısı her karede yeniden çizilir (yumuşak yükselme; 2026-11-24).
             float rising = playing ? TilesRisePhase() : -1f;
             int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
             int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
+            animKey = unchecked((animKey * 17 + screenSlide) * 41 + (int)PressedNow); // dokunuş hissi
             if (_popups.Count > 0 || _questFx.Count > 0 || BannerActive || shownScore != (_session != null ? _session.Score : 0))
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
@@ -3722,7 +3781,7 @@ namespace MarsRomantik.Game.Play
                     }
                     var rect = new RectInt(x, -height / 2 + CornerMargin, PixelUi.ButtonWidth(button.Label, 1),
                         PixelUi.ButtonHeight(1));
-                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, Highlighted));
+                    PixelUi.AddButton(buffer, PressShift(rect, button.Id), button.Label, 1, StateOf(button, Highlighted));
                     _slots.Add(button.WithRect(rect));
                     x += rect.width + ButtonGap;
                 }
@@ -3756,7 +3815,7 @@ namespace MarsRomantik.Game.Play
                     // Kutuya yapışık: düğmenin alt çerçevesi kutunun üst çerçevesine biner (gözden geçirme C7).
                     var rect = new RectInt(_deckRect.xMax - buttonWidth, _deckRect.yMax - 2, buttonWidth,
                         PixelUi.ButtonHeight(1));
-                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, Highlighted));
+                    PixelUi.AddButton(buffer, PressShift(rect, button.Id), button.Label, 1, StateOf(button, Highlighted));
                     _slots.Add(button.WithRect(rect));
                     // Düğmeyle kutu arasındaki boşluk da arayüzdür: oradaki tıklama haritaya geçmez.
                     _gapRect = new RectInt(rect.x, _deckRect.yMax, rect.width, ButtonGap);
@@ -3832,7 +3891,7 @@ namespace MarsRomantik.Game.Play
             }
             _panelMesh = buffer.ToMesh("Arayüz");
             EnsurePanelObject();
-            _panelObject.transform.localPosition = new Vector3(0f, overDrop, 0f); // oyun sonu kutusu yukarıdan iner
+            _panelObject.transform.localPosition = new Vector3(0f, overDrop + screenSlide, 0f); // oyun sonu kutusu yukarıdan iner; menü kayarak gelir
             _panelFilter.sharedMesh = _panelMesh;
             _panelObject.SetActive(true);
         }
@@ -3939,7 +3998,7 @@ namespace MarsRomantik.Game.Play
             {
                 return ButtonState.Disabled;
             }
-            return button.Id == hovered ? ButtonState.Hover : ButtonState.Normal;
+            return button.Id == hovered || button.Id == PressedNow ? ButtonState.Hover : ButtonState.Normal; // basılan da ters renkte
         }
 
         private static string ButtonsKey(List<HudButtonSlot> buttons, HudButton hovered)
@@ -4023,7 +4082,7 @@ namespace MarsRomantik.Game.Play
                 }
                 else
                 {
-                    PixelUi.AddButton(buffer, rect, button.Label, 1, StateOf(button, hovered));
+                    PixelUi.AddButton(buffer, PressShift(rect, button.Id), button.Label, 1, StateOf(button, hovered));
                 }
                 slots?.Add(button.WithRect(rect));
                 top -= ButtonGap;
@@ -4175,6 +4234,8 @@ namespace MarsRomantik.Game.Play
                 || (_overAt >= 0f && now < _overAt + GameOverDropSeconds)
                 || (controller != null && controller.LastIntroSeconds > 0f && now < IntroStart() + IntroSlideSeconds)
                 || ConfettiActive
+                || PressedNow != HudButton.None // basılan düğme yerine dönsün (2026-12-08)
+                || now < _screenAt + ScreenSlideSeconds + 0.05f // menü kutusu kayarak gelir
                 || _tutorial != null; // kart animasyonu, dürtme ve kenar oku kameraya göre her karede (anahtar değişmezse çizilmez)
         }
 
