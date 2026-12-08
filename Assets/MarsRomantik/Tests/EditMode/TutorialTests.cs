@@ -30,6 +30,57 @@ namespace MarsRomantik.Tests.EditMode
                 planet: Planet.Get(1));
         }
 
+        [Test]
+        public void StarTile_NeverComes_WhileTheLessonsRun()
+        {
+            // Ege (2026-12-08): ilk oyunda anlatılmamış yıldız karo kafa karıştırıyordu.
+            var list = new List<Tile>();
+            for (int i = 0; i < 8; i++)
+            {
+                list.Add(Tile.Uniform(EdgeType.Square));
+            }
+            list.Add(EdgeTypes.AdaptiveTile);
+            list.Add(EdgeTypes.AdaptiveTile);
+            list.Add(Tile.Uniform(EdgeType.Square));
+            var session = new PlacementSession(new ListSource(list.ToArray()), planet: Planet.Get(1));
+            for (int i = 0; i < 8; i++)
+            {
+                CellCoord cell = session.Map.GetFrontierSorted()[0];
+                Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
+            }
+            Assert.IsTrue(session.Hand.IsAdaptive, "Sırada yıldız var");
+            var tutorial = new Tutorial(session);
+            tutorial.PrepareHand();
+            Assert.IsFalse(session.Hand.IsAdaptive, "Dersler sürerken yıldız dost karoya döner");
+            Assert.IsTrue(session.TrySendHandToBottom());
+            Assert.IsTrue(session.Hand.IsAdaptive, "Alta gönderince sıradaki de yıldız");
+            tutorial.OnHandChanged();
+            Assert.IsFalse(session.Hand.IsAdaptive, "O da döner");
+
+            var starFirst = new PlacementSession(new ListSource(new[] { EdgeTypes.AdaptiveTile, Tile.Uniform(EdgeType.Square) }),
+                planet: Planet.Get(1));
+            var done = new Tutorial(starFirst, AllCoreMask());
+            Assert.IsTrue(done.IsFinished);
+            done.PrepareHand();
+            done.OnHandChanged();
+            Assert.IsTrue(starFirst.Hand.IsAdaptive, "Dersler bitince yıldız gelir");
+
+            int left = session.TilesLeft;
+            session.GrantTiles(Tutorial.FinishBonusTiles);
+            Assert.AreEqual(left + Tutorial.FinishBonusTiles, session.TilesLeft, "Yedek karolar desteye eklenir");
+            Assert.IsFalse(session.CanUndo, "Hediye geri alınamaz");
+        }
+
+        private static int AllCoreMask()
+        {
+            int mask = 0;
+            foreach (TutorialStep step in Tutorial.Core)
+            {
+                mask |= 1 << (int)step;
+            }
+            return mask;
+        }
+
         private void Start(int mask = 0, EdgeType filler = EdgeType.Square)
         {
             _session = Session(filler);
@@ -302,6 +353,9 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.AreEqual(5, Tutorial.Core.Length, "Kusursuz isteğe bağlı");
+            StringAssert.Contains("planet", Tutorial.Text(TutorialStep.Place), "İlk kart oyunun amacını söyler (2026-12-08)");
+            StringAssert.Contains("+1 tile", Tutorial.SubText(TutorialStep.Match), "Karo ekonomisi anlatılır");
+            StringAssert.Contains("tiles", Tutorial.SubText(TutorialStep.Quest));
             foreach (string text in new[] { Tutorial.QuestInHandText, Tutorial.QuestInHandSubText, MarsRomantik.Game.Play.HudView.GuideDoneText })
             {
                 Assert.LessOrEqual(text.Length, 42, text);

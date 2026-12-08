@@ -806,6 +806,22 @@ namespace MarsRomantik.Core.Play
         /// Tutorial: eldeki karoyu verilen karoyla değiştirir (dönüşsüz). Görev zarı yeniden atılır (tutorial görevleri
         /// <see cref="QuestBook.ScriptNext"/> ile gelir). Geri alma kaydı silinir.
         /// </summary>
+        /// <summary>
+        /// Tutorial: desteye hediye karo ekler (dersler bitince, ilk gezegen rahat kaplansın). Geri alma kaydı silinir
+        /// (hediye geri alınmasın); oyun kayda göre yeniden kurulamaz.
+        /// </summary>
+        public void GrantTiles(int count)
+        {
+            if (count <= 0 || IsOver)
+            {
+                return;
+            }
+            _source.AddTiles(count);
+            _undos.Clear();
+            IsReplayable = false;
+            Version++;
+        }
+
         public void ReplaceHand(Tile tile)
         {
             if (!HasHand || IsOver)

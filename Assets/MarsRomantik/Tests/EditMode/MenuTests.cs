@@ -80,7 +80,12 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
                 Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
-                StringAssert.Contains("Click a glowing spot", _hud.ShownText);
+                StringAssert.Contains("Cover the whole planet", _hud.ShownText, "İlk kart oyunun amacını söyler");
+                StringAssert.Contains("click a glowing spot", _hud.ShownText);
+                // Sade başlangıç (2026-12-08): dersler sürerken Skip ve sıradaki karolar yok.
+                Assert.IsTrue(_hud.GuideKeepsHudSimple);
+                Assert.IsFalse(_hud.TryGetButton(HudButton.SendToBottom, out _), "Skip dersler bitince");
+                Assert.IsFalse(_hud.IsUpcomingShowing(0), "Sıradaki karolar dersler bitince");
                 Assert.IsFalse(_hud.TryGetButton(HudButton.TutorialNext, out _));
                 Assert.IsFalse(_hud.TryGetButton(HudButton.SkipTutorial, out _));
                 StringAssert.Contains("\nScore", _hud.ShownText, "Kutular gizlenmez");
@@ -158,10 +163,14 @@ namespace MarsRomantik.Tests.EditMode
                 _controller.Begin();
                 _hud.TickTutorial();
                 Assert.IsTrue(_hud.InTutorial);
+                int tilesBefore = _controller.Session.TilesLeft;
                 _hud.Tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
+                Assert.AreEqual(tilesBefore + Tutorial.FinishBonusTiles, _controller.Session.TilesLeft, "Dersler bitince yedek karolar");
+                Assert.IsTrue(_hud.TryGetButton(HudButton.SendToBottom, out _), "Skip artık görünür");
                 Assert.IsFalse(_hud.InTutorial, "Bitti");
                 Assert.IsTrue(GameSettings.Current.TutorialDone);
                 Assert.AreEqual(HudView.GuideDoneText, _hud.BannerText, "Kısa kutlama şeridi");
+                Assert.IsFalse(_hud.GuideKeepsHudSimple);
                 _controller.Begin();
                 _hud.TickTutorial();
                 Assert.IsFalse(_hud.InTutorial, "Bir daha gelmez");

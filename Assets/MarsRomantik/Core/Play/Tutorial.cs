@@ -335,14 +335,16 @@ namespace MarsRomantik.Core.Play
 
         public static string Text(TutorialStep step)
         {
+            // Kısa, büyük yazılır (Ege, 2026-12-08: "tutorial'ı daha iyi anlatıp başlangıcı netleştirelim"). İlk kart
+            // oyunun amacını söyler; karo ekonomisi (kusursuz ve görev karo verir) Match ve Quest kartlarının ikinci satırında.
             switch (step)
             {
-                case TutorialStep.Place: return "Click a glowing spot to place your tile";
-                case TutorialStep.Match: return "Same colors touching score more";
-                case TutorialStep.Rotate: return "Right click or Q / E: rotate the tile";
-                case TutorialStep.Turn: return "Drag or W A S D: turn the planet";
-                case TutorialStep.Quest: return "Quest: grow this patch to the number";
-                case TutorialStep.Perfect: return "Fill this hole on all 5 sides: +1 tile";
+                case TutorialStep.Place: return "Cover the whole planet";
+                case TutorialStep.Match: return "Match colors";
+                case TutorialStep.Rotate: return "Rotate the tile";
+                case TutorialStep.Turn: return "Turn the planet";
+                case TutorialStep.Quest: return "Grow this patch to the number";
+                case TutorialStep.Perfect: return "Fill this hole on all 5 sides";
                 default: return string.Empty;
             }
         }
@@ -351,12 +353,18 @@ namespace MarsRomantik.Core.Play
         {
             switch (step)
             {
-                case TutorialStep.Place: return "Point at a spot to preview your tile";
-                case TutorialStep.Match: return "Put a color next to the same color";
+                case TutorialStep.Place: return "Tiles run out · click a glowing spot";
+                case TutorialStep.Match: return "All 5 sides matching gives +1 tile";
+                case TutorialStep.Rotate: return "Right click or Q / E";
+                case TutorialStep.Turn: return "Drag or W A S D";
                 case TutorialStep.Quest: return "Finished quests give extra tiles";
+                case TutorialStep.Perfect: return "A perfect fit gives +1 tile";
                 default: return string.Empty;
             }
         }
+
+        /// <summary>Dersler bitince verilen yedek karo (Ege, 2026-12-08: ilk gezegen rahat kaplansın).</summary>
+        public const int FinishBonusTiles = 5;
 
         /// <summary>Dersin fare hareketi (kartta çizilir).</summary>
         public TutorialControl Control
@@ -432,7 +440,11 @@ namespace MarsRomantik.Core.Play
         }
 
         /// <summary>Hamle geri alındı ya da karo alta gönderildi: el değişti, ders yenilenir.</summary>
-        public void OnHandChanged() => Refresh();
+        public void OnHandChanged()
+        {
+            PrepareHand(); // alta gönderince gelen yıldız da dost karoya döner
+            Refresh();
+        }
 
         // ---------- El hazırlığı ----------
 
@@ -443,6 +455,12 @@ namespace MarsRomantik.Core.Play
         public void PrepareHand()
         {
             int placed = _session.PlacedCount;
+            // Dersler sürerken yıldız karo gelmez (Ege, 2026-12-08: anlatılmamış kural kafa karıştırıyordu); yıldız ilk
+            // geldiğinde oyun içi ipucu kendini anlatır (HintCoach.Tip.Chameleon).
+            if (!IsFinished && _session.HasHand && _session.Hand.IsAdaptive)
+            {
+                _session.ReplaceHand(FriendlyHands[(placed + 1) % FriendlyHands.Length]);
+            }
             if (IsFinished || !_session.HasHand || placed >= FriendlyHands.Length || placed == _preparedFor)
             {
                 return;

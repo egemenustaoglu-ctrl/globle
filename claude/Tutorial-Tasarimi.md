@@ -196,3 +196,23 @@ Ege: "tutorial'ı daha da anlaşılır kıl". Tarayıcıda baştan oynandı; bul
   "Now 3/9. Done quests give tiles"; görev eldeyken "Your tile brings a quest: place it" / "Then grow its square patch to 4".
 - Halka ders değişmeden yer değiştirince `Tutorial.FocusChanged`.
 - **Testler:** `TutorialTests` (eşleşme halkası, kutudaki karo gerçekten gelir, görev satırları ve halka, satırlar karta sığar).
+
+## 15. Net başlangıç (2026-12-08)
+
+Ege: "oyun biraz karışık oldu gibi, tutorial'ı daha iyi anlatıp başlangıcı da daha net ve kolaylaştırmamız lazım."
+Bulunanlar: amaç ancak en sonda söyleniyordu; ilk saniyeden Skip, NEXT, görev şeridi görünüyordu; karo ekonomisi
+anlatılmıyordu; ilk oyunda yıldız karo çıkabiliyordu; eğitim oyunu da kaybedilebiliyordu. Ege bütün paketi seçti.
+
+- **Amaç ilk kartta:** Place dersi artık "Cover the whole planet" / "Tiles run out · click a glowing spot"; kart
+  görünürken karo sayacı 2,4 sn'de bir zıplar. (Oyunu durduran ayrı kart yok: 2026-11-25 kararı korunur.)
+- **Karo ekonomisi:** Match "Match colors" / "All 5 sides matching gives +1 tile"; Quest "Grow this patch to the number"
+  / "Finished quests give extra tiles"; Perfect "A perfect fit gives +1 tile". Rotate ve Turn kısa, tuşlar ikinci satırda.
+- **Büyük kartlar:** ilk satır sığdığı sürece iki kat büyük (`HudView.CardTitleScale`). Dokunmatikte ikinci satırlar
+  dokunma diliyle (`TouchSubText`).
+- **Sade arayüz (`GuideKeepsHudSimple`):** dersler sürerken Skip ve sıradaki karolar yok (deste kutusu yalnızca
+  sayaç); görev şeridi görev dersi gelince.
+- **Yıldız yok:** dersler bitene dek yıldız karo dost karoya döner (`Tutorial.PrepareHand`, alta gönderince de).
+- **Yedek karo:** dersler bitince +5 karo (`Tutorial.FinishBonusTiles`, `PlacementSession.GrantTiles`; geri alınamaz),
+  şerit "Well done! +5 tiles. Cover the planet!".
+- Testler: `TutorialTests` (yıldız yok, yedek karo, metinler), `MenuTests` (sade arayüz, bitişte yedek karo ve Skip).
+  QA: `20-tutorial-*`.

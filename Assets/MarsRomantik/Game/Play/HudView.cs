@@ -1696,15 +1696,18 @@ namespace MarsRomantik.Game.Play
         {
             const int pad = 6;
             string line1 = _tutorial.Line1;
-            string line2 = extra.Length > 0 ? extra : _tutorial.Line2;
-            int textWidth = Mathf.Max(PixelFont.Measure(line1), PixelFont.Measure(line2));
+            string line2 = extra.Length > 0 ? extra : TouchSubText(_tutorial.Step, _tutorial.Line2);
             // Kontrol dersinde solda fare çizimi, sağda tuşlar; yazı ortada kalsın diye iki yan eşit.
             Core.Play.TutorialControl control = _tutorial.Control;
             string[] keys = KeyCaps(_tutorial.ControlKeys);
             int side = Mathf.Max(control != Core.Play.TutorialControl.None ? MouseSide : 0, keys.Length > 0 ? KeysWidth(keys) + 10 : 0);
+            // İlk satır sığdığı sürece iki kat büyük (Ege, 2026-12-08: dersler daha açık okunsun).
+            int titleScale = CardTitleScale(line1, line2, side);
+            int textWidth = Mathf.Max(PixelFont.Measure(line1) * titleScale, PixelFont.Measure(line2));
             int cardWidth = textWidth + 2 * pad + 8 + 2 * side;
             int lineHeight = PixelFont.LineHeight;
-            int textHeight = lineHeight + (line2.Length > 0 ? 4 + lineHeight : 0);
+            int titleHeight = lineHeight * titleScale;
+            int textHeight = titleHeight + (line2.Length > 0 ? 4 + lineHeight : 0);
             int cardHeight = Mathf.Max(textHeight + 2 * pad, side > 0 ? 40 : 0);
             (bool doneCard, float drop) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, cardHeight);
             if (!GameSettings.Current.Animations)
@@ -1745,8 +1748,8 @@ namespace MarsRomantik.Game.Play
 
             // Satırlar kutunun ortasında.
             int cx = card.x + card.width / 2;
-            int y = card.y + (card.height + textHeight) / 2 - lineHeight;
-            PixelUi.AddCenteredText(buffer, line1, cx, y + PixelFont.Below, 1, InkSurface.Paper);
+            int y = card.y + (card.height + textHeight) / 2 - titleHeight;
+            PixelUi.AddCenteredText(buffer, line1, cx, y + PixelFont.Below * titleScale, titleScale, InkSurface.Paper);
             if (line2.Length > 0)
             {
                 y -= 4 + lineHeight;
@@ -1770,6 +1773,35 @@ namespace MarsRomantik.Game.Play
                 AddKeyCaps(buffer, keys, new Vector2(card.xMax - side / 2f - 2f, controlY), controlTime);
             }
         }
+        /// <summary>Dokunmatikte ders kartının ikinci satırı dokunma diliyle (fare ve tuş yerine).</summary>
+        public static string TouchSubText(Core.Play.TutorialStep step, string mouseText)
+        {
+            if (!PointerInput.TouchSeen)
+            {
+                return mouseText;
+            }
+            switch (step)
+            {
+                case Core.Play.TutorialStep.Place: return "Tiles run out · tap a spot, tap again";
+                case Core.Play.TutorialStep.Rotate: return "Use the Rotate button";
+                case Core.Play.TutorialStep.Turn: return "Drag with one finger";
+                default: return mouseText;
+            }
+        }
+
+        /// <summary>
+        /// Ders kartının ilk satırının ölçeği: sol alttaki düğmelerle deste kutusu arasına iki kat büyük sığıyorsa 2,
+        /// sığmıyorsa 1.
+        /// </summary>
+        private int CardTitleScale(string line1, string line2, int side)
+        {
+            int screenWidth = display != null ? display.Width : PixelDisplay.DefaultWidth;
+            int deckWidth = _hasDeckRect ? _deckRect.width : DeckPanelWidth;
+            int room = screenWidth - 2 * CornerMargin - LeftButtonsWidth() - deckWidth - 2 * DeckPanelMargin - 2 * ButtonGap;
+            int wide = Mathf.Max(PixelFont.Measure(line1) * 2, PixelFont.Measure(line2)) + 12 + 8 + 2 * side;
+            return wide <= room ? 2 : 1;
+        }
+
         // Ders kartının sol kenarı: ortada; deste kutusuna binecekse sola kayar (sol alttaki düğmeleri geçmeden).
         private int ClampCardX(int width)
         {
@@ -2473,8 +2505,19 @@ namespace MarsRomantik.Game.Play
         /// <summary>Sürmekte olan dersler (testler için); yoksa null.</summary>
         public Core.Play.Tutorial Tutorial => _tutorial;
 
-        /// <summary>Dersler bitince üstte çıkan şerit.</summary>
-        public const string GuideDoneText = "Well done! Now cover the planet"; // piksel yazıda kesme işareti yok
+        /// <summary>Dersler bitince üstte çıkan şerit (2026-12-08: yedek karolar da verilir).</summary>
+        public const string GuideDoneText = "Well done! +5 tiles. Cover the planet!"; // piksel yazıda kesme işareti yok
+
+        /// <summary>İlk kartta karo sayacının zıplama aralığı (saniye).</summary>
+        public const float GoalPulseEvery = 2.4f;
+
+        private float _goalPulseAt = -100f;
+
+        /// <summary>
+        /// İlk oyunda dersler sürerken arayüz sade (Ege, 2026-12-08: "başlangıcı daha net"): Skip ve sıradaki karolar
+        /// dersler bitince, görev şeridi görev dersi gelince görünür.
+        /// </summary>
+        public bool GuideKeepsHudSimple => _tutorial != null && !_tutorial.IsFinished;
 
         private PlacementSession _guideCheckedFor;
         private bool _lessonJustLearned;
@@ -2554,6 +2597,13 @@ namespace MarsRomantik.Game.Play
         {
             GameSettings.Current.TutorialDone = true;
             StopTutorial();
+            if (_session != null && !_session.IsOver)
+            {
+                // Yedek karolar (2026-12-08): ilk gezegen rahat kaplansın; sayaç zıplar, "+5" yükselir.
+                _session.GrantTiles(Core.Play.Tutorial.FinishBonusTiles);
+                _pulseAt = Time.unscaledTime;
+                _pulseTiles = Core.Play.Tutorial.FinishBonusTiles;
+            }
             ShowBanner(GuideDoneText, CardDoneSeconds);
             StartConfetti(ConfettiCount / 3);
             GameAudio.Play(Sound.Celebrate);
@@ -2657,6 +2707,13 @@ namespace MarsRomantik.Game.Play
             if (_tutorial == null || _session == null)
             {
                 return;
+            }
+            // İlk kart oyunun amacını söylerken karo sayacı ara ara zıplar: "karoların" nerede olduğu görünsün (2026-12-08).
+            if (_tutorial.Step == Core.Play.TutorialStep.Place && PulsePhase() < 0f && Time.unscaledTime - _goalPulseAt > GoalPulseEvery)
+            {
+                _goalPulseAt = Time.unscaledTime;
+                _pulseAt = Time.unscaledTime;
+                _pulseTiles = 0; // yalnızca zıplama, "+n" yazısı yok
             }
             if (_session != _tutorialSession)
             {
@@ -3364,7 +3421,13 @@ namespace MarsRomantik.Game.Play
             _strip.Clear();
             if (playing && StylePrototype.HideQuestPanel)
             {
-                _strip.AddRange(QuestStrip(_session, hovering ? _questChanges : null));
+                // Dersler sürerken görev şeridi görev dersi gelince görünür (sade başlangıç, 2026-12-08).
+                bool hideStrip = GuideKeepsHudSimple && !_tutorial.IsLearned(Core.Play.TutorialStep.Quest)
+                    && _tutorial.Step != Core.Play.TutorialStep.Quest;
+                if (!hideStrip)
+                {
+                    _strip.AddRange(QuestStrip(_session, hovering ? _questChanges : null));
+                }
             }
             GameSettings settings = GameSettings.Current;
             // İlk oyunun ders kartı (2026-11-25): ders varken ya da yapılan dersin ✓ kartı sürerken alt şeridin yerini alır;
@@ -3440,6 +3503,10 @@ namespace MarsRomantik.Game.Play
                 && !controller.CompletedDemo)
             {
                 UnlockButtons(buttons, controller.LastUnlockedLevel);
+            }
+            if (GuideKeepsHudSimple)
+            {
+                buttons.RemoveAll(b => b.Id == HudButton.SendToBottom); // Skip dersler bitince (sade başlangıç)
             }
             if (playing && PointerInput.TouchSeen)
             {
@@ -4248,7 +4315,7 @@ namespace MarsRomantik.Game.Play
         // Sıradaki karolar değişince arayüz yeniden çizilsin diye tutulan anahtar (görünen metinden ayrı).
         private string UpcomingKey(PlacementSession session)
         {
-            var key = new System.Text.StringBuilder();
+            var key = new System.Text.StringBuilder(GuideKeepsHudSimple ? "s" : "");
             for (int i = 0; i < UpcomingCount; i++)
             {
                 key.Append(PeekUpcoming(session, i, out Core.Tiles.Tile tile) ? tile.PackedKey : -1).Append(',');
@@ -4273,8 +4340,11 @@ namespace MarsRomantik.Game.Play
         /// <summary>Deste kutusu: kalan karo sayacı (KALAN) ve sıradaki iki karonun yukarıdan görünüşü.</summary>
         private void AddDeckPanel(MeshBuffer buffer, int width, int height)
         {
-            var rect = new RectInt(width / 2 - DeckPanelMargin - DeckPanelWidth, -height / 2 + DeckPanelMargin,
-                DeckPanelWidth, DeckPanelHeight);
+            // Dersler sürerken yalnızca karo sayacı (sıradaki karolar sonra; sade başlangıç, 2026-12-08).
+            bool simple = GuideKeepsHudSimple;
+            int panelWidth = simple ? DeckTrayLeft + 2 : DeckPanelWidth;
+            var rect = new RectInt(width / 2 - DeckPanelMargin - panelWidth, -height / 2 + DeckPanelMargin,
+                panelWidth, DeckPanelHeight);
             _deckRect = rect;
             _hasDeckRect = true;
             PixelUi.AddPanel(buffer, rect, 2, InkSurface.Ink, InkSurface.Paper);
@@ -4309,7 +4379,7 @@ namespace MarsRomantik.Game.Play
                 PixelUi.AddCenteredText(buffer, "Tiles", counterX, rect.y + 12, 1, InkSurface.Paper);
             }
             float rising = TilesRisePhase();
-            if (counter.Length > 0 && rising >= 0f)
+            if (counter.Length > 0 && rising >= 0f && _pulseTiles > 0)
             {
                 AddTilesRise(buffer, "+" + _pulseTiles, counterX, rect.yMax + 4, rising);
             }
@@ -4331,7 +4401,7 @@ namespace MarsRomantik.Game.Play
             }
 
             MapView mapView = controller != null ? controller.MapView : null;
-            if (mapView == null)
+            if (mapView == null || simple)
             {
                 return;
             }
