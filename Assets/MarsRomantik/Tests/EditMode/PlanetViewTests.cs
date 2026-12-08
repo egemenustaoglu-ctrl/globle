@@ -718,7 +718,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 empty += map.IsOccupied(new CellCoord(1, i)) ? 0 : 1;
             }
-            Assert.AreEqual(empty * 5, grid.EdgeCount, "Her boş hücre kendi düzenli beşgenini çizer");
+            Assert.AreEqual(empty * 5, grid.EdgeCount, "Her boş hücre kendi kenarlarını çizer");
             while (map.FrontierCells.Count > 0)
             {
                 map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(EdgeType.Circle));
@@ -726,6 +726,46 @@ namespace MarsRomantik.Tests.EditMode
             grid.Refresh(map);
             Assert.AreEqual(0, grid.EdgeCount, "Dolu gezegende çizgi yok");
             grid.ReleaseResources();
+        }
+
+        // Ege (2026-12-08): boş hücrelerin çizgileri arasında boşluk olmasın; çizgi hücrenin gerçek kenarından başlar ve
+        // içe doğru tam verilen genişlikte uzanır.
+        [Test]
+        public void GridLines_StartOnTheRealCellEdge_WithTheGivenWidth()
+        {
+            var square = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(1f, 0f, 1f), new Vector3(0f, 0f, 1f) };
+            Vector3[] inner = PlanetGridView.InsetPolygon(square, new[] { 0.1f, 0.2f, 0.1f, 0.2f });
+            Assert.AreEqual(new Vector3(0.2f, 0f, 0.1f).x, inner[0].x, 1e-5f);
+            Assert.AreEqual(0.1f, inner[0].z, 1e-5f);
+            Assert.AreEqual(0.8f, inner[1].x, 1e-5f);
+            Assert.AreEqual(0.1f, inner[1].z, 1e-5f);
+            Assert.AreEqual(0.8f, inner[2].x, 1e-5f);
+            Assert.AreEqual(0.9f, inner[2].z, 1e-5f);
+
+            // İki boş komşunun ortak kenarı: ikisinin çizgisi de aynı köşelerden başlar (arada boşluk yok).
+            Planet planet = Planet.Get(2);
+            _mapView.SetPlanet(planet);
+            var layout = new CellLayout(planet, _mapView.HexSize);
+            var cell = new CellCoord(planet.Size, 0);
+            int other = planet.Neighbor(0, 0);
+            Vector3 a = Corner(layout, cell, 0), b = Corner(layout, cell, 1);
+            var neighbor = new CellCoord(planet.Size, other);
+            float nearestA = float.MaxValue, nearestB = float.MaxValue;
+            for (int c = 0; c < 5; c++)
+            {
+                Vector3 p = Corner(layout, neighbor, c);
+                nearestA = Mathf.Min(nearestA, Vector3.Distance(p, a));
+                nearestB = Mathf.Min(nearestB, Vector3.Distance(p, b));
+            }
+            Assert.Less(nearestA, 0.03f * _mapView.HexSize, "Ortak köşe iki hücrede aynı yerde");
+            Assert.Less(nearestB, 0.03f * _mapView.HexSize, "Ortak köşe iki hücrede aynı yerde");
+        }
+
+        // Hücrenin gerçek köşesinin kendi düzlemindeki izdüşümü, harita uzayında (ızgara çizgisinin dış kenarı).
+        private Vector3 Corner(CellLayout layout, CellCoord cell, int corner)
+        {
+            var (x, z) = layout.LocalCorner(cell, corner);
+            return _mapView.CellLocalToMap(cell, new Vector3((float)x, 0f, (float)z));
         }
 
         // ---------- Yardımcılar ----------

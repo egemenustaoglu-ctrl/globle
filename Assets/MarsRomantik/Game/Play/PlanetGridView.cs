@@ -70,18 +70,27 @@ namespace MarsRomantik.Game.Play
                 {
                     continue;
                 }
-                // Boş hücre: karonun alacağı düzenli Kahire beşgeninin kesintisiz ince çizgisi (asimetrik hücre sınırı yok).
-                CellShape shape = mapView.ShapeOf(cell);
-                CellShape outer = shape.WithRadius(1f);
-                CellShape inner = shape.WithRadius(1f - LineWidth);
+                // Boş hücre: hücrenin gerçek kenarı boyunca ince çizgi (Ege, 2026-12-08: "aralarında boşluk istemiyorum,
+                // kenarlar hep kesişsin"). İki boş komşu ortak kenarın yarısını birer çizer; çizgiler köşelerde buluşur.
+                // Komşu doluysa çizginin tamamı bu hücrede.
                 Vector3 lift = Vector3.up * Lift;
+                var outer = new Vector3[CellEdges.Count];
+                var widths = new float[CellEdges.Count];
                 for (int e = 0; e < CellEdges.Count; e++)
                 {
+                    outer[e] = PlaneCorner(layout, cell, e);
+                    bool neighborEmpty = !map.IsOccupied(new CellCoord(planet.Size, planet.Neighbor(index, e)));
+                    widths[e] = neighborEmpty ? LineWidth * 0.5f : LineWidth;
+                }
+                Vector3[] inner = InsetPolygon(outer, widths);
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    int next = (e + 1) % CellEdges.Count;
                     buffer.AddQuadOutward(
-                        mapView.CellLocalToMap(cell, outer.CornerBefore(e) + lift),
-                        mapView.CellLocalToMap(cell, outer.CornerAfter(e) + lift),
-                        mapView.CellLocalToMap(cell, inner.CornerAfter(e) + lift),
-                        mapView.CellLocalToMap(cell, inner.CornerBefore(e) + lift),
+                        mapView.CellLocalToMap(cell, outer[e] + lift),
+                        mapView.CellLocalToMap(cell, outer[next] + lift),
+                        mapView.CellLocalToMap(cell, inner[next] + lift),
+                        mapView.CellLocalToMap(cell, inner[e] + lift),
                         InkSurface.Grid, Vector3.zero);
                     edges++;
                 }
@@ -111,6 +120,48 @@ namespace MarsRomantik.Game.Play
         {
             var (x, z) = layout.LocalCorner(cell, corner);
             return new Vector3((float)x, 0f, (float)z);
+        }
+
+        /// <summary>
+        /// Dışbükey çokgeni (XZ düzleminde, köşe i kenar i'nin başı) her kenarından kendi genişliği kadar içe alır; iç köşe
+        /// komşu iki içe alınmış kenar doğrusunun kesişimidir (gönye).
+        /// </summary>
+        public static Vector3[] InsetPolygon(Vector3[] corners, float[] widths)
+        {
+            int n = corners.Length;
+            Vector2 centroid = Vector2.zero;
+            foreach (Vector3 c in corners)
+            {
+                centroid += new Vector2(c.x, c.z) / n;
+            }
+            var points = new Vector2[n];
+            var directions = new Vector2[n];
+            for (int e = 0; e < n; e++)
+            {
+                Vector2 a = new Vector2(corners[e].x, corners[e].z);
+                Vector2 b = new Vector2(corners[(e + 1) % n].x, corners[(e + 1) % n].z);
+                Vector2 d = (b - a).normalized;
+                Vector2 normal = new Vector2(-d.y, d.x);
+                if (Vector2.Dot(normal, centroid - a) < 0f)
+                {
+                    normal = -normal; // içe doğru
+                }
+                points[e] = a + normal * widths[e];
+                directions[e] = d;
+            }
+            var inner = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                int previous = (i + n - 1) % n; // köşe i: kenar i-1 ile kenar i
+                Vector2 p = points[previous], r = directions[previous];
+                Vector2 q = points[i], s = directions[i];
+                float cross = r.x * s.y - r.y * s.x;
+                Vector2 corner = Mathf.Abs(cross) < 1e-6f
+                    ? q
+                    : p + r * (((q.x - p.x) * s.y - (q.y - p.y) * s.x) / cross);
+                inner[i] = new Vector3(corner.x, 0f, corner.y);
+            }
+            return inner;
         }
 
         private static Vector3 ToVector(Vec3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
