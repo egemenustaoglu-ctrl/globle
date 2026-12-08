@@ -382,6 +382,10 @@ namespace MarsRomantik.EditorTools
             playController.Session.EndGame();
             hud.SkipGameOverDrop();
             CaptureFlat(uiCamera, "30-zincir-sonu");
+            hud.Press(Game.Play.HudButton.ViewPlanet); // oyun sonunda gezegene bakma (QoL, 2026-12-08)
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "37-gezegene-bak");
+            hud.Press(Game.Play.HudButton.ViewPlanet);
+            CaptureFlat(uiCamera, "37-oyun-sonu-dugmeler");
             playController.LeaveDaily();
             playController.ChainScores = null;
             Game.Play.LevelProgress.Current = chainProgress;

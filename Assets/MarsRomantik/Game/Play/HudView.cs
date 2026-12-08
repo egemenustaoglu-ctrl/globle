@@ -78,6 +78,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun içi "?": kontroller kartı (UX turu, 2026-12-08).</summary>
         Help = 38,
+
+        /// <summary>Oyun sonu: kutuyu gizleyip gezegene bak; bakarken sonuçlara geri dön (QoL, 2026-12-08).</summary>
+        ViewPlanet = 39,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -283,6 +286,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Ana menüyü gösterir (oyun girdisi kapanır).</summary>
         public void ShowMainMenu()
         {
+            _viewingPlanet = false;
             StopTutorial(); // ana menüye dönen tutorial'ı bırakır (bitmiş sayılmaz; sonraki Play yine sorar)
             IsPaused = false;
             MarkScreenChange();
@@ -302,6 +306,7 @@ namespace MarsRomantik.Game.Play
         // Ayarlar ya da Rekorlar ekranını açar; Geri, açıldığı yere (ana menü ya da duraklatma menüsü / oyun sonu) döner.
         private void OpenScreen(MenuScreen screen)
         {
+            SetViewingPlanet(false);
             MarkScreenChange();
             _returnScreen = _screen == MenuScreen.Main ? MenuScreen.Main : MenuScreen.None;
             _screen = screen;
@@ -752,7 +757,7 @@ namespace MarsRomantik.Game.Play
                 "Right click / Q / E: rotate tile",
                 WheelHint(wheelRotates),
                 "WASD / arrows: turn the planet · Home: whole planet",
-                "C: back to your last tile",
+                "C: last tile · V: view planet at game end",
                 "Z: undo (up to " + PlacementSession.UndoDepth + " moves)",
                 "X: skip tile",
                 "H: hints on / off",
@@ -1055,6 +1060,10 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom -= OnSent;
             }
             _session = session;
+            if (_viewingPlanet)
+            {
+                SetViewingPlanet(false); // yeni oyun: sonuç kutusu düzenine dön
+            }
             if (_tutorial != null && session != _tutorialSession)
             {
                 StopTutorial(); // menüden yeni oyun: tutorial kartı yeni oyunda bir kare bile çizilmesin
@@ -1314,6 +1323,9 @@ namespace MarsRomantik.Game.Play
                     return CopyResult();
                 case HudButton.Chain:
                     return StartChain();
+                case HudButton.ViewPlanet:
+                    SetViewingPlanet(!_viewingPlanet);
+                    return true;
                 case HudButton.Controls:
                 case HudButton.Help:
                     OpenScreen(MenuScreen.Controls); // oyunun içinden açıldıysa Geri oyuna döner
@@ -1396,6 +1408,51 @@ namespace MarsRomantik.Game.Play
             SetInput();
             Refresh();
             return true;
+        }
+
+        // Oyun sonunda gezegene bakma modu (QoL, Ege 2026-12-08).
+        private bool _viewingPlanet;
+
+        /// <summary>Oyun sonu düğmesinin yazısı.</summary>
+        public const string ViewPlanetLabel = "View planet";
+
+        /// <summary>Bakma modunda sonuçlara dönüş düğmesi.</summary>
+        public const string ViewBackLabel = "Back to results (V)";
+
+        /// <summary>Bakma modunda gezegenin kendi kendine dönme hızı (derece/saniye; Motion açıkken).</summary>
+        public const float ViewSpinDegreesPerSecond = 8f;
+
+        /// <summary>Oyun sonu kutusu gizli, oyuncu gezegene bakıyor.</summary>
+        public bool ViewingPlanet => _viewingPlanet && _session != null && _session.IsOver && _screen == MenuScreen.None;
+
+        /// <summary>
+        /// Bakma modunu açar ya da kapatır. Açılınca kutu kalkar, gezegen bütünüyle görünür ve yavaşça döner; oyuncu
+        /// sürükleyerek çevirebilir. Yalnızca oyun bitmişken ve başka ekran açık değilken açılır.
+        /// </summary>
+        public void SetViewingPlanet(bool on)
+        {
+            if (on && (_session == null || !_session.IsOver || _screen != MenuScreen.None))
+            {
+                return;
+            }
+            if (_viewingPlanet == on)
+            {
+                return;
+            }
+            _viewingPlanet = on;
+            MarkScreenChange();
+            _keySelected = HudButton.None;
+            CameraController cameraController = controller != null && controller.ViewCamera != null
+                ? controller.ViewCamera.GetComponent<CameraController>() : null;
+            if (cameraController != null)
+            {
+                cameraController.IdleSpinDegreesPerSecond = on ? ViewSpinDegreesPerSecond : 0f;
+                if (on)
+                {
+                    cameraController.FlyHome(); // bütün gezegen
+                }
+            }
+            Refresh();
         }
 
         /// <summary>Oyun sonundaki paylaş düğmesi.</summary>
@@ -3053,6 +3110,11 @@ namespace MarsRomantik.Game.Play
             {
                 controller.SendHandToBottom(); // X: karoyu atla
             }
+            if (keyboard != null && _screen == MenuScreen.None && _session != null && _session.IsOver
+                && (keyboard.vKey.wasPressedThisFrame || (_viewingPlanet && keyboard.escapeKey.wasPressedThisFrame)))
+            {
+                SetViewingPlanet(!_viewingPlanet); // V: gezegene bak / sonuçlara dön
+            }
             if (keyboard != null && _screen != MenuScreen.None)
             {
                 // Tam ekran menüde: Esc geri (ana menüde bir şey yapmaz); oyun kısayolları çalışmaz.
@@ -3728,6 +3790,18 @@ namespace MarsRomantik.Game.Play
                     buttons[again] = new HudButtonSlot(HudButton.NewGame, "Daily again", true, default);
                 }
             }
+            bool viewing = ViewingPlanet;
+            if (_session != null && _session.IsOver && _screen == MenuScreen.None && !viewing)
+            {
+                int shareAt = buttons.FindIndex(b => b.Id == HudButton.Share);
+                buttons.Insert(shareAt >= 0 ? shareAt + 1 : Mathf.Min(1, buttons.Count),
+                    new HudButtonSlot(HudButton.ViewPlanet, ViewPlanetLabel, true, default));
+            }
+            if (viewing)
+            {
+                buttons = new List<HudButtonSlot> { new HudButtonSlot(HudButton.ViewPlanet, ViewBackLabel, true, default) };
+                text += "\nV"; // bakma modu (yalnızca anahtar için)
+            }
             int highlightLine = -1;
             if (_screen != MenuScreen.None)
             {
@@ -3914,6 +3988,15 @@ namespace MarsRomantik.Game.Play
                     // Bildirim her zaman son satır; yukarıdan kayarak girer, süresi bitince yukarı kayarak çıkar.
                     PixelUi.AddToast(buffer, lines[lines.Count - 1], height / 2 - 8 + toastSlide, 2);
                 }
+            }
+            else if (viewing)
+            {
+                // Gezegene bakma: kutu yok; altta ortada tek düğme (gezegen sürükleyerek çevrilir).
+                HudButtonSlot back = buttons[0];
+                int backWidth = PixelUi.ButtonWidth(back.Label, 1) + 16;
+                var backRect = new RectInt(-backWidth / 2, -height / 2 + CornerMargin, backWidth, PixelUi.ButtonHeight(1));
+                PixelUi.AddButton(buffer, PressShift(backRect, back.Id), back.Label, 1, StateOf(back, Highlighted));
+                _slots.Add(back.WithRect(backRect));
             }
             else if (lines.Count > 0)
             {

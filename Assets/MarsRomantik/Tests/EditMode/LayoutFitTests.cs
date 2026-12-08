@@ -34,7 +34,8 @@ namespace MarsRomantik.Tests.EditMode
         {
             var normalButtons = new List<HudButtonSlot>
             {
-                B(HudButton.NewGame, "New game"), B(HudButton.Share, HudView.SharedLabel), B(HudButton.HighScores, "High scores"),
+                B(HudButton.NewGame, "New game"), B(HudButton.Share, HudView.SharedLabel), B(HudButton.ViewPlanet, HudView.ViewPlanetLabel),
+                B(HudButton.HighScores, "High scores"),
                 B(HudButton.Settings, "Settings"), B(HudButton.MainMenu, "Main menu"),
             };
             // Kaplanamadı: açma hedefi, rekor ve sıra, başarımlar.

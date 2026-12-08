@@ -111,6 +111,22 @@ namespace MarsRomantik.Tests.EditMode
         {
             Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("C:")));
         }
+        [Test]
+        public void ViewPlanet_HidesTheGameOverBox_AndBackReturnsToIt()
+        {
+            Assert.IsFalse(_hud.Press(HudButton.ViewPlanet), "oyun sürerken yok");
+            _controller.Session.EndGame();
+            Assert.IsTrue(_hud.Press(HudButton.ViewPlanet), "oyun sonu kutusunda düğme var");
+            Assert.IsTrue(_hud.ViewingPlanet);
+            Assert.IsFalse(_hud.Press(HudButton.NewGame), "kutu gizli: başka düğme yok");
+            Assert.IsTrue(_hud.Press(HudButton.ViewPlanet), "sonuçlara dön");
+            Assert.IsFalse(_hud.ViewingPlanet);
+            Assert.IsTrue(_hud.Press(HudButton.ViewPlanet));
+            _controller.Begin(new FixedTileSource(Tile.Uniform(EdgeType.Circle)));
+            Assert.IsFalse(_hud.ViewingPlanet, "yeni oyun bakma modunu kapatır");
+            _hud.SetViewingPlanet(true);
+            Assert.IsFalse(_hud.ViewingPlanet, "oyun sürerken açılmaz");
+        }
         private static void PlaceAnywhere(PlacementSession session)
         {
             foreach (CellCoord cell in session.Map.GetFrontierSorted())
