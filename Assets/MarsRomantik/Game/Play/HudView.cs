@@ -3885,8 +3885,9 @@ namespace MarsRomantik.Game.Play
             }
             else if (lines.Count > 0)
             {
-                RectInt menu = AddMenu(buffer, lines, buttons, Highlighted, _slots,
-                    _screen == MenuScreen.None && _session != null && _session.IsOver ? 2 : 1, highlightLine);
+                bool gameOverBox = _screen == MenuScreen.None && _session != null && _session.IsOver;
+                RectInt menu = AddMenu(buffer, gameOverBox ? MuteDetails(lines) : lines, buttons, Highlighted, _slots,
+                    gameOverBox ? 2 : 1, highlightLine, gameOverBox);
                 if (_screen == MenuScreen.None && _session != null && _session.IsOver)
                 {
                     AddConfetti(buffer, width, height); // yeni gezegen açıldı: kutunun üstünde konfeti (2026-11-25)
@@ -4041,9 +4042,12 @@ namespace MarsRomantik.Game.Play
         /// Düğmelerin yerleri <paramref name="slots"/> listesine eklenir. Kutunun yerini döndürür.
         /// </summary>
         public static RectInt AddMenu(MeshBuffer buffer, IReadOnlyList<string> lines, IReadOnlyList<HudButtonSlot> buttons,
-            HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1, int highlightLine = -1)
+            HudButton hovered, List<HudButtonSlot> slots, int secondLineScale = 1, int highlightLine = -1, bool primaryRow = false)
         {
             const int padding = 10;
+            // Oyun sonu düzeni (UX turu, 2026-12-08): ilk düğme asıl iş (koyu, tam genişlik), öbürleri altında küçük ve yan yana.
+            bool split = primaryRow && buttons.Count > 1;
+            List<List<HudButtonSlot>> rows = split ? SecondaryRows(buttons, SecondaryRowWidth) : null;
             const int titleTopPadding = 8; // başlık çerçeveye yaslanmasın (gözden geçirme C8)
             const int lineGap = 6;
             const int buttonsGap = 10;
@@ -4051,18 +4055,34 @@ namespace MarsRomantik.Game.Play
             int buttonWidth = 0;
             foreach (HudButtonSlot button in buttons)
             {
+                if (split && button.Id != buttons[0].Id)
+                {
+                    continue; // küçük düğmeler kendi genişliğinde
+                }
                 buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16 + (button.IsSlider ? SliderTrackWidth + 8 : 0));
             }
             int buttonHeight = PixelUi.ButtonHeight(1);
+            if (split)
+            {
+                foreach (List<HudButtonSlot> row in rows)
+                {
+                    buttonWidth = Mathf.Max(buttonWidth, RowWidth(row));
+                }
+            }
             int width = buttonWidth;
             int height = 0;
             for (int i = 0; i < lines.Count; i++)
             {
                 int scale = i == 0 ? titleScale : i == 1 ? secondLineScale : 1;
-                width = Mathf.Max(width, IsSwatch(lines[i]) ? SwatchWidth : PixelFont.Measure(lines[i]) * scale);
+                string shown = Unmuted(lines[i]);
+                width = Mathf.Max(width, IsSwatch(lines[i]) ? SwatchWidth : PixelFont.Measure(shown) * scale);
                 height += (IsSwatch(lines[i]) ? SwatchHeight : PixelFont.LineHeight * scale) + (i > 0 ? lineGap : 0);
             }
-            if (buttons.Count > 0)
+            if (split)
+            {
+                height += buttonsGap + buttonHeight + 2 * ButtonGap + rows.Count * buttonHeight + (rows.Count - 1) * ButtonGap;
+            }
+            else if (buttons.Count > 0)
             {
                 height += buttonsGap + buttons.Count * buttonHeight + (buttons.Count - 1) * ButtonGap;
             }
@@ -4094,9 +4114,35 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Ink);
                     continue;
                 }
-                PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Paper);
+                // Soluk satır (ayrıntı): gezegen çizgisi renginde; asıl satırlar koyu.
+                PixelUi.AddCenteredText(buffer, Unmuted(lines[i]), 0, top + PixelFont.Below * scale, scale,
+                    IsMuted(lines[i]) ? InkSurface.Grid : InkSurface.Paper);
             }
             top -= buttonsGap;
+            if (split)
+            {
+                HudButtonSlot main = buttons[0];
+                top -= buttonHeight;
+                var mainRect = new RectInt(-(buttonWidth / 2), top, buttonWidth, buttonHeight);
+                // Asıl düğme her zaman koyu (üzerine gelinmiş gibi); öbürleri sade.
+                PixelUi.AddButton(buffer, PressShift(mainRect, main.Id), main.Label, 1, main.Enabled ? ButtonState.Hover : ButtonState.Disabled);
+                slots?.Add(main.WithRect(mainRect));
+                top -= 2 * ButtonGap;
+                foreach (List<HudButtonSlot> row in rows)
+                {
+                    top -= buttonHeight;
+                    int x = -(RowWidth(row) / 2);
+                    foreach (HudButtonSlot small in row)
+                    {
+                        var rect = new RectInt(x, top, PixelUi.ButtonWidth(small.Label, 1) + 8, buttonHeight);
+                        PixelUi.AddButton(buffer, PressShift(rect, small.Id), small.Label, 1, StateOf(small, hovered));
+                        slots?.Add(small.WithRect(rect));
+                        x += rect.width + ButtonGap;
+                    }
+                    top -= ButtonGap;
+                }
+                return panel;
+            }
             foreach (HudButtonSlot button in buttons)
             {
                 top -= buttonHeight;
@@ -4113,6 +4159,85 @@ namespace MarsRomantik.Game.Play
                 top -= ButtonGap;
             }
             return panel;
+        }
+
+        /// <summary>
+        /// Oyun sonu kutusunun ayrıntı satırları (özet, gezegen, karo, sıra, sonraki günlük) soluk çizilir; başlık, skor,
+        /// renk kareleri ve sonuç satırı öne çıkar (UX turu, 2026-12-08). Yeni liste döner; asıl liste değişmez.
+        /// </summary>
+        public static List<string> MuteDetails(IReadOnlyList<string> lines)
+        {
+            var result = new List<string>(lines.Count);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                result.Add(i >= 2 && IsDetailLine(lines[i]) ? Muted(lines[i]) : lines[i]);
+            }
+            return result;
+        }
+
+        /// <summary>Oyun sonu kutusunda ikinci planda kalan bilgi satırı mı.</summary>
+        public static bool IsDetailLine(string line)
+        {
+            if (string.IsNullOrEmpty(line) || IsSwatch(line))
+            {
+                return false;
+            }
+            return line.StartsWith("Biggest patch", StringComparison.Ordinal)
+                || line.StartsWith("Longest line", StringComparison.Ordinal)
+                || line.StartsWith("Tiles placed", StringComparison.Ordinal)
+                || line.StartsWith("Rank ", StringComparison.Ordinal)
+                || line.StartsWith("Next daily planet", StringComparison.Ordinal)
+                || (line.StartsWith("Planet ", StringComparison.Ordinal) && line.Contains("/"))
+                || (line.StartsWith(GameTitleWord + " ", StringComparison.Ordinal) && line.Contains(" · ") && line.Contains("/"));
+        }
+
+        /// <summary>Soluk (ayrıntı) satırının başı: oyun sonu kutusunda ikinci planda kalan bilgiler (UX turu, 2026-12-08).</summary>
+        public const string MutedMark = "\u0002";
+
+        /// <summary>Küçük düğmelerin bir sırasının en çok genişliği (arayüz pikseli).</summary>
+        public const int SecondaryRowWidth = 300;
+
+        private static bool IsMuted(string line) => line != null && line.StartsWith(MutedMark, StringComparison.Ordinal);
+
+        private static string Unmuted(string line) => IsMuted(line) ? line.Substring(MutedMark.Length) : line;
+
+        /// <summary>Satırı soluk işaretler (zaten soluksa ya da boşsa aynen).</summary>
+        public static string Muted(string line) => string.IsNullOrEmpty(line) || IsMuted(line) ? line : MutedMark + line;
+
+        private static int RowWidth(List<HudButtonSlot> row)
+        {
+            int width = 0;
+            foreach (HudButtonSlot button in row)
+            {
+                width += PixelUi.ButtonWidth(button.Label, 1) + 8 + ButtonGap;
+            }
+            return Mathf.Max(0, width - ButtonGap);
+        }
+
+        // İlkinden sonraki düğmeler dengeli sıralara (2 + 2, 3 + 3 gibi): her sıra en çok maxWidth; sığan en az sıra sayısı.
+        private static List<List<HudButtonSlot>> SecondaryRows(IReadOnlyList<HudButtonSlot> buttons, int maxWidth)
+        {
+            int count = buttons.Count - 1;
+            for (int rowCount = 1; ; rowCount++)
+            {
+                int perRow = (count + rowCount - 1) / rowCount;
+                var rows = new List<List<HudButtonSlot>>();
+                bool fits = true;
+                for (int start = 1; start < buttons.Count; start += perRow)
+                {
+                    var row = new List<HudButtonSlot>();
+                    for (int i = start; i < Mathf.Min(start + perRow, buttons.Count); i++)
+                    {
+                        row.Add(buttons[i]);
+                    }
+                    fits &= row.Count == 1 || RowWidth(row) <= maxWidth;
+                    rows.Add(row);
+                }
+                if (fits || perRow == 1)
+                {
+                    return rows;
+                }
+            }
         }
 
         /// <summary>Oyun sonu kutusunda renk karesi satırının başı (metin değil, <see cref="ShareCard"/> kareleri).</summary>

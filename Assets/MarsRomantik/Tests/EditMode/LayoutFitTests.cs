@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using NUnit.Framework;
@@ -14,7 +15,9 @@ namespace MarsRomantik.Tests.EditMode
         private static void AssertFits(List<string> lines, List<HudButtonSlot> buttons, int secondLineScale, string what)
         {
             var buffer = new MeshBuffer();
-            UnityEngine.RectInt panel = HudView.AddMenu(buffer, lines, buttons, HudButton.None, null, secondLineScale);
+            // Oyun sonu kutuları (ikinci satır büyük) yeni düzende: asıl düğme tam genişlik, öbürleri yan yana (2026-12-08).
+            UnityEngine.RectInt panel = HudView.AddMenu(buffer, secondLineScale == 2 ? HudView.MuteDetails(lines) : lines, buttons,
+                HudButton.None, null, secondLineScale, -1, secondLineScale == 2);
             int half = PixelDisplay.DefaultHeight / 2;
             Assert.LessOrEqual(panel.yMax + 2, half, what + ": üstten taşmaz (kutu " + panel.height + " piksel)");
             Assert.GreaterOrEqual(panel.yMin - 2, -half, what + ": alttan taşmaz");
@@ -65,6 +68,53 @@ namespace MarsRomantik.Tests.EditMode
                 HudView.DailyTitle(20261231), "Score 23456", Swatch, Summary, "Today's best 25000   Streak 12 days", "Next daily planet in 23h 59m", "Planet 95/96",
                 "Tiles placed 94   Quests 12", "Achievements: Regular, High flyer",
             }, normalButtons, 2, "günlük");
+        }
+
+        [Test]
+        public void GameOverBox_PrimaryButtonOnTop_OthersSideBySide()
+        {
+            var buttons = new List<HudButtonSlot>
+            {
+                B(HudButton.NewGame, "New game"), B(HudButton.Share, HudView.SharedLabel), B(HudButton.HighScores, "High scores"),
+                B(HudButton.Settings, "Settings"), B(HudButton.MainMenu, "Main menu"),
+            };
+            var slots = new List<HudButtonSlot>();
+            UnityEngine.RectInt panel = HudView.AddMenu(new MeshBuffer(), new List<string> { "Game over", "Score 42" }, buttons,
+                HudButton.None, slots, 2, -1, true);
+            Assert.AreEqual(5, slots.Count, "her düğmenin tıklama alanı var");
+            UnityEngine.RectInt main = slots[0].Rect;
+            Assert.AreEqual(HudButton.NewGame, slots[0].Id);
+            for (int i = 1; i < slots.Count; i++)
+            {
+                Assert.Less(slots[i].Rect.yMax, main.yMin, "küçük düğmeler asıl düğmenin altında");
+                Assert.Less(slots[i].Rect.width, main.width, "küçük düğmeler asıl düğmeden dar");
+                Assert.IsTrue(panel.Contains(new UnityEngine.Vector2Int(slots[i].Rect.xMin, slots[i].Rect.yMin)), "kutunun içinde");
+                for (int j = 1; j < i; j++)
+                {
+                    Assert.IsFalse(slots[i].Rect.Overlaps(slots[j].Rect), "düğmeler üst üste binmez");
+                }
+            }
+            Assert.Less(slots.Count(s => s.Rect.y == slots[1].Rect.y), 5, "en çok iki sıra");
+            Assert.Greater(slots.Count(s => s.Rect.y == slots[1].Rect.y), 1, "yan yana");
+        }
+
+        [Test]
+        public void GameOverDetails_AreMuted_ResultLinesAreNot()
+        {
+            List<string> muted = HudView.MuteDetails(new List<string>
+            {
+                "Game over", "Score 42", Swatch, Summary, "Planet 40/96", "Globle 2 · 40/96", "Tiles placed 39   Quests 2",
+                "New high score!", "Rank 3 in high scores", "Next daily planet in 5h 12m", "Cover all of Globle 2 to unlock Globle 3",
+            });
+            Assert.AreEqual("Game over", muted[0]);
+            Assert.AreEqual("Score 42", muted[1]);
+            Assert.AreEqual(Swatch, muted[2]);
+            foreach (int detail in new[] { 3, 4, 5, 6, 8, 9 })
+            {
+                Assert.AreEqual(HudView.MutedMark, muted[detail].Substring(0, 1), muted[detail]);
+            }
+            Assert.AreEqual("New high score!", muted[7]);
+            Assert.AreEqual("Cover all of Globle 2 to unlock Globle 3", muted[10]);
         }
 
         [Test]
