@@ -34,6 +34,35 @@ namespace MarsRomantik.Game.Play
         /// <summary>Şu an görünen işaret sayısı (açık ve kapalı).</summary>
         public int MarkerCount => _activeCount;
 
+        private bool _hasHidden;
+        private CellCoord _hidden;
+
+        /// <summary>
+        /// Eldeki karonun üstünde durduğu hücrenin halkasını gizler (Ege, 2026-12-08: havadaki karonun kenar çizgileri
+        /// ile hücrenin halkası aynı yerde üst üste görünüyordu); <paramref name="cell"/> null ise hepsi görünür.
+        /// </summary>
+        public void HideAt(CellCoord? cell)
+        {
+            bool has = cell.HasValue;
+            if (has == _hasHidden && (!has || cell.Value == _hidden))
+            {
+                return;
+            }
+            _hasHidden = has;
+            _hidden = has ? cell.Value : default;
+            for (int i = 0; i < _activeCount && i < _cells.Count; i++)
+            {
+                _markers[i].SetActive(!_hasHidden || _cells[i] != _hidden);
+            }
+        }
+
+        /// <summary>Hücrenin halkası şu an görünüyor mu (gösterilmiyorsa false).</summary>
+        public bool IsMarkerVisible(CellCoord cell)
+        {
+            int index = _cells.IndexOf(cell);
+            return index >= 0 && index < _activeCount && _markers[index].activeSelf;
+        }
+
         /// <summary>Kapalı (hat kısıtı yüzünden konamayan) işaret sayısı.</summary>
         public int BlockedCount => _blockedCount;
 
@@ -93,7 +122,7 @@ namespace MarsRomantik.Game.Play
                 GameObject marker = i < _markers.Count ? _markers[i] : CreateMarker(mapView.TileMaterial);
                 _filters[i].sharedMesh = MarkerMesh(mapView, cells[i], blocked);
                 mapView.PlaceOnCell(marker.transform, cells[i], 0f, size);
-                marker.SetActive(true);
+                marker.SetActive(!_hasHidden || cells[i] != _hidden);
                 _cells.Add(cells[i]);
             }
             for (int i = cells.Length; i < _markers.Count; i++)

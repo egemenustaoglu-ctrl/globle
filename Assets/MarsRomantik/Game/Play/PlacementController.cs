@@ -1732,6 +1732,11 @@ namespace MarsRomantik.Game.Play
             _shownParked = parked;
             _shownCell = _hoverCell;
             _shownHandKey = handKey;
+            // Elin altındaki hücrenin halkası gizlenir: karonun kenar çizgileriyle üst üste binmesin (Ege, 2026-12-08).
+            if (highlight != null)
+            {
+                highlight.HideAt(show ? _hoverCell : (CellCoord?)null);
+            }
 
             if (!show)
             {

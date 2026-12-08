@@ -590,7 +590,23 @@ namespace MarsRomantik.EditorTools
                 hud.TickHover();
                 Debug.Log("QA puan önizlemesi: " + hud.ShownPointsLabel);
                 CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "33-puan-onizleme");
+                // Sınır halkaları açıkken el (Ege, 2026-12-08: el ile halkanın çizgileri üst üste biniyordu): elin altındaki
+                // hücrenin halkası gizli, komşu boş hücrelerinki görünür.
+                var qaHighlight = playObject.GetComponent<Game.Play.FrontierHighlightView>();
+                if (qaHighlight == null)
+                {
+                    qaHighlight = playObject.AddComponent<Game.Play.FrontierHighlightView>();
+                }
+                playController.Configure(camera, qaHighlight, Game.Play.PlacementController.DefaultSeed);
+                qaHighlight.Show(questSession.Map, questSession);
                 playController.ClearHover();
+                playController.HoverCellDirect(bestCell);
+                Debug.Log("QA el halkası gizli: " + !qaHighlight.IsMarkerVisible(bestCell));
+                Capture(camera, Game.Play.CameraController.DefaultMinSize * 0.7f, "36-el-halka");
+                playController.ClearHover();
+                playController.Configure(camera, null, Game.Play.PlacementController.DefaultSeed);
+                qaHighlight.ReleaseResources();
+                Object.DestroyImmediate(qaHighlight);
             }
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMaxSize, hud, "13b-gorevler-uzak");
 

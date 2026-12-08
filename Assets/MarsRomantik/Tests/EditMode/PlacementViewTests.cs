@@ -62,6 +62,40 @@ namespace MarsRomantik.Tests.EditMode
             _created.Clear();
         }
 
+        [Test]
+        public void HandCell_HidesItsRing_SoTheLinesDoNotDouble()
+        {
+            // Ege (2026-12-08): havadaki karonun kenar çizgileri ile hücrenin halkası aynı yerde üst üste görünüyordu.
+            _controller.Begin(new ListSource(new[] { Tile.Uniform(EdgeType.Neutral), Tile.Uniform(EdgeType.Neutral),
+                Tile.Uniform(EdgeType.Neutral) }));
+            CellCoord[] frontier = _controller.Session.Map.GetFrontierSorted();
+            CellCoord target = frontier[0], other = frontier[1];
+            Assert.IsTrue(_highlight.IsMarkerVisible(target), "El yokken bütün halkalar görünür");
+
+            _controller.HoverCellDirect(target);
+            Assert.IsFalse(_highlight.IsMarkerVisible(target), "Elin altındaki halka gizli");
+            Assert.IsTrue(_highlight.IsMarkerVisible(other), "Öbür hücreler hâlâ işaretli");
+
+            _controller.ClearHover();
+            Assert.IsTrue(_controller.IsHandParked);
+            Assert.IsFalse(_highlight.IsMarkerVisible(target), "Park eden elin altında da gizli");
+
+            _controller.InputEnabled = false; // menü: el gizlenir, halka geri gelir
+            Assert.IsTrue(_highlight.IsMarkerVisible(target));
+            _controller.InputEnabled = true;
+
+            _controller.HoverCellDirect(other);
+            Assert.IsTrue(_highlight.IsMarkerVisible(target), "El ayrılınca halka geri gelir");
+            Assert.IsFalse(_highlight.IsMarkerVisible(other));
+            Assert.IsTrue(_controller.PlaceAtHover(), "Oyundaki gibi elin altındaki hücreye konur");
+            Assert.IsTrue(_controller.Session.Map.IsOccupied(other));
+            foreach (CellCoord cell in _controller.Session.Map.GetFrontierSorted())
+            {
+                Assert.AreEqual(!_controller.HasHover || cell != _controller.HoverCell, _highlight.IsMarkerVisible(cell),
+                    "Konduktan sonra halkalar yenilenir: hücre " + cell.Index);
+            }
+        }
+
         private static float MaxCorner()
         {
             float max = 0f;
