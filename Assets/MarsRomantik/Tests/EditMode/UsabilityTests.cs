@@ -73,6 +73,34 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void ButtonTip_AppearsAfterTheMouseRestsOnAGameButton()
+        {
+            _hud.SimulateHover(HudButton.Undo);
+            _hud.UpdateButtonTip(0f);
+            _hud.UpdateButtonTip(HudView.TipDwellSeconds * 0.5f);
+            Assert.AreEqual(string.Empty, _hud.ShownButtonTip, "hemen değil");
+            _hud.UpdateButtonTip(HudView.TipDwellSeconds + 0.01f);
+            Assert.AreEqual("Take back a move (Z)", _hud.ShownButtonTip);
+            _hud.SimulateHover(HudButton.None);
+            _hud.UpdateButtonTip(1f);
+            Assert.AreEqual(string.Empty, _hud.ShownButtonTip, "düğmeden çıkınca kalkar");
+        }
+
+        [Test]
+        public void ButtonTip_NotOnTouch_NorInMenus()
+        {
+            _hud.SimulateHover(HudButton.Undo, touch: true);
+            _hud.UpdateButtonTip(0f);
+            _hud.UpdateButtonTip(2f);
+            Assert.AreEqual(string.Empty, _hud.ShownButtonTip, "parmakla dokunmada yok");
+            Assert.AreEqual(string.Empty, HudView.ButtonTip(HudButton.Settings), "menü düğmesinde ipucu yok");
+            foreach (HudButton id in new[] { HudButton.Menu, HudButton.Undo, HudButton.SendToBottom, HudButton.RotateTile, HudButton.Help })
+            {
+                Assert.IsNotEmpty(HudView.ButtonTip(id), id.ToString());
+            }
+        }
+
+        [Test]
         public void LosingFocus_OnTheGameOverBox_DoesNotPause()
         {
             _controller.Session.EndGame();

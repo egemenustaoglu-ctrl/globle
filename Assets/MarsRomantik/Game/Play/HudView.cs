@@ -1080,6 +1080,8 @@ namespace MarsRomantik.Game.Play
             _idleVersion = -1;
             _idleShown = false;
             _patchShown = false; // bölge etiketi de eski oyundan kalmasın
+            _tipShown = false;
+            _tipButton = HudButton.None;
             _patchTracking = false;
             if (_viewingPlanet)
             {
@@ -3321,6 +3323,62 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        // Düğme ipucu (UX, Ege 2026-12-08): oyundaki düğmenin üstünde biraz durunca ne yaptığı ve kısayolu.
+        private HudButton _tipButton = HudButton.None;
+        private float _tipSince;
+        private bool _tipShown;
+        private bool _tipTouch;
+
+        /// <summary>İmleç oyundaki bir düğmenin üstünde bu kadar saniye durunca ipucu çıkar.</summary>
+        public const float TipDwellSeconds = 0.45f;
+
+        /// <summary>Gösterilen düğme ipucu; yoksa boş (testler için).</summary>
+        public string ShownButtonTip => _tipShown ? ButtonTip(_tipButton) : string.Empty;
+
+        /// <summary>Oyundaki düğmenin ipucu: ne yaptığı ve kısayolu. İpucu olmayan düğmede boş.</summary>
+        public static string ButtonTip(HudButton id)
+        {
+            switch (id)
+            {
+                case HudButton.Menu: return "Pause menu (Esc)";
+                case HudButton.Undo: return "Take back a move (Z)";
+                case HudButton.SendToBottom: return "Put this tile under the deck (X)";
+                case HudButton.RotateTile: return "Turn your tile (R or right click)";
+                case HudButton.Help: return "All controls";
+                default: return string.Empty;
+            }
+        }
+
+        /// <summary>İmleç bu düğmenin üstündeymiş gibi (testler; oyunda imleç her karede belirler).</summary>
+        public void SimulateHover(HudButton id, bool touch = false)
+        {
+            _hovered = id;
+            _tipTouch = touch;
+        }
+
+        /// <summary>Düğme ipucunu verilen ana göre ilerletir (oyunda her kare; testler zamanı kendisi verir).</summary>
+        public void UpdateButtonTip(float now)
+        {
+            bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None && !_viewingPlanet;
+            HudButton over = playing && !_tipTouch && ButtonTip(_hovered).Length > 0 ? _hovered : HudButton.None;
+            if (over != _tipButton)
+            {
+                _tipButton = over;
+                _tipSince = now;
+                if (_tipShown)
+                {
+                    _tipShown = false;
+                    Refresh();
+                }
+                return;
+            }
+            if (over != HudButton.None && !_tipShown && now - _tipSince >= TipDwellSeconds)
+            {
+                _tipShown = true;
+                Refresh();
+            }
+        }
+
         private void Update()
         {
             UpdateTutorial();
@@ -3328,6 +3386,7 @@ namespace MarsRomantik.Game.Play
             UpdateCoach();
             UpdateIdleHint(Time.unscaledTime);
             UpdatePatchInfo(Time.unscaledTime);
+            UpdateButtonTip(Time.unscaledTime);
             Keyboard hintKeyboard = Keyboard.current;
             if (hintKeyboard != null && hintKeyboard.hKey.wasPressedThisFrame && CoachPlaying)
             {
@@ -3401,6 +3460,7 @@ namespace MarsRomantik.Game.Play
                 listPointer = pointer;
             }
             UpdateQuestList(mouse, hasListPointer, listPointer);
+            _tipTouch = frame.Has && frame.IsTouch; // dokunmada ipucu yok: parmak düğmenin üstünde beklemez
             if (hovered != _hovered)
             {
                 _hovered = hovered;
@@ -4090,6 +4150,7 @@ namespace MarsRomantik.Game.Play
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
             }
+            animKey = unchecked(animKey * 5 + (_tipShown ? (int)_tipButton + 1 : 0)); // düğme ipucu
             bool patchInfo = playing && _patchShown;
             if (patchInfo)
             {
@@ -4251,6 +4312,14 @@ namespace MarsRomantik.Game.Play
                     int patchWidth = PixelFont.Measure(_patchText) + 8;
                     AddPointsLabel(buffer, _patchText, new Vector2Int(Mathf.RoundToInt(patchAt.x) - patchWidth / 2,
                         Mathf.RoundToInt(patchAt.y) + 18) - PointsLabelOffset, false);
+                }
+                if (_tipShown && TryGetButton(_tipButton, out HudButtonSlot tipSlot))
+                {
+                    // Düğme ipucu: düğmenin hemen üstünde, ekrandan taşmadan.
+                    string tip = ButtonTip(_tipButton);
+                    int tipWidth = PixelFont.Measure(tip) + 10;
+                    int tipX = Mathf.Clamp(tipSlot.Rect.x, -width / 2 + 2, width / 2 - tipWidth - 2);
+                    AddPointsLabel(buffer, tip, new Vector2Int(tipX, tipSlot.Rect.yMax + 4) - PointsLabelOffset, false);
                 }
                 if (idleHint && TryIdleHintAnchor(width, fullHeight, out Vector2 hintAt))
                 {

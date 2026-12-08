@@ -394,6 +394,17 @@ namespace MarsRomantik.EditorTools
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "41-buyuk-arayuz");
             Game.Play.GameSettings.Current.Set(Game.Play.GameSetting.LargeUi, false);
             hud.TickHover();
+            // Düğme ipucu (UX, 2026-12-08): imleç Undo'nun ve Skip'in üstünde bekliyor.
+            foreach (Game.Play.HudButton tipButton in new[] { Game.Play.HudButton.Undo, Game.Play.HudButton.SendToBottom })
+            {
+                hud.SimulateHover(tipButton);
+                hud.UpdateButtonTip(0f);
+                hud.UpdateButtonTip(1f);
+                CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud,
+                    "42-dugme-ipucu-" + (tipButton == Game.Play.HudButton.Undo ? "undo" : "skip"));
+            }
+            hud.SimulateHover(Game.Play.HudButton.None);
+            hud.UpdateButtonTip(2f);
             // Bölge bilgisi (QoL, 2026-12-08): imleç son konan karonun üstünde bekliyor.
             playController.HoverAt(playController.MapView.Layout.CellToWorld(playController.Session.LastPlacedCell));
             hud.UpdatePatchInfo(0f);
@@ -885,6 +896,19 @@ namespace MarsRomantik.EditorTools
         {
             CellMap map = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(2, 400),
                 Game.Play.PlacementController.DefaultSeed, 60);
+            // Gezegenin kenarı yandan (Ege'nin görüntüsü, 2026-12-08): karolar gövdeye oturuyor mu, halka kesintisiz mi.
+            {
+                view.Rebuild(map);
+                var limbGrid = view.GetComponent<Game.Play.PlanetGridView>();
+                limbGrid.Refresh(map);
+                var limbRings = view.GetComponent<Game.Play.FrontierHighlightView>();
+                limbRings.Show(map);
+                foreach (float tilt in new[] { 0f, 70f })
+                {
+                    FaceTilted(camera, view, map.GetFrontierSorted()[0], tilt);
+                    Capture(camera, Game.Play.CameraController.DefaultMinSize, "gorunum/kenar-" + tilt);
+                }
+            }
             var serialized = new SerializedObject(palette);
             float thickness = palette.Thickness;
             foreach (int shape in new[] { 0, 1, 2 })
