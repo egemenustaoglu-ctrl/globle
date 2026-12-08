@@ -85,16 +85,115 @@ namespace MarsRomantik.Game.View
         {
             Vector2[] c = LocalCorners(layout, cell);
             float angle = BestAngle(c);
-            float size = scale ?? InsideScale(c, angle);
+            float size;
+            Vector2 offset = Vector2.zero;
+            if (scale.HasValue)
+            {
+                size = scale.Value;
+            }
+            else
+            {
+                // Ege (2026-12-08: "beşgenler daha uyumlu, daha az boşluk bıraksın"): karo hücrenin içinde biraz kayıp
+                // dönebilir; hücreye sığan en büyük düzenli beşgen seçilir.
+                FitInside(c, angle, out angle, out size, out offset);
+            }
             float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
             var corners = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
                 Vector3 r = TileGeometry.CornerBefore(i, size);
-                corners[i] = new Vector3(cs * r.x - sn * r.z, 0f, sn * r.x + cs * r.z);
+                corners[i] = new Vector3(cs * r.x - sn * r.z + offset.x, 0f, sn * r.x + cs * r.z + offset.y);
             }
             return FromCorners(corners);
         }
+
+        /// <summary>Karonun en iyi oturuşu ararken dönebileceği en büyük açı (derece), en kareler açısından.</summary>
+        public const float FitTurnDegrees = 15f;
+
+        // Hücre çokgenine (dışbükey) sığan en büyük düzenli beşgen: her açı için ölçek ve kayma doğrusal bir problemdir.
+        // Kenar j'nin dış normali n_j, uzaklığı d_j; beşgenin o yöndeki en uç köşesi s·m_j. Koşul: n_j·t + s·m_j ≤ d_j.
+        // Beş koşulun üçü eşitken köşe çözümleri denenir; uygun olanların en büyük s'si alınır. Merkez karonun içinde kalır.
+        private static void FitInside(Vector2[] c, float startAngle, out float bestAngle, out float bestSize, out Vector2 bestOffset)
+        {
+            bestAngle = startAngle;
+            bestSize = InsideScale(c, startAngle);
+            bestOffset = Vector2.zero;
+            var normals = new Vector2[N];
+            var distances = new float[N];
+            for (int j = 0; j < N; j++)
+            {
+                Vector2 e = c[(j + 1) % N] - c[j];
+                Vector2 n = new Vector2(e.y, -e.x).normalized;
+                if (Vector2.Dot(n, c[j]) < 0f)
+                {
+                    n = -n;
+                }
+                normals[j] = n;
+                distances[j] = Vector2.Dot(n, c[j]);
+            }
+            var support = new float[N];
+            float limit = FitTurnDegrees * Mathf.Deg2Rad;
+            for (float turn = -limit; turn <= limit + 1e-5f; turn += 0.25f * Mathf.Deg2Rad)
+            {
+                float angle = startAngle + turn;
+                float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
+                for (int j = 0; j < N; j++)
+                {
+                    float most = float.MinValue;
+                    for (int k = 0; k < N; k++)
+                    {
+                        Vector3 r = TileGeometry.CornerBefore(k, 1f);
+                        most = Mathf.Max(most, normals[j].x * (cs * r.x - sn * r.z) + normals[j].y * (sn * r.x + cs * r.z));
+                    }
+                    support[j] = most;
+                }
+                for (int a = 0; a < N; a++)
+                {
+                    for (int b = a + 1; b < N; b++)
+                    {
+                        for (int d = b + 1; d < N; d++)
+                        {
+                            if (!Solve(normals, support, distances, a, b, d, out Vector2 t, out float s) || s <= bestSize)
+                            {
+                                continue;
+                            }
+                            bool feasible = true;
+                            for (int j = 0; j < N && feasible; j++)
+                            {
+                                feasible = Vector2.Dot(normals[j], t) + s * support[j] <= distances[j] + 1e-5f;
+                            }
+                            // Hücre merkezi karonun içinde kalsın (yelpaze ve simgeler merkezden çizilir): kayma iç yarıçapın yarısından az.
+                            if (feasible && t.magnitude < 0.5f * s * Mathf.Cos(Mathf.PI / N))
+                            {
+                                bestAngle = angle;
+                                bestSize = s;
+                                bestOffset = t;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Üç koşulun eşitlik çözümü (t.x, t.y, s).
+        private static bool Solve(Vector2[] n, float[] m, float[] d, int a, int b, int c, out Vector2 t, out float s)
+        {
+            float det = Det(n[a].x, n[a].y, m[a], n[b].x, n[b].y, m[b], n[c].x, n[c].y, m[c]);
+            t = Vector2.zero;
+            s = 0f;
+            if (Mathf.Abs(det) < 1e-8f)
+            {
+                return false;
+            }
+            float x = Det(d[a], n[a].y, m[a], d[b], n[b].y, m[b], d[c], n[c].y, m[c]) / det;
+            float y = Det(n[a].x, d[a], m[a], n[b].x, d[b], m[b], n[c].x, d[c], m[c]) / det;
+            s = Det(n[a].x, n[a].y, d[a], n[b].x, n[b].y, d[b], n[c].x, n[c].y, d[c]) / det;
+            t = new Vector2(x, y);
+            return s > 0f;
+        }
+
+        private static float Det(float a, float b, float c, float d, float e, float f, float g, float h, float i) =>
+            a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g);
 
         private static readonly System.Collections.Generic.Dictionary<int, float> UniformScales =
             new System.Collections.Generic.Dictionary<int, float>();

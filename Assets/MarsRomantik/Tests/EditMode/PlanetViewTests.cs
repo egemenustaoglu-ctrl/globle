@@ -125,6 +125,41 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
+        // Ege (2026-12-08): "beşgenler daha uyumlu, daha az boşluk bıraksın". Karo hücresinin büyük kısmını kaplar.
+        [Test]
+        public void RegularTiles_CoverMostOfTheirCell()
+        {
+            foreach (int size in Planet.Sizes)
+            {
+                var layout = new CellLayout(Planet.Get(size), 1.0);
+                float total = 0f, worst = 1f;
+                int count = Planet.CellCountFor(size);
+                for (int index = 0; index < count; index++)
+                {
+                    var cell = new CellCoord(size, index);
+                    float ratio = Area(CellShape.FromCellRegular(layout, cell)) / Area(CellShape.FromCell(layout, cell));
+                    total += ratio;
+                    worst = Mathf.Min(worst, ratio);
+                }
+                Debug.Log($"Gezegen {size}: karo/hücre alanı ortalama {total / count:0.000}, en az {worst:0.000}");
+                Assert.Greater(total / count, CoverTarget, $"Gezegen {size}: karolar hücreyi yeterince kaplamıyor");
+            }
+        }
+
+        // Merkez sabitken ortalama 0,75–0,79 idi; kayma ve dönme ile 0,83–0,85 (2026-12-08 ölçümü).
+        private const float CoverTarget = 0.8f;
+
+        private static float Area(CellShape shape)
+        {
+            float area = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 a = shape.CornerBefore(i), b = shape.CornerBefore((i + 1) % 5);
+                area += a.x * b.z - b.x * a.z;
+            }
+            return Mathf.Abs(area) * 0.5f;
+        }
+
         [Test]
         public void TileMeshIsCellShaped_AndReleasedWithTheTile()
         {
