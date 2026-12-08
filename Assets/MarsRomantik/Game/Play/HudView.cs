@@ -3986,7 +3986,7 @@ namespace MarsRomantik.Game.Play
             else
             {
                 buttons.Add(new HudButtonSlot(HudButton.Menu, "Menu", true, default));
-                buttons.Add(new HudButtonSlot(HudButton.Undo, "Undo", session.CanUndo, default));
+                buttons.Add(new HudButtonSlot(HudButton.Undo, UndoLabel(session), session.CanUndo, default));
                 // Ege (2026-11-20): oyun içinde doğrudan yeniden başlat ve çık (ana menüye); oyun sürüyorsa bir kez onay ister.
                 if (!StylePrototype.LeanButtons)
                 {
@@ -4000,6 +4000,9 @@ namespace MarsRomantik.Game.Play
             }
             return buttons;
         }
+
+        /// <summary>Undo düğmesinin yazısı: kalan geri alma hakkı ("Undo 3"), hak yoksa "Undo" (QoL, 2026-12-08).</summary>
+        public static string UndoLabel(PlacementSession session) => session != null && session.UndoCount > 0 ? "Undo " + session.UndoCount : "Undo";
 
         /// <summary>Menüde "Yeni oyun"un onay etiketi.</summary>
         public const string NewGameConfirmLabel = "Sure? Press again";

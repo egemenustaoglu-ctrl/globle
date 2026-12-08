@@ -503,6 +503,9 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         public bool CanUndo => _undos.Count > 0 && !IsOver;
 
+        /// <summary>Kaç adım geri alınabilir (0..<see cref="UndoDepth"/>; oyun bittiyse 0). Undo düğmesinde yazar (QoL, 2026-12-08).</summary>
+        public int UndoCount => IsOver ? 0 : _undos.Count;
+
         /// <summary>
         /// Çekmeden, eldeki karodan sonra gelecek karolara bakar (0 = sıradaki). O kadar karo yoksa false. Arayüzdeki
         /// "sıradaki iki karo" için.
