@@ -99,6 +99,18 @@ The tutorial was a bit much, so the first game is calmer now:
 - **Settings are simpler:** one "Motion" switch (Full, Reduced, Off) and clearer names for the other options.
 - **Buttons feel more alive:** they press down when you click them, and menus slide in gently. (Off with Motion set to
   Reduced or Off.)
+- **The Undo button counts down:** "Undo 3", "Undo 2"... so you always know how many steps you can take back.
+- **Look at your planet when the game ends.** Press "View planet" (or V): the box steps aside, the planet turns slowly,
+  and you can drag it around. "Back to results" brings the box back.
+- **Lost your spot?** Press C and the camera flies back to the last tile you placed.
+- **Rest the pointer on a placed tile** to see its biggest patch: "Square patch · 6 sides · 4 open".
+- **A gentle nudge when you're stuck:** hold a tile for 20 seconds and a small arrow points at a good spot. Once per
+  tile, and off when Hints are off.
+- **New Stats page** (High scores > Stats): games played, planets covered, tiles placed, quests, perfect fits, your
+  biggest patch, longest Line and best daily streak.
+- **Game UI size: Large** in Settings makes the in-game HUD bigger for phones and small windows.
+- **Play with the keyboard:** Tab and Shift+Tab move your tile through the free spots, Enter or Space places it.
+- **The game pauses itself** when you switch tabs or windows, and the sound waits for you.
 
 ### Polish
 
