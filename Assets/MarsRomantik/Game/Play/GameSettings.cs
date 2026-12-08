@@ -137,6 +137,33 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public bool AmbientMotion => Animations && !ReduceMotion;
 
+        /// <summary>
+        /// Hareket düzeyi (UX turu, Ege 2026-12-08: "Animations" ve "Reduce motion" yan yana kafa karıştırıyordu): tek ayar,
+        /// iki saklı değerden. 0 Full (animasyon açık), 1 Reduced (animasyon açık, hareket azaltılmış), 2 Off.
+        /// </summary>
+        public int MotionLevel => !Animations ? 2 : ReduceMotion ? 1 : 0;
+
+        /// <summary>Hareket ayarının düğme yazısı: "Motion: Full / Reduced / Off".</summary>
+        public string MotionLabel => "Motion: " + (MotionLevel == 0 ? "Full" : MotionLevel == 1 ? "Reduced" : "Off");
+
+        /// <summary>Hareket düzeyini sıradakine geçirir: Full → Reduced → Off → Full.</summary>
+        public void CycleMotion()
+        {
+            switch (MotionLevel)
+            {
+                case 0:
+                    Set(GameSetting.ReduceMotion, true);
+                    break;
+                case 1:
+                    Set(GameSetting.Animations, false);
+                    break;
+                default:
+                    Set(GameSetting.Animations, true);
+                    Set(GameSetting.ReduceMotion, false);
+                    break;
+            }
+        }
+
         /// <summary>Ses düzeylerinin başlangıç değerleri (Ege'nin isteği, 2026-11-19: kaydırma çubuğuyla ayarlanır).</summary>
         public const int DefaultSoundVolume = 80;
         public const int DefaultMusicVolume = 60;
@@ -216,10 +243,10 @@ namespace MarsRomantik.Game.Play
             switch (setting)
             {
                 case GameSetting.Fullscreen: return "Fullscreen: " + (on ? "On" : "Off");
-                case GameSetting.WheelRotates: return "Mouse wheel: " + (on ? "Rotate" : "Zoom");
+                case GameSetting.WheelRotates: return on ? "Mouse wheel: rotate (Shift: zoom)" : "Mouse wheel: zoom (Shift: rotate)";
                 case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
                 case GameSetting.Hints: return "Hints (H): " + (on ? "On" : "Off"); // oyunda H tuşu da açıp kapar
-                case GameSetting.FitLine: return "Match line: " + (on ? "On" : "Off");
+                case GameSetting.FitLine: return "Show match count: " + (on ? "On" : "Off");
                 case GameSetting.ReduceMotion: return "Reduce motion: " + (on ? "On" : "Off");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }

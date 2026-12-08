@@ -72,6 +72,12 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun içi: eldeki karoyu döndür (dokunmatikte sağ tık yok; mobil, 2026-12-07).</summary>
         RotateTile = 36,
+
+        /// <summary>Ayarlar: hareket düzeyi Full / Reduced / Off (UX turu, 2026-12-08).</summary>
+        ToggleMotion = 37,
+
+        /// <summary>Oyun içi "?": kontroller kartı (UX turu, 2026-12-08).</summary>
+        Help = 38,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -770,13 +776,12 @@ namespace MarsRomantik.Game.Play
                     }
                     break;
                 case MenuScreen.Settings:
+                    // UX turu (2026-12-08): açıklama satırları kalktı (düğmeler kendi işini söyler); "Animations" ile
+                    // "Reduce motion" tek "Motion" ayarında.
                     lines.Add("Settings");
-                    lines.Add(WheelHint(settings.WheelRotates));
-                    lines.Add("Volume: drag the bar or use left / right");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleAnimations, settings.Label(GameSetting.Animations), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleReduceMotion, settings.Label(GameSetting.ReduceMotion), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleMotion, settings.MotionLabel, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
                     // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
@@ -1142,6 +1147,7 @@ namespace MarsRomantik.Game.Play
                 case HudButton.ToggleWheel:
                 case HudButton.ToggleAnimations:
                 case HudButton.ToggleReduceMotion:
+                case HudButton.ToggleMotion:
                 case HudButton.ToggleHints:
                 case HudButton.ToggleFitLine:
                 case HudButton.SoundVolume:
@@ -1459,6 +1465,10 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.ToggleReduceMotion:
                     GameSettings.Current.Toggle(GameSetting.ReduceMotion);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleMotion:
+                    GameSettings.Current.CycleMotion();
                     Refresh();
                     return true;
                 case HudButton.ToggleHints:

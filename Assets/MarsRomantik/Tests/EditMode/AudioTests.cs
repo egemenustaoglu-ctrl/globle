@@ -170,11 +170,37 @@ namespace MarsRomantik.Tests.EditMode
             var settings = new GameSettings(new MemorySettingsStore());
             var lines = new List<string>();
             var buttons = new List<HudButtonSlot>();
+            // UX turu (2026-12-08): açıklama satırı yerine düğme kendi işini söyler.
             HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
-            Assert.Contains("Wheel: zoom · Shift + wheel: rotate tile", lines);
+            Assert.AreEqual(1, lines.Count, "Yalnızca başlık");
+            Assert.AreEqual("Mouse wheel: zoom (Shift: rotate)", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
             settings.Toggle(GameSetting.WheelRotates);
             HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
-            Assert.Contains("Wheel: rotate tile · Shift + wheel: zoom", lines);
+            Assert.AreEqual("Mouse wheel: rotate (Shift: zoom)", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
+            Assert.AreEqual("Wheel: rotate tile · Shift + wheel: zoom", HudView.WheelHint(true), "Kontroller kartında hâlâ");
+        }
+
+        [Test]
+        public void Settings_MotionIsOneSetting_FullReducedOff()
+        {
+            var settings = new GameSettings(new MemorySettingsStore());
+            var lines = new List<string>();
+            var buttons = new List<HudButtonSlot>();
+            HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
+            Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.ToggleAnimations || b.Id == HudButton.ToggleReduceMotion),
+                "İki ayrı hareket düğmesi yok");
+            Assert.AreEqual("Motion: Full", buttons.Find(b => b.Id == HudButton.ToggleMotion).Label);
+            Assert.IsTrue(settings.Animations && !settings.ReduceMotion);
+            settings.CycleMotion();
+            Assert.AreEqual("Motion: Reduced", settings.MotionLabel);
+            Assert.IsTrue(settings.Animations && settings.ReduceMotion && !settings.AmbientMotion);
+            settings.CycleMotion();
+            Assert.AreEqual("Motion: Off", settings.MotionLabel);
+            Assert.IsFalse(settings.Animations);
+            settings.CycleMotion();
+            Assert.AreEqual("Motion: Full", settings.MotionLabel);
+            Assert.IsTrue(settings.AmbientMotion);
+            Assert.AreEqual("Show match count: On", settings.Label(GameSetting.FitLine));
         }
 
         // ---------- Ses düzeyi ----------
