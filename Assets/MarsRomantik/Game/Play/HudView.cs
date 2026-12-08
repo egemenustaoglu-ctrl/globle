@@ -678,6 +678,20 @@ namespace MarsRomantik.Game.Play
                 && LevelProgress.LevelOf(session.Map.Planet.Size) == 1;
         }
 
+        private int _levelDirection = 1;
+
+        /// <summary>Gezegen düğmesine verilen yönle basar (−1 önceki, +1 sonraki); klavye ve testler.</summary>
+        public bool PressLevel(int direction)
+        {
+            _levelDirection = direction < 0 ? -1 : 1;
+            bool pressed = Press(HudButton.CycleLevel);
+            _levelDirection = 1;
+            return pressed;
+        }
+
+        /// <summary>Gezegen düğmesinin yazısı: iki yanda ok ("&lt; Globle 2: 96 cells &gt;").</summary>
+        public static string LevelButtonLabel(int level) => "<  " + LevelProgress.Label(level) + "  >";
+
         // ---------- Dokunuş hissi (UX turu, Ege 2026-12-08) ----------
 
         /// <summary>Basılan düğmenin içeri çöktüğü süre (saniye).</summary>
@@ -851,9 +865,8 @@ namespace MarsRomantik.Game.Play
                     }
                     // Seviye seçimi Play'in hemen altında (Ege'nin kararı, 2026-11-19); yalnızca açık seviyeler arasında döner.
                     // Demoda düğme basılabilir: Globle 2'ye geçmeye çalışana "not available in demo version" uyarısı çıkar.
-                    bool canCycle = progress.Unlocked > 1 || LevelProgress.IsDemo;
-                    buttons.Add(new HudButtonSlot(HudButton.CycleLevel, LevelProgress.Label(progress.Selected)
-                        + (canCycle ? "  >" : ""), canCycle, default));
+                    // UX turu (2026-12-08): iki yanda ok; kilitli gezegene geçmeye çalışana nasıl açılacağı söylenir.
+                    buttons.Add(new HudButtonSlot(HudButton.CycleLevel, LevelButtonLabel(progress.Selected), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.HighScores, "High scores", true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Settings, "Settings", true, default));
                     if (canQuit)
@@ -1572,19 +1585,23 @@ namespace MarsRomantik.Game.Play
                 case HudButton.MusicVolume:
                     return true; // Enter: değeri değiştirmez (sol/sağ ok ve fare değiştirir)
                 case HudButton.CycleLevel:
-                    if (LevelProgress.Current.LockedNotice.Length > 0)
+                {
+                    // İki yönlü (UX turu, 2026-12-08): düğmenin sol yarısı ya da sol ok önceki, sağı sonraki gezegen.
+                    int direction = _levelDirection;
+                    _levelDirection = 1;
+                    if (!LevelProgress.Current.Step(direction))
                     {
-                        // Seçim değişemiyor (yalnızca Globle 1 açık): tıklayana nasıl açılacağını söyleyen kısa uyarı.
+                        // Sıradaki gezegen kilitli: nasıl açılacağını söyleyen kısa uyarı.
                         ShowDemoNotice();
                         return true;
                     }
-                    LevelProgress.Current.CycleSelected();
                     if (controller != null && (_session == null || _session.PlacedCount == 0 || _session.IsOver))
                     {
                         controller.ShowMenuDemo(); // arkadaki gezegen seçilen seviyenin boyunda
                     }
                     Refresh();
                     return true;
+                }
                 case HudButton.ClearScores:
                     if (!_confirmClear)
                     {
@@ -3060,6 +3077,10 @@ namespace MarsRomantik.Game.Play
             if (frame.Has && frame.WasPressed && hovered != HudButton.None)
             {
                 _clickFrame = Time.frameCount;
+                if (hovered == HudButton.CycleLevel && hasListPointer && TryGetButton(hovered, out HudButtonSlot levelSlot))
+                {
+                    _levelDirection = listPointer.x < levelSlot.Rect.center.x ? -1 : 1; // sol yarı önceki gezegen
+                }
                 if (TryGetButton(hovered, out HudButtonSlot pressed) && pressed.IsSlider)
                 {
                     _draggingSlider = hovered; // çubuk: basınca değer imlece gelir, basılı tutunca izler
@@ -3096,6 +3117,10 @@ namespace MarsRomantik.Game.Play
                 else if (side != 0 && TryGetButton(_keySelected, out HudButtonSlot slider) && slider.IsSlider)
                 {
                     SetSlider(_keySelected, slider.Value + side * GameSettings.VolumeStep * 2, true);
+                }
+                else if (side != 0 && _keySelected == HudButton.CycleLevel)
+                {
+                    PressLevel(side); // sol / sağ ok önceki / sonraki gezegen
                 }
                 else if (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame
                     || keyboard.spaceKey.wasPressedThisFrame)
@@ -3873,7 +3898,7 @@ namespace MarsRomantik.Game.Play
                 }
                 if (_screen == MenuScreen.Main && _demoNotice)
                 {
-                    AddLevelPopup(buffer, LevelProgress.Current.LockedNotice, _slots, width, true);
+                    AddLevelPopup(buffer, LevelProgress.Current.UnlockHint, _slots, width, true); // sıradaki nasıl açılır
                 }
                 else if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
                 {

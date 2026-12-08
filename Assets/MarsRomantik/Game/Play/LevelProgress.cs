@@ -154,6 +154,27 @@ namespace MarsRomantik.Game.Play
             _store.Set(SelectedKey, Selected);
         }
 
+        /// <summary>
+        /// Seçimi bir adım kaydırır (UX turu, 2026-12-08: menüde iki yönlü ok). İleri: sıradaki açıksa ona; hepsi açıksa
+        /// sondan başa döner; sıradaki kilitliyse değişmez ve false. Geri: öncekine; ilkte birden çok açık varsa sona döner.
+        /// </summary>
+        public bool Step(int direction)
+        {
+            if (direction >= 0)
+            {
+                if (Selected < Unlocked)
+                {
+                    return Select(Selected + 1);
+                }
+                return Unlocked >= PlayableLevels && Unlocked > 1 && Select(1);
+            }
+            if (Selected > 1)
+            {
+                return Select(Selected - 1);
+            }
+            return Unlocked > 1 && Select(Unlocked);
+        }
+
         /// <summary>Seviyeyi seçer (açık değilse bir şey yapmaz); seçildiyse true.</summary>
         public bool Select(int level)
         {

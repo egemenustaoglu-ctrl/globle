@@ -74,7 +74,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 B(HudButton.Continue, "Continue · Daily Dec 31 311/384"), B(HudButton.Play, HudView.NewGameOverSaveText),
                 B(HudButton.Daily, "Daily planet · best 25000 · 12 days"), B(HudButton.Chain, "Planet chain · best 123456"),
-                B(HudButton.CycleLevel, "Globle 4: 384 cells  >"), B(HudButton.HighScores, "High scores"),
+                B(HudButton.CycleLevel, HudView.LevelButtonLabel(4)), B(HudButton.HighScores, "High scores"),
                 B(HudButton.Settings, "Settings"), B(HudButton.Quit, "Quit"),
             };
             AssertFits(new List<string> { HudView.GameTitle, "Globle 4 high score 25000" }, buttons, 1, "ana menü");

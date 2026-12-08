@@ -534,6 +534,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, progress.Selected, "Tek açık seviyede döngü yerinde kalır");
             Assert.AreEqual("Cover all of Globle 1 to unlock Globle 2", progress.UnlockHint);
             Assert.AreEqual(progress.UnlockHint, progress.LockedNotice, "Düğmeye basana nasıl açılacağı söylenir");
+            Assert.IsFalse(progress.Step(1), "Sıradaki kilitli: seçim değişmez (2026-12-08)");
+            Assert.IsFalse(progress.Step(-1), "Tek açık gezegen");
 
             // Küçük gezegeni kaplamak 96 hücrelik gezegeni açar ve seçer.
             Assert.AreEqual(2, progress.Complete(1));
@@ -547,6 +549,11 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual("Cover all of Globle 2 to unlock Globle 3", progress.UnlockHint);
 
             // Demo dört gezegenin hepsini içerir (Ege, 2026-12-07); son gezegen Globle 4: onu kaplamak "End of demo".
+            Assert.IsTrue(progress.Step(-1), "Geri: baştan sona döner");
+            Assert.AreEqual(2, progress.Selected);
+            Assert.IsFalse(progress.Step(1), "Globle 3 kilitli");
+            Assert.IsTrue(progress.Step(-1));
+            Assert.AreEqual(1, progress.Selected);
             Assert.AreEqual(3, progress.Complete(2), "Globle 3 açılır");
             Assert.AreEqual(4, progress.Complete(3), "Globle 4 açılır");
             StringAssert.Contains("finish the demo", progress.UnlockHint);
@@ -595,7 +602,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(HudButton.Play, buttons[0].Id);
             Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
             Assert.IsTrue(buttons[1].Enabled, "Basılabilir: kilitliyken nasıl açılacağını söyler");
-            StringAssert.StartsWith("Globle 1", buttons[1].Label);
+            Assert.AreEqual("<  Globle 1: 24 cells  >", buttons[1].Label, "İki yanda ok (2026-12-08)");
             StringAssert.Contains("24", buttons[1].Label);
             Assert.IsFalse(lines.Exists(l => l.Contains("unlock") || l.Contains("demo")), "İpucu menüde yazmaz; açılır kutuda");
             progress.Complete(1);
