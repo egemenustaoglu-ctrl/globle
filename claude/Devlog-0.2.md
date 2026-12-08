@@ -85,6 +85,21 @@ The tutorial was a bit much, so the first game is calmer now:
 - Lessons are short and written big, one idea at a time.
 - While you learn, the screen shows only what you need; the skip button and the next tiles appear once you're done.
 - No Star Tiles until you finish the lessons, and you get **5 bonus tiles** for finishing them.
+
+### Easier to use
+
+- **A "?" button** next to Undo opens the controls card in the middle of a game; Back takes you straight back to your planet.
+- **Picking a planet is quicker.** The planet button in the menu has arrows on both sides: click the left or right half, or
+  press the arrow keys. If the next planet is still locked, it tells you how to open it.
+- **A warning when tiles run low:** "3 tiles left", then "Last tile!".
+- **The Daily Planet tells you when the next one arrives**, both on the menu button and at the end of the game.
+- **A calmer end-of-game box.** Your score and result stand out, the details are softer, and the main button (New game,
+  Next planet, Try again) is big and dark, with the others in a smaller row below it.
+- **Missed your first planet?** The button now says "Try again" and gives you a short tip.
+- **Settings are simpler:** one "Motion" switch (Full, Reduced, Off) and clearer names for the other options.
+- **Buttons feel more alive:** they press down when you click them, and menus slide in gently. (Off with Motion set to
+  Reduced or Off.)
+
 ### Polish
 
 - **See your points before you place.** A small "+12" label floats next to the tile in your hand.
