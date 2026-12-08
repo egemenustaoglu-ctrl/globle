@@ -71,6 +71,47 @@ namespace MarsRomantik.Game.Play
             return new Vector3(Mathf.Lerp(from.x, to.x, drift), Mathf.Lerp(from.y, to.y, drift), u <= 0f ? from.z : size);
         }
 
+        /// <summary>Eğik kameranın görüş açısı (derece).</summary>
+        public const float TiltedFieldOfView = 35f;
+
+        /// <summary>Yakın oyun görünümünde kameranın yüzeye eğimi (derece; 0 tepeden).</summary>
+        public const float MaxTiltDegrees = 35f;
+
+        /// <summary>Kamera yıldız küresinin (yarıçap 52) içinde kalsın: merkeze en çok bu kadar uzak.</summary>
+        public const float MaxCameraDistance = 48f;
+
+        /// <summary>
+        /// Eğik perspektif kamera pozu (Ege, 2026-12-08: "isometrik bir 3d yapı deneyelim"). Yakın oyun görünümünde kamera
+        /// yüzeye <see cref="MaxTiltDegrees"/> eğik bakar, ufuk ekranın üstünde görünür; uzaklaştıkça eğim ve odak yumuşakça
+        /// sıfıra iner, bütün gezegen görünümü tepeden (ortadaki) kalır. <paramref name="size"/> ortografik boyutla aynı
+        /// anlamdadır: odak noktasında görünen yarı yükseklik. Görüş açısını döndürür.
+        /// </summary>
+        public static float TiltedPose(Quaternion orbit, float size, float radius, float aspect, float closeSize,
+            out Vector3 position, out Quaternion rotation)
+        {
+            float frame = PlanetFrameSize(Mathf.Max(0.01f, radius), aspect);
+            float close = Mathf.Min(closeSize, frame * 0.8f);
+            float near = frame > close ? Mathf.InverseLerp(frame, close, size) : 1f;
+            near = near * near * (3f - 2f * near); // yumuşak geçiş
+            float tilt = MaxTiltDegrees * near;
+            Vector3 forward = orbit * Vector3.forward;
+            Vector3 focus = -forward * (radius * near); // yakında yüzey, uzakta gezegenin merkezi
+            rotation = Quaternion.AngleAxis(-tilt, orbit * Vector3.right) * orbit;
+            float fov = TiltedFieldOfView;
+            float distance = size / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+            Vector3 back = rotation * Vector3.back;
+            // Yıldız küresinden çıkmasın: uzaklık sınırlanır, görüş açısı genişler.
+            float along = Vector3.Dot(focus, back);
+            float limit = -along + Mathf.Sqrt(Mathf.Max(0f, along * along - focus.sqrMagnitude + MaxCameraDistance * MaxCameraDistance));
+            if (distance > limit)
+            {
+                distance = Mathf.Max(0.5f, limit);
+                fov = Mathf.Min(120f, 2f * Mathf.Atan(size / distance) * Mathf.Rad2Deg);
+            }
+            position = focus + back * distance;
+            return fov;
+        }
+
         /// <summary>Kameranın yüzeydeki bir noktaya (merkezden yön) tam karşıdan bakması için yörünge açıları.</summary>
         public static Vector2 FacePoint(Vector3 direction)
         {
@@ -214,8 +255,28 @@ namespace MarsRomantik.Game.Play
         public void ApplyOrbit()
         {
             _pitch = Mathf.Clamp(_pitch, -MaxPitch, MaxPitch);
-            transform.rotation = CameraMath.OrbitRotation(_yaw, _pitch);
-            transform.position = -transform.forward * distance;
+            Quaternion orbit = CameraMath.OrbitRotation(_yaw, _pitch);
+            Camera target = TargetCamera;
+            bool tilted = !GameSettings.Current.Get(GameSetting.TopDownCamera);
+            target.orthographic = !tilted;
+            if (!tilted)
+            {
+                transform.rotation = orbit;
+                transform.position = -transform.forward * distance;
+                return;
+            }
+            float radius = PlanetRadius != null ? Mathf.Max(0.5f, PlanetRadius()) : 5f;
+            target.fieldOfView = CameraMath.TiltedPose(orbit, target.orthographicSize, radius, target.aspect, maxSize,
+                out Vector3 position, out Quaternion rotation);
+            transform.SetPositionAndRotation(position, rotation);
+            target.nearClipPlane = 0.1f;
+            target.farClipPlane = Mathf.Max(target.farClipPlane, 120f); // yıldız küresinin arkası da çizilsin
+        }
+
+        // Boyut ve ayar başka yerden de değişebilir (menü, Ayarlar); kamera her karenin sonunda poza oturur.
+        private void LateUpdate()
+        {
+            ApplyOrbit();
         }
 
         /// <summary>Yörüngeyi verilen açılara getirir (anında).</summary>
@@ -390,6 +451,7 @@ namespace MarsRomantik.Game.Play
                     : _targetSize; // Ayarlar → Animasyonlar kapalı: anında
                 TargetCamera.orthographicSize = Mathf.Clamp(next, MinSize, MaxSize);
                 _zooming = next != _targetSize;
+                ApplyOrbit();
             }
         }
 
@@ -433,6 +495,7 @@ namespace MarsRomantik.Game.Play
         public void ZoomAround(Vector2 screen, float newSize)
         {
             TargetCamera.orthographicSize = Mathf.Clamp(newSize, MinSize, MaxSize);
+            ApplyOrbit();
         }
 
         /// <summary>
@@ -636,6 +699,7 @@ namespace MarsRomantik.Game.Play
             Camera target = TargetCamera;
             _zooming = false;
             target.orthographicSize = CameraMath.Zoom(target.orthographicSize, notches, zoomStep, MinSize, MaxSize);
+            ApplyOrbit();
         }
     }
 }

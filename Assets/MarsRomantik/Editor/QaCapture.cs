@@ -410,6 +410,26 @@ namespace MarsRomantik.EditorTools
             hud.UpdatePatchInfo(0f);
             hud.UpdatePatchInfo(1f);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "39-bolge-bilgisi");
+            // Eğik perspektif kamera (Ege, 2026-12-08: "isometrik bir 3d yapı"): oyunun varsayılan görünümü, yakın ve uzak.
+            {
+                CellCoord lastCell = playController.Session.LastPlacedCell;
+                Vector3 lastNormal = playController.MapView.transform.TransformDirection(playController.MapView.CellNormal(lastCell));
+                float radius = playController.MapView.PlanetRadius * playController.MapView.transform.lossyScale.x;
+                Vector3 keepPosition = camera.transform.position;
+                Quaternion keepRotation = camera.transform.rotation;
+                float keepFar = camera.farClipPlane;
+                var sizes = new[] { MainSceneSetup.CameraOrthographicSize, Game.Play.CameraController.DefaultMinSize,
+                    Game.Play.CameraMath.PlanetFrameSize(radius, 16f / 9f) };
+                string[] names = { "43-egik-kamera", "43-egik-kamera-yakin", "43-egik-kamera-gezegen" };
+                for (int i = 0; i < sizes.Length; i++)
+                {
+                    PoseTilted(camera, lastNormal, radius, sizes[i]);
+                    CaptureComposite(camera, uiCamera, sizes[i], hud, names[i]);
+                }
+                camera.orthographic = true;
+                camera.farClipPlane = keepFar;
+                camera.transform.SetPositionAndRotation(keepPosition, keepRotation);
+            }
             playController.Session.EndGame();
             hud.SkipGameOverDrop();
             CaptureFlat(uiCamera, "30-zincir-sonu");
@@ -884,6 +904,18 @@ namespace MarsRomantik.EditorTools
         }
 
         /// <summary>Kamera, hücrenin üstündeki yüzey noktasına bakarken ekranın yatay ekseninde eğilir (0: tepeden).</summary>
+        // Oyundaki eğik kameranın pozu (CameraController.ApplyOrbit ile aynı hesap).
+        private static void PoseTilted(Camera camera, Vector3 normal, float radius, float size)
+        {
+            Vector2 angles = Game.Play.CameraMath.FacePoint(normal);
+            camera.orthographic = false;
+            camera.orthographicSize = size;
+            camera.fieldOfView = Game.Play.CameraMath.TiltedPose(Game.Play.CameraMath.OrbitRotation(angles.x, angles.y), size, radius,
+                16f / 9f, Game.Play.CameraController.DefaultMaxSize, out Vector3 position, out Quaternion rotation);
+            camera.transform.SetPositionAndRotation(position, rotation);
+            camera.farClipPlane = 120f;
+        }
+
         internal static void FaceTilted(Camera camera, MapView view, CellCoord cell, float tiltDegrees)
         {
             Face(camera, view, cell);

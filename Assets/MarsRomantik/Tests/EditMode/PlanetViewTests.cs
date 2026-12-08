@@ -385,6 +385,69 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Camera_FacesACell_AndOrbitsAroundThePlanet()
         {
+            bool wasTopDown = GameSettings.Current.Get(GameSetting.TopDownCamera);
+            GameSettings.Current.Set(GameSetting.TopDownCamera, true); // eski tepeden kamera
+            try
+            {
+                TopDownCameraFacesACell();
+            }
+            finally
+            {
+                GameSettings.Current.Set(GameSetting.TopDownCamera, wasTopDown);
+            }
+        }
+
+        // Ege (2026-12-08): varsayılan kamera eğik perspektif; yakında yüzeye eğik bakar, hücre ekranın ortasında kalır,
+        // ufuk ekranın üstüne doğrudur. Bütün gezegen görünümünde eğim kalkar ve gezegen ortada durur.
+        [Test]
+        public void TiltedCamera_LooksAtTheCellObliquely_AndStraightenUpWhenZoomedOut()
+        {
+            bool wasTopDown = GameSettings.Current.Get(GameSetting.TopDownCamera);
+            GameSettings.Current.Set(GameSetting.TopDownCamera, false);
+            try
+            {
+                var cameraObject = new GameObject("Kamera");
+                _created.Add(cameraObject);
+                var camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = CameraController.DefaultMinSize;
+                var controller = cameraObject.AddComponent<CameraController>();
+                controller.PlanetRadius = () => _mapView.PlanetRadius;
+                CellCoord cell = At(3, 3);
+                Vector3 normal = _mapView.CellNormal(cell);
+                controller.Face(normal);
+                Assert.IsFalse(camera.orthographic, "Eğik kamera perspektiftir");
+                float tilt = Vector3.Angle(-cameraObject.transform.forward, normal);
+                Assert.AreEqual(CameraMath.MaxTiltDegrees, tilt, 1.5f, "Yakında yüzeye eğik bakar");
+                Vector3 cellPoint = _mapView.CellPoint(cell, 0f);
+                Vector3 viewport = camera.WorldToViewportPoint(cellPoint);
+                Assert.AreEqual(0.5f, viewport.x, 0.02f, "Hücre ortada");
+                Assert.AreEqual(0.5f, viewport.y, 0.02f, "Hücre ortada");
+                Assert.Greater(Vector3.Dot(cameraObject.transform.up, normal), 0.3f, "Ufuk ekranın üstüne doğru");
+                Assert.Less(cameraObject.transform.position.magnitude, CameraMath.MaxCameraDistance + 1e-3f, "Yıldız küresinin içinde");
+                Assert.Greater(cameraObject.transform.position.magnitude, _mapView.PlanetRadius + 0.5f, "Gezegenin dışında");
+
+                controller.ZoomBy(-1000f);
+                Assert.Less(Vector3.Angle(-cameraObject.transform.forward, normal), 0.5f, "En uzakta eğim yok");
+                Vector3 center = camera.WorldToViewportPoint(Vector3.zero);
+                Assert.AreEqual(0.5f, center.x, 0.01f, "Gezegen ortada");
+                Assert.AreEqual(0.5f, center.y, 0.01f, "Gezegen ortada");
+                Assert.Less(cameraObject.transform.position.magnitude, CameraMath.MaxCameraDistance + 1e-3f, "Uzakta da yıldız küresinin içinde");
+                Vector3 edge = camera.WorldToViewportPoint(cameraObject.transform.up * _mapView.PlanetRadius);
+                Assert.Less(edge.y, 1f, "Bütün gezegen ekrana sığar");
+
+                GameSettings.Current.Set(GameSetting.TopDownCamera, true);
+                controller.ApplyOrbit();
+                Assert.IsTrue(camera.orthographic, "Ayar tepeden kameraya döndürür");
+            }
+            finally
+            {
+                GameSettings.Current.Set(GameSetting.TopDownCamera, wasTopDown);
+            }
+        }
+
+        private void TopDownCameraFacesACell()
+        {
             var cameraObject = new GameObject("Kamera");
             _created.Add(cameraObject);
             var camera = cameraObject.AddComponent<Camera>();

@@ -81,10 +81,10 @@ namespace MarsRomantik.Tests.EditMode
                 camera.orthographicSize = 4f;
                 var controller = host.AddComponent<CameraController>();
                 controller.SetOrbit(10f, 20f);
-                Vector3 start = host.transform.position;
+                Vector2 start = new Vector2(controller.Yaw, controller.Pitch);
                 controller.ZoomAround(new Vector2(500f, 180f), 3f);
                 Assert.AreEqual(3f, camera.orthographicSize, 1e-5f);
-                Assert.AreEqual(start, host.transform.position, "Yörünge değişmez");
+                Assert.AreEqual(start, new Vector2(controller.Yaw, controller.Pitch), "Yörünge değişmez");
                 controller.ZoomAround(new Vector2(320f, 180f), 100f);
                 Assert.AreEqual(controller.MaxSize, camera.orthographicSize, 1e-5f, "Sınırlı");
             }
@@ -147,7 +147,7 @@ namespace MarsRomantik.Tests.EditMode
                     MarsRomantik.Core.Tiles.Tile.Uniform(MarsRomantik.Core.Tiles.EdgeType.Circle)));
                 Assert.IsNotNull(cameraController.PlanetRadius, "Denetleyici gezegeni kameraya bildirir");
                 Vector3 startNormal = mapView.CellNormal(controller.Session.Map.StartCell);
-                Assert.Greater(Vector3.Dot(-cameraHost.transform.forward, startNormal), 0.999f, "Oyun başında başlangıç karosuna karşıdan bakılır");
+                Assert.Greater(Vector3.Dot(CameraMath.OrbitRotation(cameraController.Yaw, cameraController.Pitch) * Vector3.back, startNormal), 0.999f, "Oyun başında başlangıç karosuna karşıdan bakılır");
                 var session = controller.Session;
                 // Doğuya uzanan bir zincir: her adımda dünyada en doğudaki boş komşu.
                 var cell = MarsRomantik.Core.Grid.CellCoord.Origin;
@@ -168,11 +168,11 @@ namespace MarsRomantik.Tests.EditMode
                     Assert.AreEqual(MarsRomantik.Core.Map.PlacementResult.Ok, session.TryPlaceHand(cell));
                 }
                 cameraController.Pan(new Vector2(4f, -2.5f));
-                Vector3 forwardBefore = cameraHost.transform.forward;
+                Vector2 orbitBefore = new Vector2(cameraController.Yaw, cameraController.Pitch);
                 cameraController.FlyHome(); // editörde anında
                 Assert.AreEqual(CameraMath.PlanetFrameSize(mapView.PlanetRadius, camera.aspect), camera.orthographicSize, 1e-3f,
                     "Home bütün gezegeni gösterir");
-                Assert.Greater(Vector3.Dot(forwardBefore, cameraHost.transform.forward), 0.9999f, "Home yönü değiştirmez");
+                Assert.AreEqual(orbitBefore, new Vector2(cameraController.Yaw, cameraController.Pitch), "Home yönü değiştirmez");
                 Assert.LessOrEqual(camera.orthographicSize, cameraController.MaxSize + 1e-4f);
             }
             finally

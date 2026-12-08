@@ -61,6 +61,12 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun içi arayüz büyük (QoL, Ege 2026-12-08: telefonda ve küçük pencerede okunsun). Varsayılan kapalı.</summary>
         LargeUi = 6,
+
+        /// <summary>
+        /// Kamera tepeden bakar (eski görünüm). Kapalıyken (varsayılan) perspektif kamera yüzeye eğik bakar (Ege, 2026-12-08:
+        /// "isometrik bir 3d yapı deneyelim").
+        /// </summary>
+        TopDownCamera = 7,
     }
 
     /// <summary>
@@ -70,7 +76,7 @@ namespace MarsRomantik.Game.Play
     /// </summary>
     public sealed class GameSettings
     {
-        public const int Count = 7;
+        public const int Count = 8;
         private const string Prefix = "MarsRomantik.Settings.";
 
         private static GameSettings _current;
@@ -108,6 +114,7 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.WheelRotates: return false;
                 case GameSetting.ReduceMotion: return false;
                 case GameSetting.LargeUi: return false;
+                case GameSetting.TopDownCamera: return false;
                 default: return true; // animasyon, ipuçları, uyum satırı açık
             }
         }
@@ -253,6 +260,7 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.FitLine: return "Show match count: " + (on ? "On" : "Off");
                 case GameSetting.ReduceMotion: return "Reduce motion: " + (on ? "On" : "Off");
                 case GameSetting.LargeUi: return "Game UI size: " + (on ? "Large" : "Normal");
+                case GameSetting.TopDownCamera: return "Camera: " + (on ? "Top-down" : "Tilted");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }
         }

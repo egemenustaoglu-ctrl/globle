@@ -790,6 +790,7 @@ namespace MarsRomantik.Game.Play
                     _menuZoomed = true;
                 }
                 viewCamera.orthographicSize = CameraMath.PlanetFrameSize(_mapView.PlanetRadius * transform.lossyScale.x, viewCamera.aspect) * 1.05f;
+                menuCamera.ApplyOrbit(); // eğik kamerada uzaklık boyuta bağlı
                 menuCamera.IdleSpinDegreesPerSecond = MenuSpinDegreesPerSecond;
             }
             if (highlight != null)

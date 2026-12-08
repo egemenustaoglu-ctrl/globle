@@ -317,7 +317,12 @@ namespace MarsRomantik.Game.Play
         public static bool FacesCamera(Camera viewCamera, MapView mapView, CellCoord cell)
         {
             Vector3 normal = mapView.transform.TransformDirection(mapView.CellNormal(cell));
-            return Vector3.Dot(normal, -viewCamera.transform.forward) > 0.2f;
+            Vector3 toCamera = -viewCamera.transform.forward;
+            if (!viewCamera.orthographic) // eğik perspektif kamera: hücreden kameraya
+            {
+                toCamera = (viewCamera.transform.position - mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f))).normalized;
+            }
+            return Vector3.Dot(normal, toCamera) > 0.2f;
         }
 
         // Ekranda "yukarı" yönün harita nesnesindeki karşılığı (gezegende kuzey yok; etiket karonun ekranda üstünde durur).

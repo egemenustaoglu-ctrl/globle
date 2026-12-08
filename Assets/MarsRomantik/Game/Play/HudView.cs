@@ -87,6 +87,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Ayarlar: oyun içi arayüz boyu Normal / Large (QoL, 2026-12-08).</summary>
         ToggleUiSize = 41,
+
+        /// <summary>Ayarlar: kamera eğik ya da tepeden (2026-12-08).</summary>
+        ToggleCamera = 42,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -899,6 +902,7 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleUiSize, settings.Label(GameSetting.LargeUi), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleCamera, settings.Label(GameSetting.TopDownCamera), true, default));
                     // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
                     buttons.Add(new HudButtonSlot(HudButton.SoundVolume, GameSettings.VolumeLabel("Sound", settings.SoundVolume), true, default,
                         settings.SoundVolume));
@@ -1693,6 +1697,10 @@ namespace MarsRomantik.Game.Play
                     return true;
                 case HudButton.ToggleFitLine:
                     GameSettings.Current.Toggle(GameSetting.FitLine);
+                    Refresh();
+                    return true;
+                case HudButton.ToggleCamera:
+                    GameSettings.Current.Toggle(GameSetting.TopDownCamera);
                     Refresh();
                     return true;
                 case HudButton.ToggleUiSize:
