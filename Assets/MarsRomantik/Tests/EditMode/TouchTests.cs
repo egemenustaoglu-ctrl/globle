@@ -53,7 +53,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreNotEqual(before, controller.Session.HandRotation, "Karo döndü");
 
             // Düğmenin hemen dışına dokunmak da basar; uzağa dokunmak basmaz.
-            var outside = new Vector2Int(rotate.Rect.xMax + 2, rotate.Rect.y + rotate.Rect.height / 2);
+            var outside = new Vector2Int(rotate.Rect.x + rotate.Rect.width / 2, rotate.Rect.yMax + 2); // hemen üstü (yanında "?" var)
             Assert.AreEqual(HudButton.None, hud.ButtonAt(outside));
             Assert.AreEqual(HudButton.RotateTile, hud.ButtonNear(outside, HudView.TouchSlop));
             Assert.AreEqual(HudButton.None, hud.ButtonNear(new Vector2Int(0, 0), HudView.TouchSlop), "Ekranın ortası boş");

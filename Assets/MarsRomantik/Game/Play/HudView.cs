@@ -643,6 +643,9 @@ namespace MarsRomantik.Game.Play
                 ? "Daily planet · best " + best + tail : "Daily planet · " + DailyPlanet.Label(today) + tail, true, default);
         }
 
+        /// <summary>Oyun içi yardım düğmesinin yazısı.</summary>
+        public const string HelpLabel = "?";
+
         /// <summary>Kontroller kartının satırları (tuşlar ve fare); tekerlek satırı ayara göre.</summary>
         public static List<string> ControlLines(bool wheelRotates)
         {
@@ -1182,7 +1185,8 @@ namespace MarsRomantik.Game.Play
                 case HudButton.Chain:
                     return StartChain();
                 case HudButton.Controls:
-                    OpenScreen(MenuScreen.Controls);
+                case HudButton.Help:
+                    OpenScreen(MenuScreen.Controls); // oyunun içinden açıldıysa Geri oyuna döner
                     return true;
                 case HudButton.RotateTile:
                     controller?.RotateHand();
@@ -3524,6 +3528,12 @@ namespace MarsRomantik.Game.Play
                 int undoIndex = buttons.FindIndex(b => b.Id == HudButton.Undo);
                 buttons.Insert(undoIndex >= 0 ? undoIndex + 1 : buttons.Count,
                     new HudButtonSlot(HudButton.RotateTile, "Rotate", _session != null && _session.HasHand, default));
+            }
+            if (playing)
+            {
+                // "?" (UX turu, 2026-12-08): kontroller kartı oyunun içinden de açılır (yalnızca duraklatma menüsünde değil).
+                int after = buttons.FindLastIndex(b => b.Id == HudButton.Undo || b.Id == HudButton.RotateTile);
+                buttons.Insert(after >= 0 ? after + 1 : buttons.Count, new HudButtonSlot(HudButton.Help, HelpLabel, true, default));
             }
             if (_sharedUntil > 0f && Application.isPlaying && Time.unscaledTime >= _sharedUntil)
             {

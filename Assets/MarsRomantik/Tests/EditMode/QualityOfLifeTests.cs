@@ -192,6 +192,18 @@ namespace MarsRomantik.Tests.EditMode
             hud.Configure(controller, null, null);
             controller.Begin(new ListSource(new[] { Tile.Uniform(EdgeType.Neutral), Tile.Uniform(EdgeType.Neutral) }));
             hud.Bind();
+            // UX turu (2026-12-08): "?" oyunun içinden kontroller kartını açar, Geri oyuna döner.
+            hud.TickHover();
+            Assert.IsTrue(hud.TryGetButton(HudButton.Help, out HudButtonSlot help));
+            Assert.AreEqual(HudView.HelpLabel, help.Label);
+            Assert.IsTrue(hud.Press(HudButton.Help));
+            Assert.AreEqual(MenuScreen.Controls, hud.Screen);
+            Assert.IsFalse(controller.InputEnabled, "Kart açıkken karo konmaz");
+            hud.Back();
+            Assert.AreEqual(MenuScreen.None, hud.Screen);
+            Assert.IsFalse(hud.IsPaused, "Doğrudan oyuna döner");
+            Assert.IsTrue(controller.InputEnabled);
+
             hud.TogglePause();
             Assert.IsTrue(hud.Press(HudButton.Controls));
             Assert.AreEqual(MenuScreen.Controls, hud.Screen);
