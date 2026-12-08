@@ -312,6 +312,10 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(1, LevelProgress.Current.Unlocked);
                 StringAssert.DoesNotContain("unlocked", _hud.ShownText);
                 StringAssert.Contains("Cover all 24 cells to unlock Globle 2", _hud.ShownText, "Ne yapacağını bilsin");
+                // UX turu (2026-12-08): asıl düğme "Try again" ve bir ipucu.
+                StringAssert.Contains(HudView.RetryTip(_controller.Session.PlacedCount), _hud.ShownText);
+                Assert.IsTrue(_hud.TryGetButton(HudButton.NewGame, out HudButtonSlot retry));
+                Assert.AreEqual(HudView.RetryLabel, retry.Label);
                 _controller.Begin();
                 Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeniden küçük gezegen");
             }

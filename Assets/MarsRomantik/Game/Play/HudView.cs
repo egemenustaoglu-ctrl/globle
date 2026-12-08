@@ -655,6 +655,26 @@ namespace MarsRomantik.Game.Play
         /// <summary>Günlük oyunun sonunda geri sayım satırı: "Next daily planet in 5h 12m".</summary>
         public static string DailyCountdownLine(DateTime utcNow) => "Next daily planet in " + DailyPlanet.Countdown(DailyPlanet.UntilNext(utcNow));
 
+        /// <summary>İlk gezegen kaplanamadığında asıl düğme.</summary>
+        public const string RetryLabel = "Try again";
+
+        private static readonly string[] RetryTips =
+        {
+            "Tip: all 5 sides matching gives +1 tile",
+            "Tip: finished quests give extra tiles",
+            "Tip: rotate the tile before you place it",
+        };
+
+        /// <summary>Kaplanamayan ilk gezegenin ipucu (hamle sayısına göre döner).</summary>
+        public static string RetryTip(int placed) => RetryTips[Mathf.Abs(placed) % RetryTips.Length];
+
+        /// <summary>Biten oyun Globle 1'di, gezegen kaplanamadı ve Globle 2 henüz kapalı: "Try again" ve ipucu.</summary>
+        public static bool FirstPlanetRetry(PlacementSession session, LevelProgress progress)
+        {
+            return session != null && session.IsOver && !session.Map.IsFull && progress != null && progress.Unlocked < 2
+                && LevelProgress.LevelOf(session.Map.Planet.Size) == 1;
+        }
+
         /// <summary>Oyun içi yardım düğmesinin yazısı.</summary>
         public const string HelpLabel = "?";
 
@@ -3395,6 +3415,11 @@ namespace MarsRomantik.Game.Play
                 {
                     lines.Insert(Mathf.Min(3, lines.Count), goal);
                 }
+                if (FirstPlanetRetry(_session, LevelProgress.Current))
+                {
+                    // İlk gezegen kaplanamadı (UX turu, 2026-12-08): ne yapacağı belli olsun, bir ipucu.
+                    lines.Insert(Mathf.Min(4, lines.Count), RetryTip(_session.PlacedCount));
+                }
             }
             if (_session != null && _session.IsOver && controller != null && controller.CompletedDemo && lines.Count > 0)
             {
@@ -3563,6 +3588,15 @@ namespace MarsRomantik.Game.Play
             if (share >= 0 && ShowsCopied)
             {
                 buttons[share] = new HudButtonSlot(HudButton.Share, SharedLabel, true, default);
+            }
+            if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.HasHighScoreResult
+                && !controller.IsChain && !controller.IsDaily && FirstPlanetRetry(_session, LevelProgress.Current))
+            {
+                int retry = buttons.FindIndex(b => b.Id == HudButton.NewGame);
+                if (retry >= 0 && buttons[retry].Label == "New game")
+                {
+                    buttons[retry] = new HudButtonSlot(HudButton.NewGame, RetryLabel, true, default);
+                }
             }
             if (_session != null && _session.IsOver && _screen == MenuScreen.None && controller != null && controller.IsChain)
             {
