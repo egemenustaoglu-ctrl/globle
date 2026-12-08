@@ -77,6 +77,101 @@ namespace MarsRomantik.Game.View
         }
 
         /// <summary>
+        /// Hücreye en iyi oturan düzenli Kahire beşgeni (Ege, 2026-12-08): biçim her hücrede aynıdır, yalnızca hücrenin
+        /// düzleminde döner ve ölçeklenir. <paramref name="scale"/> null ise hücreye sığan en büyük boy (komşusuna binmez);
+        /// değilse verilen boy (gezegen ortak ölçeği, <see cref="RegularScaleFor"/>).
+        /// </summary>
+        public static CellShape FromCellRegular(CellLayout layout, CellCoord cell, float? scale = null)
+        {
+            Vector2[] c = LocalCorners(layout, cell);
+            float angle = BestAngle(c);
+            float size = scale ?? InsideScale(c, angle);
+            float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
+            var corners = new Vector3[N];
+            for (int i = 0; i < N; i++)
+            {
+                Vector3 r = TileGeometry.CornerBefore(i, size);
+                corners[i] = new Vector3(cs * r.x - sn * r.z, 0f, sn * r.x + cs * r.z);
+            }
+            return FromCorners(corners);
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<int, float> UniformScales =
+            new System.Collections.Generic.Dictionary<int, float>();
+
+        /// <summary>Gezegenin bütün hücrelerinde binmeden sığan ortak düzenli beşgen boyu (boy başına önbellekli).</summary>
+        public static float RegularScaleFor(CellLayout layout)
+        {
+            int key = layout.Planet.Size;
+            lock (UniformScales)
+            {
+                if (!UniformScales.TryGetValue(key, out float scale))
+                {
+                    scale = float.MaxValue;
+                    for (int i = 0; i < layout.Planet.CellCount; i++)
+                    {
+                        Vector2[] c = LocalCorners(layout, new CellCoord(key, i));
+                        scale = Mathf.Min(scale, InsideScale(c, BestAngle(c)));
+                    }
+                    UniformScales.Add(key, scale);
+                }
+                return scale;
+            }
+        }
+
+        private static Vector2[] LocalCorners(CellLayout layout, CellCoord cell)
+        {
+            var c = new Vector2[N];
+            for (int i = 0; i < N; i++)
+            {
+                var (x, z) = layout.LocalCorner(cell, i);
+                c[i] = new Vector2((float)x, (float)z);
+            }
+            return c;
+        }
+
+        // Düzenli köşeleri hücre köşelerine en iyi oturtan dönüş (en küçük kareler, merkezler ortak).
+        private static float BestAngle(Vector2[] c)
+        {
+            float dot = 0f, cross = 0f;
+            for (int i = 0; i < N; i++)
+            {
+                Vector3 r = TileGeometry.CornerBefore(i, 1f);
+                dot += r.x * c[i].x + r.z * c[i].y;
+                cross += r.x * c[i].y - r.z * c[i].x;
+            }
+            return Mathf.Atan2(cross, dot);
+        }
+
+        // Dönmüş düzenli beşgenin hücre çokgeninin içinde kaldığı en büyük ölçek (köşeleri merkezden ışınla sınırlar).
+        private static float InsideScale(Vector2[] c, float angle)
+        {
+            float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
+            float best = float.MaxValue;
+            for (int k = 0; k < N; k++)
+            {
+                Vector3 r = TileGeometry.CornerBefore(k, 1f);
+                var f = new Vector2(cs * r.x - sn * r.z, sn * r.x + cs * r.z);
+                for (int j = 0; j < N; j++)
+                {
+                    Vector2 a = c[j], e = c[(j + 1) % N] - a;
+                    float den = f.x * e.y - f.y * e.x;
+                    if (Mathf.Abs(den) < 1e-6f)
+                    {
+                        continue;
+                    }
+                    float u = (a.x * e.y - a.y * e.x) / den;
+                    float v = (a.x * f.y - a.y * f.x) / den;
+                    if (u > 0f && v >= -1e-4f && v <= 1f + 1e-4f)
+                    {
+                        best = Mathf.Min(best, u);
+                    }
+                }
+            }
+            return best == float.MaxValue ? 1f : best;
+        }
+
+        /// <summary>
         /// Beş köşe ve beş kıvrım noktasından (kenar i: köşe i → orta i → köşe i + 1) şekil. Kenarlar iki parçalıdır;
         /// kapı orta noktadır. Şekil içbükey olabilir ama merkezden bakınca yıldız biçimli olmalı: her parça merkezi
         /// sağında bırakır (saat yönü). Değilse ArgumentException.

@@ -93,6 +93,12 @@ namespace MarsRomantik.EditorTools
             camera.allowMSAA = true;
             Face(camera, view, map.StartCell);
 
+            if (LookOnly)
+            {
+                CaptureLookOptions(camera, view, palette, material);
+                return true;
+            }
+
             Capture(camera, Game.Play.CameraController.DefaultMinSize, "1-en-yakin");
             Capture(camera, MainSceneSetup.CameraOrthographicSize, "2-varsayilan");
             Capture(camera, Game.Play.CameraController.DefaultMaxSize, "3-en-uzak");
@@ -854,6 +860,79 @@ namespace MarsRomantik.EditorTools
                 return;
             }
             Debug.LogWarning("QA tutorial: ders " + (hud.Tutorial != null ? hud.Tutorial.Step.ToString() : "-") + " için hamle bulunamadı");
+        }
+
+        /// <summary>Yalnızca görünüm seçeneklerini çeker (karo şekli, kalınlık, kamera eğimi; Ege 2026-12-08).</summary>
+        public static bool LookOnly;
+
+        /// <summary>Komut satırı: sahneyi kurar, yalnızca görünüm seçeneklerini çeker (QA-Captures/gorunum).</summary>
+        public static void RunLookAfterSetup()
+        {
+            LookOnly = true;
+            RunAfterSetup();
+        }
+
+        /// <summary>Kamera, hücrenin üstündeki yüzey noktasına bakarken ekranın yatay ekseninde eğilir (0: tepeden).</summary>
+        internal static void FaceTilted(Camera camera, MapView view, CellCoord cell, float tiltDegrees)
+        {
+            Face(camera, view, cell);
+            Vector3 focus = view.transform.TransformPoint(view.CellToLocalPosition(cell));
+            camera.transform.rotation = Quaternion.AngleAxis(-tiltDegrees, camera.transform.right) * camera.transform.rotation;
+            camera.transform.position = focus - camera.transform.forward * 40f;
+        }
+
+        private static void CaptureLookOptions(Camera camera, MapView view, TilePalette palette, Material material)
+        {
+            CellMap map = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(2, 400),
+                Game.Play.PlacementController.DefaultSeed, 60);
+            var serialized = new SerializedObject(palette);
+            float thickness = palette.Thickness;
+            foreach (int shape in new[] { 0, 1, 2 })
+            {
+                StylePrototype.CellShapeStyle = shape;
+                view.Configure(palette, material, 1f);
+                view.Rebuild(map);
+                Face(camera, view, map.StartCell);
+                Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f), "gorunum/sekil-" + shape + "-gezegen");
+                Capture(camera, Game.Play.CameraController.DefaultMinSize, "gorunum/sekil-" + shape + "-yakin");
+            }
+            foreach (float t in new[] { 0.32f, 0.16f, 0.08f })
+            {
+                serialized.FindProperty("thickness").floatValue = t;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+                view.Configure(palette, material, 1f);
+                view.Rebuild(map);
+                FaceTilted(camera, view, map.StartCell, 0f);
+                Capture(camera, MainSceneSetup.CameraOrthographicSize, "gorunum/kalinlik-" + Mathf.RoundToInt(t * 100f));
+                foreach (float tilt in new[] { 30f, 50f })
+                {
+                    FaceTilted(camera, view, map.StartCell, tilt);
+                    Capture(camera, MainSceneSetup.CameraOrthographicSize, "gorunum/kalinlik-" + Mathf.RoundToInt(t * 100f) + "-egim-" + tilt);
+                }
+            }
+            // Perspektif kamera: yüzeye yakın, eğik bakış (izometrik/3B deneme). Görüş yüksekliği ortografikle aynı.
+            serialized.FindProperty("thickness").floatValue = 0.1f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            view.Configure(palette, material, 1f);
+            view.Rebuild(map);
+            camera.orthographic = false;
+            foreach (float fov in new[] { 20f, 40f, 41f })
+            {
+                camera.fieldOfView = fov == 41f ? 40f : fov;
+                float view2 = fov == 41f ? Game.Play.CameraController.DefaultMinSize : MainSceneSetup.CameraOrthographicSize;
+                float distance = view2 / Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                foreach (float tilt in new[] { 0f, 35f, 55f })
+                {
+                    FaceTilted(camera, view, map.StartCell, tilt);
+                    Vector3 focus = view.transform.TransformPoint(view.CellToLocalPosition(map.StartCell));
+                    camera.transform.position = focus - camera.transform.forward * distance;
+                    Capture(camera, MainSceneSetup.CameraOrthographicSize, "gorunum/perspektif-" + fov + "-egim-" + tilt, snap: false);
+                }
+            }
+            camera.orthographic = true;
+            serialized.FindProperty("thickness").floatValue = thickness;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            StylePrototype.Reset();
         }
 
         /// <summary>Yalnızca hareket videolarının karelerini çeker (Unity -qaHareket).</summary>

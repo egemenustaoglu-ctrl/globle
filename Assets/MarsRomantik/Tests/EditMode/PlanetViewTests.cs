@@ -88,16 +88,40 @@ namespace MarsRomantik.Tests.EditMode
             Transform t = tileObject.transform;
             Assert.AreEqual(0f, (t.localPosition - _mapView.CellToLocalPosition(cell)).magnitude, 1e-4f);
             Assert.Greater(Vector3.Dot(t.up, _mapView.CellNormal(cell)), 0.9999f, "Karonun yukarısı hücrenin dışa bakan normali");
-            // Karonun köşeleri hücrenin gerçek köşelerinin üstünde.
+            // Karo düzenli Kahire beşgeni (Ege, 2026-12-08): köşeleri hücrenin gerçek köşelerine yakın, kenar oranları
+            // düzenli şekildeki gibi.
             CellShape shape = _mapView.ShapeOf(cell);
             var layout = _mapView.Layout;
+            float scale = (shape.CornerAfter(0) - shape.CornerBefore(0)).magnitude
+                / (TileGeometry.CornerAfter(0, 1f) - TileGeometry.CornerBefore(0, 1f)).magnitude;
             for (int c = 0; c < 5; c++)
             {
+                float edge = (shape.CornerAfter(c) - shape.CornerBefore(c)).magnitude;
+                float regular = (TileGeometry.CornerAfter(c, 1f) - TileGeometry.CornerBefore(c, 1f)).magnitude * scale;
+                Assert.AreEqual(regular, edge, 1e-3f, $"kenar {c} düzenli değil");
                 Vector3 world = _mapView.CellLocalToMap(cell, shape.CornerBefore(c));
                 Vec3 corner = layout.Corner(cell, c);
                 var expected = new Vector3((float)corner.X, (float)corner.Y, (float)corner.Z);
-                // Köşe hücre düzlemine izdüşer: kürenin eğriliği kadar (birkaç yüzde) aşağıda kalabilir.
-                Assert.Less((world - expected).magnitude, 0.08f, $"köşe {c}");
+                Assert.Less((world - expected).magnitude, 0.35f, $"köşe {c}");
+            }
+        }
+
+        [Test]
+        public void RegularTiles_StayInsideTheirCells()
+        {
+            foreach (int size in Planet.Sizes)
+            {
+                var layout = new CellLayout(Planet.Get(size), 1.0);
+                for (int index = 0; index < Planet.CellCountFor(size); index++)
+                {
+                    var cell = new CellCoord(size, index);
+                    CellShape cellShape = CellShape.FromCell(layout, cell);
+                    CellShape tile = CellShape.FromCellRegular(layout, cell);
+                    for (int c = 0; c < 5; c++)
+                    {
+                        Assert.LessOrEqual(Outside(cellShape, tile.CornerBefore(c)), 1e-3f, $"{cell} köşe {c} komşuya biniyor");
+                    }
+                }
             }
         }
 

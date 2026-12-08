@@ -76,9 +76,20 @@
         /// <summary>Seçilen karo sınırı: renklerde beyaz, beyaz alanlarda lila çizgi.</summary>
         public const int DefaultTileBorder = 2;
 
+        /// <summary>
+        /// Karo şekli (Ege, 2026-12-08: "Kahire beşgenine dönelim, asimetrik beşgenler olmayacak"): 0 hücrenin kendi
+        /// köşeleri (eğri büğrü, boşluksuz), 1 düzenli Kahire beşgeni, hepsi aynı boy (binmeyecek en büyük ortak ölçek),
+        /// 2 düzenli Kahire beşgeni, her hücrede sığan en büyük boy.
+        /// </summary>
+        public static int CellShapeStyle = DefaultCellShapeStyle;
+
+        /// <summary>Seçilen karo şekli.</summary>
+        public const int DefaultCellShapeStyle = 2;
+
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()
         {
+            CellShapeStyle = DefaultCellShapeStyle;
             TileBorder = DefaultTileBorder;
             QuestTileStyle = DefaultQuestTileStyle;
             Symbols = SymbolMode.PerRun;

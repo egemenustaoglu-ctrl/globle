@@ -83,7 +83,18 @@ namespace MarsRomantik.Game.View
         {
             if (!_shapes.TryGetValue(cell, out CellShape shape))
             {
-                shape = CellShape.FromCell(Layout, cell);
+                switch (StylePrototype.CellShapeStyle)
+                {
+                    case 1:
+                        shape = CellShape.FromCellRegular(Layout, cell, CellShape.RegularScaleFor(Layout));
+                        break;
+                    case 2:
+                        shape = CellShape.FromCellRegular(Layout, cell);
+                        break;
+                    default:
+                        shape = CellShape.FromCell(Layout, cell);
+                        break;
+                }
                 _shapes.Add(cell, shape);
             }
             return shape;
