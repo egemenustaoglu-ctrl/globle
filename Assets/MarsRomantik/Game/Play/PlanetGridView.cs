@@ -51,11 +51,14 @@ namespace MarsRomantik.Game.Play
                 var cell = new CellCoord(planet.Size, index);
                 bool empty = !map.IsOccupied(cell);
                 Vector3 center = ToVector(layout.CellToWorld(cell));
+                // Dolu hücrenin gövdesi ışık renginde (Ege, 2026-12-08: "beşgenler arası boşluklardan ışık hüzmesi gibi bir
+                // şey çıksın"): düzenli karo ile hücre sınırı arasındaki aralıktan ışık sızar.
+                InkSurface body = empty ? InkSurface.Planet : GapLight;
                 for (int e = 0; e < CellEdges.Count; e++)
                 {
                     Vector3 c0 = ToVector(layout.Corner(cell, e)) * sink;
                     Vector3 c1 = ToVector(layout.Corner(cell, (e + 1) % CellEdges.Count)) * sink;
-                    buffer.AddTriangleOutward(center * sink, c0, c1, InkSurface.Planet, Vector3.zero);
+                    buffer.AddTriangleOutward(center * sink, c0, c1, body, Vector3.zero);
                 }
                 // Gezegen gövdesi (Ege, 2026-12-08: "karolar gezegene cuk diye otursun"): her hücre kendi düzleminde
                 // düz bir beşgen; karo tam bu düzlemin üstüne oturur, gövde karonun içinden taşmaz.
@@ -64,7 +67,7 @@ namespace MarsRomantik.Game.Play
                 {
                     Vector3 p0 = mapView.CellLocalToMap(cell, PlaneCorner(layout, cell, e));
                     Vector3 p1 = mapView.CellLocalToMap(cell, PlaneCorner(layout, cell, (e + 1) % CellEdges.Count));
-                    buffer.AddTriangleOutward(planeCenter, p0, p1, InkSurface.Planet, Vector3.zero);
+                    buffer.AddTriangleOutward(planeCenter, p0, p1, body, Vector3.zero);
                 }
                 if (!empty)
                 {
@@ -96,6 +99,7 @@ namespace MarsRomantik.Game.Play
                 }
             }
             EdgeCount = edges;
+            RefreshBeams(mapView, layout, map);
             ViewObjects.Destroy(_mesh);
             _mesh = buffer.ToMesh("Gezegen ızgarası");
             if (_object == null)
@@ -111,6 +115,99 @@ namespace MarsRomantik.Game.Play
             _object.GetComponent<MeshFilter>().sharedMesh = _mesh;
             _object.SetActive(true); // gövde her zaman görünür (gezegen dolu olsa da karoların arası koyu derz)
         }
+
+        // ---------- Işık hüzmeleri (Ege, 2026-12-08: "beşgenler arası boşluklardan ışık hüzmesi gibi bir şey") ----------
+
+        /// <summary>Hüzmenin yüksekliği (hücre boyutu 1 iken).</summary>
+        public const float BeamHeight = 0.42f;
+
+        /// <summary>Hüzmenin dibindeki saydamlık (tepede sıfır).</summary>
+        public const float BeamAlpha = 0.5f;
+
+        /// <summary>Hüzmelerin malzemesi (Resources).</summary>
+        public const string BeamMaterialName = "LightBeam";
+
+        private GameObject _beamObject;
+        private Mesh _beamMesh;
+        private static Material _beamMaterial;
+
+        /// <summary>Çizilen hüzme sayısı (dolu hücrelerin kenarları; ortak kenar bir kez).</summary>
+        public int BeamCount { get; private set; }
+
+        // Dolu her hücrenin gerçek kenarından yukarı yükselen, tepeye doğru sönen ince ışık perdesi.
+        private void RefreshBeams(MapView mapView, CellLayout layout, CellMap map)
+        {
+            Planet planet = map.Planet;
+            var vertices = new System.Collections.Generic.List<Vector3>();
+            var colors = new System.Collections.Generic.List<Color>();
+            var indices = new System.Collections.Generic.List<int>();
+            Color glow = BauhausPalette.Glow;
+            Color bottom = new Color(glow.r, glow.g, glow.b, BeamAlpha);
+            Color top = new Color(glow.r, glow.g, glow.b, 0f);
+            Vector3 up = Vector3.up * BeamHeight;
+            Vector3 lift = Vector3.up * Lift;
+            int beams = 0;
+            foreach (CellCoord cell in map.OccupiedCells)
+            {
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    var neighbor = new CellCoord(planet.Size, planet.Neighbor(cell.Index, e));
+                    if (map.IsOccupied(neighbor) && neighbor.Index < cell.Index)
+                    {
+                        continue; // ortak kenar bir kez
+                    }
+                    Vector3 a = PlaneCorner(layout, cell, e) + lift;
+                    Vector3 b = PlaneCorner(layout, cell, (e + 1) % CellEdges.Count) + lift;
+                    int start = vertices.Count;
+                    vertices.Add(mapView.CellLocalToMap(cell, a));
+                    vertices.Add(mapView.CellLocalToMap(cell, b));
+                    vertices.Add(mapView.CellLocalToMap(cell, b + up));
+                    vertices.Add(mapView.CellLocalToMap(cell, a + up));
+                    colors.Add(bottom);
+                    colors.Add(bottom);
+                    colors.Add(top);
+                    colors.Add(top);
+                    indices.Add(start); indices.Add(start + 1); indices.Add(start + 2);
+                    indices.Add(start); indices.Add(start + 2); indices.Add(start + 3);
+                    beams++;
+                }
+            }
+            BeamCount = beams;
+            ViewObjects.Destroy(_beamMesh);
+            _beamMesh = null;
+            if (_beamMaterial == null)
+            {
+                _beamMaterial = Resources.Load<Material>(BeamMaterialName);
+            }
+            if (beams == 0 || _beamMaterial == null)
+            {
+                if (_beamObject != null)
+                {
+                    _beamObject.SetActive(false);
+                }
+                return;
+            }
+            _beamMesh = new Mesh { name = "Işık hüzmeleri" };
+            _beamMesh.SetVertices(vertices);
+            _beamMesh.SetColors(colors);
+            _beamMesh.SetTriangles(indices, 0);
+            _beamMesh.RecalculateBounds();
+            if (_beamObject == null)
+            {
+                _beamObject = new GameObject("Işık hüzmeleri");
+                _beamObject.transform.SetParent(transform, false);
+                _beamObject.AddComponent<MeshFilter>();
+                var beamRenderer = _beamObject.AddComponent<MeshRenderer>();
+                beamRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                beamRenderer.receiveShadows = false;
+                beamRenderer.sharedMaterial = _beamMaterial;
+            }
+            _beamObject.GetComponent<MeshFilter>().sharedMesh = _beamMesh;
+            _beamObject.SetActive(true);
+        }
+
+        /// <summary>Dolu hücrenin gövdesi: karolar arası aralıkta görünen ışık.</summary>
+        public const InkSurface GapLight = InkSurface.GlowSoft;
 
         /// <summary>Alttaki kürenin hücre köşelerinden ne kadar içeride durduğu (hücre boyutu 1 iken).</summary>
         public const float UnderlaySink = 0.08f;
@@ -171,9 +268,14 @@ namespace MarsRomantik.Game.Play
         {
             ViewObjects.Destroy(_object);
             ViewObjects.Destroy(_mesh);
+            ViewObjects.Destroy(_beamObject);
+            ViewObjects.Destroy(_beamMesh);
             _object = null;
             _mesh = null;
+            _beamObject = null;
+            _beamMesh = null;
             EdgeCount = 0;
+            BeamCount = 0;
         }
 
         private void OnDestroy()

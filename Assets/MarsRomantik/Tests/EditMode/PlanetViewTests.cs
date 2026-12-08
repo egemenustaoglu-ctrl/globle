@@ -725,6 +725,8 @@ namespace MarsRomantik.Tests.EditMode
             }
             grid.Refresh(map);
             Assert.AreEqual(0, grid.EdgeCount, "Dolu gezegende çizgi yok");
+            // Ege (2026-12-08): karolar arasından ışık yükselir; ortak kenar bir kez.
+            Assert.AreEqual(24 * 5 / 2, grid.BeamCount, "Dolu gezegende her kenardan bir hüzme");
             grid.ReleaseResources();
         }
 
