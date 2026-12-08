@@ -379,6 +379,9 @@ namespace MarsRomantik.EditorTools
                 }
             }
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "30-zincir-2");
+            hud.UpdateIdleHint(0f); // takılınca ipucu (QoL, 2026-12-08): süre dolunca uygun yerde ok
+            hud.UpdateIdleHint(Game.Play.IdleHint.IdleSeconds + 1f);
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "38-takilinca-ipucu");
             playController.Session.EndGame();
             hud.SkipGameOverDrop();
             CaptureFlat(uiCamera, "30-zincir-sonu");

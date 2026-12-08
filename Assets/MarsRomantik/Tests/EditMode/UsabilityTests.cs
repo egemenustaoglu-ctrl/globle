@@ -127,6 +127,71 @@ namespace MarsRomantik.Tests.EditMode
             _hud.SetViewingPlanet(true);
             Assert.IsFalse(_hud.ViewingPlanet, "oyun sürerken açılmaz");
         }
+        [Test]
+        public void IdleHint_PicksTheVisibleSpotWithTheMostMatchingSides()
+        {
+            var session = PlacementSession.ForGame(GameConfig.Default, 5);
+            for (int i = 0; i < 8; i++)
+            {
+                PlaceAnywhere(session);
+            }
+            Assert.IsTrue(IdleHint.TryBestSpot(session, null, out CellCoord best, out int matches));
+            int bruteBest = 0;
+            foreach (CellCoord cell in session.Map.GetFrontierSorted())
+            {
+                for (int r = 0; r < CellEdges.Count; r++)
+                {
+                    Tile turned = session.Hand.RotatedClockwise(r);
+                    if (session.Map.CheckPlacement(cell, turned) == PlacementResult.Ok)
+                    {
+                        bruteBest = Mathf.Max(bruteBest, session.Map.GetEdgeFits(cell, turned).Count(f => f == EdgeFit.Match));
+                    }
+                }
+            }
+            Assert.AreEqual(bruteBest, matches);
+            Assert.IsTrue(session.Map.GetFrontierSorted().Contains(best));
+            Assert.IsFalse(IdleHint.TryBestSpot(session, cell => false, out _, out _), "görünen yer yoksa ipucu yok");
+        }
+
+        [Test]
+        public void IdleHint_IsDue_OnlyAfterTheWait_OncePerHand_AndWithHintsOn()
+        {
+            Assert.IsFalse(IdleHint.IsDue(true, false, 10f, 10f + IdleHint.IdleSeconds - 0.1f));
+            Assert.IsTrue(IdleHint.IsDue(true, false, 10f, 10f + IdleHint.IdleSeconds));
+            Assert.IsFalse(IdleHint.IsDue(true, true, 10f, 100f), "bu elde gösterildi");
+            Assert.IsFalse(IdleHint.IsDue(false, false, 10f, 100f), "Hints kapalı");
+        }
+
+        [Test]
+        public void IdleHint_ShowsAnArrowAfterWaiting_AndAMoveClearsIt()
+        {
+            GameSettings.Current.TutorialDone = true;
+            PlaceAnywhere(_controller.Session); // başlangıç karosu beyaz: önce bir daire karosu, yanına uyan yer olsun
+            _hud.UpdateIdleHint(0f);
+            _hud.UpdateIdleHint(IdleHint.IdleSeconds - 1f);
+            Assert.IsFalse(_hud.TryGetIdleHint(out _), "henüz erken");
+            _hud.UpdateIdleHint(IdleHint.IdleSeconds + 0.5f);
+            Assert.IsTrue(_hud.TryGetIdleHint(out CellCoord cell), "uygun yer gösterilir");
+            Assert.IsTrue(_controller.Session.Map.GetFrontierSorted().Contains(cell));
+            _hud.UpdateIdleHint(IdleHint.IdleSeconds + IdleHint.ShowSeconds + 1f);
+            Assert.IsFalse(_hud.TryGetIdleHint(out _), "kısa süre sonra kalkar");
+            _hud.UpdateIdleHint(IdleHint.IdleSeconds * 3f);
+            Assert.IsFalse(_hud.TryGetIdleHint(out _), "aynı elde ikinci kez yok");
+
+            PlaceAnywhere(_controller.Session);
+            _hud.UpdateIdleHint(100f);
+            _hud.UpdateIdleHint(100f + IdleHint.IdleSeconds);
+            Assert.IsTrue(_hud.TryGetIdleHint(out _), "yeni elde yine gelir");
+            _controller.RotateHand();
+            _hud.UpdateIdleHint(100f + IdleHint.IdleSeconds + 0.1f);
+            Assert.IsFalse(_hud.TryGetIdleHint(out _), "döndürünce ok kalkar");
+
+            GameSettings.Current.Toggle(GameSetting.Hints);
+            PlaceAnywhere(_controller.Session);
+            _hud.UpdateIdleHint(200f);
+            _hud.UpdateIdleHint(200f + IdleHint.IdleSeconds * 2f);
+            Assert.IsFalse(_hud.TryGetIdleHint(out _), "Hints kapalıyken yok");
+        }
         private static void PlaceAnywhere(PlacementSession session)
         {
             foreach (CellCoord cell in session.Map.GetFrontierSorted())

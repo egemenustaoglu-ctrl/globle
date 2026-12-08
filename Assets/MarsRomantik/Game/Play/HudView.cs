@@ -1060,6 +1060,9 @@ namespace MarsRomantik.Game.Play
                 _session.HandSentToBottom -= OnSent;
             }
             _session = session;
+            _idleHintUntil = -1f; // takılınca ipucu eski gezegenin hücresini göstermesin
+            _idleVersion = -1;
+            _idleShown = false;
             if (_viewingPlanet)
             {
                 SetViewingPlanet(false); // yeni oyun: sonuç kutusu düzenine dön
@@ -3081,11 +3084,106 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        // Takılınca ipucu (QoL, 2026-12-08): el ve dönüş aynı kaldıkça süre işler; uygun yerin üstünde kısa bir ok.
+        private float _idleSince;
+        private int _idleVersion = -1, _idleRotation = -1;
+        private bool _idleShown;
+        private float _idleHintUntil = -1f;
+        private CellCoord _idleHintCell;
+
+        /// <summary>Takılınca ipucunun oku şu an görünüyor mu ve hangi hücrede (testler için).</summary>
+        public bool TryGetIdleHint(out CellCoord cell)
+        {
+            cell = _idleHintCell;
+            return _idleHintUntil > 0f && _session != null && !_session.IsOver;
+        }
+
+        /// <summary>
+        /// Takılınca ipucunu verilen ana göre ilerletir (oyunda her kare <see cref="Time.unscaledTime"/>; testler zamanı
+        /// kendisi verir). Hamle ya da döndürme süreyi sıfırlar; her el için en çok bir kez gösterilir.
+        /// </summary>
+        public void UpdateIdleHint(float now)
+        {
+            if (!CoachPlaying || !_session.HasHand)
+            {
+                _idleVersion = -1;
+                if (_idleHintUntil > 0f)
+                {
+                    _idleHintUntil = -1f;
+                    Refresh();
+                }
+                return;
+            }
+            if (_session.Version != _idleVersion || _session.HandRotation != _idleRotation)
+            {
+                bool newHand = _session.Version != _idleVersion;
+                _idleVersion = _session.Version;
+                _idleRotation = _session.HandRotation;
+                _idleSince = now;
+                _idleShown &= !newHand; // yeni elde yeniden gösterilebilir
+                if (_idleHintUntil > 0f)
+                {
+                    _idleHintUntil = -1f; // oyuncu hareket etti: ok kalkar
+                    Refresh();
+                }
+                return;
+            }
+            if (_idleHintUntil > 0f && now >= _idleHintUntil)
+            {
+                _idleHintUntil = -1f;
+                Refresh();
+                return;
+            }
+            if (IdleHint.IsDue(GameSettings.Current.Hints, _idleShown, _idleSince, now))
+            {
+                _idleShown = true;
+                if (IdleHint.TryBestSpot(_session, IsCellOnScreen, out CellCoord cell, out _))
+                {
+                    _idleHintCell = cell;
+                    _idleHintUntil = now + IdleHint.ShowSeconds;
+                    Refresh();
+                }
+            }
+        }
+
+        // Hücre kameraya dönük ve ekranın içinde mi (kamera yoksa, ör. testlerde, hepsi sayılır).
+        private bool IsCellOnScreen(CellCoord cell)
+        {
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (viewCamera == null || mapView == null)
+            {
+                return true;
+            }
+            if (!QuestTagLayer.FacesCamera(viewCamera, mapView, cell))
+            {
+                return false;
+            }
+            Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f)));
+            return viewport.x > 0.08f && viewport.x < 0.92f && viewport.y > 0.12f && viewport.y < 0.88f;
+        }
+
+        // Okun arayüzdeki yeri (hücrenin üstü); kamera yoksa false.
+        private bool TryIdleHintAnchor(int width, int height, out Vector2 ui)
+        {
+            ui = default;
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (viewCamera == null || mapView == null)
+            {
+                return false;
+            }
+            Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(_idleHintCell, 0f)));
+            ui = new Vector2((viewport.x - 0.5f) * width, (viewport.y - 0.5f) * height);
+            return viewport.z > 0f;
+        }
+
         private void Update()
         {
             UpdateTutorial();
             UpdateOrbitReminder();
             UpdateCoach();
+            UpdateIdleHint(Time.unscaledTime);
             Keyboard hintKeyboard = Keyboard.current;
             if (hintKeyboard != null && hintKeyboard.hKey.wasPressedThisFrame && CoachPlaying)
             {
@@ -3842,6 +3940,16 @@ namespace MarsRomantik.Game.Play
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
             }
+            bool idleHint = playing && _idleHintUntil > 0f;
+            int idleBob = idleHint && FeelOn && Application.isPlaying
+                ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 5f) : 0; // ok hafifçe zıplar
+            if (idleHint)
+            {
+                int keyW = display != null ? display.Width : PixelDisplay.DefaultWidth;
+                int keyH = display != null ? display.Height : PixelDisplay.DefaultHeight;
+                Vector2Int at = TryIdleHintAnchor(keyW, keyH, out Vector2 hintKey) ? Vector2Int.RoundToInt(hintKey) : default;
+                animKey = unchecked(((animKey * 29 + idleBob * 7 + _idleHintCell.Index + 11) * 977 + at.x) * 31 + at.y); // kamera dönünce ok da kayar
+            }
             if (ConfettiActive)
             {
                 animKey = unchecked(animKey * 61 + Mathf.RoundToInt((Time.unscaledTime - _confettiAt) * 60f) + 1); // her kare
@@ -3977,6 +4085,10 @@ namespace MarsRomantik.Game.Play
                     {
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
                     }
+                }
+                if (idleHint && TryIdleHintAnchor(width, fullHeight, out Vector2 hintAt))
+                {
+                    AddArrow(buffer, hintAt + new Vector2(0f, 20f + idleBob), Vector2.down); // takılınca ipucu: "burayı dene"
                 }
                 AddPopups(buffer, width, fullHeight);
                 AddQuestFx(buffer, width, fullHeight);
