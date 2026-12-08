@@ -650,7 +650,12 @@ namespace MarsRomantik.Tests.EditMode
             var map = new CellMap(Planet.Get(1));
             var grid = _mapView.gameObject.AddComponent<PlanetGridView>();
             grid.Refresh(map);
-            Assert.AreEqual(60, grid.EdgeCount, "Boş gezegende 24 hücrenin 60 kenarı");
+            int empty = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                empty += map.IsOccupied(new CellCoord(1, i)) ? 0 : 1;
+            }
+            Assert.AreEqual(empty * 5, grid.EdgeCount, "Her boş hücre kendi düzenli beşgenini çizer");
             while (map.FrontierCells.Count > 0)
             {
                 map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(EdgeType.Circle));

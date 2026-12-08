@@ -104,12 +104,12 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 15.5) return _Grid.rgb;     // ızgara çizgisi
                 if (surface < 16.5) return _Muted.rgb;    // soluk
                 if (surface < 17.5) return _Accent.rgb;   // vurgu
-                // Yumuşak yan yüzler (görsel tur, 2026-11-29): dilim renginin mürekkeple karışmış koyu tonu.
-                if (surface < 18.5) return lerp(_Circle.rgb, _Ink.rgb, 0.45);
-                if (surface < 19.5) return lerp(_Triangle.rgb, _Ink.rgb, 0.45);
-                if (surface < 20.5) return lerp(_Square.rgb, _Ink.rgb, 0.45);
-                if (surface < 21.5) return lerp(_Plus.rgb, _Ink.rgb, 0.45);
-                if (surface < 22.5) return lerp(_Paper.rgb, _Ink.rgb, 0.55);
+                // Yumuşak yan yüzler (görsel tur, 2026-11-29; 2026-12-08 daha açık): dilim renginin hafif koyu tonu.
+                if (surface < 18.5) return lerp(_Circle.rgb, _Ink.rgb, 0.25);
+                if (surface < 19.5) return lerp(_Triangle.rgb, _Ink.rgb, 0.25);
+                if (surface < 20.5) return lerp(_Square.rgb, _Ink.rgb, 0.25);
+                if (surface < 21.5) return lerp(_Plus.rgb, _Ink.rgb, 0.25);
+                if (surface < 22.5) return lerp(_Paper.rgb, _Planet.rgb, 0.6); // beyaz karonun yanı gövdeye karışır (2026-12-08)
                 if (surface < 23.5) return lerp(_Glow.rgb, half3(1.0, 1.0, 1.0), 0.75); // karolar arası ışık: çekirdek
                 if (surface < 24.5) return _Glow.rgb;                                  // ışığın yumuşak yanı
                 return half3(1.0, 0.0, 1.0);              // hata
