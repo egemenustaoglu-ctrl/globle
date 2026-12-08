@@ -88,8 +88,8 @@ namespace MarsRomantik.Tests.EditMode
             Transform t = tileObject.transform;
             Assert.AreEqual(0f, (t.localPosition - _mapView.CellToLocalPosition(cell)).magnitude, 1e-4f);
             Assert.Greater(Vector3.Dot(t.up, _mapView.CellNormal(cell)), 0.9999f, "Karonun yukarısı hücrenin dışa bakan normali");
-            // Karo düzenli Kahire beşgeni (Ege, 2026-12-08): köşeleri hücrenin gerçek köşelerine yakın, kenar oranları
-            // düzenli şekildeki gibi.
+            // Karo düzenli Kahire beşgenine yakın (Ege, 2026-12-08): hücreye yalnızca hafifçe bükülür, kenar oranları düzenli
+            // şekildekinden en çok %15 sapar; köşeleri hücrenin gerçek köşelerine yakın.
             CellShape shape = _mapView.ShapeOf(cell);
             var layout = _mapView.Layout;
             float scale = (shape.CornerAfter(0) - shape.CornerBefore(0)).magnitude
@@ -98,7 +98,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 float edge = (shape.CornerAfter(c) - shape.CornerBefore(c)).magnitude;
                 float regular = (TileGeometry.CornerAfter(c, 1f) - TileGeometry.CornerBefore(c, 1f)).magnitude * scale;
-                Assert.AreEqual(regular, edge, 1e-3f, $"kenar {c} düzenli değil");
+                Assert.AreEqual(regular, edge, 0.15f * regular, $"kenar {c} düzenliye yakın değil");
                 Vector3 world = _mapView.CellLocalToMap(cell, shape.CornerBefore(c));
                 Vec3 corner = layout.Corner(cell, c);
                 var expected = new Vector3((float)corner.X, (float)corner.Y, (float)corner.Z);

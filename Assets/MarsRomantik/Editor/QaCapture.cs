@@ -426,6 +426,21 @@ namespace MarsRomantik.EditorTools
                     PoseTilted(camera, lastNormal, radius, sizes[i]);
                     CaptureComposite(camera, uiCamera, sizes[i], hud, names[i]);
                 }
+                // Karonun hücreye bükümü (Ege, 2026-12-08: "slight bend"): karşılaştırma.
+                MapView playView = playController.MapView;
+                foreach (float bend in new[] { 0f, 0.25f, CellShape.DefaultTileBend, 0.6f })
+                {
+                    CellShape.TileBend = bend;
+                    playView.ReleaseResources();
+                    playView.Rebuild(playController.Session.Map);
+                    playView.GetComponent<Game.Play.PlanetGridView>().Refresh(playController.Session.Map);
+                    PoseTilted(camera, lastNormal, radius, Game.Play.CameraController.DefaultMinSize);
+                    CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "44-bukum-" + Mathf.RoundToInt(bend * 100f));
+                }
+                CellShape.TileBend = CellShape.DefaultTileBend;
+                playView.ReleaseResources();
+                playView.Rebuild(playController.Session.Map);
+                playView.GetComponent<Game.Play.PlanetGridView>().Refresh(playController.Session.Map);
                 camera.orthographic = true;
                 camera.farClipPlane = keepFar;
                 camera.transform.SetPositionAndRotation(keepPosition, keepRotation);

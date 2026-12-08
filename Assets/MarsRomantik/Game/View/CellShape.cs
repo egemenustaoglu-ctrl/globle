@@ -98,14 +98,24 @@ namespace MarsRomantik.Game.View
                 FitInside(c, angle, out angle, out size, out offset);
             }
             float cs = Mathf.Cos(angle), sn = Mathf.Sin(angle);
+            // Hafif büküm (Ege, 2026-12-08: "slight bend"): köşeler hücrenin gerçek köşelerine biraz yaklaşır; kalan
+            // boşluk kapanır, biçim gözle düzenli kalır. Ortak ölçekte (scale verilince) büküm yok.
+            float bend = scale.HasValue ? 0f : TileBend;
             var corners = new Vector3[N];
             for (int i = 0; i < N; i++)
             {
                 Vector3 r = TileGeometry.CornerBefore(i, size);
-                corners[i] = new Vector3(cs * r.x - sn * r.z + offset.x, 0f, sn * r.x + cs * r.z + offset.y);
+                var regular = new Vector3(cs * r.x - sn * r.z + offset.x, 0f, sn * r.x + cs * r.z + offset.y);
+                corners[i] = Vector3.Lerp(regular, new Vector3(c[i].x, 0f, c[i].y), bend);
             }
             return FromCorners(corners);
         }
+
+        /// <summary>Karonun hücrenin gerçek köşelerine ne kadar büküldüğü (0 tam düzenli, 1 hücrenin kendisi).</summary>
+        public static float TileBend = DefaultTileBend;
+
+        /// <summary>Varsayılan büküm.</summary>
+        public const float DefaultTileBend = 0.4f;
 
         /// <summary>Karonun en iyi oturuşu ararken dönebileceği en büyük açı (derece), en kareler açısından.</summary>
         public const float FitTurnDegrees = 15f;
