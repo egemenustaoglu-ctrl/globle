@@ -77,6 +77,14 @@ New achievements pop up on the game-over screen, and **High scores → Achieveme
 Globle now understands touch: **tap a spot** to try your tile there, **tap it again** to place it. Drag to turn the planet,
 pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with a finger, too. Hold your phone **sideways**: the game is made for a wide screen.
 
+### A clearer first game
+
+The tutorial was a bit much, so the first game is calmer now:
+
+- The very first lesson tells you the goal: **cover the whole planet before your tiles run out**.
+- Lessons are short and written big, one idea at a time.
+- While you learn, the screen shows only what you need; the skip button and the next tiles appear once you're done.
+- No Star Tiles until you finish the lessons, and you get **5 bonus tiles** for finishing them.
 ### Polish
 
 - **See your points before you place.** A small "+12" label floats next to the tile in your hand.
@@ -85,6 +93,7 @@ pinch to zoom, and use the new **Rotate** button. Buttons are easier to hit with
   line, so you can always see where one tile ends.
 - **No more gaps.** Tiles meet edge to edge all around the planet; open edges glow softly instead of showing a crack.
 - **Lines stay unbroken** where they cross from one tile to the next.
+- The outline of the spot under your tile no longer doubles up with the tile's own edge lines.
 
 ### Sound
 
