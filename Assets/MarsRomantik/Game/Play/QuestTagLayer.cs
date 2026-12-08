@@ -336,14 +336,17 @@ namespace MarsRomantik.Game.Play
             return ToUi(viewCamera, mapView.transform.TransformPoint(local));
         }
 
+        /// <summary>Arayüzün büyütme oranı (Game UI size: Large); HudView her çizimde verir.</summary>
+        public float UiScale { get; set; } = 1f;
+
         // Dünya noktası → arayüz birimi (merkez 0).
         private Vector2Int ToUi(Camera viewCamera, Vector3 world)
         {
             Vector3 viewport = viewCamera.WorldToViewportPoint(world);
             // Ekran yoksa (QA çekimi, testler) arayüz yine mantıksal 640×360'tır; kameranın hedef pikseli değil.
             bool logical = _display != null && _display.IsActive;
-            int uiWidth = logical ? _display.Width : PixelDisplay.DefaultWidth;
-            int uiHeight = logical ? _display.Height : PixelDisplay.DefaultHeight;
+            int uiWidth = Mathf.RoundToInt((logical ? _display.Width : PixelDisplay.DefaultWidth) / UiScale);
+            int uiHeight = Mathf.RoundToInt((logical ? _display.Height : PixelDisplay.DefaultHeight) / UiScale);
             return new Vector2Int(Mathf.RoundToInt((viewport.x - 0.5f) * uiWidth), Mathf.RoundToInt((viewport.y - 0.5f) * uiHeight));
         }
 

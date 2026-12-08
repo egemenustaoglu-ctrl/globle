@@ -382,6 +382,12 @@ namespace MarsRomantik.EditorTools
             hud.UpdateIdleHint(0f); // takılınca ipucu (QoL, 2026-12-08): süre dolunca uygun yerde ok
             hud.UpdateIdleHint(Game.Play.IdleHint.IdleSeconds + 1f);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "38-takilinca-ipucu");
+            // Büyük arayüz (QoL, 2026-12-08): aynı sahne, Game UI size: Large.
+            Game.Play.GameSettings.Current.Set(Game.Play.GameSetting.LargeUi, true);
+            hud.TickHover();
+            CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "41-buyuk-arayuz");
+            Game.Play.GameSettings.Current.Set(Game.Play.GameSetting.LargeUi, false);
+            hud.TickHover();
             // Bölge bilgisi (QoL, 2026-12-08): imleç son konan karonun üstünde bekliyor.
             playController.HoverAt(playController.MapView.Layout.CellToWorld(playController.Session.LastPlacedCell));
             hud.UpdatePatchInfo(0f);
@@ -1003,7 +1009,7 @@ namespace MarsRomantik.EditorTools
             string name)
         {
             camera.orthographicSize = orthographicSize;
-            uiCamera.orthographicSize = PixelDisplay.DefaultHeight * 0.5f;
+            uiCamera.orthographicSize = PixelDisplay.DefaultHeight * 0.5f / hud.AppliedUiScale; // büyük arayüz (2026-12-08)
             var target = new RenderTexture(PixelDisplay.DefaultWidth * RenderScale, PixelDisplay.DefaultHeight * RenderScale, 24, RenderTextureFormat.ARGB32)
             {
                 filterMode = FilterMode.Bilinear,

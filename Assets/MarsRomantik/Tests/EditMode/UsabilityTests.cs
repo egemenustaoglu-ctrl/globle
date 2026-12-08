@@ -261,6 +261,22 @@ namespace MarsRomantik.Tests.EditMode
             _hud.Back();
             Assert.AreEqual(MenuScreen.HighScores, _hud.Screen, "geri rekorlara");
         }
+        [Test]
+        public void LargeUi_ScalesTheGameHud_ButNotTheMenus()
+        {
+            Assert.IsFalse(GameSettings.Current.Get(GameSetting.LargeUi), "varsayılan Normal");
+            Assert.AreEqual("Game UI size: Normal", GameSettings.Current.Label(GameSetting.LargeUi));
+            _hud.TogglePause();
+            Assert.IsTrue(_hud.Press(HudButton.Settings));
+            Assert.IsTrue(_hud.Press(HudButton.ToggleUiSize));
+            Assert.AreEqual("Game UI size: Large", GameSettings.Current.Label(GameSetting.LargeUi));
+            Assert.AreEqual(1f, _hud.AppliedUiScale, "ayarlar ekranı büyümez");
+            _hud.Back();
+            _hud.TogglePause();
+            Assert.AreEqual(HudView.LargeUiScale, _hud.AppliedUiScale, "oyunda büyük");
+            Assert.AreEqual(Mathf.RoundToInt(PixelDisplay.DefaultWidth / HudView.LargeUiScale), _hud.UiWidth);
+            Assert.AreEqual(Mathf.RoundToInt(PixelDisplay.DefaultHeight / HudView.LargeUiScale), _hud.UiHeight);
+        }
         private static void PlaceAnywhere(PlacementSession session)
         {
             foreach (CellCoord cell in session.Map.GetFrontierSorted())

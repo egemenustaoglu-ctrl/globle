@@ -84,6 +84,9 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Rekorlar ekranı: istatistik sayfası (QoL, 2026-12-08).</summary>
         Stats = 40,
+
+        /// <summary>Ayarlar: oyun içi arayüz boyu Normal / Large (QoL, 2026-12-08).</summary>
+        ToggleUiSize = 41,
     }
 
     /// <summary>Oyunun üstündeki tam ekran menüler (ana menü, ayarlar, rekorlar); None ise oyun ya da duraklatma menüsü.</summary>
@@ -894,6 +897,7 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.ToggleMotion, settings.MotionLabel, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
+                    buttons.Add(new HudButtonSlot(HudButton.ToggleUiSize, settings.Label(GameSetting.LargeUi), true, default));
                     // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
                     buttons.Add(new HudButtonSlot(HudButton.SoundVolume, GameSettings.VolumeLabel("Sound", settings.SoundVolume), true, default,
                         settings.SoundVolume));
@@ -1074,6 +1078,8 @@ namespace MarsRomantik.Game.Play
             _idleHintUntil = -1f; // takılınca ipucu eski gezegenin hücresini göstermesin
             _idleVersion = -1;
             _idleShown = false;
+            _patchShown = false; // bölge etiketi de eski oyundan kalmasın
+            _patchTracking = false;
             if (_viewingPlanet)
             {
                 SetViewingPlanet(false); // yeni oyun: sonuç kutusu düzenine dön
@@ -1686,6 +1692,10 @@ namespace MarsRomantik.Game.Play
                     GameSettings.Current.Toggle(GameSetting.FitLine);
                     Refresh();
                     return true;
+                case HudButton.ToggleUiSize:
+                    GameSettings.Current.Toggle(GameSetting.LargeUi);
+                    Refresh();
+                    return true;
                 case HudButton.SoundVolume:
                 case HudButton.MusicVolume:
                     return true; // Enter: değeri değiştirmez (sol/sağ ok ve fare değiştirir)
@@ -1770,6 +1780,20 @@ namespace MarsRomantik.Game.Play
             return _hasDeckRect;
         }
 
+        /// <summary>Büyük arayüzün oranı (Game UI size: Large; QoL 2026-12-08). Yalnızca oyun sürerken uygulanır: menü kutuları zaten büyük ve daha fazlası ekrana sığmaz.</summary>
+        public const float LargeUiScale = 1.25f;
+
+        private float _uiScale = 1f;
+
+        /// <summary>Son çizimde uygulanan arayüz oranı (1 ya da <see cref="LargeUiScale"/>).</summary>
+        public float AppliedUiScale => _uiScale;
+
+        /// <summary>Arayüzün yerleşim genişliği (birim): mantıksal genişlik bölü arayüz oranı.</summary>
+        public int UiWidth => Mathf.RoundToInt((display != null && display.IsActive ? display.Width : PixelDisplay.DefaultWidth) / _uiScale);
+
+        /// <summary>Arayüzün yerleşim yüksekliği (birim).</summary>
+        public int UiHeight => Mathf.RoundToInt((display != null && display.IsActive ? display.Height : PixelDisplay.DefaultHeight) / _uiScale);
+
         // Ekran pikselini arayüz pikseline çevirir (merkez 0, 1 birim = 1 piksel).
         private bool TryScreenToUi(Vector2 screen, out Vector2Int pixel)
         {
@@ -1779,7 +1803,7 @@ namespace MarsRomantik.Game.Play
             {
                 return false;
             }
-            pixel = TargetToUi(target, display.Width, display.Height);
+            pixel = TargetToUi(target / _uiScale, UiWidth, UiHeight); // büyük arayüzde birimler büyür
             return true;
         }
 
@@ -2016,7 +2040,7 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         private int CardTitleScale(string line1, string line2, int side)
         {
-            int screenWidth = display != null ? display.Width : PixelDisplay.DefaultWidth;
+            int screenWidth = UiWidth;
             int deckWidth = _hasDeckRect ? _deckRect.width : DeckPanelWidth;
             int room = screenWidth - 2 * CornerMargin - LeftButtonsWidth() - deckWidth - 2 * DeckPanelMargin - 2 * ButtonGap;
             int wide = Mathf.Max(PixelFont.Measure(line1) * 2, PixelFont.Measure(line2)) + 12 + 8 + 2 * side;
@@ -2031,20 +2055,38 @@ namespace MarsRomantik.Game.Play
             {
                 x = _deckRect.x - ButtonGap - width;
             }
-            int width0 = display != null ? display.Width : PixelDisplay.DefaultWidth;
+            int width0 = UiWidth;
             int leftLimit = -width0 / 2 + CornerMargin + LeftButtonsWidth() + ButtonGap;
             return Mathf.Max(x, Mathf.Min(leftLimit, -width / 2));
         }
 
-        // Sol alttaki düğmelerin (Menü, Geri al) kapladığı genişlik.
+        // Alt ortadaki şerit: ortada; deste kutusuna binecekse sola kayar; sol alttaki düğmelere de binecekse düğmelerin
+        // üstüne çıkar (dar ekranda ve büyük arayüzde).
+        private RectInt FitHintStrip(RectInt strip, int width, int height)
+        {
+            int rightLimit = _hasDeckRect ? _deckRect.x - ButtonGap : width / 2 - CornerMargin;
+            int leftLimit = -width / 2 + CornerMargin + LeftButtonsWidth() + ButtonGap;
+            if (strip.xMax > rightLimit)
+            {
+                strip.x = rightLimit - strip.width;
+            }
+            if (strip.x < leftLimit)
+            {
+                strip.y += PixelUi.ButtonHeight(1) + 2 * ButtonGap; // yan yana sığmıyor: düğmelerin üstüne
+                strip.x = Mathf.Max(-width / 2 + CornerMargin, Mathf.Min(-strip.width / 2, rightLimit - strip.width));
+            }
+            return strip;
+        }
+
+        // Sol alttaki düğmelerin (Menü, Geri al, Döndür, ?) kapladığı genişlik.
         private int LeftButtonsWidth()
         {
             int w = 0;
             foreach (HudButtonSlot slot in _slots)
             {
-                if (slot.Id == HudButton.Menu || slot.Id == HudButton.Undo)
+                if (slot.Id == HudButton.Menu || slot.Id == HudButton.Undo || slot.Id == HudButton.RotateTile || slot.Id == HudButton.Help)
                 {
-                    w = Mathf.Max(w, slot.Rect.xMax - (-(display != null ? display.Width : PixelDisplay.DefaultWidth) / 2 + CornerMargin));
+                    w = Mathf.Max(w, slot.Rect.xMax - (-UiWidth / 2 + CornerMargin));
                 }
             }
             return w;
@@ -3826,6 +3868,11 @@ namespace MarsRomantik.Game.Play
                 lines.Insert(3, SummaryLine(_session)); // oyun sonu özeti (polish, 2026-12-07)
             }
             bool playing = _session != null && !_session.IsOver && !IsPaused && _screen == MenuScreen.None;
+            _uiScale = playing && GameSettings.Current.Get(GameSetting.LargeUi) ? LargeUiScale : 1f; // büyük arayüz yalnızca oyunda
+            if (_tagLayer != null)
+            {
+                _tagLayer.UiScale = _uiScale;
+            }
             List<(string text, bool bottleneck)> panel = playing
                 ? HudText.NeedsPanel(_session, _hasPreview && _hoverActive ? _previewNeeds : null,
                     _hoverActive && _hasPlacement ? _placement.Points : 0)
@@ -4026,7 +4073,7 @@ namespace MarsRomantik.Game.Play
             int intro = playing ? IntroSlide() : 0;
             float pulse = playing ? PulsePhase() : -1f;
             int pulseStep = pulse < 0f ? -1 : Mathf.RoundToInt(pulse * 20f);
-            int overDrop = GameOverDrop(display != null ? display.Height : PixelDisplay.DefaultHeight);
+            int overDrop = GameOverDrop(UiHeight);
             if (PressedNow != HudButton.None && (!Application.isPlaying || Time.unscaledTime >= _pressedUntil))
             {
                 PressedNow = HudButton.None; // çöküş bitti
@@ -4037,6 +4084,7 @@ namespace MarsRomantik.Game.Play
             int riseStep = rising < 0f ? -1 : Mathf.RoundToInt(rising * 240f);
             int animKey = ((intro * 31 + pulseStep) * 4099 + overDrop) * 263 + riseStep;
             animKey = unchecked((animKey * 17 + screenSlide) * 41 + (int)PressedNow); // dokunuş hissi
+            animKey = unchecked(animKey * 3 + (_uiScale > 1f ? 1 : 0)); // arayüz boyu değişince yeniden çiz
             if (_popups.Count > 0 || _questFx.Count > 0 || BannerActive || shownScore != (_session != null ? _session.Score : 0))
             {
                 animKey = unchecked(animKey * 67 + Mathf.RoundToInt(Time.unscaledTime * 60f) + 3); // yazılar her karede kayar
@@ -4044,8 +4092,8 @@ namespace MarsRomantik.Game.Play
             bool patchInfo = playing && _patchShown;
             if (patchInfo)
             {
-                int pw = display != null ? display.Width : PixelDisplay.DefaultWidth;
-                int ph = display != null ? display.Height : PixelDisplay.DefaultHeight;
+                int pw = UiWidth;
+                int ph = UiHeight;
                 Vector2Int pat = TryCellAnchor(_patchCell, pw, ph, out Vector2 patchKey) ? Vector2Int.RoundToInt(patchKey) : default;
                 animKey = unchecked(((animKey * 23 + _patchText.GetHashCode()) * 977 + pat.x) * 31 + pat.y + 5);
             }
@@ -4054,8 +4102,8 @@ namespace MarsRomantik.Game.Play
                 ? Mathf.RoundToInt(Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5f)) * 5f) : 0; // ok hafifçe zıplar
             if (idleHint)
             {
-                int keyW = display != null ? display.Width : PixelDisplay.DefaultWidth;
-                int keyH = display != null ? display.Height : PixelDisplay.DefaultHeight;
+                int keyW = UiWidth;
+                int keyH = UiHeight;
                 Vector2Int at = TryIdleHintAnchor(keyW, keyH, out Vector2 hintKey) ? Vector2Int.RoundToInt(hintKey) : default;
                 animKey = unchecked(((animKey * 29 + idleBob * 7 + _idleHintCell.Index + 11) * 977 + at.x) * 31 + at.y); // kamera dönünce ok da kayar
             }
@@ -4068,8 +4116,8 @@ namespace MarsRomantik.Game.Play
                 // Tutorial kartı (✓, kayma, dürtme) ve kenar oku her karede değişebilir.
                 (bool doneCard, float cardDrop) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, 60);
                 const int bounceKey = 0;
-                int keyWidth = display != null ? display.Width : PixelDisplay.DefaultWidth;
-                int keyHeight = display != null ? display.Height : PixelDisplay.DefaultHeight;
+                int keyWidth = UiWidth;
+                int keyHeight = UiHeight;
                 int arrowKey = TryFocusArrow(keyWidth, keyHeight, out Vector2 arrowPos, out _)
                     ? Mathf.RoundToInt(arrowPos.x) * 1009 + Mathf.RoundToInt(arrowPos.y) + 1 : 0;
                 animKey = unchecked(((animKey * 31 + (doneCard ? 1 : 0)) * 131 + Mathf.RoundToInt(cardDrop)) * 17 + bounceKey) * 7919 + arrowKey;
@@ -4107,8 +4155,8 @@ namespace MarsRomantik.Game.Play
             _panelMesh = null;
 
             var buffer = new MeshBuffer();
-            int height = display != null ? display.Height : PixelDisplay.DefaultHeight;
-            int width = display != null ? display.Width : PixelDisplay.DefaultWidth;
+            int height = UiHeight;
+            int width = UiWidth;
             HideUpcoming();
             if (showPoints)
             {
@@ -4175,6 +4223,7 @@ namespace MarsRomantik.Game.Play
                     int hintWidth = PixelFont.Measure(hint);
                     // Kusursuz önizlemesinde şerit beyaz, yazı siyah: koymadan önce ödül göze çarpsın (UX turu).
                     var strip = new RectInt(-hintWidth / 2 - 4, -height / 2 + CornerMargin, hintWidth + 8, PixelFont.LineHeight + 6);
+                    strip = FitHintStrip(strip, width, height); // deste kutusuna ve düğmelere binmesin (büyük arayüz, 2026-12-08)
                     // QUEST BREAKER (Ege, 2026-11-20): bozacak hamlede şerit kırmızı, yazı kırık beyaz.
                     bool warn = (hovering && _placement.BreaksQuest) || lineBlocked;
                     // Görsel QA (2026-11-26): çerçevesiz beyaz şerit beyaz karoların üstünde kayboluyordu. Her şeride koyu
@@ -4182,7 +4231,7 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddRect(buffer, new RectInt(strip.x - 3, strip.y - 3, strip.width + 6, strip.height + 6), InkSurface.Ink);
                     PixelUi.AddRect(buffer, new RectInt(strip.x - 2, strip.y - 2, strip.width + 4, strip.height + 4), InkSurface.Paper);
                     PixelUi.AddRect(buffer, strip, warn ? InkSurface.SquareColor : celebrate ? InkSurface.Paper : InkSurface.Ink);
-                    PixelUi.AddCenteredText(buffer, hint, 0, -height / 2 + CornerMargin + 3 + PixelFont.Below, 1,
+                    PixelUi.AddCenteredText(buffer, hint, strip.x + strip.width / 2, strip.y + 3 + PixelFont.Below, 1,
                         celebrate || warn ? InkSurface.Ink : InkSurface.Paper);
                 }
                 _hasCardRect = false;
@@ -4863,8 +4912,8 @@ namespace MarsRomantik.Game.Play
                 return false;
             }
             bool logical = display != null && display.IsActive;
-            int uiWidth = logical ? display.Width : PixelDisplay.DefaultWidth;
-            int uiHeight = logical ? display.Height : PixelDisplay.DefaultHeight;
+            int uiWidth = UiWidth;
+            int uiHeight = UiHeight;
             ui = new Vector2Int(Mathf.RoundToInt((viewport.x - 0.5f) * uiWidth), Mathf.RoundToInt((viewport.y - 0.5f) * uiHeight));
             return true;
         }
@@ -5414,7 +5463,7 @@ namespace MarsRomantik.Game.Play
                 _uiCamera.GetUniversalAdditionalCameraData().renderType = CameraRenderType.Overlay;
                 display.SourceCamera.GetUniversalAdditionalCameraData().cameraStack.Add(_uiCamera);
             }
-            ApplyPixelProjection(_uiCamera, display.Width, display.Height);
+            ApplyPixelProjection(_uiCamera, UiWidth, UiHeight);
         }
 
         /// <summary>

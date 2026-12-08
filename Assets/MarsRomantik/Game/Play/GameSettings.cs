@@ -58,6 +58,9 @@ namespace MarsRomantik.Game.Play
         /// Varsayılan kapalı.
         /// </summary>
         ReduceMotion = 5,
+
+        /// <summary>Oyun içi arayüz büyük (QoL, Ege 2026-12-08: telefonda ve küçük pencerede okunsun). Varsayılan kapalı.</summary>
+        LargeUi = 6,
     }
 
     /// <summary>
@@ -67,7 +70,7 @@ namespace MarsRomantik.Game.Play
     /// </summary>
     public sealed class GameSettings
     {
-        public const int Count = 6;
+        public const int Count = 7;
         private const string Prefix = "MarsRomantik.Settings.";
 
         private static GameSettings _current;
@@ -104,6 +107,7 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.Fullscreen: return true;
                 case GameSetting.WheelRotates: return false;
                 case GameSetting.ReduceMotion: return false;
+                case GameSetting.LargeUi: return false;
                 default: return true; // animasyon, ipuçları, uyum satırı açık
             }
         }
@@ -248,6 +252,7 @@ namespace MarsRomantik.Game.Play
                 case GameSetting.Hints: return "Hints (H): " + (on ? "On" : "Off"); // oyunda H tuşu da açıp kapar
                 case GameSetting.FitLine: return "Show match count: " + (on ? "On" : "Off");
                 case GameSetting.ReduceMotion: return "Reduce motion: " + (on ? "On" : "Off");
+                case GameSetting.LargeUi: return "Game UI size: " + (on ? "Large" : "Normal");
                 default: throw new ArgumentOutOfRangeException(nameof(setting));
             }
         }
