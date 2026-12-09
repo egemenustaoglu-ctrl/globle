@@ -116,4 +116,136 @@ namespace MarsRomantik.Game.Play
             _shown.y = Mathf.Clamp(_shown.y, -maxPitch, maxPitch);
         }
     }
+
+    /// <summary>
+    /// Eldeki karonun yumuşak hareketi (UX turu, 2026-12-09: "karoları havada gezdirme, yerleştirme ve döndürme daha
+    /// smooth olmalı"). Saf: hedef konum, dönüş ve boy verilir; gösterilen değerler hedefe kısa yarı ömürle yaklaşır.
+    /// Komşu hücreler arasında el gezegenin yüzeyi boyunca kayar (küresel ara değer), uzak sıçramada ise anında yerine geçip
+    /// küçükten büyüyerek belirir. Hareket yönüne çok hafif eğilir (taşınan bir şey hissi; baş döndürmesin diye en çok
+    /// <see cref="MaxTiltDegrees"/>).
+    /// </summary>
+    public sealed class HandGlide
+    {
+        /// <summary>Konumun hedefe yaklaşma yarı ömrü (saniye): hızlı ama ışınlanmayan.</summary>
+        public const float HalfLife = 0.035f;
+
+        /// <summary>Boyun yarı ömrü (kapalı hücrede küçülme, açıkta büyüme).</summary>
+        public const float ScaleHalfLife = 0.05f;
+
+        /// <summary>Bu açıdan (derece, gezegen merkezinden) uzak sıçramada kaymaz: yerinde belirir.</summary>
+        public const float JumpDegrees = 60f;
+
+        /// <summary>Hareket yönüne eğilmenin en büyüğü (derece).</summary>
+        public const float MaxTiltDegrees = 7f;
+
+        /// <summary>Yeni karonun belirme süresi (saniye).</summary>
+        public const float PopSeconds = 0.2f;
+
+        private Vector3 _position;
+        private Quaternion _rotation = Quaternion.identity;
+        private float _scale;
+        private Vector3 _tiltAxis;
+        private float _tilt;
+        private float _popAge = PopSeconds;
+
+        public bool HasValue { get; private set; }
+        public Vector3 Position => _position;
+        public Quaternion Rotation => Quaternion.AngleAxis(_tilt, _tiltAxis.sqrMagnitude > 1e-8f ? _tiltAxis : Vector3.right) * _rotation;
+        public float Scale => _scale * PopScale(_popAge);
+
+        /// <summary>Kayma sürüyor mu (gösterilen hedefe varmadı).</summary>
+        public bool Moving { get; private set; }
+
+        /// <summary>Anında hedefe koyar; <paramref name="pop"/> ise küçükten büyüyerek belirir.</summary>
+        public void Snap(Vector3 position, Quaternion rotation, float scale, bool pop)
+        {
+            _position = position;
+            _rotation = rotation;
+            _scale = scale;
+            _tilt = 0f;
+            _popAge = pop ? 0f : PopSeconds;
+            HasValue = true;
+            Moving = false;
+        }
+
+        /// <summary>Yeni karo ele geldi: aynı yerde küçükten büyüyerek belirir.</summary>
+        public void Pop()
+        {
+            _popAge = 0f;
+        }
+
+        /// <summary>Bir kare ilerletir. Konumlar gezegen merkezli yerel uzayda.</summary>
+        public void Step(Vector3 position, Quaternion rotation, float scale, float dt, bool tilt)
+        {
+            if (!HasValue || Vector3.Angle(_position, position) > JumpDegrees)
+            {
+                Snap(position, rotation, scale, HasValue);
+                return;
+            }
+            _popAge = Mathf.Min(PopSeconds, _popAge + dt);
+            float k = 1f - Mathf.Pow(0.5f, Mathf.Max(0f, dt) / HalfLife);
+            Vector3 before = _position;
+            _position = Vector3.Slerp(_position, position, k); // yüzey boyunca: gezegenin içinden geçmez
+            _rotation = Quaternion.Slerp(_rotation, rotation, k);
+            _scale = Mathf.Lerp(_scale, scale, 1f - Mathf.Pow(0.5f, Mathf.Max(0f, dt) / ScaleHalfLife));
+            float left = (position - _position).magnitude;
+            Moving = left > 1e-4f || Mathf.Abs(scale - _scale) > 1e-4f;
+            if (!Moving)
+            {
+                _position = position;
+                _rotation = rotation;
+                _scale = scale;
+            }
+            // Eğilme: hareketin yüzeye teğet hızına göre, öne doğru (alt kenar geride kalır).
+            Vector3 up = position.sqrMagnitude > 1e-8f ? position.normalized : Vector3.up;
+            Vector3 velocity = dt > 0f ? (_position - before) / dt : Vector3.zero;
+            velocity -= up * Vector3.Dot(velocity, up);
+            float targetTilt = 0f;
+            if (tilt && velocity.sqrMagnitude > 1e-6f && scale > 0f)
+            {
+                _tiltAxis = Vector3.Cross(up, velocity.normalized);
+                targetTilt = Mathf.Min(MaxTiltDegrees, velocity.magnitude / scale * 1.2f);
+            }
+            _tilt = Mathf.Lerp(_tilt, targetTilt, 1f - Mathf.Pow(0.5f, Mathf.Max(0f, dt) / 0.05f));
+        }
+
+        /// <summary>Belirmenin boy çarpanı: 0,55'ten 1'e hafif taşarak (ease-out-back).</summary>
+        public static float PopScale(float age)
+        {
+            if (age >= PopSeconds)
+            {
+                return 1f;
+            }
+            float u = Mathf.Clamp01(age / PopSeconds) - 1f;
+            const float back = 1.7f;
+            float e = 1f + (back + 1f) * u * u * u + back * u * u; // 0 → 1, ortada ~1,1
+            return 0.55f + 0.45f * e;
+        }
+    }
+
+    /// <summary>Karonun konuşu (UX turu, 2026-12-09): ivmelenerek düşer, oturunca hafifçe basılıp toparlanır.</summary>
+    public static class LandFeel
+    {
+        /// <summary>Oturduktan sonra basılma süresi (saniye).</summary>
+        public const float SettleSeconds = 0.16f;
+
+        /// <summary>Düşüşte kalan yükseklik oranı (1 başta, 0 yerde): yerçekimi gibi ivmelenir.</summary>
+        public static float FallLeft(float u)
+        {
+            u = Mathf.Clamp01(u);
+            return 1f - u * u;
+        }
+
+        /// <summary>Oturunca boy çarpanı: (yana, yukarı). Basılır (yana açılır, yassılaşır), sönerek toparlanır.</summary>
+        public static Vector2 Squash(float secondsSinceLand)
+        {
+            if (secondsSinceLand < 0f || secondsSinceLand >= SettleSeconds)
+            {
+                return Vector2.one;
+            }
+            float u = secondsSinceLand / SettleSeconds;
+            float s = Mathf.Sin(u * Mathf.PI) * (1f - u);
+            return new Vector2(1f + 0.06f * s, 1f - 0.22f * s);
+        }
+    }
 }

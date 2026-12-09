@@ -79,6 +79,12 @@ namespace MarsRomantik.Game.Play
 
         private PlacementSession _session;
         private GameObject _handObject;
+        private readonly HandGlide _glide = new HandGlide();
+        private Quaternion _handTargetRot = Quaternion.identity;
+        private float _handTargetScale = 1f;
+
+        /// <summary>İmleç şu anki hücrenin kenarını bu kadar (karo boyuna oranla) aşmadıkça el yerinde kalır.</summary>
+        public const float HoverStickiness = 0.15f;
         private MeshFilter _handFilter;
         private bool _hasHover;
         private CellCoord _hoverCell;
@@ -1204,8 +1210,9 @@ namespace MarsRomantik.Game.Play
             RequireSession();
             // Deste bitince elde karo yoktur; el gösterilmez ve tıklama karo koymaz.
             // Görünen hücre seçilir; dolu hücrenin üstünde en yakın sınır hücresine yapışılır.
-            _hasHover = _session.HasHand && FrontierPicker.TryNearest(_session.Map, _mapView.Layout, mapPoint,
-                snapDistance * _mapView.HexSize, out _hoverCell);
+            // Şu anki hücre yapışkan: iki hücrenin sınırında el gidip gelmez (UX turu, 2026-12-09).
+            _hasHover = _session.HasHand && FrontierPicker.TryNearestSticky(_session.Map, _mapView.Layout, mapPoint,
+                snapDistance * _mapView.HexSize, _hasHover, _hoverCell, HoverStickiness * _mapView.HexSize, out _hoverCell);
             // İmlecin tam altındaki dolu hücre (bölge bilgisi etiketi, QoL 2026-12-08).
             _hasPointerTile = _mapView.Layout.TryWorldToCell(mapPoint, out _pointerTile) && _session.Map.TryGetTile(_pointerTile, out _);
             RefreshHand();
@@ -1287,6 +1294,9 @@ namespace MarsRomantik.Game.Play
             RefreshHand();
         }
 
+        // Yumuşak hareket yalnızca oyun çalışırken ve animasyonlar açıkken (testler ve "Animations off" anında görür).
+        private static bool Smooth => Application.isPlaying && GameSettings.Current.Animations;
+
         private float CurrentSpin()
         {
             return _spinFrom * ViewEasing.Remaining(Time.unscaledTime - _spinStart, SpinSeconds);
@@ -1312,21 +1322,36 @@ namespace MarsRomantik.Game.Play
                 {
                     _spinFrom = 0f;
                 }
-                _handObject.transform.localRotation = (_hasHover ? _mapView.CellRotation(_hoverCell) : Quaternion.identity)
-                    * Quaternion.Euler(0f, spin, 0f);
-                if (_hasHover && _handObject.activeSelf)
+                if (_handObject.activeSelf)
                 {
-                    _handObject.transform.localPosition = _handRest + _handNormal * (FloatOffset(Time.unscaledTime) * _mapView.HexSize);
+                    // Hedef: hücrenin üstünde süzülen yer (park eden el de kendi hücresinin dönüşüyle durur).
+                    Vector3 position = _handRest + _handNormal * ((_hasHover ? FloatOffset(Time.unscaledTime) : 0f) * _mapView.HexSize);
+                    Quaternion rotation = _handTargetRot * Quaternion.Euler(0f, spin, 0f);
+                    if (Smooth)
+                    {
+                        _glide.Step(position, rotation, _handTargetScale, Mathf.Min(Time.unscaledDeltaTime, 0.1f), GameSettings.Current.AmbientMotion);
+                        position = _glide.Position;
+                        rotation = _glide.Rotation;
+                    }
+                    // Döndürünce karo hafifçe nefes alır (küçülüp geri gelir): sembollerin kayması bir dokunuşla hissedilir.
+                    float scale = (Smooth ? _glide.Scale : _handTargetScale) * (Smooth ? MotionFeel.BreathScale(Time.unscaledTime - _slideStart) : 1f);
+                    _handObject.transform.localPosition = position;
+                    _handObject.transform.localRotation = rotation;
+                    _handObject.transform.localScale = new Vector3(scale, scale, scale);
                 }
             }
             if (_dropObject != null)
             {
-                float left = ViewEasing.Remaining(Time.unscaledTime - _dropStart, DropSeconds);
+                // Düşüş ivmelenir (yerçekimi), oturunca karo hafifçe basılıp toparlanır (UX turu, 2026-12-09).
+                float age = Time.unscaledTime - _dropStart;
+                float left = LandFeel.FallLeft(age / DropSeconds);
+                Vector2 squash = LandFeel.Squash(age - DropSeconds);
                 _dropObject.transform.localPosition = _dropRest + _dropNormal * (_dropHeight * left);
-                _dropObject.transform.localScale = Vector3.LerpUnclamped(_dropScale, _dropScale * FloatingHandScale, left); // süzülen boydan tam boya
-                if (left <= 0f)
+                Vector3 size = Vector3.LerpUnclamped(_dropScale, _dropScale * FloatingHandScale, left); // süzülen boydan tam boya
+                _dropObject.transform.localScale = new Vector3(size.x * squash.x, size.y * squash.y, size.z * squash.x);
+                if (age >= DropSeconds + LandFeel.SettleSeconds)
                 {
-                    _dropObject = null;
+                    FinishDrop();
                 }
             }
         }
@@ -1887,9 +1912,27 @@ namespace MarsRomantik.Game.Play
             // Hücreye biçimlenir; bukalemun karo daha konmadan oradaki renkleri alır.
             _handFilter.sharedMesh = _mapView.GetTileMesh(_session.Map.AdaptedTile(_hoverCell, _session.Hand), _hoverCell);
             bool blocked = _session.CheckHand(_hoverCell) != PlacementResult.Ok;
+            bool wasShown = _handObject.activeSelf;
+            Vector3 glidePosition = _handObject.transform.localPosition;
+            Quaternion glideRotation = _handObject.transform.localRotation;
+            Vector3 glideScale = _handObject.transform.localScale;
             _mapView.PlaceOnCell(_handObject.transform, _hoverCell, handLift * size, blocked ? size * BlockedHandScale : size * FloatingHandScale);
             _handRest = _handObject.transform.localPosition;
+            _handTargetRot = _handObject.transform.localRotation;
+            _handTargetScale = _handObject.transform.localScale.x;
             _handNormal = _mapView.CellNormal(_hoverCell);
+            if (!wasShown || !Smooth)
+            {
+                // Ele yeni gelen (ya da yeniden görünen) karo küçükten büyüyerek belirir; sonra hücreler arası kayar.
+                _glide.Snap(_handRest, _handTargetRot, _handTargetScale, Smooth);
+            }
+            else
+            {
+                // Kayma LateUpdate'te sürer: bu karede el eski yerinde kalır (ışınlanmaz).
+                _handObject.transform.localPosition = glidePosition;
+                _handObject.transform.localRotation = glideRotation;
+                _handObject.transform.localScale = glideScale;
+            }
             _handObject.SetActive(true);
 
             // Dorfromantik'teki gibi: komşusuyla uyuşan kenarlar yanar (kapalı hücrede el küçük olduğu için yanmaz).

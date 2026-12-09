@@ -244,6 +244,44 @@ namespace MarsRomantik.Tests.EditMode
 
         // ---------- FrontierPicker ----------
 
+
+        [Test]
+        public void FrontierPicker_Sticky_KeepsTheCurrentCell_NearItsEdge()
+        {
+            // UX turu (2026-12-09): iki hücrenin sınırında el gidip gelmesin.
+            var map = new CellMap();
+            var layout = new CellLayout(map.Planet, 1.0);
+            CellCoord[] frontier = map.GetFrontierSorted();
+            CellCoord a = frontier[0];
+            CellCoord b = default;
+            bool found = false;
+            for (int e = 0; e < CellEdges.Count && !found; e++)
+            {
+                b = a.Neighbor((CellEdge)e);
+                found = map.IsFrontier(b);
+            }
+            Assume.That(found, "İki komşu boş sınır hücresi");
+            Vec3 ca = layout.CellToWorld(a), cb = layout.CellToWorld(b);
+            // a'dan b'ye giderken sınırın az ötesi (b'nin içinde ama a'ya çok yakın) ve çok ötesi.
+            Vec3 justPast = default, wellPast = cb;
+            for (double t = 0.3; t < 1.0; t += 0.005)
+            {
+                Vec3 p = ca + (cb - ca) * t;
+                if (layout.TryWorldToCell(p, out CellCoord inside) && inside.Equals(b))
+                {
+                    justPast = ca + (cb - ca) * (t + 0.01);
+                    break;
+                }
+            }
+            Assert.IsTrue(FrontierPicker.TryNearest(map, layout, justPast, 1.25, out CellCoord plain));
+            Assert.AreEqual(b, plain, "Yapışkansız: sınırı geçince hemen b");
+            Assert.IsTrue(FrontierPicker.TryNearestSticky(map, layout, justPast, 1.25, true, a, 0.15, out CellCoord sticky));
+            Assert.AreEqual(a, sticky, "Yapışkan: sınırın az ötesinde el a'da kalır");
+            Assert.IsTrue(FrontierPicker.TryNearestSticky(map, layout, wellPast, 1.25, true, a, 0.15, out sticky));
+            Assert.AreEqual(b, sticky, "Belirgin geçince b");
+            Assert.IsTrue(FrontierPicker.TryNearestSticky(map, layout, justPast, 1.25, false, a, 0.15, out sticky));
+            Assert.AreEqual(b, sticky, "El yokken yapışma yok");
+        }
         [Test]
         public void FrontierPicker_PicksTheFrontierCellNearestToThePoint()
         {

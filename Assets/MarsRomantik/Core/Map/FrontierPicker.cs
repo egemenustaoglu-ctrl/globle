@@ -49,5 +49,25 @@ namespace MarsRomantik.Core.Map
             }
             return found;
         }
+
+        /// <summary>
+        /// <see cref="TryNearest"/> gibi, ama şu anki hücre "yapışkan": imleç o hücrenin kenarını
+        /// <paramref name="stickiness"/>'ten az aşmışsa el yerinde kalır. İki hücrenin sınırında el titreyip gidip gelmez
+        /// (UX turu, 2026-12-09: "karoları havada gezdirme daha smooth olmalı").
+        /// </summary>
+        public static bool TryNearestSticky(CellMap map, CellLayout layout, Vec3 point, double maxDistance, bool hasCurrent,
+            CellCoord current, double stickiness, out CellCoord cell)
+        {
+            if (!TryNearest(map, layout, point, maxDistance, out cell))
+            {
+                return false;
+            }
+            if (hasCurrent && !cell.Equals(current) && stickiness > 0.0 && map.IsFrontier(current)
+                && layout.OutsideDistance(current, layout.SurfacePoint(point)) <= stickiness)
+            {
+                cell = current;
+            }
+            return true;
+        }
     }
 }

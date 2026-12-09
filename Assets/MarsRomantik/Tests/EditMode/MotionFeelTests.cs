@@ -143,5 +143,78 @@ namespace MarsRomantik.Tests.EditMode
             Assert.Less(MotionFeel.SlideEase(1, 0.1f), 0.1f, "Yavaş başlar");
             Assert.Greater(MotionFeel.SlideEase(1, 0.9f), 0.9f, "Yavaş biter");
         }
+
+        // ---------- El karosu (UX turu, 2026-12-09: "havada gezdirme, yerleştirme ve döndürme daha smooth") ----------
+
+        [Test]
+        public void HandGlide_SlidesToANeighbour_InsteadOfTeleporting()
+        {
+            var glide = new HandGlide();
+            Vector3 a = new Vector3(0f, 0f, 5f), b = Quaternion.Euler(0f, 20f, 0f) * a;
+            glide.Snap(a, Quaternion.identity, 1f, false);
+            glide.Step(b, Quaternion.identity, 1f, Dt, false);
+            Assert.That(Vector3.Distance(glide.Position, a), Is.GreaterThan(0f), "Hareket başladı");
+            Assert.That(Vector3.Distance(glide.Position, b), Is.GreaterThan(0.1f), "Ama ışınlanmadı");
+            Assert.AreEqual(5f, glide.Position.magnitude, 1e-3f, "Yüzey boyunca kayar, gezegenin içinden geçmez");
+            for (int i = 0; i < 30; i++)
+            {
+                glide.Step(b, Quaternion.identity, 1f, Dt, false);
+            }
+            Assert.Less(Vector3.Distance(glide.Position, b), 1e-3f, "Yarım saniyede yerine varır");
+            Assert.IsFalse(glide.Moving);
+        }
+
+        [Test]
+        public void HandGlide_FarJump_AppearsInPlace_WithAPop()
+        {
+            var glide = new HandGlide();
+            Vector3 a = new Vector3(0f, 0f, 5f), far = new Vector3(0f, 0f, -5f);
+            glide.Snap(a, Quaternion.identity, 1f, false);
+            glide.Step(far, Quaternion.identity, 1f, Dt, false);
+            Assert.AreEqual(far, glide.Position, "Öbür yüze kaymaz");
+            Assert.Less(glide.Scale, 0.7f, "Küçükten belirir");
+            Assert.AreEqual(1f, HandGlide.PopScale(HandGlide.PopSeconds));
+            float peak = 0f;
+            for (float t = 0f; t < HandGlide.PopSeconds; t += 0.005f)
+            {
+                peak = Mathf.Max(peak, HandGlide.PopScale(t));
+            }
+            Assert.That(peak, Is.GreaterThan(1f).And.LessThan(1.15f), "Hafifçe taşar, sonra oturur");
+        }
+
+        [Test]
+        public void HandGlide_LeansGently_WhileMoving_AndStraightensAfter()
+        {
+            var glide = new HandGlide();
+            Vector3 a = new Vector3(0f, 0f, 5f), b = Quaternion.Euler(0f, 15f, 0f) * a;
+            glide.Snap(a, Quaternion.identity, 1f, false);
+            glide.Step(b, Quaternion.identity, 1f, Dt, true);
+            glide.Step(b, Quaternion.identity, 1f, Dt, true);
+            float lean = Quaternion.Angle(glide.Rotation, Quaternion.identity);
+            Assert.That(lean, Is.GreaterThan(0.5f).And.LessThanOrEqualTo(HandGlide.MaxTiltDegrees + 0.01f), "Hafif eğilir");
+            for (int i = 0; i < 60; i++)
+            {
+                glide.Step(b, Quaternion.identity, 1f, Dt, true);
+            }
+            Assert.Less(Quaternion.Angle(glide.Rotation, Quaternion.identity), 0.1f, "Durunca düzelir");
+
+            var calm = new HandGlide();
+            calm.Snap(a, Quaternion.identity, 1f, false);
+            calm.Step(b, Quaternion.identity, 1f, Dt, false);
+            Assert.AreEqual(0f, Quaternion.Angle(calm.Rotation, Quaternion.identity), 1e-3f, "Reduce motion: eğilmez");
+        }
+
+        [Test]
+        public void Landing_FallsFaster_ThenSquashesAndSettles()
+        {
+            Assert.AreEqual(1f, LandFeel.FallLeft(0f));
+            Assert.AreEqual(0f, LandFeel.FallLeft(1f));
+            Assert.Greater(LandFeel.FallLeft(0.5f), 0.5f, "Önce yavaş, sonra hızlanır (yerçekimi)");
+            Vector2 mid = LandFeel.Squash(LandFeel.SettleSeconds * 0.3f);
+            Assert.Greater(mid.x, 1f, "Yana açılır");
+            Assert.Less(mid.y, 1f, "Yassılaşır");
+            Assert.AreEqual(Vector2.one, LandFeel.Squash(LandFeel.SettleSeconds), "Sonra toparlanır");
+            Assert.AreEqual(Vector2.one, LandFeel.Squash(-0.01f), "Düşerken basılmaz");
+        }
     }
 }
