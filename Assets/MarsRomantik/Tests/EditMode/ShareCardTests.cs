@@ -75,7 +75,7 @@ namespace MarsRomantik.Tests.EditMode
             string[] rows = text.Split('\n');
             Assert.AreEqual("Globle 1 · " + session.Score, rows[0]);
             Assert.AreEqual(2, rows.Count(r => r.Contains("⬛")), "İki kare sırası");
-            StringAssert.StartsWith("Planet 2/24", rows[3]);
+            StringAssert.StartsWith("Planet 2/18", rows[3]);
             Assert.AreEqual("Streak 3 days", rows[4]);
         }
 

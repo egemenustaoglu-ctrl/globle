@@ -74,7 +74,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(MenuScreen.None, _hud.Screen, "Soru ekranı yok: Play oyunu başlatır");
                 _hud.TickTutorial();
                 Assert.IsTrue(_hud.InTutorial, "İlk oyun = tutorial");
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Globle 1'de");
+                Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount, "Globle 1'de");
                 Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
                 Assert.AreEqual(Tutorial.FriendlyHands[0], _controller.Session.Hand, "İlk el dost karo");
                 Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
@@ -210,6 +210,18 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(GameConfig.DefaultDeck96, LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
         }
 
+        [Test]
+        public void SmallPlanet_IsAlwaysCovered_EvenByARandomPlayer()
+        {
+            // Ege (2026-12-09): "kazanma ihtimali %100". Line yok, her karo bir hücre doldurur; deste boş hücrelerden çok.
+            GameConfig config = LevelProgress.ConfigFor(GameConfig.Default, 1);
+            Assert.GreaterOrEqual(config.StartingDeckSize, Planet.CellCountFor(LevelProgress.PlanetSizeOf(1)) - 1);
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                Assert.IsTrue(Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Random, seed, config).PlanetFull, "tohum " + seed);
+            }
+        }
+
         // Küçük gezegende Uyumcu botun gezegeni kapladığı (ya da kaplayamadığı) ilk tohum.
         private static int SmallPlanetSeed(bool covers)
         {
@@ -230,7 +242,7 @@ namespace MarsRomantik.Tests.EditMode
             typeof(PlacementController).GetField("seed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .SetValue(_controller, seed);
             _controller.Begin();
-            Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount);
+            Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount);
             GameConfig config = LevelProgress.ConfigFor(GameConfig.Default, 1);
             Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Matcher, seed, config, _controller.Session);
             Assert.IsTrue(_controller.Session.IsOver, "Oyun bitti");
@@ -243,7 +255,7 @@ namespace MarsRomantik.Tests.EditMode
             try
             {
                 PlaySmallPlanetWithBot(SmallPlanetSeed(true));
-                Assert.AreEqual(24, _controller.Session.Map.Count, "Gezegen tamamen kaplandı");
+                Assert.AreEqual(18, _controller.Session.Map.Count, "Gezegen tamamen kaplandı");
                 Assert.AreEqual(2, _controller.LastUnlockedLevel);
                 Assert.IsFalse(_controller.CompletedDemo, "Demo henüz bitmedi");
                 Assert.AreEqual(2, LevelProgress.Current.Unlocked);
@@ -282,7 +294,7 @@ namespace MarsRomantik.Tests.EditMode
             {
                 PlaySmallPlanetWithBot(SmallPlanetSeed(true));
                 Assert.IsTrue(_hud.Press(HudButton.ReplayLevel));
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Küçük gezegen yeniden");
+                Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount, "Küçük gezegen yeniden");
                 Assert.AreEqual(1, LevelProgress.Current.Selected);
                 Assert.AreEqual(2, LevelProgress.Current.Unlocked, "Açılan gezegen açık kalır");
                 Assert.AreEqual(string.Empty, _hud.BannerText, "Tekrar oynamada karşılama yok");
@@ -306,18 +318,24 @@ namespace MarsRomantik.Tests.EditMode
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             try
             {
-                PlaySmallPlanetWithBot(SmallPlanetSeed(false));
-                Assert.Less(_controller.Session.Map.Count, 24);
+                // 18 hücre, 20 karo (2026-12-09): küçük gezegen hep kaplanır; kaybetmenin tek yolu oyunu erken bitirmek.
+                _controller.Begin();
+                for (int i = 0; i < 3; i++)
+                {
+                    Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(_controller.Session.Map.GetFrontierSorted()[0]));
+                }
+                _controller.Session.EndGame();
+                Assert.Less(_controller.Session.Map.Count, 18);
                 Assert.AreEqual(0, _controller.LastUnlockedLevel);
                 Assert.AreEqual(1, LevelProgress.Current.Unlocked);
                 StringAssert.DoesNotContain("unlocked", _hud.ShownText);
-                StringAssert.Contains("Cover all 24 cells to unlock Globle 2", _hud.ShownText, "Ne yapacağını bilsin");
+                StringAssert.Contains("Cover all 18 cells to unlock Globle 2", _hud.ShownText, "Ne yapacağını bilsin");
                 // UX turu (2026-12-08): asıl düğme "Try again" ve bir ipucu.
                 StringAssert.Contains(HudView.RetryTip(_controller.Session.PlacedCount), _hud.ShownText);
                 Assert.IsTrue(_hud.TryGetButton(HudButton.NewGame, out HudButtonSlot retry));
                 Assert.AreEqual(HudView.RetryLabel, retry.Label);
                 _controller.Begin();
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeniden küçük gezegen");
+                Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount, "Yeniden küçük gezegen");
             }
             finally
             {
@@ -345,7 +363,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(MenuScreen.None, _hud.Screen);
                 Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step, "Baştan");
                 Assert.AreEqual(0, GameSettings.Current.TutorialLessons);
-                Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Küçük gezegende");
+                Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount, "Küçük gezegende");
                 Assert.AreEqual(1, LevelProgress.Current.Selected);
                 Assert.AreEqual(2, LevelProgress.Current.Unlocked, "Açılan gezegen kapanmaz");
             }
@@ -575,7 +593,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsFalse(_controller.IsShowingDemo);
             Assert.AreNotSame(before, _controller.Session, "Örnek haritanın yerine gerçek oyun");
             Assert.AreEqual(1, _mapView.TileViewCount, "Yalnızca başlangıç karosu");
-            Assert.AreEqual(24, _controller.Session.Map.Planet.CellCount, "Yeni oyuncu küçük gezegende başlar (Ege, 2026-11-25)");
+            Assert.AreEqual(18, _controller.Session.Map.Planet.CellCount, "Yeni oyuncu küçük gezegende başlar (Ege, 2026-11-25)");
             Assert.AreEqual(LevelProgress.FirstPlanetDeck, _controller.Session.TilesLeft, "Küçük gezegenin cömert destesi");
         }
 

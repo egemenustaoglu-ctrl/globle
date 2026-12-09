@@ -51,7 +51,7 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.AreEqual(0, sealedBefore, "Gezegen dolmadan daire alanı kapanmaz");
-            Assert.Greater(controller.LastSealedSize, 90, "Son karo bütün daireleri kapattı");
+            Assert.Greater(controller.LastSealedSize, 70, "Son karo bütün daireleri kapattı"); // 18 hücre (2026-12-09)
             Assert.AreEqual("seal", GameAudio.ClipNames(Sound.Seal)[0]);
             Assert.IsNotNull(Resources.Load<AudioClip>("Audio/seal"));
             Assert.IsNotNull(Resources.Load<AudioClip>("Audio/" + GameAudio.MusicName(Music.Ambient)), "Ambiyans dosyası");

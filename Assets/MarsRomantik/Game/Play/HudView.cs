@@ -2544,7 +2544,7 @@ namespace MarsRomantik.Game.Play
             LevelProgress.Name(level) + " unlocked: " + Planet.CellCountFor(LevelProgress.PlanetSizeOf(level)) + " cells";
 
         /// <summary>
-        /// Kaplanamayan oyunun sonunda sıradaki hedef: "Cover all 24 cells to unlock Globle 2" (demonun son seviyesinde
+        /// Kaplanamayan oyunun sonunda sıradaki hedef: "Cover all 18 cells to unlock Globle 2" (demonun son seviyesinde
         /// "... to finish the demo"); gezegen kaplandıysa, seviye dışıysa ya da sıradaki zaten açıksa boş.
         /// </summary>
         public static string UnlockGoal(PlacementSession session, LevelProgress progress)

@@ -685,7 +685,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, progress.Unlocked);
             Assert.AreEqual(1, progress.Selected);
             Assert.AreEqual(1, progress.SelectedPlanetSize, "İlk gezegen küçük (24 hücre; Ege, 2026-11-25)");
-            Assert.AreEqual(24, Planet.CellCountFor(progress.SelectedPlanetSize));
+            Assert.AreEqual(18, Planet.CellCountFor(progress.SelectedPlanetSize));
             Assert.IsFalse(progress.Select(2), "Kilitli seviye seçilemez");
             progress.CycleSelected();
             Assert.AreEqual(1, progress.Selected, "Tek açık seviyede döngü yerinde kalır");
@@ -727,7 +727,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(1, LevelProgress.LevelOf(1));
             Assert.AreEqual(2, LevelProgress.LevelOf(2));
             Assert.AreEqual(4, LevelProgress.LevelOf(4));
-            Assert.AreEqual("Globle 1: 24 cells", LevelProgress.Label(1));
+            Assert.AreEqual("Globle 1: 18 cells", LevelProgress.Label(1));
             Assert.AreEqual("Globle 3: 216 cells", LevelProgress.Label(3));
             StringAssert.Contains("not available in demo version", LevelProgress.DemoLockedText);
             store.Set("MarsRomantik.Progress.Unlocked", 9);
@@ -759,8 +759,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(HudButton.Play, buttons[0].Id);
             Assert.AreEqual(HudButton.CycleLevel, buttons[1].Id, "Seviye Play'in hemen altında");
             Assert.IsTrue(buttons[1].Enabled, "Basılabilir: kilitliyken nasıl açılacağını söyler");
-            Assert.AreEqual("<  Globle 1: 24 cells  >", buttons[1].Label, "İki yanda ok (2026-12-08)");
-            StringAssert.Contains("24", buttons[1].Label);
+            Assert.AreEqual("<  Globle 1: 18 cells  >", buttons[1].Label, "İki yanda ok (2026-12-08)");
+            StringAssert.Contains("18", buttons[1].Label);
             Assert.IsFalse(lines.Exists(l => l.Contains("unlock") || l.Contains("demo")), "İpucu menüde yazmaz; açılır kutuda");
             progress.Complete(1);
             HudView.ScreenContent(MenuScreen.Main, new GameSettings(new MemorySettingsStore()), null, false, lines, buttons, true, progress);
@@ -784,7 +784,7 @@ namespace MarsRomantik.Tests.EditMode
             var grid = _mapView.gameObject.AddComponent<PlanetGridView>();
             grid.Refresh(map);
             int empty = 0;
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < Planet.CellCountFor(1); i++)
             {
                 empty += map.IsOccupied(new CellCoord(1, i)) ? 0 : 1;
             }
@@ -800,7 +800,7 @@ namespace MarsRomantik.Tests.EditMode
             // Ege (2026-12-08): karolar arasından ışık yükselir; ortak kenar bir kez. 2026-12-09: eşleşen kenarda karolar
             // birleşik, ışık yalnızca eşleşmeyen kenarlardan.
             int mismatched = 0;
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < Planet.CellCountFor(1); i++)
             {
                 var cell = new CellCoord(1, i);
                 map.TryGetTile(cell, out Tile tile);

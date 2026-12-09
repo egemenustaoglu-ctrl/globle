@@ -674,7 +674,7 @@ namespace MarsRomantik.Game.Play
         private float _shrunkFrom; // küçük gezegen için yaklaşılmadan önceki yakınlık (büyük gezegene dönünce geri gelir)
 
         /// <summary>
-        /// Küçük gezegen (24 hücre) oyun yakınlığında ekranın ortasında küçücük kalmasın: kamera gezegeni payıyla
+        /// Küçük gezegen (18 hücre) oyun yakınlığında ekranın ortasında küçücük kalmasın: kamera gezegeni payıyla
         /// dolduracak kadar yaklaşır. Sonraki büyük gezegende önceki yakınlığa döner.
         /// </summary>
         private void FitSmallPlanet(CameraController cameraController)

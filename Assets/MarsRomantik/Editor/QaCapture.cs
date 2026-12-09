@@ -143,7 +143,7 @@ namespace MarsRomantik.EditorTools
                 highlight.Show(planetMap);
                 grid.Refresh(planetMap);
                 Face(camera, view, planetMap.StartCell);
-                // 24 hücrelik gezegen köşeli: köşeleri yarıçaptan taşar, biraz daha uzaktan (kesilmesin).
+                // Küçük gezegen (18 hücre) köşeli: köşeleri yarıçaptan taşar, biraz daha uzaktan (kesilmesin).
                 Capture(camera, Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f) * (size == 1 ? 1.25f : 1f),
                     "18-gezegen-" + Core.Grid.Planet.CellCountFor(size));
             }
@@ -490,7 +490,7 @@ namespace MarsRomantik.EditorTools
                 CaptureMotion(camera, playController); // yalnızca hareket videoları (2026-11-26)
                 goto Cleanup;
             }
-            // Yeni oyuncunun ilk oyunu (2026-11-25): 24 hücrelik küçük gezegen, oyunun açılış yakınlığında ve en yakında.
+            // Yeni oyuncunun ilk oyunu (2026-11-25): 18 hücrelik küçük gezegen, oyunun açılış yakınlığında ve en yakında.
             Face(camera, playController.MapView, playController.Session.Map.StartCell);
             CaptureComposite(camera, uiCamera, MainSceneSetup.CameraOrthographicSize, hud, "23-kucuk-gezegen");
             CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize, hud, "23b-kucuk-gezegen-yakin");
