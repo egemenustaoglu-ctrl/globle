@@ -801,7 +801,7 @@ namespace MarsRomantik.Game.View
         /// <summary>Yüzey renkli ya da koyu mu (kırık beyaz değil): iki böyle dilim arasına ayırıcı çizgi gelir.</summary>
         public static bool IsColored(InkSurface surface)
         {
-            return surface != InkSurface.Paper && surface != InkSurface.NeutralDots;
+            return surface != InkSurface.Paper;
         }
         /// <summary>Birim sembol noktalarını dünya ölçüsüne çeviren çarpan.</summary>
         public static float SymbolScale(TilePalette palette)

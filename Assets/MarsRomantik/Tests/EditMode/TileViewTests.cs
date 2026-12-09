@@ -95,8 +95,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(colors.Add(surface), need + " rengi başka bir ihtiyaçla aynı.");
             }
             Assert.AreEqual(InkSurface.Ink, TilePalette.SliceSurface(EdgeType.Bolt), "Şimşek kömür dilim.");
-            Assert.AreEqual(InkSurface.NeutralDots, TilePalette.SliceSurface(EdgeType.Neutral), "Nötr soluk noktalı kâğıt.");
-            Assert.IsFalse(TileMeshBuilder.IsColored(InkSurface.NeutralDots), "Nötr renkli sayılmaz (ayırıcı çizgi yok).");
+            Assert.AreEqual(InkSurface.Paper, TilePalette.SliceSurface(EdgeType.Neutral), "Nötr kırık beyaz.");
             foreach (EdgeType type in new[] { EdgeType.Neutral, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Cross })
             {
                 Assert.IsFalse(colors.Contains(TilePalette.SideSurfaceFor(type)), "Yan yüz bir ihtiyacın üst rengiyle karışmamalı.");
@@ -149,8 +148,7 @@ namespace MarsRomantik.Tests.EditMode
             // Sembol koyu dilimde kırık beyaz, açık dilimde (hardal, kırık beyaz) kömür: en az 2,5:1 parlaklık kontrastı.
             var colorOf = new Dictionary<InkSurface, Color>
             {
-                { InkSurface.Paper, BauhausPalette.Paper }, { InkSurface.NeutralDots, BauhausPalette.Paper },
-                { InkSurface.Ink, BauhausPalette.Ink },
+                { InkSurface.Paper, BauhausPalette.Paper }, { InkSurface.Ink, BauhausPalette.Ink },
                 { InkSurface.CircleColor, BauhausPalette.Circle }, { InkSurface.TriangleColor, BauhausPalette.Triangle },
                 { InkSurface.SquareColor, BauhausPalette.Square }, { InkSurface.PlusColor, BauhausPalette.Plus },
             };
