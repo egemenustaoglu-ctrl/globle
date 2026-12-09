@@ -14,7 +14,7 @@ bakılmadı.
 | 2 | Kıvrımlı dilimde sembol zemininden taşacak gibi duruyordu | Sembol çizilen dilimin en geniş yerine kayıyor, sınırdan en az 0.02 uzak | `c4cd876` |
 | 3 | Oyun sonu / duraklatma ayrıntı satırları ("PLANET 13/96", "TILES PLACED 12") ve eğitim kartının ikinci satırı açık morla yazılıyordu: beyaz panelde ~2.5:1 kontrast | Yeni `MutedText` rengi: yazı renginin panele doğru az açılmışı, ~4.6:1 (WCAG AA sınırı 4.5:1). Satırlar hâlâ ikincil görünüyor | `98168f8` |
 | 4 | Bölge bilgisi etiketi ("SQUARE PATCH · 6 SIDES · 4 OPEN") hücrenin ortasının 18 piksel üstüne konuyordu; anlattığı karonun sembollerini örtüyordu | Etiket hücrenin ekrandaki en yüksek köşesinin hemen üstünde; ekrandan taşmıyor | `ef2a4ea` |
-| 5 | Tamamen nötr (beyaz) karolar boş yer gibi okunuyordu; el panelinde boş beşgen gibi duruyordu | Nötr dilime karoyla dönen çok soluk nokta deseni (yeni `NeutralDots` yüzeyi). Uzakta noktalar titremesin diye kâğıda karışır. Ege onayladı | `f6c2457` |
+| 5 | Tamamen nötr (beyaz) karolar boş yer gibi okunuyordu; el panelinde boş beşgen gibi duruyordu | Nötr dilime soluk nokta deseni denendi (`f6c2457`), Ege beğenmedi ve geri alındı (`3a36b52`). Nötr dilim yine düz kâğıt; sorun açık | — |
 
 ## Karar bekleyenler (Ege)
 
@@ -46,7 +46,7 @@ sembolü kameraya doğru biraz dikleştirmek (billboard eğimi) mümkün ama gö
 
 ## Görüntüler
 
-Nötr noktalar dört görünümde (tüm gezegen, eğik kamera, başlangıç karosu, yakın): `Builds\qa\notr-noktalar.png`.
+Geri alınan nokta denemesinin görüntüsü: `Builds\qa\notr-noktalar.png`.
 
 `Builds\qa` ve `Builds\qa\gorunum` (aci-karsilastirma.png, sembol-yakin.png). Oyun içi çekimler de `Builds\qa`'da
 (7-oyun-sonu, 39-bolge-bilgisi, 43-egik-kamera, 23-kucuk-gezegen, 13-gorevler, 29-gunluk-oyun).
