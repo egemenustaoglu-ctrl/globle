@@ -428,7 +428,7 @@ namespace MarsRomantik.EditorTools
                 }
                 // Karonun hücreye bükümü (Ege, 2026-12-08: "slight bend"): karşılaştırma.
                 MapView playView = playController.MapView;
-                foreach (float bend in new[] { 0f, 0.25f, CellShape.DefaultTileBend, 0.6f })
+                foreach (float bend in new[] { 0f, 0.25f, 0.4f, CellShape.DefaultTileBend })
                 {
                     CellShape.TileBend = bend;
                     playView.ReleaseResources();
