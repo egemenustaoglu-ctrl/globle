@@ -120,6 +120,20 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void TopBanner_NeverRunsOverTheCornerPanels()
+        {
+            // QA (2026-12-09): "Well done! +5 tiles. Cover the planet!" skor kutusunun üstüne biniyordu.
+            int width = PixelDisplay.DefaultHeight * 16 / 9;
+            Assert.AreEqual(2, HudView.BannerScale(HudView.GuideDoneText, width), "Kısa kutlama büyük yazılır");
+            foreach (string text in new[] { HudView.GuideDoneText, "Well done! +5 tiles. Cover the planet!", RewardTracker.NewBestText })
+            {
+                int scale = HudView.BannerScale(text, width);
+                int half = (PixelFont.Measure(text) * scale + 14) / 2;
+                Assert.LessOrEqual(half, width / 2 - HudView.BannerCornerReserve, text);
+            }
+        }
+
+        [Test]
         public void FullHighScoresScreen_WithStatsButton_FitsTheScreen()
         {
             var lines = new List<string> { "High scores", HudView.Muted(LevelProgress.Label(4)), HudView.Muted(HudView.HighScoreHeader) };

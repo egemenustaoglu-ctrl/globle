@@ -81,7 +81,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
                 Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
                 StringAssert.Contains("Cover the whole planet", _hud.ShownText, "İlk kart oyunun amacını söyler");
-                StringAssert.Contains("click a glowing spot", _hud.ShownText);
+                StringAssert.Contains("click next to a tile", _hud.ShownText);
                 // Sade başlangıç (2026-12-08): dersler sürerken Skip ve sıradaki karolar yok.
                 Assert.IsTrue(_hud.GuideKeepsHudSimple);
                 Assert.IsFalse(_hud.TryGetButton(HudButton.SendToBottom, out _), "Skip dersler bitince");

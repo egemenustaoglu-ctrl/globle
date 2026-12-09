@@ -353,10 +353,10 @@ namespace MarsRomantik.Core.Play
         {
             switch (step)
             {
-                case TutorialStep.Place: return "Tiles run out · click a glowing spot";
+                case TutorialStep.Place: return "Tiles are limited · click next to a tile";
                 case TutorialStep.Match: return "All 5 sides matching gives +1 tile";
-                case TutorialStep.Rotate: return "Right click or Q / E";
-                case TutorialStep.Turn: return "Drag or W A S D";
+                case TutorialStep.Rotate: return "Make colors meet colors · right click";
+                case TutorialStep.Turn: return "See the other side · drag or W A S D";
                 case TutorialStep.Quest: return "Finished quests give extra tiles";
                 case TutorialStep.Perfect: return "A perfect fit gives +1 tile";
                 default: return string.Empty;

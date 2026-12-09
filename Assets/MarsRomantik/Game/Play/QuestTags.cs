@@ -74,7 +74,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Eldeki (henüz konmamış) görevin sütundaki yazısı.</summary>
-        public const string NewQuestText = "NEW";
+        public const string NewQuestText = "NEW QUEST"; // "NEW" tek başına anlaşılmıyordu (QA, 2026-12-09)
 
         /// <summary>Simge ile sayı arası.</summary>
         public const int IconGap = 2;

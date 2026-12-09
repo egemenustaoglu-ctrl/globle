@@ -2064,9 +2064,9 @@ namespace MarsRomantik.Game.Play
             }
             switch (step)
             {
-                case Core.Play.TutorialStep.Place: return "Tiles run out · tap a spot, tap again";
-                case Core.Play.TutorialStep.Rotate: return "Use the Rotate button";
-                case Core.Play.TutorialStep.Turn: return "Drag with one finger";
+                case Core.Play.TutorialStep.Place: return "Tiles are limited · tap twice next to a tile";
+                case Core.Play.TutorialStep.Rotate: return "Make colors meet colors · Rotate button";
+                case Core.Play.TutorialStep.Turn: return "See the other side · drag a finger";
                 default: return mouseText;
             }
         }
@@ -2691,7 +2691,7 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Gezegen eşiği ya da yeni rekor: üst ortada büyük şerit (kusursuz bildirimi varsa onun altında).</summary>
-        private void AddBanner(MeshBuffer buffer, int height, bool toastShowing)
+        private void AddBanner(MeshBuffer buffer, int width, int height, bool toastShowing)
         {
             if (!BannerActive)
             {
@@ -2704,8 +2704,21 @@ namespace MarsRomantik.Game.Play
             }
             int slide = GameSettings.Current.Animations ? ToastSlide(now - _bannerAt, _bannerUntil - now) : 0;
             int top = height / 2 - 8 - (toastShowing ? 34 : 0) + slide;
-            _bannerRect = PixelUi.AddToast(buffer, _bannerText, top, 2);
+            _bannerRect = PixelUi.AddToast(buffer, _bannerText, top, BannerScale(_bannerText, width));
             _hasBannerRect = true;
+        }
+
+        /// <summary>Üst köşe panellerinin (skor solda, görevler sağda) şeritten korunan genişliği (arayüz pikseli).</summary>
+        public const int BannerCornerReserve = 120;
+
+        /// <summary>
+        /// Üst şeridin yazı boyu: büyük (2) yazı köşe panellerine değiyorsa küçük (1). QA (2026-12-09): uzun kutlama yazısı
+        /// skor kutusunun üstüne biniyordu.
+        /// </summary>
+        public static int BannerScale(string text, int screenWidth)
+        {
+            int wide = PixelFont.Measure(text ?? string.Empty) * 2 + 14;
+            return wide <= screenWidth - 2 * BannerCornerReserve ? 2 : 1;
         }
 
         // ---------- Konfeti (Ege, 2026-11-25: tutorial bitince) ----------
@@ -2806,7 +2819,7 @@ namespace MarsRomantik.Game.Play
         public Core.Play.Tutorial Tutorial => _tutorial;
 
         /// <summary>Dersler bitince üstte çıkan şerit (2026-12-08: yedek karolar da verilir).</summary>
-        public const string GuideDoneText = "Well done! +5 tiles. Cover the planet!"; // piksel yazıda kesme işareti yok
+        public const string GuideDoneText = "Lessons done! +5 bonus tiles"; // piksel yazıda kesme işareti yok
 
         /// <summary>İlk kartta karo sayacının zıplama aralığı (saniye).</summary>
         public const float GoalPulseEvery = 2.4f;
@@ -4388,7 +4401,7 @@ namespace MarsRomantik.Game.Play
                 AddQuestFx(buffer, width, fullHeight);
                 AddConfetti(buffer, width, fullHeight); // tutorial sonu kutlaması (bitince yeni oyunda da sürer)
                 height = fullHeight;
-                AddBanner(buffer, height, toast && (_toastGained > 0 || _toastQuests > 0));
+                AddBanner(buffer, width, height, toast && (_toastGained > 0 || _toastQuests > 0));
                 if (toast && (_toastGained > 0 || _toastQuests > 0))
                 {
                     // Bildirim her zaman son satır; yukarıdan kayarak girer, süresi bitince yukarı kayarak çıkar.
