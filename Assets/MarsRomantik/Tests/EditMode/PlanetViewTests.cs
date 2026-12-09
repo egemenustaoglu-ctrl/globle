@@ -812,7 +812,11 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.GreaterOrEqual(mismatched, 5, "Farklı karonun beş kenarı eşleşmez");
+            Assert.AreEqual(0, grid.BeamCount, "2026-12-09: hüzme kapalı (Ege sarılığı istemedi)");
+            PlanetGridView.Beams = true;
+            grid.Refresh(map);
             Assert.AreEqual(mismatched, grid.BeamCount, "Hüzme yalnızca eşleşmeyen kenarlardan, ortak kenar bir kez");
+            PlanetGridView.Beams = false;
             grid.ReleaseResources();
         }
 

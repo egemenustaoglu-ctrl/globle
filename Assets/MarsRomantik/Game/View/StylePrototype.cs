@@ -83,8 +83,12 @@
         /// </summary>
         public static int CellShapeStyle = DefaultCellShapeStyle;
 
-        /// <summary>Seçilen karo şekli.</summary>
-        public const int DefaultCellShapeStyle = 2;
+        /// <summary>
+        /// Seçilen karo şekli. 2026-12-09 (Ege: "beşgenler hep cuk otursun, gezegeni tam kaplasın; organik ya da eşit,
+        /// hangisi mantıklıysa"): hücrenin kendi köşeleri. Küçük gezegenlerde hücreler eşit değil; düzenli beşgen
+        /// hücreyi dolduramıyor, aradaki boşluk görünüyordu.
+        /// </summary>
+        public const int DefaultCellShapeStyle = 0;
 
         /// <summary>Varsayılan (seçilen) görünüme döner.</summary>
         public static void Reset()

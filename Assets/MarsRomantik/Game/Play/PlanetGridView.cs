@@ -148,7 +148,7 @@ namespace MarsRomantik.Game.Play
             Vector3 up = Vector3.up * BeamHeight;
             Vector3 lift = Vector3.up * Lift;
             int beams = 0;
-            foreach (CellCoord cell in map.OccupiedCells)
+            foreach (CellCoord cell in Beams ? map.OccupiedCells : (System.Collections.Generic.IReadOnlyCollection<CellCoord>)System.Array.Empty<CellCoord>())
             {
                 // Eşleşen kenarda iki karo birleşik (SeamLayer köprüler): arada boşluk yok, ışık da yok. Yoksa perde eğik
                 // bakışta karonun ve Hat çizgisinin üstüne pus gibi düşer (Ege, 2026-12-09 beş açı görüntüleri).
@@ -216,8 +216,14 @@ namespace MarsRomantik.Game.Play
             _beamObject.SetActive(true);
         }
 
-        /// <summary>Dolu hücrenin gövdesi: karolar arası aralıkta görünen ışık.</summary>
-        public const InkSurface GapLight = InkSurface.GlowSoft;
+        /// <summary>
+        /// Dolu hücrenin gövdesi: karolar arası ince derzde görünen renk. 2026-12-09 (Ege: "arkasındaki sarılığı görmek
+        /// istemiyorum"): ışık rengi yerine gezegenin kendi rengi.
+        /// </summary>
+        public const InkSurface GapLight = InkSurface.Planet;
+
+        /// <summary>Karolar arasından ışık hüzmesi yükselsin mi (2026-12-09: kapalı; Ege sarılığı istemedi).</summary>
+        public static bool Beams = false;
 
         /// <summary>Alttaki kürenin hücre köşelerinden ne kadar içeride durduğu (hücre boyutu 1 iken).</summary>
         public const float UnderlaySink = 0.08f;
