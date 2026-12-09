@@ -77,13 +77,19 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(12, _controller.Session.Map.Planet.CellCount, "Globle 1'de");
                 Assert.AreEqual(TutorialStep.Place, _hud.Tutorial.Step);
                 Assert.AreEqual(Tutorial.FriendlyHands[0], _controller.Session.Hand, "İlk el dost karo");
-                Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
+                // Ege (2026-12-09): her kart okunur. Kart ortada beklerken oyun girdisi kapalı; okuma süresi dolmadan onay yok.
+                Assert.IsTrue(_hud.TutorialAwaitingRead, "Kart okunmayı bekler");
+                Assert.IsFalse(_controller.InputEnabled, "Kart okunana dek karo konmaz");
+                Assert.IsFalse(_hud.TutorialCanAcknowledge, "Hemen geçilemez: önce okuma süresi");
+                Assert.IsFalse(_hud.AcknowledgeTutorialCard());
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
                 // Ege (2026-12-09): yazı önce ekranın ortasında, sonra alttaki yerine iner.
                 Assert.Greater(card.yMax, 0, "Önce ortada");
                 Assert.Less(card.yMin, 0, "Önce ortada");
-                Assert.IsFalse(_hud.IsPointerOverUi(new Vector2(Screen.width / 2f, Screen.height / 2f)), "Ortadaki kart tıklamayı engellemez");
-                _hud.FinishCardAnimation();
+                Assert.IsTrue(_hud.IsPointerOverUi(new Vector2(Screen.width / 2f, Screen.height / 2f)), "Okunmamış kart tıklamayı haritaya geçirmez");
+                _hud.FinishCardAnimation(); // oyuncu okudu ve onayladı
+                Assert.IsFalse(_hud.TutorialAwaitingRead);
+                Assert.IsTrue(_controller.InputEnabled, "Okununca oyun açılır");
                 Assert.IsTrue(_hud.TryGetTutorialCard(out card));
                 Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Sonra alt ortada");
                 StringAssert.Contains("Hello! Fill this little planet", _hud.ShownText, "İlk kart sakin bir davet");
@@ -169,6 +175,16 @@ namespace MarsRomantik.Tests.EditMode
                 _controller.Begin();
                 _hud.TickTutorial();
                 Assert.IsTrue(_hud.InTutorial);
+                // Çevirme dersi üç karodan sonra gelir; ders kartı okunmadan çevirmek sayılmaz.
+                for (int i = 0; i < Tutorial.TurnAfterPlacements; i++)
+                {
+                    Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(_controller.Session.Map.GetFrontierSorted()[0]));
+                    _hud.TickTutorial();
+                }
+                Assert.AreEqual(TutorialStep.Turn, _hud.Tutorial.Step);
+                _hud.Tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
+                Assert.IsTrue(_hud.InTutorial, "Okunmadan çevirmek sayılmaz");
+                _hud.FinishCardAnimation();
                 int tilesBefore = _controller.Session.TilesLeft;
                 _hud.Tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
                 // Globle 1 (12 hücre, 12 karo): deste gezegeni zaten kaplar, yedek karo yerine "doldur" çağrısı.
@@ -232,14 +248,18 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void TutorialCard_ReadsInTheMiddle_ThenSettlesAtTheBottom()
         {
-            (bool done, float down, _) = HudView.CardAnimation(0.5f, false);
+            (bool done, float down, _) = HudView.CardAnimation(0.5f, false, -1f);
             Assert.IsFalse(done);
             Assert.AreEqual(0f, down, "Ortada okunur");
-            (_, down, _) = HudView.CardAnimation(HudView.CardCenterSeconds + HudView.CardMoveSeconds * 0.5f, false);
-            Assert.That(down, Is.GreaterThan(0f).And.LessThan(1f), "İniyor");
-            (_, down, _) = HudView.CardAnimation(HudView.CardSettledAt + 0.01f, false);
+            (_, down, _) = HudView.CardAnimation(60f, false, -1f);
+            Assert.AreEqual(0f, down, "Okunmadıkça ortada bekler (2026-12-09)");
+            (_, down, _) = HudView.CardAnimation(60f, false, HudView.CardMoveSeconds * 0.5f);
+            Assert.That(down, Is.GreaterThan(0f).And.LessThan(1f), "Onaylandı: iniyor");
+            (_, down, _) = HudView.CardAnimation(60f, false, HudView.CardMoveSeconds + 0.01f);
             Assert.AreEqual(1f, down, "Yerinde");
-            (done, _, _) = HudView.CardAnimation(0.2f, true);
+            Assert.That(HudView.ReadSeconds("Hi", ""), Is.GreaterThanOrEqualTo(1.2f), "En az okuma süresi");
+            Assert.Greater(HudView.ReadSeconds(Tutorial.Text(TutorialStep.Place), Tutorial.SubText(TutorialStep.Place)), HudView.ReadSeconds("Hi", ""), "Uzun kart daha uzun okunur");
+            (done, _, _) = HudView.CardAnimation(0.2f, true, -1f);
             Assert.IsTrue(done, "Önce yapılan dersin ✓ kartı");
         }
 

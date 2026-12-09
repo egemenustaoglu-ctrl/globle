@@ -102,8 +102,15 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         // İstenen sonucu veren bir hamle arar (koyup geri alarak) ve yapar; raporu derslere verir.
-        private MoveReport PlaceWhere(Func<MoveReport, bool> wanted, bool required = true)
+        // Oyuncu gösterilen kartı okur (2026-12-09: ders ancak okunmuş kart açıkken yapılırsa sayılır).
+        private void Read() => _tutorial.Acknowledge();
+
+        private MoveReport PlaceWhere(Func<MoveReport, bool> wanted, bool required = true, bool read = true)
         {
+            if (read)
+            {
+                Read();
+            }
             MoveReport last = null;
             Action<MoveReport> capture = r => last = r;
             _session.MoveCompleted += capture;
@@ -152,6 +159,37 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Lesson_CountsOnlyWhenItsCardWasRead_AndANewLineMustBeReadAgain()
+        {
+            // Ege (2026-12-09): "her anlatılan cümlenin okunduğundan ve uygulandığından emin ol".
+            Start();
+            Assert.IsFalse(_tutorial.IsRead, "Yeni kart okunmamış");
+            PlaceWhere(r => true, read: false);
+            Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Place), "Okunmadan konan karo dersi geçirmez");
+            Assert.AreEqual(TutorialStep.Place, _tutorial.Step, "Aynı kart kalır");
+            PlaceWhere(r => true);
+            Assert.IsTrue(_tutorial.IsLearned(TutorialStep.Place));
+            Assert.AreEqual(TutorialStep.Match, _tutorial.Step);
+            Assert.IsFalse(_tutorial.IsRead, "Sonraki kart da okunmalı");
+
+            // Başka kart açıkken yapılan şey o dersi geçirmez: Match kartı okunurken döndürmek Rotate dersini geçirmez.
+            Read();
+            _tutorial.OnRotated();
+            Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Rotate), "Match kartında döndürmek sayılmaz");
+            PlaceWhere(ColorMatch);
+            Assert.IsTrue(_tutorial.IsLearned(TutorialStep.Match));
+
+            // Görev: elde okunan satır, karo haritaya konunca değişir; yeni satır yeniden okunmalı.
+            Assert.AreEqual(TutorialStep.Quest, _tutorial.Step, "Üçüncü karodan sonra görev");
+            Assert.AreEqual(Tutorial.QuestInHandText, _tutorial.Line1);
+            PlaceWhere(r => true);
+            if (_tutorial.Step == TutorialStep.Quest && _session.Quests.OpenQuests.Count > 0)
+            {
+                Assert.IsFalse(_tutorial.IsRead, "Görev haritada: yeni satır okunmalı");
+            }
+        }
+
+        [Test]
         public void FirstGame_TeachesPlaceThenMatch_WithFriendlyHands()
         {
             Start();
@@ -177,28 +215,47 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(TutorialStep.Rotate, _tutorial.Step);
             Assert.AreEqual("Q E", _tutorial.ControlKeys);
             _tutorial.OnRotated();
+            Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Rotate), "Kart okunmadan döndürmek sayılmaz");
+            Read();
+            _tutorial.OnRotated();
             CollectionAssert.Contains(_learned, TutorialStep.Rotate);
             Assert.AreNotEqual(TutorialStep.Rotate, _tutorial.Step);
 
-            // Önceden döndüren oyuncuya döndürme dersi hiç çıkmaz.
+            // 2026-12-09: önceden döndüren oyuncuya da döndürme dersi çıkar (her cümle okunur ve uygulanır).
             Start();
             _tutorial.OnRotated();
             PlaceWhere(r => true);
             PlaceWhere(ColorMatch);
-            Assert.AreNotEqual(TutorialStep.Rotate, _tutorial.Step);
+            Assert.AreEqual(TutorialStep.Rotate, _tutorial.Step);
         }
 
         [Test]
         public void Turn_ComesAfterThreeTiles_AndNeedsALittleTurning()
         {
             Start();
-            _tutorial.OnRotated();
             PlaceWhere(r => true);
             PlaceWhere(ColorMatch);
+            Assert.AreEqual(TutorialStep.Rotate, _tutorial.Step);
+            Read();
+            _tutorial.OnRotated();
             Assert.AreEqual(TutorialStep.None, _tutorial.Step, "İki karodan sonra çevirme henüz yok");
             PlaceWhere(r => true);
             // Üçüncü karodan sonra el görevli: görev dersi öne geçer; görevsiz durumda çevirme gelirdi.
             Assert.AreEqual(TutorialStep.Quest, _tutorial.Step, "İlk görev kesin gelir ve öne geçer");
+            Read();
+            _tutorial.OnTurned(Tutorial.TurnSecondsNeeded * 2f);
+            Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Turn), "Görev kartı açıkken çevirmek sayılmaz");
+
+            // Görev bilinirken üç karodan sonra çevirme kartı gelir.
+            Start((1 << (int)TutorialStep.Place) | (1 << (int)TutorialStep.Match) | (1 << (int)TutorialStep.Rotate) | (1 << (int)TutorialStep.Quest));
+            for (int i = 0; i < Tutorial.TurnAfterPlacements; i++)
+            {
+                PlaceWhere(r => true);
+            }
+            Assert.AreEqual(TutorialStep.Turn, _tutorial.Step);
+            _tutorial.OnTurned(Tutorial.TurnSecondsNeeded * 2f);
+            Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Turn), "Okunmadan çevirmek sayılmaz");
+            Read();
             _tutorial.OnTurned(Tutorial.TurnSecondsNeeded * 0.5f);
             Assert.IsFalse(_tutorial.IsLearned(TutorialStep.Turn), "Bir dokunuş yetmez");
             _tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
@@ -209,10 +266,11 @@ namespace MarsRomantik.Tests.EditMode
         public void FirstQuest_IsScripted_TaughtFirst_AndFinishingItCompletesTheTutorial()
         {
             Start();
-            _tutorial.OnRotated();
-            _tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
             PlaceWhere(r => true);
             PlaceWhere(ColorMatch);
+            Assert.AreEqual(TutorialStep.Rotate, _tutorial.Step);
+            Read();
+            _tutorial.OnRotated();
             PlaceWhere(r => true);
             Assert.AreEqual(Tutorial.QuestAtPlacement, _session.PlacedCount);
             Assert.IsTrue(_session.Quests.TryGetHandQuest(out Quest quest), "Dördüncü elde görev");
@@ -233,6 +291,9 @@ namespace MarsRomantik.Tests.EditMode
                 }
             }
             Assert.IsTrue(_tutorial.IsLearned(TutorialStep.Quest), "Görev bitince öğrenildi");
+            Assert.AreEqual(TutorialStep.Turn, _tutorial.Step, "Son ders: gezegeni çevir");
+            Read();
+            _tutorial.OnTurned(Tutorial.TurnSecondsNeeded);
             Assert.IsTrue(_tutorial.IsFinished, "Bütün temel dersler bitti");
             Assert.AreEqual(TutorialStep.None, _tutorial.Step);
         }
@@ -317,11 +378,9 @@ namespace MarsRomantik.Tests.EditMode
         {
             Start();
             PlaceWhere(r => true);
-            _tutorial.OnRotated();
             int mask = _tutorial.LearnedMask;
             Start(mask);
             Assert.IsTrue(_tutorial.IsLearned(TutorialStep.Place));
-            Assert.IsTrue(_tutorial.IsLearned(TutorialStep.Rotate));
             Assert.AreEqual(TutorialStep.Match, _tutorial.Step, "Öğrenilen ders yeniden çıkmaz");
             Assert.IsFalse(_tutorial.IsFinished);
         }

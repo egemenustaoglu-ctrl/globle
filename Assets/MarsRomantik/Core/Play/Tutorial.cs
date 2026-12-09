@@ -148,7 +148,7 @@ namespace MarsRomantik.Core.Play
     /// <item>Quest: ilk görev haritadayken (ya da elde), ilk görev bitene dek; öbürlerinin önüne geçer.</item>
     /// <item>Perfect: elde bir deliğe beş kenarıyla uyan karo varken (isteğe bağlı ders, bitirme şartı değil).</item>
     /// </list>
-    /// Önceden yapılan şey ayrıca öğretilmez (döndüren oyuncuya döndürme dersi çıkmaz). Öğrenilenler saklanır
+    /// Her kart okunmalı (<see cref="Acknowledge"/>) ve ders o kart açıkken yapılmalı; önceden yapılan şey dersi atlatmaz. Öğrenilenler saklanır
     /// (<see cref="LearnedMask"/>): ilk oyun dersler bitmeden biterse sonraki oyun kalanlarla sürer. İlk birkaç el dost
     /// karolarla gelir ve dördüncü karodan sonra bir Büyütme görevi kesin çıkar (<see cref="PrepareHand"/>).
     /// </summary>
@@ -406,18 +406,18 @@ namespace MarsRomantik.Core.Play
             {
                 return;
             }
-            Learn(TutorialStep.Place);
+            LearnIfShown(TutorialStep.Place);
             if (HasColorMatch(report))
             {
-                Learn(TutorialStep.Match);
+                LearnIfShown(TutorialStep.Match);
             }
             if (report.TilesGained > 0)
             {
-                Learn(TutorialStep.Perfect);
+                LearnIfShown(TutorialStep.Perfect);
             }
             if (report.CompletedQuests.Count > 0)
             {
-                Learn(TutorialStep.Quest);
+                LearnIfShown(TutorialStep.Quest);
             }
             PrepareHand();
             Refresh();
@@ -426,17 +426,21 @@ namespace MarsRomantik.Core.Play
         /// <summary>Oyuncu eldeki karoyu döndürdü.</summary>
         public void OnRotated()
         {
-            Learn(TutorialStep.Rotate);
+            LearnIfShown(TutorialStep.Rotate);
             Refresh();
         }
 
         /// <summary>Oyuncu gezegeni çevirdi (saniye cinsinden çevirme girdisi).</summary>
         public void OnTurned(float seconds)
         {
+            if (Step != TutorialStep.Turn || _readStep != TutorialStep.Turn)
+            {
+                return; // yalnızca okunmuş çevirme dersi sırasında sayılır
+            }
             _turned += seconds;
             if (_turned >= TurnSecondsNeeded)
             {
-                Learn(TutorialStep.Turn);
+                LearnIfShown(TutorialStep.Turn);
                 Refresh();
             }
         }
@@ -546,6 +550,36 @@ namespace MarsRomantik.Core.Play
                 return TutorialStep.Turn;
             }
             return TutorialStep.None;
+        }
+
+
+        // ---------- Okuma ve uygulama (Ege, 2026-12-09: "her anlatılan cümlenin okunduğundan ve uygulandığından emin
+        // ol") ----------
+
+        private string _readLine;
+        private TutorialStep _readStep = TutorialStep.None; // en son okunan kartın dersi
+
+        /// <summary>
+        /// Gösterilen satır okundu mu: oyuncu kartı onayladı (<see cref="Acknowledge"/>). Satır değişince (yeni ders ya da
+        /// görev karosu haritaya kondu) yeniden okunmalı. Ders yokken okunmuş sayılır.
+        /// </summary>
+        public bool IsRead => Step == TutorialStep.None || _readLine == Line1;
+
+        /// <summary>Oyuncu gösterilen kartı okudu (tıkladı ya da tuşa bastı): ders artık uygulanabilir.</summary>
+        public void Acknowledge()
+        {
+            _readLine = Line1;
+            _readStep = Step;
+        }
+
+        // Ders yalnızca kartı okunmuşken ve gösterilirken yapılırsa öğrenilir: önceden ya da başka kart açıkken yapılan
+        // şey sayılmaz (sonra kendi kartı gelir ve oyuncu onu da okuyup yapar).
+        private void LearnIfShown(TutorialStep step)
+        {
+            if (Step == step && _readStep == step)
+            {
+                Learn(step);
+            }
         }
 
         private void Learn(TutorialStep step)

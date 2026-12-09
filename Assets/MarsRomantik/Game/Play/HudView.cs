@@ -1066,7 +1066,7 @@ namespace MarsRomantik.Game.Play
             CameraController cameraController = controller.ViewCamera != null ? controller.ViewCamera.GetComponent<CameraController>() : null;
             if (cameraController != null)
             {
-                cameraController.InputBlocked = () => IsPaused || _screen != MenuScreen.None; // menü açıkken kamera oynamasın (gözden geçirme D1)
+                cameraController.InputBlocked = () => IsPaused || _screen != MenuScreen.None || TutorialAwaitingRead; // menü açıkken kamera oynamasın (gözden geçirme D1)
             }
             if (controller.Session != null)
             {
@@ -1796,7 +1796,7 @@ namespace MarsRomantik.Game.Play
         /// </summary>
         public bool IsPointerOverUi(Vector2 screen)
         {
-            if (_clickFrame == Time.frameCount)
+            if (_clickFrame == Time.frameCount || TutorialAwaitingRead || _readAckFrame == Time.frameCount)
             {
                 return true;
             }
@@ -1806,7 +1806,7 @@ namespace MarsRomantik.Game.Play
             }
             return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
                 || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel))
-                || (_hasQuestsRect && _questsRect.Contains(pixel)) || (_hasCardRect && !_cardCentered && _cardRect.Contains(pixel));
+                || (_hasQuestsRect && _questsRect.Contains(pixel)) || (_hasCardRect && _cardRect.Contains(pixel));
             // Görev etiketleri tıklamayı engellemez: uzak görünümde boş hücreleri örter (konsey, Parça 18; Ege'ye soruldu).
         }
 
@@ -1877,7 +1877,11 @@ namespace MarsRomantik.Game.Play
         private bool _tutorialSent;
         private RectInt _cardRect;
         private bool _hasCardRect;
-        private bool _cardCentered; // kart ortada okunurken tıklamayı engellemez (gezegenin üstünde)
+        private bool _cardCentered; // kart ortada, okunmayı bekliyor
+        private float _cardReadAt = -10f; // kart onaylandığı an (oradan yerine iner)
+        private string _cardLineSeen;
+        private Core.Play.TutorialStep _cardStepSeen;
+        private int _readAckFrame = -1;
         private string _cardShownLine;
         private string _cardPrevLine;
         private float _cardChangedAt = -10f;
@@ -1889,22 +1893,29 @@ namespace MarsRomantik.Game.Play
         public const float CardAppearSeconds = 0.4f;
 
         /// <summary>
-        /// Yeni kart ekranın ortasında bu kadar kalır (saniye; belirme dahil). Ege, 2026-12-09: "nasıl oynayacağını
-        /// anlattığın yazıları ekranın ortasında göster ve ardından aşağı yerine geçsin".
+        /// Kartın okunması için en az süre (saniye): bundan sonra "Click to continue" çıkar ve oyuncu onaylayabilir. Yeni
+        /// kart onaylanana dek ekranın ortasında bekler, oyun girdisi kapalıdır (Ege, 2026-12-09: "her anlatılan cümlenin
+        /// okunduğundan ve uygulandığından emin ol"). Satırların uzunluğuyla artar.
         /// </summary>
-        public const float CardCenterSeconds = 2.8f;
+        public static float ReadSeconds(string line1, string line2) =>
+            Mathf.Clamp(0.8f + 0.03f * ((line1 ?? string.Empty).Length + (line2 ?? string.Empty).Length), 1.2f, 2.6f);
+
+        /// <summary>Okuma süresi dolunca kartın altında çıkan onay satırı.</summary>
+        public const string ContinueText = "Click to continue";
+
+        /// <summary>Dokunmatikte onay satırı.</summary>
+        public const string TouchContinueText = "Tap to continue";
 
         /// <summary>Kartın ortadan alttaki yerine inme süresi (saniye).</summary>
         public const float CardMoveSeconds = 0.7f;
 
-        /// <summary>Kart ortadan inip yerine oturdu: ders gösterimi (animasyonlu el) bundan sonra başlar.</summary>
-        public static float CardSettledAt => CardCenterSeconds + CardMoveSeconds;
 
         /// <summary>
         /// Kartın animasyon hâli (testler için): geçilen adımın ✓ kartı mı; yeni kartın ortadan alttaki yerine ne kadar
-        /// indiği (0 ortada, 1 yerinde); belirirken ne kadar aşağıda olduğu (birim).
+        /// indiği (0 ortada, 1 yerinde); belirirken ne kadar aşağıda olduğu (birim). <paramref name="readFor"/>: kart
+        /// onaylanalı kaç saniye oldu (okunmadıysa negatif: kart ortada bekler).
         /// </summary>
-        public static (bool done, float down, float rise) CardAnimation(float since, bool hadPrevious)
+        public static (bool done, float down, float rise) CardAnimation(float since, bool hadPrevious, float readFor)
         {
             if (hadPrevious && since < CardDoneSeconds)
             {
@@ -1913,7 +1924,7 @@ namespace MarsRomantik.Game.Play
             float t = since - (hadPrevious ? CardDoneSeconds : 0f);
             float appear = Mathf.Clamp01(t / CardAppearSeconds);
             float rise = (1f - (1f - Mathf.Pow(1f - appear, 3f))) * 14f;
-            float u = Mathf.Clamp01((t - CardCenterSeconds) / CardMoveSeconds);
+            float u = readFor < 0f ? 0f : Mathf.Clamp01(readFor / CardMoveSeconds);
             float down = u * u * (3f - 2f * u); // yumuşak başlar, yumuşak oturur
             return (false, down, rise);
         }
@@ -1921,8 +1932,37 @@ namespace MarsRomantik.Game.Play
         /// <summary>Kartın oturduğundan beri geçen süre (saniye); henüz oturmadıysa negatif.</summary>
         private float CardSettledFor()
         {
-            float t = Time.unscaledTime - _cardChangedAt - (_cardPrevLine != null ? CardDoneSeconds : 0f);
-            return t - CardSettledAt;
+            float read = CardReadFor();
+            return read < 0f ? -1f : read - CardMoveSeconds;
+        }
+
+        // Kart onaylanalı kaç saniye oldu; okunmadıysa −1.
+        private float CardReadFor() => _tutorial != null && _tutorial.IsRead ? Time.unscaledTime - _cardReadAt : -1f;
+
+        // Yeni kartın belirdiği an (önceki dersin ✓ kartından sonra).
+        private float CardShownAt => _cardChangedAt + (_cardPrevLine != null ? CardDoneSeconds : 0f);
+
+        /// <summary>Ders kartı ortada okunmayı bekliyor: oyun girdisi kapalı, onay bekleniyor.</summary>
+        public bool TutorialAwaitingRead => _tutorial != null && _tutorial.Step != Core.Play.TutorialStep.None && !_tutorial.IsRead;
+
+        /// <summary>Okuma süresi doldu: "Click to continue" görünür, tıklama ya da tuş kartı onaylar.</summary>
+        public bool TutorialCanAcknowledge => TutorialAwaitingRead && !IsPaused && _screen == MenuScreen.None
+            && Time.unscaledTime - CardShownAt >= ReadSeconds(_tutorial.Line1, _tutorial.Line2);
+
+        /// <summary>Kartı onaylar (okuma süresi dolduysa): kart yerine iner, ders gösterimi başlar, oyun girdisi açılır.</summary>
+        public bool AcknowledgeTutorialCard()
+        {
+            if (!TutorialCanAcknowledge)
+            {
+                return false;
+            }
+            _tutorial.Acknowledge();
+            _cardReadAt = Time.unscaledTime;
+            _readAckFrame = Time.frameCount; // bu tıklama haritaya karo koymasın
+            GameAudio.Play(Sound.Click);
+            SetInput();
+            Refresh();
+            return true;
         }
 
         /// <summary>Dürtmede kartın zıplaması (birim): 1,5 sn'de bir kısa bir sekme.</summary>
@@ -2015,9 +2055,15 @@ namespace MarsRomantik.Game.Play
             int cardWidth = textWidth + 2 * pad + 8 + 2 * side;
             int lineHeight = PixelFont.LineHeight;
             int titleHeight = lineHeight * titleScale;
-            int textHeight = titleHeight + (line2.Length > 0 ? 4 + lineHeight : 0);
+            // Okunmayı bekleyen kartta onay satırı için yer (süre dolunca "Click to continue" çıkar; kart boyu zıplamasın).
+            bool awaiting = TutorialAwaitingRead;
+            string continueText = PointerInput.TouchSeen ? TouchContinueText : ContinueText;
+            int continueRow = awaiting ? 8 + lineHeight + 2 : 0;
+            textWidth = Mathf.Max(textWidth, awaiting ? PixelFont.Measure(continueText) + 8 : 0);
+            cardWidth = textWidth + 2 * pad + 8 + 2 * side;
+            int textHeight = titleHeight + (line2.Length > 0 ? 4 + lineHeight : 0) + continueRow;
             int cardHeight = Mathf.Max(textHeight + 2 * pad, side > 0 ? 40 : 0);
-            (bool doneCard, float down, float rise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null);
+            (bool doneCard, float down, float rise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, CardReadFor());
             if (!GameSettings.Current.Animations)
             {
                 down = down > 0f ? 1f : 0f; // durağan: ortada bekler, sonra yerine atlar
@@ -2079,6 +2125,14 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddRect(buffer, new RectInt(cx - w / 2, y - 1, w, lineHeight + 2), warn ? InkSurface.SquareColor : InkSurface.PlusColor);
                 }
                 PixelUi.AddCenteredText(buffer, line2, cx, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.MutedText);
+            }
+            if (awaiting && TutorialCanAcknowledge)
+            {
+                // Onay satırı: nane şerit üstünde koyu yazı; oyuncu tıklayınca (ya da Space / Enter) kart yerine iner.
+                y -= 8 + lineHeight;
+                int w = PixelFont.Measure(continueText) + 8;
+                PixelUi.AddRect(buffer, new RectInt(cx - w / 2, y - 1, w, lineHeight + 2), InkSurface.PlusColor);
+                PixelUi.AddCenteredText(buffer, continueText, cx, y + PixelFont.Below, 1, InkSurface.Paper);
             }
 
             // Fare ve tuşlar: ilgili düğme nane renkte, tıklanıyormuş gibi basılır; tuşlar sırayla yanar.
@@ -3333,6 +3387,22 @@ namespace MarsRomantik.Game.Play
                 StopTutorial(); // yeni oyun ya da ana menü: dersler bu oturumda bırakıldı (öğrenilenler saklı)
                 return;
             }
+            // Aynı ders içinde satır değişti (görev karosu haritaya kondu): yeni satır da ortada okunur.
+            if (_tutorial.Step == _cardStepSeen && _tutorial.Step != Core.Play.TutorialStep.None && _tutorial.Line1 != _cardLineSeen
+                && !_tutorial.IsRead)
+            {
+                _cardPrevLine = null;
+                _cardChangedAt = Time.unscaledTime - CardDoneSeconds;
+                GameAudio.Play(Sound.PauseOpen);
+            }
+            _cardStepSeen = _tutorial.Step;
+            _cardLineSeen = _tutorial.Line1;
+            // Okunmayı bekleyen kart: süre dolunca tıklama (düğme dışında), dokunma ya da Space / Enter onaylar.
+            if (TutorialCanAcknowledge && ReadAckPressed())
+            {
+                AcknowledgeTutorialCard();
+            }
+            SetInput();
             if (_tutorialMoves.Count > 0)
             {
                 var moves = new List<MoveReport>(_tutorialMoves);
@@ -3378,20 +3448,46 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+
+        // Kartı onaylayan girdi bu karede mi geldi: düğmelerin dışına sol tık / dokunma ya da Space / Enter.
+        private bool ReadAckPressed()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && (keyboard.spaceKey.wasPressedThisFrame || keyboard.enterKey.wasPressedThisFrame
+                || keyboard.numpadEnterKey.wasPressedThisFrame))
+            {
+                return true;
+            }
+            PointerFrame frame = PointerInput.Current;
+            if (!frame.Has || !frame.WasPressed)
+            {
+                return false;
+            }
+            return !TryScreenToUi(frame.Position, out Vector2Int pixel) || ButtonAt(pixel) == HudButton.None;
+        }
         /// <summary>Kartı verilen yaşa getirir (QA çekimleri: ortadaki kart, gösterimin bir anı).</summary>
-        public void SetCardAge(float seconds)
+        public void SetCardAge(float seconds, float readFor = -1f)
         {
             _cardPrevLine = null;
             _cardChangedAt = Time.unscaledTime - seconds;
+            if (readFor >= 0f && _tutorial != null)
+            {
+                _tutorial.Acknowledge();
+                _cardReadAt = Time.unscaledTime - readFor;
+                SetInput();
+            }
             _shownText = null;
             Refresh();
         }
 
-        /// <summary>Kart animasyonunu bitirir (QA çekimleri yerine oturmuş kartı görsün).</summary>
+        /// <summary>Kart animasyonunu bitirir: kart okunmuş sayılır ve yerine oturur (QA çekimleri ve testler).</summary>
         public void FinishCardAnimation()
         {
             _cardPrevLine = null;
             _cardChangedAt = -10f;
+            _tutorial?.Acknowledge();
+            _cardReadAt = -10f;
+            SetInput();
             _shownText = null;
             Refresh();
         }
@@ -4242,7 +4338,8 @@ namespace MarsRomantik.Game.Play
             if (controller != null)
             {
                 // Tutorial'ın ilk ve son kartında oyun kapalı: ortadaki büyük düğmeye basılmadan karo konmaz (Ege, 2026-11-25).
-                controller.InputEnabled = !IsPaused && _screen == MenuScreen.None;
+                // Ders kartı okunmayı beklerken (ve onaylayan tıklamanın karesinde) oyun girdisi kapalı (Ege, 2026-12-09).
+                controller.InputEnabled = !IsPaused && _screen == MenuScreen.None && !TutorialAwaitingRead && _readAckFrame != Time.frameCount;
             }
         }
 
@@ -4564,8 +4661,8 @@ namespace MarsRomantik.Game.Play
             if (tutorialOn)
             {
                 // Tutorial kartı (✓, kayma, dürtme) ve kenar oku her karede değişebilir.
-                (bool doneCard, float cardDown, float cardRise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null);
-                int cardDrop = Mathf.RoundToInt(cardDown * 1000f + cardRise * 7f);
+                (bool doneCard, float cardDown, float cardRise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, CardReadFor());
+                int cardDrop = Mathf.RoundToInt(cardDown * 1000f + cardRise * 7f) * 2 + (TutorialCanAcknowledge ? 1 : 0); // onay satırı belirince de çiz
                 // Ders gösterimi (animasyonlu imleç, 2026-12-09) sürekli oynar: saniyede 30 kare.
                 int demoFrame = GameSettings.Current.Animations && _tutorial.Step != Core.Play.TutorialStep.None ? Mathf.FloorToInt(Time.unscaledTime * 30f) : 0;
                 const int bounceKey = 0;

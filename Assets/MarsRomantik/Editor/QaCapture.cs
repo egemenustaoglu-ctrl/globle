@@ -828,12 +828,13 @@ namespace MarsRomantik.EditorTools
                             play.ShowTutorialFocus(focus);
                         }
                         Face(camera, play.MapView, focus);
-                        // 2026-12-09: önce ortadaki kart, sonra yerine oturmuş kart ve dersin gösterimi (imleç tıklarken).
-                        hud.SetCardAge(1f);
+                        // 2026-12-09: önce ortada okunmayı bekleyen kart ("Click to continue"), sonra onaylanıp yerine oturmuş kart
+                        // ve dersin gösterimi (imleç tıklarken).
+                        hud.SetCardAge(3f);
                         CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.3f, hud, name + "-a-orta");
-                        hud.SetCardAge(Game.Play.HudView.CardSettledAt + 0.8f);
+                        hud.SetCardAge(6f, Game.Play.HudView.CardMoveSeconds + 0.8f);
                         CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.3f, hud, name + "-b-yolda");
-                        hud.SetCardAge(Game.Play.HudView.CardSettledAt + 1.55f);
+                        hud.SetCardAge(6f, Game.Play.HudView.CardMoveSeconds + 1.55f);
                         CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.3f, hud, name);
                     }
                     switch (step)
