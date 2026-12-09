@@ -3210,10 +3210,16 @@ namespace MarsRomantik.Game.Play
             }
         }
 
+        private CellCoord? _tutorialFaced;
+
+        /// <summary>Öğreticide kameranın tam karşıdan baktığı son karo (çevirme öğretilene dek; testler için).</summary>
+        public CellCoord? TutorialFacedCell => _tutorialFaced;
+
         private void StartGuide()
         {
             StopTutorial();
             _tutorialSession = _session;
+            _tutorialFaced = null;
             _tutorial = new Core.Play.Tutorial(_session, GameSettings.Current.TutorialLessons);
             _tutorial.StepChanged += OnTutorialStep;
             _tutorial.FocusChanged += ShowTutorialFocus;
@@ -3437,6 +3443,20 @@ namespace MarsRomantik.Game.Play
             }
             _tutorialVersion = _session.Version;
             _tutorialRotation = _session.HandRotation;
+            // Gezegeni çevirmek öğretilene dek kamera her konan karoya tam karşıdan (yüzeye dik) bakar: oyuncu karolarını
+            // eğik görmez (Ege, 2026-12-09). İmleci izlemez: kamera dönünce imlecin altındaki hücre değişir, durmadan kayardı.
+            if (!_tutorial.LearnedTurn && controller != null)
+            {
+                CellCoord last = _session.LastPlacedCell;
+                if (!_tutorialFaced.HasValue || !_tutorialFaced.Value.Equals(last))
+                {
+                    _tutorialFaced = last;
+                    if (_session.PlacedCount > 0)
+                    {
+                        controller.FocusOn(last); // başlangıç karosunda açılış uçuşu bozulmasın
+                    }
+                }
+            }
             if (_turnCamera == null && controller != null && controller.ViewCamera != null)
             {
                 _turnCamera = controller.ViewCamera.GetComponent<CameraController>();

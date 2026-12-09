@@ -160,6 +160,46 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void Tutorial_FacesEachPlacedTile_UntilTurningIsLearned()
+        {
+            // Ege (2026-12-09): gezegeni çevirmek öğretilene dek kamera konan karoya tam karşıdan bakar.
+            LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            HudView.ForceGuide = true;
+            try
+            {
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsTrue(_hud.InTutorial);
+                Assert.AreEqual(_controller.Session.Map.StartCell, _hud.TutorialFacedCell, "Başlangıç karosu (uçuş yok)");
+                _hud.FinishCardAnimation();
+                CellCoord cell = _controller.Session.Map.GetFrontierSorted()[0];
+                Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(cell));
+                _hud.TickTutorial();
+                Assert.AreEqual(cell, _hud.TutorialFacedCell, "Konan karoya döner");
+
+                // Çevirme öğrenilince kamera artık kendiliğinden dönmez.
+                int all = 0;
+                foreach (TutorialStep step in Tutorial.Core)
+                {
+                    all |= step == TutorialStep.Quest ? 0 : 1 << (int)step;
+                }
+                GameSettings.Current.TutorialLessons = all;
+                _controller.Begin();
+                _hud.TickTutorial();
+                Assert.IsTrue(_hud.Tutorial.LearnedTurn);
+                CellCoord before = _hud.TutorialFacedCell ?? default;
+                Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(_controller.Session.Map.GetFrontierSorted()[0]));
+                _hud.TickTutorial();
+                Assert.AreEqual(before, _hud.TutorialFacedCell ?? default, "Çevirmeyi bilen oyuncuda kamera serbest");
+            }
+            finally
+            {
+                HudView.ForceGuide = false;
+                LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
+            }
+        }
+
+        [Test]
         public void LastLesson_FinishesTheTutorial_WithABanner_AndItNeverReturns()
         {
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
