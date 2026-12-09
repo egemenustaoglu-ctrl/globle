@@ -32,7 +32,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Swatch_HasTwentySquares_InTheMapsProportions()
         {
             var empty = new CellMap(Planet.Get(1));
-            Assert.AreEqual("W" + new string('E', ShareCard.Squares - 1), ShareCard.Swatch(empty), "Yalnızca başlangıç karosu (beyaz)");
+            Assert.AreEqual(new string('E', ShareCard.Squares), ShareCard.Swatch(empty), "Tek başlangıç karosu 48 hücrede yarım kareden az: hepsi boş");
 
             var session = new PlacementSession(new FixedTileSource(Tile.Uniform(EdgeType.Circle)), planet: Planet.Get(1));
             for (int move = 0; move < 100 && session.HasHand; move++)
@@ -41,7 +41,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(PlacementResult.Ok, session.TryPlaceHand(cell));
             }
             Assert.IsTrue(session.Map.IsFull);
-            Assert.AreEqual(new string('C', ShareCard.Squares - 1) + "W", ShareCard.Swatch(session.Map), "Başlangıç karosu dışında hepsi daire");
+            Assert.AreEqual(new string('C', ShareCard.Squares), ShareCard.Swatch(session.Map), "Başlangıç karosu dışında hepsi daire (tek beyaz karo 48 hücrede yarım kareden az)");
             // Oyun sonu özeti (2026-12-07): bütün daireler tek alan.
             Assert.Greater(HudView.BiggestPatch(session.Map), 50);
             StringAssert.StartsWith("Biggest patch " + HudView.BiggestPatch(session.Map) + " sides · Longest line 0 · Perfect ",
@@ -75,7 +75,7 @@ namespace MarsRomantik.Tests.EditMode
             string[] rows = text.Split('\n');
             Assert.AreEqual("Globle 1 · " + session.Score, rows[0]);
             Assert.AreEqual(2, rows.Count(r => r.Contains("⬛")), "İki kare sırası");
-            StringAssert.StartsWith("Planet 2/24", rows[3]);
+            StringAssert.StartsWith("Planet 2/48", rows[3]);
             Assert.AreEqual("Streak 3 days", rows[4]);
         }
 

@@ -57,7 +57,7 @@ namespace MarsRomantik.Core.Grid
         /// <summary>Küp yüzünün bölünmesi (N).</summary>
         public int Size { get; }
 
-        /// <summary>Hücre sayısı (24·N²).</summary>
+        /// <summary>Hücre sayısı (24·N²; küçük gezegende 48).</summary>
         public int CellCount => _adjacency.Length;
 
         /// <summary>Hücre sayısını veren geçerli boy mu.</summary>
@@ -82,7 +82,15 @@ namespace MarsRomantik.Core.Grid
         }
 
         /// <summary>Boyun hücre sayısı, gezegeni kurmadan.</summary>
-        public static int CellCountFor(int size) => 24 * size * size;
+        public static int CellCountFor(int size) => size == SmallSize ? SmallCellCount : 24 * size * size;
+
+        /// <summary>Küçük gezegenin boyu (Globle 1): küp değil eşkenar dörtgen onikiyüzlü tabanlı.</summary>
+        public const int SmallSize = 1;
+
+        /// <summary>Küçük gezegenin hücre sayısı (12 eşkenar dörtgen × 4).</summary>
+        public const int SmallCellCount = 48;
+
+        private static Vec3 Axis(int i) => i == 0 ? new Vec3(1, 0, 0) : i == 1 ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
 
         /// <summary>
         /// Boyun gezegen şekli: |x|^k + |y|^k + |z|^k = 1 yüzeyi; k = 2 küre, k büyüdükçe küpe yaklaşır (Ege, 2026-12-09:
@@ -97,7 +105,7 @@ namespace MarsRomantik.Core.Grid
             {
                 case 3: return 2.25; // Kahire'den ortalama %7,6 (küre %8,5); köşe aralığı 0,064
                 case 4: return 2.5; // %6,8 (küre %8,1); köşe aralığı 0,063
-                default: return 2.0; // 24 hücre %11,7 (18 hücrelik prizma %21,3), 96 hücre %9,4
+                default: return 2.0; // 48 hücre %10,5, 96 hücre %9,4
             }
         }
 
@@ -171,14 +179,44 @@ namespace MarsRomantik.Core.Grid
             };
             // Taban çokyüzlünün yüzleri, dışarıdan bakınca saat yönünün tersine (sağ el) sıralı köşeler.
             var quads = new List<int[]>();
-            foreach (var (nrm, a, b) in faces)
+            if (n == SmallSize)
             {
-                for (int i = 0; i < n; i++)
+                // Küçük gezegen: eşkenar dörtgen onikiyüzlü (12 eşkenar dörtgen, 48 hücre). Tools/SekilLab aile taraması
+                // (2026-12-09): 48 hücrede Kahire'den ortalama %10,5, köşe aralığı 0,077; 24 hücrelik küre %11,7 / 0,097,
+                // 18 hücrelik prizma %19,4 / 0,228. Köşeleri küpün 8 köşesi ve sekizyüzlünün 6 köşesi.
+                for (int i = 0; i < 3; i++)
                 {
-                    for (int j = 0; j < n; j++)
+                    for (int j = i + 1; j < 3; j++)
                     {
-                        Vec3 At(int s, int t) => nrm + a * (-1 + 2.0 * s / n) + b * (-1 + 2.0 * t / n);
-                        quads.Add(new[] { Vert(At(i, j)), Vert(At(i + 1, j)), Vert(At(i + 1, j + 1)), Vert(At(i, j + 1)) });
+                        int k = 3 - i - j;
+                        foreach (int si in new[] { 1, -1 })
+                        {
+                            foreach (int sj in new[] { 1, -1 })
+                            {
+                                Vec3 oi = Axis(i) * (2.0 * si), oj = Axis(j) * (2.0 * sj);
+                                Vec3 mid = Axis(i) * si + Axis(j) * sj;
+                                var face = new[] { oi, mid + Axis(k), oj, mid - Axis(k) };
+                                if (Vec3.Dot(Vec3.Cross(face[1] - face[0], face[2] - face[1]), mid) < 0)
+                                {
+                                    Array.Reverse(face);
+                                }
+                                quads.Add(new[] { Vert(face[0]), Vert(face[1]), Vert(face[2]), Vert(face[3]) });
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                foreach (var (nrm, a, b) in faces)
+                {
+                    for (int i = 0; i < n; i++)
+                    {
+                        for (int j = 0; j < n; j++)
+                        {
+                            Vec3 At(int s, int t) => nrm + a * (-1 + 2.0 * s / n) + b * (-1 + 2.0 * t / n);
+                            quads.Add(new[] { Vert(At(i, j)), Vert(At(i + 1, j)), Vert(At(i + 1, j + 1)), Vert(At(i, j + 1)) });
+                        }
                     }
                 }
             }
@@ -217,7 +255,8 @@ namespace MarsRomantik.Core.Grid
             for (int i = 0; i < cube.Count; i++)
             {
                 Vec3 p = cube[i];
-                _vertices[i] = Project(new Vec3(Math.Tan(p.X * Math.PI / 4), Math.Tan(p.Y * Math.PI / 4), Math.Tan(p.Z * Math.PI / 4)), Roundness);
+                _vertices[i] = n == SmallSize ? Project(p, Roundness) // onikiyüzlü: düz izdüşüm (büküm küpe özgü)
+                    : Project(new Vec3(Math.Tan(p.X * Math.PI / 4), Math.Tan(p.Y * Math.PI / 4), Math.Tan(p.Z * Math.PI / 4)), Roundness);
             }
 
             // Başlangıç hücresi (indeks 0) küp köşesinden uzakta, +X yüzünün ortasına en yakın hücre olsun: küp köşelerinde

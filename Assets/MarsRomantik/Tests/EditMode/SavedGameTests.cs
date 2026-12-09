@@ -238,7 +238,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(second.HasSavedGame);
             hud.ShowMainMenu();
             Assert.IsTrue(hud.TryGetButton(HudButton.Continue, out HudButtonSlot button), "Ana menüde Continue");
-            Assert.AreEqual("Continue · Globle 1 " + played.Map.Count + "/24", button.Label);
+            Assert.AreEqual("Continue · Globle 1 " + played.Map.Count + "/48", button.Label);
             Assert.IsTrue(hud.TryGetButton(HudButton.Play, out HudButtonSlot play));
             Assert.AreEqual("New game", play.Label, "Play yeni oyun olduğunu söyler");
 

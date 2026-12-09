@@ -69,3 +69,44 @@ Boy değişikliği: Globle 1 yine 24 hücre. 18 hücrelik prizma bütün seçene
 
 Daha köşeli şekiller için karoların hücrenin gerçek köşelerine bükülerek çizilmesi gerekir (karo mesh'i düz değil).
 Ayrı ve büyük bir iş.
+
+## Hücre sayısı çalışması (Ege: "sapmaları azaltmak için Globle 1, 2, 3 kaçar hücreli olabilir")
+
+Gezegen her zaman bir çok yüzlünün "gyro" dönüşümüdür: her n-gen yüz n beşgen verir. Küp tek seçenek değil.
+`dotnet run -- aile 300` 300 hücreye kadar 86 tabanı tarar:
+- a×b×c kutular,
+- prizmalar ve antiprizmalar,
+- yamuk yüzlüler,
+- dörtyüzlü, sekizyüzlü, yirmiyüzlü, onikiyüzlü,
+- bunların Catmull–Clark ile dörtgenleştirilmiş ve m×m bölünmüş hâlleri.
+
+Hepsi küre üzerinde ölçüldü. `dotnet run -- aday` seçilenleri 12 000 adım gevşetip yeniden ölçer ve çizer:
+`Builds/qa/sekil-aday.png`.
+
+Bulgu: her hücre sayısında en az sapmayı en simetrik taban veriyor. Kusursuz Kahire, 4 kenarlı yüzlerden ve 4 yüzün
+buluştuğu köşelerden çıkar. Eğriliği taşıyan "kusurlu" köşeler ne kadar eşit dağılırsa o kadar iyi. Bu iki aileyi
+öne çıkarıyor:
+- küp: 24·n² hücre (24, 96, 216, 384),
+- eşkenar dörtgen onikiyüzlü: 48·m² hücre (48, 192).
+
+Uzun kutular (1×1×3 gibi), prizmalar ve antiprizmalar çok daha kötü (%15–45).
+
+| Hücre | En iyi taban | Kahire sapması · köşe aralığı |
+|---|---|---|
+| 12 | dörtyüzlü (düzgün onikiyüzlü: 12 düzgün beşgen) | %13,1 · 0,012 |
+| 18 | üçgen prizma (bugüne kadarki Globle 1) | %19,4 · 0,228 |
+| 24 | küp | %11,7 · 0,097 |
+| 32 – 40 | kare yamuk yüzlü, 1×1×2 kutu | %14 – 22 |
+| **48** | **eşkenar dörtgen onikiyüzlü** | **%10,5 · 0,077** |
+| 60 – 88 | onikiyüzlü, kutular | %15 – 20 |
+| **96** | **küp 2×2** | **%9,4 · 0,061** |
+| 120 – 168 | kutular, prizmalar | %11 – 21 |
+| 192 | eşkenar dörtgen onikiyüzlü 2×2 | %8,9 · 0,043 |
+| **216** | **küp 3×3** (k = 2,25 ile %7,6 · 0,064) | %8,5 · 0,041 |
+
+Karar:
+- **Globle 1: 48 hücre** (eşkenar dörtgen onikiyüzlü). 24 hücrelik küreden hem daha az sapma hem daha küçük köşe aralığı.
+  Daha küçük hiçbir seçenek 24'ten iyi değil. 12 hücrelik düzgün onikiyüzlü öğretici için çok küçük.
+  Deste 48 karo (47 boş hücre): her bot kaplar. Seviyeler artık 48 → 96 → 216 → 384; her adım yaklaşık iki kat.
+- **Globle 2: 96 hücre** kalıyor. 60–130 arasında hiçbir taban %9,4'ün altına inmiyor.
+- **Globle 3: 216 hücre** kalıyor (k = 2,25, %7,6). 192 hücrelik eşkenar dörtgen onikiyüzlü %8,9 ile daha kötü.

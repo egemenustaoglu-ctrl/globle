@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.IO.Compression;
 
@@ -107,6 +108,8 @@ class Grid
         }
     }
 
+    public void RelaxPublic(int iterations) => Relax(iterations);
+
     void Relax(int iterations)
     {
         var rest = Rest();
@@ -187,6 +190,46 @@ static class Program
 
     static void Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "aday")
+        {
+            // Seçilen adaylar uzun gevşetmeyle yeniden ölçülür ve yan yana çizilir.
+            var picks = new List<(string name, List<V[]> faces)>
+            {
+                ("24 küp", Families.Box(1, 1, 1)),
+                ("48 eşkenar dörtgen onikiyüzlü", Families.Quadrangulate(Families.Tetrahedron())),
+                ("96 küp 2x2", Families.Box(2, 2, 2)),
+                ("192 eşkenar dörtgen onikiyüzlü 2x2", Families.Subdivide(Families.Quadrangulate(Families.Tetrahedron()), 2)),
+                ("216 küp 3x3", Families.Box(3, 3, 3)),
+            };
+            int W2 = Panel * picks.Count, H2 = Panel;
+            var im = new double[W2 * SS, H2 * SS, 3]; var z2 = new double[W2 * SS, H2 * SS];
+            for (int x = 0; x < W2 * SS; x++) for (int y = 0; y < H2 * SS; y++) { im[x, y, 0] = 0.945; im[x, y, 1] = 0.937; im[x, y, 2] = 0.965; z2[x, y] = double.MaxValue; }
+            for (int i = 0; i < picks.Count; i++)
+            {
+                Grid g = Families.FromFaces(picks[i].faces, 12000);
+                var errs = new double[g.Cells.Length]; double sum = 0, worst = 0;
+                for (int t = 0; t < g.Cells.Length; t++) { errs[t] = g.Error(t, out _); sum += errs[t]; worst = Math.Max(worst, errs[t]); }
+                Console.WriteLine($"{picks[i].name}: ort %{100 * sum / g.Cells.Length:0.0} kötü %{100 * worst:0.0} köşe {g.CornerGap():0.000}");
+                Draw(g, errs, im, z2, i * Panel * SS, 0);
+            }
+            WritePng("aday.png", im, W2, H2);
+            return;
+        }
+        if (args.Length > 0 && args[0] == "aile")
+        {
+            int max = args.Length > 1 ? int.Parse(args[1]) : 300;
+            var rows = new System.Collections.Concurrent.ConcurrentBag<(int cells, string name, double avg, double worst, double gap)>();
+            System.Threading.Tasks.Parallel.ForEach(Families.All(max), cand =>
+            {
+                Grid g = Families.FromFaces(cand.Faces);
+                double sum = 0, worst = 0;
+                for (int t = 0; t < g.Cells.Length; t++) { double e = g.Error(t, out _); sum += e; worst = Math.Max(worst, e); }
+                rows.Add((g.Cells.Length, cand.Name, sum / g.Cells.Length, worst, g.CornerGap()));
+            });
+            foreach (var r in rows.OrderBy(r => r.cells).ThenBy(r => r.avg))
+                Console.WriteLine($"{r.cells,4}  ort %{100 * r.avg,5:0.0}  kötü %{100 * r.worst,5:0.0}  köşe {r.gap:0.000}  {r.name}");
+            return;
+        }
         if (args.Length > 0 && args[0] == "tara")
         {
             // Her boy için yuvarlaklık (k) ve düzlemsellik çekişi taranır.
