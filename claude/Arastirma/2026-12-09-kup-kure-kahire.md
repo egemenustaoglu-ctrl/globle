@@ -110,3 +110,16 @@ Karar:
   Deste 48 karo (47 boş hücre): her bot kaplar. Seviyeler artık 48 → 96 → 216 → 384; her adım yaklaşık iki kat.
 - **Globle 2: 96 hücre** kalıyor. 60–130 arasında hiçbir taban %9,4'ün altına inmiyor.
 - **Globle 3: 216 hücre** kalıyor (k = 2,25, %7,6). 192 hücrelik eşkenar dörtgen onikiyüzlü %8,9 ile daha kötü.
+
+## Son karar: Globle 1 düzgün onikiyüzlü (Ege, 2026-12-09)
+
+Ege: "ilk gezegeni 12 yüzlüye çevirip öğreticiyi ona göre uyarla, diğerleri iyi".
+
+- **Gezegen:** Globle 1 dörtyüzlünün gyro dönüşümü, yani 12 eş düzgün beşgenden oluşan onikiyüzlü. Beşgenler Kahire'ye
+  değil düzgün beşgene doğru gevşetilir. Katlanma ve köşe aralığı sıfır: karolar tam oturur.
+- **Seviyeler:** 12 → 96 → 216 → 384 hücre.
+- **Deste:** 12 karo; 11 boş hücre olduğu için her oyunda gezegen kaplanır.
+- **Öğretici:** Dersler (koy, renk, döndür, çevir, görev) 11 hamleye sığıyor. Görev 4. karoda gelir ve 5 kenarlık kare
+  alanla biter. Mevcut öğretici testleri 12 hücrede geçiyor.
+- **Bitiş şeridi:** Dersler bitince verilen +5 yedek karo yalnızca deste gezegene yetmiyorsa verilir. Globle 1'de
+  yetiyor; şerit "All set! Now fill the whole planet" olur.

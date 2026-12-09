@@ -3109,6 +3109,16 @@ namespace MarsRomantik.Game.Play
         /// <summary>Dersler bitince üstte çıkan şerit (2026-12-08: yedek karolar da verilir).</summary>
         public const string GuideDoneText = "All set! Here are 5 extra tiles"; // piksel yazıda kesme işareti yok
 
+        /// <summary>
+        /// Dersler bitince, deste gezegeni zaten kaplıyorsa çıkan şerit (2026-12-09: Globle 1 12 hücre, deste 12 karo;
+        /// yedek karo anlamsız, oyuncu gezegeni doldurmaya çağrılır).
+        /// </summary>
+        public const string GuideDoneFillText = "All set! Now fill the whole planet";
+
+        /// <summary>Dersler bitince yedek karo gerekir mi: kalan karolar boş hücrelerden azsa.</summary>
+        public static bool NeedsFinishBonus(PlacementSession session) =>
+            session.TilesLeft != TileSources.Unlimited && session.TilesLeft < session.Map.Planet.CellCount - session.Map.Count;
+
         /// <summary>İlk kartta karo sayacının zıplama aralığı (saniye).</summary>
         public const float GoalPulseEvery = 6f; // 2026-12-09: sakin (önce 2,4)
 
@@ -3198,14 +3208,16 @@ namespace MarsRomantik.Game.Play
         {
             GameSettings.Current.TutorialDone = true;
             StopTutorial();
-            if (_session != null && !_session.IsOver)
+            string banner = GuideDoneFillText;
+            if (_session != null && !_session.IsOver && NeedsFinishBonus(_session))
             {
                 // Yedek karolar (2026-12-08): ilk gezegen rahat kaplansın; sayaç zıplar, "+5" yükselir.
                 _session.GrantTiles(Core.Play.Tutorial.FinishBonusTiles);
                 _pulseAt = Time.unscaledTime;
                 _pulseTiles = Core.Play.Tutorial.FinishBonusTiles;
+                banner = GuideDoneText;
             }
-            ShowBanner(GuideDoneText, CardDoneSeconds);
+            ShowBanner(banner, CardDoneSeconds);
             StartConfetti(ConfettiCount / 3);
             GameAudio.Play(Sound.Celebrate);
             Refresh();

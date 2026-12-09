@@ -57,7 +57,7 @@ namespace MarsRomantik.Core.Grid
         /// <summary>Küp yüzünün bölünmesi (N).</summary>
         public int Size { get; }
 
-        /// <summary>Hücre sayısı (24·N²; küçük gezegende 48).</summary>
+        /// <summary>Hücre sayısı (24·N²; küçük gezegende 12).</summary>
         public int CellCount => _adjacency.Length;
 
         /// <summary>Hücre sayısını veren geçerli boy mu.</summary>
@@ -84,13 +84,11 @@ namespace MarsRomantik.Core.Grid
         /// <summary>Boyun hücre sayısı, gezegeni kurmadan.</summary>
         public static int CellCountFor(int size) => size == SmallSize ? SmallCellCount : 24 * size * size;
 
-        /// <summary>Küçük gezegenin boyu (Globle 1): küp değil eşkenar dörtgen onikiyüzlü tabanlı.</summary>
+        /// <summary>Küçük gezegenin boyu (Globle 1): düzgün onikiyüzlü (dörtyüzlü tabanlı).</summary>
         public const int SmallSize = 1;
 
-        /// <summary>Küçük gezegenin hücre sayısı (12 eşkenar dörtgen × 4).</summary>
-        public const int SmallCellCount = 48;
-
-        private static Vec3 Axis(int i) => i == 0 ? new Vec3(1, 0, 0) : i == 1 ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
+        /// <summary>Küçük gezegenin hücre sayısı (4 üçgen × 3; 12 düzgün beşgen).</summary>
+        public const int SmallCellCount = 12;
 
         /// <summary>
         /// Boyun gezegen şekli: |x|^k + |y|^k + |z|^k = 1 yüzeyi; k = 2 küre, k büyüdükçe küpe yaklaşır (Ege, 2026-12-09:
@@ -105,7 +103,7 @@ namespace MarsRomantik.Core.Grid
             {
                 case 3: return 2.25; // Kahire'den ortalama %7,6 (küre %8,5); köşe aralığı 0,064
                 case 4: return 2.5; // %6,8 (küre %8,1); köşe aralığı 0,063
-                default: return 2.0; // 48 hücre %10,5, 96 hücre %9,4
+                default: return 2.0; // 12 hücre düzgün onikiyüzlü, 96 hücre %9,4
             }
         }
 
@@ -181,29 +179,25 @@ namespace MarsRomantik.Core.Grid
             var quads = new List<int[]>();
             if (n == SmallSize)
             {
-                // Küçük gezegen: eşkenar dörtgen onikiyüzlü (12 eşkenar dörtgen, 48 hücre). Tools/SekilLab aile taraması
-                // (2026-12-09): 48 hücrede Kahire'den ortalama %10,5, köşe aralığı 0,077; 24 hücrelik küre %11,7 / 0,097,
-                // 18 hücrelik prizma %19,4 / 0,228. Köşeleri küpün 8 köşesi ve sekizyüzlünün 6 köşesi.
-                for (int i = 0; i < 3; i++)
+                // Küçük gezegen (Ege, 2026-12-09: "ilk gezegeni 12 yüzlüye çevir"): dörtyüzlünün gyro dönüşümü düzgün
+                // onikiyüzlüdür; 4 üçgen × 3 = 12 eş düzgün beşgen, bütün köşelerde 3 beşgen buluşur, köşe aralığı yok.
+                var tetra = new[] { new Vec3(1, 1, 1), new Vec3(1, -1, -1), new Vec3(-1, 1, -1), new Vec3(-1, -1, 1) };
+                for (int skip = 0; skip < 4; skip++)
                 {
-                    for (int j = i + 1; j < 3; j++)
+                    var face = new List<Vec3>();
+                    for (int v = 0; v < 4; v++)
                     {
-                        int k = 3 - i - j;
-                        foreach (int si in new[] { 1, -1 })
+                        if (v != skip)
                         {
-                            foreach (int sj in new[] { 1, -1 })
-                            {
-                                Vec3 oi = Axis(i) * (2.0 * si), oj = Axis(j) * (2.0 * sj);
-                                Vec3 mid = Axis(i) * si + Axis(j) * sj;
-                                var face = new[] { oi, mid + Axis(k), oj, mid - Axis(k) };
-                                if (Vec3.Dot(Vec3.Cross(face[1] - face[0], face[2] - face[1]), mid) < 0)
-                                {
-                                    Array.Reverse(face);
-                                }
-                                quads.Add(new[] { Vert(face[0]), Vert(face[1]), Vert(face[2]), Vert(face[3]) });
-                            }
+                            face.Add(tetra[v]);
                         }
                     }
+                    Vec3 mid = (face[0] + face[1] + face[2]) * (1.0 / 3.0);
+                    if (Vec3.Dot(Vec3.Cross(face[1] - face[0], face[2] - face[1]), mid) < 0)
+                    {
+                        face.Reverse();
+                    }
+                    quads.Add(new[] { Vert(face[0]), Vert(face[1]), Vert(face[2]) });
                 }
             }
             else
@@ -282,7 +276,7 @@ namespace MarsRomantik.Core.Grid
             _corners = corners.ToArray();
 
             _adjacency = BuildAdjacency(_corners);
-            Relax(_corners, _vertices, Roundness > 2.0 ? 4000 : 2000, Roundness);
+            Relax(_corners, _vertices, Roundness > 2.0 ? 4000 : 2000, Roundness, n == SmallSize ? RegularDistances() : TargetDistances());
             _centers = new Vec3[_corners.Length];
             _normals = new Vec3[_corners.Length];
             double area = 0;
@@ -347,6 +341,20 @@ namespace MarsRomantik.Core.Grid
             return adjacency;
         }
 
+        // Düzgün beşgen (onikiyüzlünün yüzü): köşeler bir çember üstünde eşit aralıklı.
+        private static double[,] RegularDistances()
+        {
+            var rest = new double[5, 5];
+            for (int i = 0; i < 5; i++)
+            {
+                for (int j = 0; j < 5; j++)
+                {
+                    rest[i, j] = 2.0 * Math.Sin(Math.PI * Math.Abs(i - j) / 5.0);
+                }
+            }
+            return rest;
+        }
+
         // Düzlemsel Kahire beşgeni (kar kare duali): açılar 120, 120, 90, 120, 90; taban/uzun kenar = √3 − 1.
         private static double[,] TargetDistances()
         {
@@ -366,9 +374,9 @@ namespace MarsRomantik.Core.Grid
 
         // Her beşgenin köşe çiftleri arasında yay (kenarlar ve köşegenler): biçim düzlemsel Kahire'ye yaklaşır; köşeler
         // her adımda gezegenin yüzeyine (k üssü) geri taşınır.
-        private static void Relax(int[][] cells, Vec3[] v, int iterations, double roundness)
+        private static void Relax(int[][] cells, Vec3[] v, int iterations, double roundness, double[,] rest)
         {
-            double[,] rest = TargetDistances();
+
             var acc = new Vec3[v.Length];
             var count = new int[v.Length];
             for (int it = 0; it < iterations; it++)

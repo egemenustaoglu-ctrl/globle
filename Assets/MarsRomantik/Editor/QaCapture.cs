@@ -864,7 +864,7 @@ namespace MarsRomantik.EditorTools
                 hud.Bind();
                 Face(camera, play.MapView, last);
                 hud.FinishCardAnimation();
-                hud.ShowBanner(Game.Play.HudView.GuideDoneText, -0.5f);
+                hud.ShowBanner(Game.Play.HudView.NeedsFinishBonus(session) ? Game.Play.HudView.GuideDoneText : Game.Play.HudView.GuideDoneFillText, -0.5f);
                 hud.ShowConfettiAt(0.9f);
                 CaptureComposite(camera, uiCamera, Game.Play.CameraController.DefaultMinSize * 1.3f, hud, "20-tutorial-9-son");
                 hud.ShowConfettiAt(100f);

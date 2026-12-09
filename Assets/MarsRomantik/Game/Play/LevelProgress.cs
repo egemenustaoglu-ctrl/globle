@@ -6,7 +6,7 @@ namespace MarsRomantik.Game.Play
 {
     /// <summary>
     /// Seviyeler (Ege'nin kararı, 2026-11-19; 2026-11-25: başa 24 hücrelik küçük gezegen eklendi): dört gezegen boyu dört
-    /// seviyedir (48, 96, 216, 384 hücre; 2026-12-09: küçük gezegen 24 → 18 → 48, en az Kahire sapması için). Seviye 1 (48 hücre) baştan açıktır; bir
+    /// seviyedir (12, 96, 216, 384 hücre; 2026-12-09: küçük gezegen 24 → 18 → 48 → 12, düzgün onikiyüzlü). Seviye 1 (12 hücre) baştan açıktır; bir
     /// seviyenin gezegeni tamamen kaplanınca sıradaki açılır. Seçili seviye ana menüde Play'in altından değiştirilir ve
     /// saklanır. İlerleme kural sürümünden bağımsızdır (denge değişince açılan seviyeler kapanmaz).
     /// </summary>
@@ -22,7 +22,7 @@ namespace MarsRomantik.Game.Play
         /// İlk (küçük) gezegenin destesi: 23 boş hücrenin 20'si. Denge laboratuvarı (2026-11-25, 300 oyun, Line yok):
         /// Planlayıcı %85, Uyumcu %78, Rastgele %11 kaplar.
         /// </summary>
-        public const int FirstPlanetDeck = 48; // 2026-12-09 (hücre sayısı çalışması): gezegen 48 hücre (eşkenar dörtgen onikiyüzlü); 48 karo 47 boş hücreden çok, her bot kaplar. // 2026-12-09 (şekil): 24 hücre, 24 karo. // 2026-12-09: gezegen 18 hücre; 20 karo 17 boş hücreden çok, her bot %100 kaplar (Ege: "kazanma ihtimali %100"). // 2026-12-03 (bukalemun 20'de bir): Uyumcu %89, Planlayıcı %94. // 2026-12-01 (jokersiz): Uyumcu %87, Planlayıcı %93 (20: %76 / %87)
+        public const int FirstPlanetDeck = 12; // 2026-12-09 (Ege): gezegen 12 hücre (düzgün onikiyüzlü); 12 karo 11 boş hücreden çok, her bot kaplar. // 2026-12-09 (hücre sayısı çalışması): 48 hücre, 48 karo. // 2026-12-09 (şekil): 24 hücre, 24 karo. // 2026-12-09: gezegen 18 hücre; 20 karo 17 boş hücreden çok, her bot %100 kaplar (Ege: "kazanma ihtimali %100"). // 2026-12-03 (bukalemun 20'de bir): Uyumcu %89, Planlayıcı %94. // 2026-12-01 (jokersiz): Uyumcu %87, Planlayıcı %93 (20: %76 / %87)
 
         /// <summary>Üçüncü gezegenin (216 hücre) destesi: Globle 2'den biraz zor (lab 2026-12-01: Uyumcu %27, Planlayıcı %42).</summary>
         public const int ThirdPlanetDeck = 94; // 2026-12-03 (bukalemun 20'de bir, 200 oyun): Uyumcu %28, Planlayıcı %51
@@ -126,7 +126,7 @@ namespace MarsRomantik.Game.Play
         /// <summary>Seçili seviye (1..Unlocked); yeni oyun bu seviyede başlar.</summary>
         public int Selected { get; private set; }
 
-        /// <summary>Seviyenin gezegen boyu: 1 → 1 (48 hücre), 2 → 2 (96), 3 → 3 (216), 4 → 4 (384).</summary>
+        /// <summary>Seviyenin gezegen boyu: 1 → 1 (12 hücre), 2 → 2 (96), 3 → 3 (216), 4 → 4 (384).</summary>
         public static int PlanetSizeOf(int level)
         {
             if (level < 1 || level > Count)

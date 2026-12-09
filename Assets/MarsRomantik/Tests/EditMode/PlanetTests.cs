@@ -33,7 +33,7 @@ namespace MarsRomantik.Tests.EditMode
         {
             foreach (int n in AllSizes)
             {
-                int expected = n == Planet.SmallSize ? 48 : 24 * n * n; // küçük gezegen eşkenar dörtgen onikiyüzlüden
+                int expected = n == Planet.SmallSize ? 12 : 24 * n * n; // küçük gezegen düzgün onikiyüzlü
                 Assert.AreEqual(expected, Planet.Get(n).CellCount);
                 Assert.AreEqual(expected, Planet.CellCountFor(n));
             }
@@ -44,7 +44,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void PlanetShape_SmallPlanetsAreRound_BigOnesSlightlyBoxy()
         {
-            Assert.AreEqual(2.0, Planet.Get(1).Roundness, "Globle 1 küre (48 hücre)");
+            Assert.AreEqual(2.0, Planet.Get(1).Roundness, "Globle 1 küre (12 hücre)");
             Assert.AreEqual(2.0, Planet.Get(2).Roundness);
             Assert.Greater(Planet.Get(3).Roundness, 2.0);
             Assert.Greater(Planet.Get(4).Roundness, Planet.Get(3).Roundness, "Büyük gezegen daha köşeli");
@@ -92,9 +92,9 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(2, vertices - edges + faces, "Euler: küre");
                 if (n == Planet.SmallSize)
                 {
-                    // Eşkenar dörtgen onikiyüzlü: 48 kenar noktası ve 8 üç yüzlü köşe 3; 6 dört yüzlü köşe ve 12 yüz merkezi 4 hücrede buluşur.
-                    Assert.AreEqual(56, degree.Values.Count(d => d == 3), $"N={n}");
-                    Assert.AreEqual(18, degree.Values.Count(d => d == 4), $"N={n}");
+                    // Düzgün onikiyüzlü: 20 köşenin hepsinde 3 beşgen buluşur.
+                    Assert.AreEqual(20, degree.Values.Count(d => d == 3), $"N={n}");
+                    Assert.AreEqual(0, degree.Values.Count(d => d == 4), $"N={n}");
                     continue;
                 }
                 // Kenar üstü noktalar ve küpün 8 köşesi 3, ızgara köşeleri ve yüz merkezleri 4 hücrede buluşur.
@@ -247,7 +247,7 @@ namespace MarsRomantik.Tests.EditMode
         public void Map_FillsTheWholePlanet()
         {
             var map = new CellMap(Planet.Get(1));
-            Assert.AreEqual(48, map.Planet.CellCount);
+            Assert.AreEqual(12, map.Planet.CellCount);
             while (map.FrontierCells.Count > 0)
             {
                 Assert.AreEqual(PlacementResult.Ok, map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(EdgeType.Circle)));
@@ -321,7 +321,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(session.IsOver);
             Assert.IsFalse(session.HasHand);
             Assert.IsFalse(session.CanUndo, "Gezegeni dolduran hamle geri alınamaz");
-            Assert.AreEqual(47, session.PlacedCount);
+            Assert.AreEqual(11, session.PlacedCount);
             // Yalnızca Daire: diğer üç ihtiyaç 0, skor 0; bonus çarpanı yine de uygulanır.
             Assert.AreEqual(session.BaseScore * 150 / 100, session.Score);
             Assert.AreEqual(session.Score, ended);
@@ -332,9 +332,9 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Config_PlanetSizeAndDeck()
         {
-            Assert.AreEqual(22, GameConfig.RulesVersion);
+            Assert.AreEqual(23, GameConfig.RulesVersion);
             Assert.AreEqual(50, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %53'ü");
-            Assert.AreEqual(48, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
+            Assert.AreEqual(12, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
             Assert.AreEqual(50, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);
             Assert.AreEqual(94, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 3).StartingDeckSize);
             Assert.AreEqual(165, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 4).StartingDeckSize, "Globle 4 en zor");

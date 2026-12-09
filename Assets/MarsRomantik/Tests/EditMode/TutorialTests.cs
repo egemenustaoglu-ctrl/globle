@@ -69,6 +69,16 @@ namespace MarsRomantik.Tests.EditMode
             session.GrantTiles(Tutorial.FinishBonusTiles);
             Assert.AreEqual(left + Tutorial.FinishBonusTiles, session.TilesLeft, "Yedek karolar desteye eklenir");
             Assert.IsFalse(session.CanUndo, "Hediye geri alınamaz");
+
+            // Yedek karo yalnızca deste gezegene yetmiyorsa (2026-12-09: Globle 1 12 hücre, 12 karo).
+            var short96 = new PlacementSession(new ListSource(new[] { Tile.Uniform(EdgeType.Circle), Tile.Uniform(EdgeType.Circle) }), planet: Planet.Get(2));
+            Assert.IsTrue(MarsRomantik.Game.Play.HudView.NeedsFinishBonus(short96), "96 hücreye 2 karo yetmez");
+            var tiles12 = new Tile[12];
+            for (int i = 0; i < tiles12.Length; i++)
+            {
+                tiles12[i] = Tile.Uniform(EdgeType.Circle);
+            }
+            Assert.IsFalse(MarsRomantik.Game.Play.HudView.NeedsFinishBonus(new PlacementSession(new ListSource(tiles12), planet: Planet.Get(1))), "12 karo 11 boş hücreye yeter");
         }
 
         private static int AllCoreMask()
@@ -356,7 +366,7 @@ namespace MarsRomantik.Tests.EditMode
             StringAssert.Contains("planet", Tutorial.Text(TutorialStep.Place), "İlk kart oyunun amacını söyler (2026-12-08)");
             StringAssert.Contains("free tile", Tutorial.SubText(TutorialStep.Perfect), "Karo ekonomisi sakin bir dille anlatılır (2026-12-09)");
             StringAssert.Contains("tiles", Tutorial.SubText(TutorialStep.Quest));
-            foreach (string text in new[] { Tutorial.QuestInHandText, Tutorial.QuestInHandSubText, MarsRomantik.Game.Play.HudView.GuideDoneText })
+            foreach (string text in new[] { Tutorial.QuestInHandText, Tutorial.QuestInHandSubText, MarsRomantik.Game.Play.HudView.GuideDoneText, MarsRomantik.Game.Play.HudView.GuideDoneFillText })
             {
                 Assert.LessOrEqual(text.Length, 42, text);
                 foreach (char c in text)

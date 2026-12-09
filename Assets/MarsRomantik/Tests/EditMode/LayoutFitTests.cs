@@ -125,7 +125,7 @@ namespace MarsRomantik.Tests.EditMode
             // QA (2026-12-09): "Well done! +5 tiles. Cover the planet!" skor kutusunun üstüne biniyordu.
             int width = PixelDisplay.DefaultHeight * 16 / 9;
             Assert.AreEqual(2, HudView.BannerScale(HudView.GuideDoneText, width), "Kısa kutlama büyük yazılır");
-            foreach (string text in new[] { HudView.GuideDoneText, "Well done! +5 tiles. Cover the planet!", RewardTracker.NewBestText })
+            foreach (string text in new[] { HudView.GuideDoneText, HudView.GuideDoneFillText, "Well done! +5 tiles. Cover the planet!", RewardTracker.NewBestText })
             {
                 int scale = HudView.BannerScale(text, width);
                 int half = (PixelFont.Measure(text) * scale + 14) / 2;

@@ -93,7 +93,7 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_hud.Press(HudButton.Chain));
             Assert.IsTrue(_controller.IsChain);
             Assert.AreEqual(1, _controller.ChainStage);
-            Assert.AreEqual(48, _controller.Session.Map.Planet.CellCount, "Globle 1'den başlar");
+            Assert.AreEqual(12, _controller.Session.Map.Planet.CellCount, "Globle 1'den başlar");
             Assert.AreEqual(0, ChainTheme.Current);
             Assert.AreEqual(ChainTheme.BackgroundOf(0), BauhausPalette.Background, "Zemin temanın rengi");
             Assert.AreEqual(lavender, BauhausPalette.Background, "İlk gezegen mor (lavanta)");
