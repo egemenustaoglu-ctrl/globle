@@ -186,6 +186,12 @@ namespace MarsRomantik.Game.Play
         private int _nearFrame = -1;
         public const float HomeSeconds = 0.5f;
 
+        /// <summary>Yüze dönüş (öğretici, görev listesi, Tab) süresi; yaylı geçiş bu sürede oturur.</summary>
+        public const float FaceSeconds = 0.7f;
+
+        private Vector3 _flyVelocity; // yaylı geçişin hızı (yaw, pitch, boyut); yeni hedefte korunur, hareket kesilmez
+        private float _flySmooth;
+
         private Camera _camera;
         private bool _hasHome;
         private float _homeYaw, _homePitch, _homeSize;
@@ -389,6 +395,7 @@ namespace MarsRomantik.Game.Play
             }
             if (InputBlocked != null && InputBlocked())
             {
+                UpdateFlight(); // okunmayı bekleyen kart girişi durdurur ama süren dönüşü yarıda kesmez
                 return;
             }
             Keyboard keyboard = Keyboard.current;
@@ -553,10 +560,21 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>Kamerayı yüzeydeki noktaya (merkezden yön) kısa bir geçişle çevirir; yakınlık değişmez.</summary>
-        public void FlyToFace(Vector3 direction, float seconds = HomeSeconds)
+        public void FlyToFace(Vector3 direction, float seconds = FaceSeconds)
         {
             Vector2 angles = CameraMath.FacePoint(direction);
             FlyTo(angles.x, angles.y, TargetCamera.orthographicSize, seconds);
+        }
+
+        /// <summary>
+        /// Kameranın (uçuyorsa varacağı) yönünün, noktaya tam karşıdan bakan yönden farkı (derece; yaw ya da pitch, büyüğü).
+        /// </summary>
+        public float DegreesFromFace(Vector3 direction)
+        {
+            Vector2 angles = CameraMath.FacePoint(direction);
+            float yaw = _flying && !_intro ? _flyTo.x : _yaw;
+            float pitch = _flying && !_intro ? _flyTo.y : _pitch;
+            return Mathf.Max(Mathf.Abs(Mathf.DeltaAngle(yaw, angles.x)), Mathf.Abs(Mathf.DeltaAngle(pitch, angles.y)));
         }
 
         /// <summary>
@@ -585,8 +603,15 @@ namespace MarsRomantik.Game.Play
                 ApplyOrbit();
                 return;
             }
+            // Yaylı geçiş (Ege, 2026-12-09: "geçişleri daha smooth yap"): durgunken yavaş başlar, yumuşakça oturur;
+            // uçuş sürerken yeni hedef gelirse hız korunur, kamera sarsılmaz. Önce tam hızla başlayan ease-out'tu.
+            if (!_flying || _intro)
+            {
+                _flyVelocity = Vector3.zero;
+            }
             _flying = true;
             _flySeconds = seconds;
+            _flySmooth = FlightSpring.SmoothTime(seconds);
             _flyStart = Time.unscaledTime;
             _flyFrom = new Vector3(_yaw, _pitch, TargetCamera.orthographicSize);
             _flyTo = new Vector3(yaw, pitch, size);
@@ -598,9 +623,21 @@ namespace MarsRomantik.Game.Play
             {
                 return;
             }
+            if (!_intro)
+            {
+                Vector3 pose = new Vector3(_yaw, _pitch, TargetCamera.orthographicSize);
+                bool settled = FlightSpring.Step(ref pose, _flyTo, ref _flyVelocity, _flySmooth,
+                    Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds));
+                _yaw = pose.x;
+                _pitch = pose.y;
+                TargetCamera.orthographicSize = pose.z;
+                ApplyOrbit();
+                _flying = !settled;
+                return;
+            }
             float u = _flySeconds > 0f ? (Time.unscaledTime - _flyStart) / _flySeconds : 1f;
-            float done = _intro ? Mathf.Clamp01(u) : 1f - ViewEasing.Remaining(Time.unscaledTime - _flyStart, _flySeconds);
-            Vector3 now = _intro ? CameraMath.IntroPose(done, _flyFrom, _flyTo) : Vector3.Lerp(_flyFrom, _flyTo, done);
+            float done = Mathf.Clamp01(u);
+            Vector3 now = CameraMath.IntroPose(done, _flyFrom, _flyTo);
             _yaw = now.x;
             _pitch = now.y;
             TargetCamera.orthographicSize = now.z;

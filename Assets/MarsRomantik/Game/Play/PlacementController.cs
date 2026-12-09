@@ -1102,6 +1102,10 @@ namespace MarsRomantik.Game.Play
             // Klavyeyle seçilen yer, fare oynayana kadar kalır (fare her karede eli kendi hücresine çekmesin).
             bool keyboardHold = _keyboardAim && !PointerRules.HasMovedEnough(screen, _keyboardAimMouse, rearmPixels);
             _keyboardAim = keyboardHold;
+            // Öğreticide kamera hücreye döndüyse el o hücrede kalır: gezegen kayarken imlecin altındaki hücre değişse de
+            // karo yerinde durur, tıklayınca oraya konur. Fare oynayınca normal izlemeye döner.
+            _faceHold = _faceHold && !PointerRules.HasMovedEnough(screen, _faceHoldMouse, rearmPixels);
+            keyboardHold |= _faceHold;
             bool blocked = PointerBlocked != null && PointerBlocked(screen);
             if (mouse.leftButton.wasPressedThisFrame)
             {
@@ -1156,6 +1160,62 @@ namespace MarsRomantik.Game.Play
                 _armed = false;
                 _lastPlacementScreen = screen;
             }
+            UpdateFaceHover(screen, mouse.leftButton.isPressed || mouse.rightButton.isPressed || mouse.middleButton.isPressed);
+        }
+
+        /// <summary>
+        /// Öğretici açıkken true (HudView verir): fare bir boş hücrede durunca kamera o hücreye tam karşıdan döner (Ege,
+        /// 2026-12-09: "koyuyor olduğum karoyu tamamen karşıdan görmeliyim"). Dokunmatikte yok: dönen gezegende ikinci
+        /// dokunuş aynı hücreye denk gelmezdi.
+        /// </summary>
+        public bool FaceRestingHover { get; set; }
+
+        /// <summary>Hücre bu açıdan (derece) daha az eğikse kamera dönmez: küçük kıpırtılar olmasın.</summary>
+        public const float FaceSkipDegrees = 6f;
+
+        private readonly HoverRest _hoverRest = new HoverRest();
+        private bool _faceHold;
+        private Vector2 _faceHoldMouse;
+        private CellCoord? _facedHover;
+
+        /// <summary>Öğreticide kameranın en son döndüğü (karonun konacağı) hücre; testler için.</summary>
+        public CellCoord? FacedHoverCell => _facedHover;
+
+        private void UpdateFaceHover(Vector2 screen, bool buttonDown)
+        {
+            if (!FaceRestingHover)
+            {
+                _faceHold = false;
+                _facedHover = null;
+                return;
+            }
+            CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
+            float turned = cameraController != null ? cameraController.LastUserTurnTime : -1f;
+            if (!_hoverRest.Step(Time.unscaledTime, screen, buttonDown, turned) || !_hasHover
+                || (cameraController != null && cameraController.IsPlayingIntro))
+            {
+                return;
+            }
+            FaceHoverCell(_hoverCell, screen);
+        }
+
+        /// <summary>Kamerayı elin hücresine tam karşıdan çevirir ve eli orada tutar (fare oynayana dek).</summary>
+        public void FaceHoverCell(CellCoord cell, Vector2 mouse)
+        {
+            _facedHover = cell;
+            if (viewCamera == null || _mapView == null)
+            {
+                return;
+            }
+            CameraController cameraController = viewCamera.GetComponent<CameraController>();
+            if (cameraController != null
+                && cameraController.DegreesFromFace(transform.TransformDirection(_mapView.CellNormal(cell))) < FaceSkipDegrees)
+            {
+                return;
+            }
+            _faceHold = true;
+            _faceHoldMouse = mouse;
+            FocusOn(cell);
         }
 
         private Vector2 _touchStart;
@@ -1431,6 +1491,8 @@ namespace MarsRomantik.Game.Play
             }
 
             CellCoord cell = _hoverCell;
+            _hoverRest.Spend(); // koyduktan sonra kamera, fare kımıldamadan yeni hücreye dönmesin
+            _faceHold = false;
             PlacementResult result = _session.TryPlaceHand(cell);
             if (result != PlacementResult.Ok || !_session.Map.TryGetTile(cell, out Tile placed))
             {

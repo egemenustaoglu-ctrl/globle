@@ -3219,16 +3219,13 @@ namespace MarsRomantik.Game.Play
             }
         }
 
-        private CellCoord? _tutorialFaced;
-
-        /// <summary>Öğreticide kameranın tam karşıdan baktığı son karo (çevirme öğretilene dek; testler için).</summary>
-        public CellCoord? TutorialFacedCell => _tutorialFaced;
+        /// <summary>Öğreticide kameranın en son döndüğü, karonun konacağı hücre (testler için).</summary>
+        public CellCoord? TutorialFacedCell => controller != null ? controller.FacedHoverCell : null;
 
         private void StartGuide()
         {
             StopTutorial();
             _tutorialSession = _session;
-            _tutorialFaced = null;
             _tutorial = new Core.Play.Tutorial(_session, GameSettings.Current.TutorialLessons);
             _tutorial.StepChanged += OnTutorialStep;
             _tutorial.FocusChanged += ShowTutorialFocus;
@@ -3300,6 +3297,10 @@ namespace MarsRomantik.Game.Play
                 _tutorial.FocusChanged -= ShowTutorialFocus;
                 _tutorial.Learned -= OnLessonLearned;
                 controller?.HideTutorialFocus();
+                if (controller != null)
+                {
+                    controller.FaceRestingHover = false;
+                }
             }
             _tutorial = null;
             _tutorialSession = null;
@@ -3452,19 +3453,13 @@ namespace MarsRomantik.Game.Play
             }
             _tutorialVersion = _session.Version;
             _tutorialRotation = _session.HandRotation;
-            // Gezegeni çevirmek öğretilene dek kamera her konan karoya tam karşıdan (yüzeye dik) bakar: oyuncu karolarını
-            // eğik görmez (Ege, 2026-12-09). İmleci izlemez: kamera dönünce imlecin altındaki hücre değişir, durmadan kayardı.
-            if (!_tutorial.LearnedTurn && controller != null)
+            // Öğreticide kamera, karonun konacağı hücreye tam karşıdan bakar: oyuncu karoyu eğik görmez (Ege, 2026-12-09).
+            // Düzeltme (Ege, aynı gün): bakılacak olan bir önce konan değil, şimdi konacak karo. Öğreticinin tamamında fare
+            // bir boş hücrede durunca kamera oraya döner (PlacementController.FaceRestingHover); oyuncu kendisi çevirirse
+            // ya da sürüklerse o duruşta dönmez.
+            if (controller != null)
             {
-                CellCoord last = _session.LastPlacedCell;
-                if (!_tutorialFaced.HasValue || !_tutorialFaced.Value.Equals(last))
-                {
-                    _tutorialFaced = last;
-                    if (_session.PlacedCount > 0)
-                    {
-                        controller.FocusOn(last); // başlangıç karosunda açılış uçuşu bozulmasın
-                    }
-                }
+                controller.FaceRestingHover = true;
             }
             if (_turnCamera == null && controller != null && controller.ViewCamera != null)
             {

@@ -216,5 +216,78 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(Vector2.one, LandFeel.Squash(LandFeel.SettleSeconds), "Sonra toparlanır");
             Assert.AreEqual(Vector2.one, LandFeel.Squash(-0.01f), "Düşerken basılmaz");
         }
+
+        [Test]
+        public void CameraFlight_StartsGently_SettlesWithoutOvershoot_AndKeepsSpeedOnRetarget()
+        {
+            // Ege (2026-12-09): "geçişleri daha smooth yap". Yay durgunken yavaş kalkar, hedefi aşmaz, yolda yeni hedefte
+            // hızını korur (ani duruş ya da sıçrama yok).
+            float smooth = FlightSpring.SmoothTime(0.7f);
+            Vector3 pose = Vector3.zero, velocity = Vector3.zero, target = new Vector3(90f, 0f, 0f);
+            float dt = 1f / 60f;
+            FlightSpring.Step(ref pose, target, ref velocity, smooth, dt);
+            float first = pose.x;
+            FlightSpring.Step(ref pose, target, ref velocity, smooth, dt);
+            Assert.Greater(pose.x - first, first, "İkinci kare ilkinden fazla yol alır: hızlanarak başlar");
+
+            float max = 0f;
+            bool settled = false;
+            int frames = 2;
+            while (!settled && frames < 600)
+            {
+                settled = FlightSpring.Step(ref pose, target, ref velocity, smooth, dt);
+                max = Mathf.Max(max, pose.x);
+                frames++;
+            }
+            Assert.IsTrue(settled);
+            Assert.LessOrEqual(max, 90f + FlightSpring.DoneDegrees, "Hedefi aşmaz");
+            Assert.Less(frames * dt, 1.4f, "Yaklaşık verilen sürede oturur");
+            Assert.AreEqual(target, pose);
+
+            // Yolda hedef değişince hız korunur.
+            pose = Vector3.zero;
+            velocity = Vector3.zero;
+            for (int i = 0; i < 10; i++)
+            {
+                FlightSpring.Step(ref pose, target, ref velocity, smooth, dt);
+            }
+            float speed = velocity.x;
+            Vector3 before = pose;
+            FlightSpring.Step(ref pose, new Vector3(120f, 0f, 0f), ref velocity, smooth, dt);
+            Assert.Greater(pose.x - before.x, speed * dt * 0.8f, "Yeni hedefte durup yeniden kalkmaz");
+        }
+
+        [Test]
+        public void HoverRest_FiresOnce_WhenTheMouseStops_ButNotAfterDragsTurnsOrPlacing()
+        {
+            var rest = new HoverRest();
+            Vector2 at = new Vector2(100f, 100f);
+            Assert.IsFalse(rest.Step(0f, at, false, -1f));
+            Assert.IsFalse(rest.Step(0.1f, at, false, -1f), "Henüz kısa");
+            Assert.IsTrue(rest.Step(HoverRest.RestSeconds + 0.01f, at, false, -1f), "Durunca döner");
+            Assert.IsFalse(rest.Step(1f, at, false, -1f), "Aynı duruşta bir kez");
+
+            // Fare kımıldayıp yeniden durunca yine.
+            at += new Vector2(20f, 0f);
+            Assert.IsFalse(rest.Step(1.1f, at, false, -1f));
+            Assert.IsTrue(rest.Step(1.5f, at, false, -1f));
+
+            // Sürükleyerek çevirme sonrası duruş harcanır.
+            at += new Vector2(40f, 0f);
+            Assert.IsFalse(rest.Step(2f, at, true, -1f));
+            Assert.IsFalse(rest.Step(2.1f, at, false, -1f));
+            Assert.IsFalse(rest.Step(3f, at, false, -1f), "Sürüklemenin bittiği yerde kamera yarışmaz");
+
+            // Oyuncu tuşla çevirdiyse de.
+            at += new Vector2(40f, 0f);
+            Assert.IsFalse(rest.Step(4f, at, false, -1f));
+            Assert.IsFalse(rest.Step(4.5f, at, false, 4.2f), "Kendi çevirmesi");
+
+            // Karo konunca fare oynamadan dönmez.
+            at += new Vector2(40f, 0f);
+            Assert.IsFalse(rest.Step(5f, at, false, -1f));
+            rest.Spend();
+            Assert.IsFalse(rest.Step(6f, at, false, -1f), "Koyduktan sonra");
+        }
     }
 }

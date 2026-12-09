@@ -160,9 +160,9 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
-        public void Tutorial_FacesEachPlacedTile_UntilTurningIsLearned()
+        public void Tutorial_FacesTheCellTheTileIsGoingTo_NotThePreviousOne()
         {
-            // Ege (2026-12-09): gezegeni çevirmek öğretilene dek kamera konan karoya tam karşıdan bakar.
+            // Ege (2026-12-09): öğreticide konacak karo tam karşıdan görünür; bir önce konan değil.
             LevelProgress.Current = new LevelProgress(new MemorySettingsStore());
             HudView.ForceGuide = true;
             try
@@ -170,27 +170,26 @@ namespace MarsRomantik.Tests.EditMode
                 _controller.Begin();
                 _hud.TickTutorial();
                 Assert.IsTrue(_hud.InTutorial);
-                Assert.AreEqual(_controller.Session.Map.StartCell, _hud.TutorialFacedCell, "Başlangıç karosu (uçuş yok)");
+                Assert.IsTrue(_controller.FaceRestingHover, "Öğretici boyunca açık");
+                Assert.IsNull(_hud.TutorialFacedCell, "Fare durmadan kamera kendiliğinden dönmez");
                 _hud.FinishCardAnimation();
-                CellCoord cell = _controller.Session.Map.GetFrontierSorted()[0];
-                Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(cell));
-                _hud.TickTutorial();
-                Assert.AreEqual(cell, _hud.TutorialFacedCell, "Konan karoya döner");
 
-                // Çevirme öğrenilince kamera artık kendiliğinden dönmez.
-                int all = 0;
-                foreach (TutorialStep step in Tutorial.Core)
-                {
-                    all |= step == TutorialStep.Quest ? 0 : 1 << (int)step;
-                }
-                GameSettings.Current.TutorialLessons = all;
-                _controller.Begin();
+                CellCoord target = _controller.Session.Map.GetFrontierSorted()[0];
+                _controller.HoverCellDirect(target);
+                _controller.FaceHoverCell(target, Vector2.zero);
+                Assert.AreEqual(target, _hud.TutorialFacedCell, "Elin durduğu, karonun konacağı hücre");
+
+                CellCoord placed = target;
+                Assert.IsTrue(_controller.PlaceAtHover());
                 _hud.TickTutorial();
-                Assert.IsTrue(_hud.Tutorial.LearnedTurn);
-                CellCoord before = _hud.TutorialFacedCell ?? default;
-                Assert.AreEqual(PlacementResult.Ok, _controller.Session.TryPlaceHand(_controller.Session.Map.GetFrontierSorted()[0]));
-                _hud.TickTutorial();
-                Assert.AreEqual(before, _hud.TutorialFacedCell ?? default, "Çevirmeyi bilen oyuncuda kamera serbest");
+                Assert.AreEqual(placed, _hud.TutorialFacedCell, "Koyunca kamera kendiliğinden başka yere gitmez");
+                CellCoord next = _controller.Session.Map.GetFrontierSorted()[0];
+                _controller.HoverCellDirect(next);
+                _controller.FaceHoverCell(next, Vector2.zero);
+                Assert.AreEqual(next, _hud.TutorialFacedCell, "Sıradaki karonun hücresine döner");
+
+                _hud.ShowMainMenu();
+                Assert.IsFalse(_controller.FaceRestingHover, "Öğretici bitince kamera serbest");
             }
             finally
             {

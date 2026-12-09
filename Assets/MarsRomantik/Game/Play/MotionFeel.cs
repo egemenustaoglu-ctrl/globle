@@ -248,4 +248,90 @@ namespace MarsRomantik.Game.Play
             return new Vector2(1f + 0.06f * s, 1f - 0.22f * s);
         }
     }
+
+    /// <summary>
+    /// Kameranın yaylı geçişi (Ege, 2026-12-09: "geçişleri daha smooth yap"). Kritik sönümlü yay: durgunken hızı sıfırdan
+    /// başlar (ani kalkış yok), hedefe aşmadan oturur; yolda hedef değişirse hız korunur.
+    /// </summary>
+    public static class FlightSpring
+    {
+        /// <summary>Kritik sönümlü yay, yumuşatma süresinin ~3,3 katında hedefe %1 yaklaşır.</summary>
+        public const float SettleFactor = 3.3f;
+
+        /// <summary>Açı (derece) ve boyut bu kadar yakınsa geçiş biter.</summary>
+        public const float DoneDegrees = 0.02f;
+        public const float DoneSize = 0.0005f;
+
+        /// <summary>Verilen sürede oturan geçişin yumuşatma süresi.</summary>
+        public static float SmoothTime(float seconds)
+        {
+            return Mathf.Max(0.01f, seconds / SettleFactor);
+        }
+
+        /// <summary>Pozu (yaw, pitch, boyut) bir kare hedefe yaklaştırır. Oturduysa poz hedefe eşitlenir ve true döner.</summary>
+        public static bool Step(ref Vector3 pose, Vector3 target, ref Vector3 velocity, float smoothTime, float deltaTime)
+        {
+            if (deltaTime > 0f)
+            {
+                pose.x = Mathf.SmoothDamp(pose.x, target.x, ref velocity.x, smoothTime, Mathf.Infinity, deltaTime);
+                pose.y = Mathf.SmoothDamp(pose.y, target.y, ref velocity.y, smoothTime, Mathf.Infinity, deltaTime);
+                pose.z = Mathf.SmoothDamp(pose.z, target.z, ref velocity.z, smoothTime, Mathf.Infinity, deltaTime);
+            }
+            bool settled = Mathf.Abs(pose.x - target.x) < DoneDegrees && Mathf.Abs(pose.y - target.y) < DoneDegrees
+                && Mathf.Abs(pose.z - target.z) < DoneSize;
+            if (settled)
+            {
+                pose = target;
+                velocity = Vector3.zero;
+            }
+            return settled;
+        }
+    }
+
+    /// <summary>
+    /// Öğreticide kamera, karonun konacağı hücreye tam karşıdan bakar (Ege, 2026-12-09: "koyuyor olduğum karoyu tamamen
+    /// karşıdan görmeliyim"). Fare bir hücrede durunca (<see cref="RestSeconds"/>) bir kez tetiklenir. Fare kımıldayınca yeni
+    /// duruş başlar; tuşa basılı duruş (sürükleme), oyuncunun kendi çevirmesi ve karo koyma o duruşu harcar: kamera
+    /// oyuncuyla yarışmaz, fare oynamadan art arda kaymaz.
+    /// </summary>
+    public sealed class HoverRest
+    {
+        /// <summary>Farenin bir hücrede durup kameranın dönmesi için gereken süre (saniye).</summary>
+        public const float RestSeconds = 0.25f;
+
+        /// <summary>Bundan az kımıldama duruşu bozmaz (piksel).</summary>
+        public const float StillPixels = 3f;
+
+        private float _since = -1f;
+        private Vector2 _at;
+        private bool _used;
+
+        /// <summary>Duruşu harcar (ör. karo kondu): fare kımıldayana dek tetiklenmez.</summary>
+        public void Spend()
+        {
+            _used = true;
+        }
+
+        /// <summary>Her kare çağrılır. Duruş yeterince sürdüyse bir kez true döner.</summary>
+        public bool Step(float now, Vector2 mouse, bool buttonDown, float lastUserTurnTime)
+        {
+            if (_since < 0f || (mouse - _at).sqrMagnitude > StillPixels * StillPixels)
+            {
+                _since = now;
+                _at = mouse;
+                _used = buttonDown;
+                return false;
+            }
+            if (buttonDown || lastUserTurnTime >= _since)
+            {
+                _used = true;
+            }
+            if (_used || now - _since < RestSeconds)
+            {
+                return false;
+            }
+            _used = true;
+            return true;
+        }
+    }
 }
