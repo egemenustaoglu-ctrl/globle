@@ -23,6 +23,7 @@ class Grid
     public V[] Verts;
     public int[][] Cells;
     public double K;
+    public double Flat;
 
     public static V Project(V p, double k)
     {
@@ -31,7 +32,7 @@ class Grid
         return p * (1 / s);
     }
 
-    public static Grid Build(int n, double k)
+    public static Grid Build(int n, double k, double flat = 0)
     {
         var pts = new List<V>();
         var index = new Dictionary<(long, long, long), int>();
@@ -81,7 +82,7 @@ class Grid
                 ? new V(Math.Tan(p.X * Math.PI / 4), Math.Tan(p.Y * Math.PI / 4), Math.Tan(p.Z * Math.PI / 4)).N
                 : Project(p, k);
         }
-        var g = new Grid { Verts = verts, Cells = cells.ToArray(), K = k };
+        var g = new Grid { Verts = verts, Cells = cells.ToArray(), K = k, Flat = flat };
         g.Relax(4000);
         return g;
     }
@@ -93,6 +94,17 @@ class Grid
         var r = new double[5, 5];
         for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) r[i, j] = Math.Sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j]));
         return r;
+    }
+
+    // Düzlemsellik yayı: her köşe hücresinin en iyi düzlemine doğru çekilir (oyundaki küçük gezegen çekişinin genel hâli).
+    void Planarize(V[] acc)
+    {
+        foreach (var p in Cells)
+        {
+            V c = default; foreach (int x in p) c = c + Verts[x]; c = c * 0.2;
+            V n = default; for (int i = 0; i < 5; i++) n = n + V.Cross(Verts[p[i]] - c, Verts[p[(i + 1) % 5]] - c); n = n.N;
+            foreach (int x in p) acc[x] = acc[x] - n * (V.Dot(Verts[x] - c, n) * Flat * 0.5);
+        }
     }
 
     void Relax(int iterations)
@@ -114,6 +126,7 @@ class Grid
                     V m = d * ((len - scale * rest[i, j]) / len * 0.5);
                     acc[p[i]] = acc[p[i]] + m; acc[p[j]] = acc[p[j]] - m; count[p[i]]++; count[p[j]]++;
                 }
+            if (Flat > 0) Planarize(acc);
             for (int i = 0; i < Verts.Length; i++) Verts[i] = Project(Verts[i] + acc[i] * (2.0 / Math.Max(1, count[i])), K);
         }
     }
@@ -128,6 +141,32 @@ class Grid
         scale = num / den;
         double worst = 0;
         for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++) worst = Math.Max(worst, Math.Abs((Verts[p[i]] - Verts[p[j]]).Len / (scale * rest[i, j]) - 1));
+        return worst;
+    }
+
+    // Komşu iki hücrenin kendi düzlemlerine yatırılmış ortak köşeleri arasındaki en büyük uzaklık, hücre boyu (altıgen
+    // alanı 3√3/2 olan hücre) biriminde: karolar düz çizildiğinde köşelerde açılan aralık.
+    public double CornerGap()
+    {
+        var planes = new (V c, V n)[Cells.Length];
+        double area = 0;
+        for (int t = 0; t < Cells.Length; t++)
+        {
+            var p = Cells[t]; V c = default; foreach (int x in p) c = c + Verts[x]; c = c * 0.2;
+            V n = default; for (int i = 0; i < 5; i++) { V cr = V.Cross(Verts[p[i]] - c, Verts[p[(i + 1) % 5]] - c); n = n + cr; area += cr.Len * 0.5; }
+            planes[t] = (c, n.N);
+        }
+        double unit = Math.Sqrt(Cells.Length * 3 * Math.Sqrt(3) / 2 / area);
+        var owners = new Dictionary<int, List<int>>();
+        for (int t = 0; t < Cells.Length; t++) foreach (int x in Cells[t]) { if (!owners.TryGetValue(x, out var l)) owners[x] = l = new List<int>(); l.Add(t); }
+        double worst = 0;
+        foreach (var kv in owners)
+        {
+            V v = Verts[kv.Key];
+            var flat = new List<V>();
+            foreach (int t in kv.Value) flat.Add(v - planes[t].n * V.Dot(v - planes[t].c, planes[t].n));
+            for (int i = 0; i < flat.Count; i++) for (int j = i + 1; j < flat.Count; j++) worst = Math.Max(worst, (flat[i] - flat[j]).Len * unit);
+        }
         return worst;
     }
 
@@ -148,6 +187,24 @@ static class Program
 
     static void Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "tara")
+        {
+            // Her boy için yuvarlaklık (k) ve düzlemsellik çekişi taranır.
+            foreach (int n in new[] { 1, 2, 3, 4 })
+                foreach (double flat in new[] { 0.0 })
+                    foreach (double k in new[] { 2.0, 2.25, 2.5, 2.75, 3.0, 3.5, 4.0, 5.0 })
+                    {
+                        Grid g = Grid.Build(n, k, flat);
+                        double sum = 0, worst = 0, fold = 0; int perfect = 0;
+                        for (int t = 0; t < g.Cells.Length; t++)
+                        {
+                            double e = g.Error(t, out _); sum += e; worst = Math.Max(worst, e); fold = Math.Max(fold, g.Fold(t));
+                            if (e < 0.02) perfect++;
+                        }
+                        Console.WriteLine($"{g.Cells.Length,4} k={k,-4} düz={flat} ort %{100 * sum / g.Cells.Length,5:0.0} kötü %{100 * worst,5:0.0} katlanma {fold:0.000} köşe aralığı {g.CornerGap():0.000} kusursuz {perfect}");
+                    }
+            return;
+        }
         string outDir = args.Length > 0 ? args[0] : ".";
         double[] ks = { 2, 4, 40 };
         string[] kNames = { "kure", "yuvarlak-kup", "kup" };

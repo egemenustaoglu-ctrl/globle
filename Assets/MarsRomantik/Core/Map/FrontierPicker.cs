@@ -28,7 +28,7 @@ namespace MarsRomantik.Core.Map
                 return true;
             }
 
-            Vec3 onSurface = point.Normalized * layout.Radius;
+            Vec3 onSurface = layout.SurfacePoint(point);
             bool found = false;
             double best = double.MaxValue;
             double reach = maxDistance * maxDistance;

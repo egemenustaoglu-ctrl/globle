@@ -20,7 +20,7 @@ namespace MarsRomantik.Game.Play
             }
             Vector3 origin = map.InverseTransformPoint(ray.origin);
             Vector3 direction = map.InverseTransformDirection(ray.direction);
-            return layout.TryRaySphere(new Vec3(origin.x, origin.y, origin.z), new Vec3(direction.x, direction.y, direction.z), out point)
+            return layout.TryRayPlanet(new Vec3(origin.x, origin.y, origin.z), new Vec3(direction.x, direction.y, direction.z), out point)
                 && point.IsFinite;
         }
     }

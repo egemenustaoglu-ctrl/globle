@@ -33,8 +33,9 @@ namespace MarsRomantik.Core.Grid
     /// (0↔0, 1↔2, 3↔4). Köşe sırası dışarıdan bakınca saat yönündedir (Unity'nin sol el düzeninde); kenar i, köşe i'den
     /// köşe i + 1'e gider; kenar 0 kısa tabandır.
     /// <para>
-    /// Konumlar birim küre üzerindedir: küpten küreye tanjant bükümüyle taşınır, sonra her beşgen düzlemsel Kahire
-    /// biçimine doğru gevşetilir. Hesap deterministiktir ve boy başına bir kez yapılıp önbelleğe alınır.
+    /// Konumlar gezegenin yüzeyindedir (<see cref="RoundnessFor"/>: küre ile yuvarlatılmış küp arası): küpten tanjant
+    /// bükümüyle taşınır, sonra her beşgen yüzeyde kalarak düzlemsel Kahire biçimine doğru gevşetilir. Hesap
+    /// deterministiktir ve boy başına bir kez yapılıp önbelleğe alınır.
     /// </para>
     /// </summary>
     public sealed class Planet
@@ -56,7 +57,7 @@ namespace MarsRomantik.Core.Grid
         /// <summary>Küp yüzünün bölünmesi (N).</summary>
         public int Size { get; }
 
-        /// <summary>Hücre sayısı (24·N²; küçük gezegende 18).</summary>
+        /// <summary>Hücre sayısı (24·N²).</summary>
         public int CellCount => _adjacency.Length;
 
         /// <summary>Hücre sayısını veren geçerli boy mu.</summary>
@@ -81,13 +82,47 @@ namespace MarsRomantik.Core.Grid
         }
 
         /// <summary>Boyun hücre sayısı, gezegeni kurmadan.</summary>
-        public static int CellCountFor(int size) => size == SmallSize ? SmallCellCount : 24 * size * size;
+        public static int CellCountFor(int size) => 24 * size * size;
 
-        /// <summary>Küçük gezegenin boyu (Globle 1): küp değil üçgen prizma tabanlı, <see cref="SmallCellCount"/> hücre.</summary>
-        public const int SmallSize = 1;
+        /// <summary>
+        /// Boyun gezegen şekli: |x|^k + |y|^k + |z|^k = 1 yüzeyi; k = 2 küre, k büyüdükçe küpe yaklaşır (Ege, 2026-12-09:
+        /// "her gezegen boyutu için ideal gezegen şekli"). Tools/SekilLab taraması (claude/Arastirma/2026-12-09-kup-kure-kahire.md):
+        /// k büyüdükçe beşgenler Kahire'ye yaklaşır ama katlanır; karolar hücre düzlemine düz çizildiği için katlanma komşu
+        /// karoların köşeleri arasında aralık açar. Seçim: köşe aralığı 96 hücrelik kürenin aralığını (0,065 hücre) aşmayan en
+        /// köşeli şekil. Küçük gezegende her hücre bir küp kenarına değdiği için küre kalır; büyük gezegen biraz köşelenir.
+        /// </summary>
+        public static double RoundnessFor(int size)
+        {
+            switch (size)
+            {
+                case 3: return 2.25; // Kahire'den ortalama %7,6 (küre %8,5); köşe aralığı 0,064
+                case 4: return 2.5; // %6,8 (küre %8,1); köşe aralığı 0,063
+                default: return 2.0; // 24 hücre %11,7 (18 hücrelik prizma %21,3), 96 hücre %9,4
+            }
+        }
 
-        /// <summary>Küçük gezegenin hücre sayısı (2 üçgen × 3 + 3 kare × 4; önce küp, 24 hücre).</summary>
-        public const int SmallCellCount = 18;
+        /// <summary>Gezegen şeklinin üssü (<see cref="RoundnessFor"/>; 2 küre).</summary>
+        public double Roundness { get; }
+
+        /// <summary>Gezegenin merkezden en uzak köşesinin uzaklığı (birim şekilde; kürede 1).</summary>
+        public double MaxRadius { get; }
+
+        /// <summary>Hücrelerin toplam alanı (birim şekilde).</summary>
+        public double SurfaceArea { get; }
+
+        /// <summary>Yönün gezegen yüzeyindeki noktası (birim şekilde).</summary>
+        public Vec3 SurfacePoint(Vec3 direction) => Project(direction, Roundness);
+
+        // Noktayı merkezden geçen ışın boyunca |x|^k + |y|^k + |z|^k = 1 yüzeyine taşır.
+        private static Vec3 Project(Vec3 p, double k)
+        {
+            if (k <= 2.0 + 1e-9)
+            {
+                return p.Normalized;
+            }
+            double s = Math.Pow(Math.Pow(Math.Abs(p.X), k) + Math.Pow(Math.Abs(p.Y), k) + Math.Pow(Math.Abs(p.Z), k), 1.0 / k);
+            return p * (1.0 / s);
+        }
 
         /// <summary>Hücrenin kenarının karşısındaki komşu hücrenin indeksi.</summary>
         public int Neighbor(int index, int edge) => _adjacency[index][edge];
@@ -101,12 +136,15 @@ namespace MarsRomantik.Core.Grid
         /// <summary>Hücrenin köşelerinin ortalaması (birim kürenin biraz içinde).</summary>
         public Vec3 Center(int index) => _centers[index];
 
-        /// <summary>Hücrenin dışa bakan birim normali (merkezin yönü).</summary>
-        public Vec3 Normal(int index) => _centers[index].Normalized;
+        /// <summary>Hücrenin dışa bakan birim normali (beşgenin düzleminin normali; kürede merkezin yönüne çok yakın).</summary>
+        public Vec3 Normal(int index) => _normals[index];
+
+        private readonly Vec3[] _normals;
 
         private Planet(int n)
         {
             Size = n;
+            Roundness = RoundnessFor(n);
             var cube = new List<Vec3>();
             var index = new Dictionary<(long, long, long), int>();
             int Vert(Vec3 p)
@@ -133,40 +171,14 @@ namespace MarsRomantik.Core.Grid
             };
             // Taban çokyüzlünün yüzleri, dışarıdan bakınca saat yönünün tersine (sağ el) sıralı köşeler.
             var quads = new List<int[]>();
-            if (n == SmallSize)
+            foreach (var (nrm, a, b) in faces)
             {
-                // Küçük gezegen (Ege, 2026-12-09: "ilk gezegeni biraz küçültelim"): küp yerine eşkenar üçgen prizma; gyro
-                // dönüşümü n-genden n beşgen çıkarır: 2 üçgen × 3 + 3 kare × 4 = 18 hücre. Kenar etiketleri ve karşı kenar
-                // tablosu küptekiyle aynı (her beşgenin köşeleri: kenar noktaları, yüz köşesi, yüz merkezi).
-                double h = Math.Sqrt(3) / 2; // kenarlar eşit: üçgen kenarı √3 = prizma boyu 2h
-                var top = new int[3];
-                var bottom = new int[3];
-                for (int k = 0; k < 3; k++)
+                for (int i = 0; i < n; i++)
                 {
-                    double angle = Math.PI / 2 + k * 2 * Math.PI / 3;
-                    top[k] = Vert(new Vec3(Math.Cos(angle), h, Math.Sin(angle)));
-                    bottom[k] = Vert(new Vec3(Math.Cos(angle), -h, Math.Sin(angle)));
-                }
-                quads.Add(new[] { top[2], top[1], top[0] });
-                quads.Add(new[] { bottom[0], bottom[1], bottom[2] });
-                for (int k = 0; k < 3; k++)
-                {
-                    int next = (k + 1) % 3;
-                    quads.Add(new[] { bottom[k], top[k], top[next], bottom[next] });
-                }
-                OrientOutward(quads, cube);
-            }
-            else
-            {
-                foreach (var (nrm, a, b) in faces)
-                {
-                    for (int i = 0; i < n; i++)
+                    for (int j = 0; j < n; j++)
                     {
-                        for (int j = 0; j < n; j++)
-                        {
-                            Vec3 At(int s, int t) => nrm + a * (-1 + 2.0 * s / n) + b * (-1 + 2.0 * t / n);
-                            quads.Add(new[] { Vert(At(i, j)), Vert(At(i + 1, j)), Vert(At(i + 1, j + 1)), Vert(At(i, j + 1)) });
-                        }
+                        Vec3 At(int s, int t) => nrm + a * (-1 + 2.0 * s / n) + b * (-1 + 2.0 * t / n);
+                        quads.Add(new[] { Vert(At(i, j)), Vert(At(i + 1, j)), Vert(At(i + 1, j + 1)), Vert(At(i, j + 1)) });
                     }
                 }
             }
@@ -200,13 +212,12 @@ namespace MarsRomantik.Core.Grid
                     corners.Add(new[] { Ep(u, v), Ep(v, u), v, Ep(v, w), ci });
                 }
             }
-            // Küpten küreye tanjant bükümü (alanları eşitler), sonra birim boy.
+            // Küpten küreye tanjant bükümü (alanları eşitler), sonra gezegenin şekline (kürede birim boy).
             _vertices = new Vec3[cube.Count];
             for (int i = 0; i < cube.Count; i++)
             {
                 Vec3 p = cube[i];
-                _vertices[i] = n == SmallSize ? p.Normalized // prizma: düz izdüşüm (büküm küpe özgü)
-                    : new Vec3(Math.Tan(p.X * Math.PI / 4), Math.Tan(p.Y * Math.PI / 4), Math.Tan(p.Z * Math.PI / 4)).Normalized;
+                _vertices[i] = Project(new Vec3(Math.Tan(p.X * Math.PI / 4), Math.Tan(p.Y * Math.PI / 4), Math.Tan(p.Z * Math.PI / 4)), Roundness);
             }
 
             // Başlangıç hücresi (indeks 0) küp köşesinden uzakta, +X yüzünün ortasına en yakın hücre olsun: küp köşelerinde
@@ -232,8 +243,10 @@ namespace MarsRomantik.Core.Grid
             _corners = corners.ToArray();
 
             _adjacency = BuildAdjacency(_corners);
-            Relax(_corners, _vertices, 2000, n == SmallSize ? FlatPull : 0.0);
+            Relax(_corners, _vertices, Roundness > 2.0 ? 4000 : 2000, Roundness);
             _centers = new Vec3[_corners.Length];
+            _normals = new Vec3[_corners.Length];
+            double area = 0;
             for (int t = 0; t < _corners.Length; t++)
             {
                 Vec3 sum = default;
@@ -241,26 +254,24 @@ namespace MarsRomantik.Core.Grid
                 {
                     sum = sum + _vertices[v];
                 }
-                _centers[t] = sum * 0.2;
+                Vec3 center = sum * 0.2;
+                _centers[t] = center;
+                Vec3 normal = default;
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    Vec3 cross = Vec3.Cross(_vertices[_corners[t][e]] - center, _vertices[_corners[t][(e + 1) % CellEdges.Count]] - center);
+                    normal = normal + cross;
+                    area += cross.Length * 0.5;
+                }
+                _normals[t] = Vec3.Dot(normal, center) < 0 ? (normal * -1.0).Normalized : normal.Normalized;
             }
-        }
-
-        // Yüzün köşelerini dışarıdan bakınca saat yönünün tersine (sağ el) çevirir: küp yüzleriyle aynı yön.
-        private static void OrientOutward(List<int[]> faces, List<Vec3> points)
-        {
-            foreach (int[] face in faces)
+            SurfaceArea = area;
+            double max = 0;
+            foreach (Vec3 v in _vertices)
             {
-                Vec3 center = default;
-                foreach (int corner in face)
-                {
-                    center = center + points[corner];
-                }
-                Vec3 normal = Vec3.Cross(points[face[1]] - points[face[0]], points[face[2]] - points[face[1]]);
-                if (Vec3.Dot(normal, center) < 0)
-                {
-                    Array.Reverse(face);
-                }
+                max = Math.Max(max, v.Length);
             }
+            MaxRadius = max;
         }
 
         private static int[][] BuildAdjacency(int[][] corners)
@@ -314,44 +325,9 @@ namespace MarsRomantik.Core.Grid
             return rest;
         }
 
-        // Her beşgenin köşe çiftleri arasında yay (kenarlar ve köşegenler): biçim düzlemsel Kahire'ye yaklaşır.
-        // Küçük gezegende düzlemsellik çekişinin ağırlığı (yaylara göre). Az hücrede kavis büyük; çekiş olmadan köşeler
-        // hücre düzleminden kenarın %17'si kadar sapar ve kalın karo komşusuna biner.
-        private const double FlatPull = 1.5;
-
-        // Hücre düzlemsel olsun: köşeler hücre ekseninden aynı açıda dursun (küre üzerinde küçük çember = düzlem).
-        // Eksene fazla yakın köşe dışa, uzak köşe içe itilir.
-        private static void Flatten(int[][] cells, Vec3[] v, Vec3[] acc, int[] count, double weight)
-        {
-            foreach (int[] p in cells)
-            {
-                Vec3 axis = default;
-                foreach (int corner in p)
-                {
-                    axis = axis + v[corner];
-                }
-                axis = axis.Normalized;
-                double mean = 0;
-                foreach (int corner in p)
-                {
-                    mean += Vec3.Dot(v[corner], axis);
-                }
-                mean /= p.Length;
-                foreach (int corner in p)
-                {
-                    Vec3 inward = axis - v[corner] * Vec3.Dot(axis, v[corner]);
-                    double length = inward.Length;
-                    if (length < 1e-9)
-                    {
-                        continue;
-                    }
-                    double excess = Vec3.Dot(v[corner], axis) - mean;
-                    acc[corner] = acc[corner] - inward * (weight * excess / (length * length));
-                }
-            }
-        }
-
-        private static void Relax(int[][] cells, Vec3[] v, int iterations, double flatten = 0.0)
+        // Her beşgenin köşe çiftleri arasında yay (kenarlar ve köşegenler): biçim düzlemsel Kahire'ye yaklaşır; köşeler
+        // her adımda gezegenin yüzeyine (k üssü) geri taşınır.
+        private static void Relax(int[][] cells, Vec3[] v, int iterations, double roundness)
         {
             double[,] rest = TargetDistances();
             var acc = new Vec3[v.Length];
@@ -389,13 +365,9 @@ namespace MarsRomantik.Core.Grid
                         }
                     }
                 }
-                if (flatten > 0.0)
-                {
-                    Flatten(cells, v, acc, count, flatten);
-                }
                 for (int i = 0; i < v.Length; i++)
                 {
-                    v[i] = (v[i] + acc[i] * (2.0 / Math.Max(1, count[i]))).Normalized;
+                    v[i] = Project(v[i] + acc[i] * (2.0 / Math.Max(1, count[i])), roundness);
                 }
             }
         }
