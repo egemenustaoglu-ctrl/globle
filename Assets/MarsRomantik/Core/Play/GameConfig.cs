@@ -237,7 +237,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 17; // 17: bukalemun 20'de bir, yeni desteler; 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
+        public const int RulesVersion = 18; // 18: Globle 2 destesi 46 → 50 (QA, 2026-12-09); 17: bukalemun 20'de bir, yeni desteler; 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
