@@ -80,7 +80,7 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
                 Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
-                StringAssert.Contains("Cover the whole planet", _hud.ShownText, "İlk kart oyunun amacını söyler");
+                StringAssert.Contains("Hello! Fill this little planet", _hud.ShownText, "İlk kart sakin bir davet");
                 StringAssert.Contains("click next to a tile", _hud.ShownText);
                 // Sade başlangıç (2026-12-08): dersler sürerken Skip ve sıradaki karolar yok.
                 Assert.IsTrue(_hud.GuideKeepsHudSimple);
@@ -219,6 +219,28 @@ namespace MarsRomantik.Tests.EditMode
             for (int seed = 1; seed <= 40; seed++)
             {
                 Assert.IsTrue(Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Random, seed, config).PlanetFull, "tohum " + seed);
+            }
+        }
+
+        [Test]
+        public void SmallPlanet_HasAtMostOneQuest_AndNoStarTiles()
+        {
+            // Ege (2026-12-09): ilk gezegende "sadece 1 tane görev veren beşgen", yıldızlı beşgen hiç yok.
+            GameConfig config = LevelProgress.ConfigFor(GameConfig.Default, 1);
+            Assert.AreEqual(0, config.AdaptiveEvery);
+            Assert.AreEqual(1, config.MaxQuests);
+            Assert.AreEqual(0, LevelProgress.ConfigFor(GameConfig.Default, 2).MaxQuests, "Globle 2 sınırsız");
+            for (int seed = 1; seed <= 40; seed++)
+            {
+                PlacementSession session = PlacementSession.ForGame(config, seed);
+                session.Quests.ScriptNext(3); // tutorial'ın görevi de sınıra girer
+                Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Planner, seed, config, session);
+                QuestBook quests = session.Quests;
+                Assert.LessOrEqual(quests.CompletedCount + quests.DroppedCount + quests.OpenQuests.Count + quests.WaitingCount, 1, "tohum " + seed);
+                foreach (CellCoord cell in session.Map.OccupiedCells)
+                {
+                    Assert.IsFalse(session.Map.IsAdaptive(cell), "tohum " + seed);
+                }
             }
         }
 

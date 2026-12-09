@@ -42,8 +42,16 @@ namespace MarsRomantik.Game.Play
             int size = PlanetSizeOf(level);
             int deck = size == config.PlanetSize ? config.StartingDeckSize : level == 1 ? FirstPlanetDeck : level == 3 ? ThirdPlanetDeck : level == 4 ? FourthPlanetDeck : 0;
             Core.Play.GameConfig result = config.WithPlanet(size, deck);
+            if (level == 1)
+            {
+                // Ege, 2026-12-09: ilk gezegen sakin; tek görev, yıldız (bukalemun) karo hiç yok.
+                result = result.WithAdaptiveEvery(0).WithMaxQuests(FirstPlanetQuests);
+            }
             return HasLines(level) ? result : result.WithoutLines();
         }
+
+        /// <summary>İlk gezegende doğabilecek görev sayısı (Ege, 2026-12-09: "sadece 1 tane görev veren beşgen").</summary>
+        public const int FirstPlanetQuests = 1;
 
         /// <summary>
         /// Demo sürümü (Ege'nin kararı, 2026-11-20; 2026-11-25): Globle 1 (küçük) ve Globle 2 (96 hücre) oynanır. Globle 2'yi

@@ -318,7 +318,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void Config_PlanetSizeAndDeck()
         {
-            Assert.AreEqual(19, GameConfig.RulesVersion);
+            Assert.AreEqual(20, GameConfig.RulesVersion);
             Assert.AreEqual(50, GameConfig.DefaultDeckFor(2), "96 hücre: 95 boş hücrenin %53'ü");
             Assert.AreEqual(20, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 1).StartingDeckSize);
             Assert.AreEqual(50, MarsRomantik.Game.Play.LevelProgress.ConfigFor(GameConfig.Default, 2).StartingDeckSize);

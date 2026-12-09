@@ -24,8 +24,13 @@ namespace MarsRomantik.Core.Play
             int growBaseStep = GameConfig.DefaultGrowBaseStep, int reward = GameConfig.DefaultQuestReward,
             int trackBase = GameConfig.DefaultTrackQuestBase, int trackBaseStep = GameConfig.DefaultTrackQuestBaseStep,
             int energyPercent = GameConfig.DefaultEnergyQuestPercent, int flagPercent = GameConfig.DefaultFlagPercent,
-            QuestVariant variant = null)
+            QuestVariant variant = null, int maxQuests = 0)
         {
+            if (maxQuests < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxQuests), maxQuests, "Görev sınırı negatif olamaz (0 sınırsız).");
+            }
+            MaxQuests = maxQuests;
             GameConfig.ValidateQuests(chancePercent, decayPercent, growBase, growBaseStep, reward);
             GameConfig.ValidateQuestKinds(trackBase, trackBaseStep, energyPercent, flagPercent);
             Seed = seed;
@@ -50,7 +55,7 @@ namespace MarsRomantik.Core.Play
             }
             return new QuestRules(seed, config.QuestChancePercent, config.QuestDecayPercent, config.GrowBase,
                 config.GrowBaseStep, config.QuestReward, config.TrackQuestBase, config.TrackQuestBaseStep,
-                config.EnergyQuestPercent, config.FlagPercent, config.QuestVariant);
+                config.EnergyQuestPercent, config.FlagPercent, config.QuestVariant, config.MaxQuests);
         }
 
         public int Seed { get; }
@@ -63,6 +68,9 @@ namespace MarsRomantik.Core.Play
         public int TrackBaseStep { get; }
         public int EnergyPercent { get; }
         public int FlagPercent { get; }
+
+        /// <summary>Bir oyunda doğabilecek en çok görev (bayraklar dahil); 0 sınırsız.</summary>
+        public int MaxQuests { get; }
 
         /// <summary>Görev kuralı denemeleri (denge laboratuvarı); oyunda kapalı.</summary>
         public QuestVariant Variant { get; }
@@ -197,6 +205,9 @@ namespace MarsRomantik.Core.Play
             _scriptedExtra = extraEdges;
         }
 
+        /// <summary>Görev sınırına ulaşıldı: yeni görev (ya da bayrak) doğmaz.</summary>
+        public bool AtQuestLimit => Rules.MaxQuests > 0 && _nextId - 1 >= Rules.MaxQuests;
+
         public QuestBook(QuestRules rules)
         {
             Rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -279,6 +290,11 @@ namespace MarsRomantik.Core.Play
             if (candidates == 0)
             {
                 return; // yalnızca Nötr taşıyan karoya görev gelmez
+            }
+            if (AtQuestLimit)
+            {
+                _scriptedExtra = 0;
+                return;
             }
             if (_scriptedExtra > 0 && blockCount > 0)
             {
@@ -447,7 +463,7 @@ namespace MarsRomantik.Core.Play
                     // Bayrak zarı görevin kimliğinden türer: aynı görev için ortak üretecin akışından bağımsızdır. Sınır: geri alıp
                     // başka yol seçmek sonraki görevlerin kimliğini kaydırabilir (konsey, kabul edildi).
                     if (done && (quest.Kind == QuestKind.Grow || quest.Kind == QuestKind.Track)
-                        && new SeededRandom(Avalanche(Rules.Seed ^ Avalanche(quest.Id ^ 0x165667B1))).NextInt(100) < Rules.FlagPercent)
+                        && !AtQuestLimit && new SeededRandom(Avalanche(Rules.Seed ^ Avalanche(quest.Id ^ 0x165667B1))).NextInt(100) < Rules.FlagPercent)
                     {
                         _open.Add(quest.FlagOf(_nextId++)); // sonra bu döngüde değerlendirilir
                     }

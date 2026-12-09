@@ -39,8 +39,13 @@ namespace MarsRomantik.Core.Play
             int energyQuestPercent = DefaultEnergyQuestPercent, int flagPercent = DefaultFlagPercent,
             int deckBalancePercent = DefaultDeckBalancePercent, QuestVariant questVariant = null,
             int planetSize = Grid.Planet.DefaultSize, int planetBonusPercent = DefaultPlanetBonusPercent,
-            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors, int adaptiveEvery = DefaultAdaptiveEvery)
+            int holeNeighbors = Map.CellMap.DefaultHoleNeighbors, int adaptiveEvery = DefaultAdaptiveEvery, int maxQuests = 0)
         {
+            if (maxQuests < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxQuests), maxQuests, "Görev sınırı negatif olamaz (0 sınırsız).");
+            }
+            MaxQuests = maxQuests;
             if (adaptiveEvery < 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(adaptiveEvery), adaptiveEvery, "Bukalemun aralığı negatif olamaz (0 kapalı).");
@@ -156,15 +161,28 @@ namespace MarsRomantik.Core.Play
             return With(StartingDeckSize, (int[])_typeWeights.Clone(), PlanetSize, every);
         }
 
+        /// <summary>
+        /// Bir oyunda doğabilecek en çok görev (bayraklar dahil); 0 sınırsız. Ege, 2026-12-09: ilk gezegende "sadece 1 tane
+        /// görev veren beşgen olmalı".
+        /// </summary>
+        public int MaxQuests { get; }
+
+        /// <summary>Aynı ayarlar, başka görev sınırıyla (0 sınırsız).</summary>
+        public GameConfig WithMaxQuests(int max)
+        {
+            return With(StartingDeckSize, (int[])_typeWeights.Clone(), PlanetSize, -1, max);
+        }
+
         /// <summary>Destede Hat kenarlı karo çıkabilir mi.</summary>
         public bool HasLines => _typeWeights[(int)EdgeType.Track] > 0;
 
-        private GameConfig With(int deck, int[] typeWeights, int planetSize, int adaptiveEvery = -1)
+        private GameConfig With(int deck, int[] typeWeights, int planetSize, int adaptiveEvery = -1, int maxQuests = -1)
         {
             return new GameConfig(deck, (int[])_typeCountWeights.Clone(), typeWeights, ArcSplitPercent, TrackEdgesMin,
                 TrackEdgesMax, FreeSends, EnergyPercent, QuestChancePercent, QuestDecayPercent, GrowBase, GrowBaseStep,
                 QuestReward, TrackQuestBase, TrackQuestBaseStep, EnergyQuestPercent, FlagPercent, DeckBalancePercent,
-                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors, adaptiveEvery < 0 ? AdaptiveEvery : adaptiveEvery);
+                QuestVariant, planetSize, PlanetBonusPercent, HoleNeighbors, adaptiveEvery < 0 ? AdaptiveEvery : adaptiveEvery,
+                maxQuests < 0 ? MaxQuests : maxQuests);
         }
 
         /// <summary>
@@ -237,7 +255,7 @@ namespace MarsRomantik.Core.Play
         /// </summary>
         /// 9: gezegen denge paketi (delik eşiği 4, gezegende bayrak görevi yok, deste 52/118/215).
         /// 10: seviyeler; deste gezegenin %45'i, görev ödülü 6 (görevlerde başarılı oyuncu gezegeni tamamlar).
-        public const int RulesVersion = 19; // 19: Globle 1 18 hücre (prizma; Ege, 2026-12-09); 18: Globle 2 destesi 46 → 50 (QA, 2026-12-09); 17: bukalemun 20'de bir, yeni desteler; 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
+        public const int RulesVersion = 20; // 20: Globle 1 tek görev, yıldız karo yok (Ege, 2026-12-09); 19: Globle 1 18 hücre (prizma; Ege, 2026-12-09); 18: Globle 2 destesi 46 → 50 (QA, 2026-12-09); 17: bukalemun 20'de bir, yeni desteler; 16: bukalemun karo (Ege, 2026-12-03); 15: şanslı beşgen kaldırıldı (14 onunla oynandı; Ege, 2026-12-01); 11: skor biriken puan; 12: enerji kalktı; 13: her görev 5 karo (Ege, 2026-11-26); eski rekorlar ayrı
 
         /// <summary>Görev sayılarının başlangıç değerleri (GDD bölüm 10, M4-2 denge ayarıyla).</summary>
         public const int DefaultQuestChancePercent = 20; // M4-2: görevler beceri farkını açıyor (Simulasyon-Raporu.md)
