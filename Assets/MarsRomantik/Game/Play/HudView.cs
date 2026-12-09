@@ -1806,7 +1806,7 @@ namespace MarsRomantik.Game.Play
             }
             return ButtonAt(pixel) != HudButton.None || (_hasDeckRect && _deckRect.Contains(pixel))
                 || (_hasGapRect && _gapRect.Contains(pixel)) || (_hasNeedsRect && _needsRect.Contains(pixel))
-                || (_hasQuestsRect && _questsRect.Contains(pixel)) || (_hasCardRect && _cardRect.Contains(pixel));
+                || (_hasQuestsRect && _questsRect.Contains(pixel)) || (_hasCardRect && !_cardCentered && _cardRect.Contains(pixel));
             // Görev etiketleri tıklamayı engellemez: uzak görünümde boş hücreleri örter (konsey, Parça 18; Ege'ye soruldu).
         }
 
@@ -1877,26 +1877,52 @@ namespace MarsRomantik.Game.Play
         private bool _tutorialSent;
         private RectInt _cardRect;
         private bool _hasCardRect;
+        private bool _cardCentered; // kart ortada okunurken tıklamayı engellemez (gezegenin üstünde)
         private string _cardShownLine;
         private string _cardPrevLine;
         private float _cardChangedAt = -10f;
 
         /// <summary>Geçilen adımın kartı yeşil "✓" ile bu kadar kalır (saniye).</summary>
-        public const float CardDoneSeconds = 0.6f;
+        public const float CardDoneSeconds = 1f;
 
-        /// <summary>Yeni kartın aşağıdan kayarak gelme süresi (saniye).</summary>
-        public const float CardSlideSeconds = 0.3f;
+        /// <summary>Yeni kartın ekranın ortasında belirme süresi (saniye).</summary>
+        public const float CardAppearSeconds = 0.4f;
 
-        /// <summary>Kartın animasyon hâli: geçilen adımın ✓ kartı mı, yeni kartın ne kadar aşağıda olduğu (testler için).</summary>
-        public static (bool done, float drop) CardAnimation(float since, bool hadPrevious, int cardHeight)
+        /// <summary>
+        /// Yeni kart ekranın ortasında bu kadar kalır (saniye; belirme dahil). Ege, 2026-12-09: "nasıl oynayacağını
+        /// anlattığın yazıları ekranın ortasında göster ve ardından aşağı yerine geçsin".
+        /// </summary>
+        public const float CardCenterSeconds = 2.8f;
+
+        /// <summary>Kartın ortadan alttaki yerine inme süresi (saniye).</summary>
+        public const float CardMoveSeconds = 0.7f;
+
+        /// <summary>Kart ortadan inip yerine oturdu: ders gösterimi (animasyonlu el) bundan sonra başlar.</summary>
+        public static float CardSettledAt => CardCenterSeconds + CardMoveSeconds;
+
+        /// <summary>
+        /// Kartın animasyon hâli (testler için): geçilen adımın ✓ kartı mı; yeni kartın ortadan alttaki yerine ne kadar
+        /// indiği (0 ortada, 1 yerinde); belirirken ne kadar aşağıda olduğu (birim).
+        /// </summary>
+        public static (bool done, float down, float rise) CardAnimation(float since, bool hadPrevious)
         {
             if (hadPrevious && since < CardDoneSeconds)
             {
-                return (true, 0f);
+                return (true, 1f, 0f);
             }
-            float u = Mathf.Clamp01((since - (hadPrevious ? CardDoneSeconds : 0f)) / CardSlideSeconds);
-            float eased = 1f - Mathf.Pow(1f - u, 3f);
-            return (false, (1f - eased) * (cardHeight + 16));
+            float t = since - (hadPrevious ? CardDoneSeconds : 0f);
+            float appear = Mathf.Clamp01(t / CardAppearSeconds);
+            float rise = (1f - (1f - Mathf.Pow(1f - appear, 3f))) * 14f;
+            float u = Mathf.Clamp01((t - CardCenterSeconds) / CardMoveSeconds);
+            float down = u * u * (3f - 2f * u); // yumuşak başlar, yumuşak oturur
+            return (false, down, rise);
+        }
+
+        /// <summary>Kartın oturduğundan beri geçen süre (saniye); henüz oturmadıysa negatif.</summary>
+        private float CardSettledFor()
+        {
+            float t = Time.unscaledTime - _cardChangedAt - (_cardPrevLine != null ? CardDoneSeconds : 0f);
+            return t - CardSettledAt;
         }
 
         /// <summary>Dürtmede kartın zıplaması (birim): 1,5 sn'de bir kısa bir sekme.</summary>
@@ -1991,13 +2017,25 @@ namespace MarsRomantik.Game.Play
             int titleHeight = lineHeight * titleScale;
             int textHeight = titleHeight + (line2.Length > 0 ? 4 + lineHeight : 0);
             int cardHeight = Mathf.Max(textHeight + 2 * pad, side > 0 ? 40 : 0);
-            (bool doneCard, float drop) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, cardHeight);
+            (bool doneCard, float down, float rise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null);
             if (!GameSettings.Current.Animations)
             {
-                drop = 0f;
+                down = down > 0f ? 1f : 0f; // durağan: ortada bekler, sonra yerine atlar
+                rise = 0f;
             }
-            int bottom = -height / 2 + CornerMargin - Mathf.RoundToInt(drop);
-            var card = new RectInt(ClampCardX(cardWidth), bottom, cardWidth, cardHeight);
+            int bottom = -height / 2 + CornerMargin;
+            int x = ClampCardX(cardWidth);
+            if (!doneCard && down < 1f)
+            {
+                // Önce ekranın ortasında okunur,
+                // sonra alttaki yerine iner.
+                int centerY = -cardHeight / 2 - Mathf.RoundToInt(rise);
+                int centerX = -cardWidth / 2;
+                bottom = Mathf.RoundToInt(Mathf.Lerp(centerY, bottom, down));
+                x = Mathf.RoundToInt(Mathf.Lerp(centerX, x, down));
+            }
+            var card = new RectInt(x, bottom, cardWidth, cardHeight);
+            _cardCentered = !doneCard && down < 1f;
             if (doneCard)
             {
                 // Yapılan dersin kartı: nane zemin, koyu çerçeve, ✓ ve dersin satırı.
@@ -2055,6 +2093,236 @@ namespace MarsRomantik.Game.Play
                 AddKeyCaps(buffer, keys, new Vector2(card.xMax - side / 2f - 2f, controlY), controlTime);
             }
         }
+        // ---------- Ders gösterimi (Ege, 2026-12-09: "tutorial hamlelerinin her biri için animasyon ... animasyonlu
+        // şekilde göster ne yapması gerektiğini") ----------
+
+        /// <summary>Gösterimin bir turu (saniye): imleç karttan hedefe süzülür, tıklar, bir an bekler.</summary>
+        public const float DemoCycleSeconds = 3f;
+
+        /// <summary>Gösterim kaç tur oynar, sonra ne kadar dinlenir (saniye; sakin kalsın, ekranı hep meşgul etmesin).</summary>
+        public const int DemoCycles = 2;
+
+        public const float DemoRestSeconds = 4f;
+
+        /// <summary>Gösterimin hâli (testler için): görünür mü, imlecin yolu (0 kartta, 1 hedefte), basılı mı, halka (0..1; yoksa −1).</summary>
+        public static (bool visible, float travel, bool pressed, float ring) DemoFrame(float t)
+        {
+            if (t < 0f)
+            {
+                return (false, 0f, false, -1f);
+            }
+            float period = DemoCycles * DemoCycleSeconds + DemoRestSeconds;
+            float inPeriod = t % period;
+            if (inPeriod >= DemoCycles * DemoCycleSeconds)
+            {
+                return (false, 0f, false, -1f);
+            }
+            float c = inPeriod % DemoCycleSeconds;
+            float u = Mathf.Clamp01(c / 1.2f);
+            float travel = u * u * (3f - 2f * u);
+            bool pressed = c >= 1.35f && c < 1.65f;
+            float ring = c >= 1.35f && c < 2.3f ? (c - 1.35f) / 0.95f : -1f;
+            return (true, travel, pressed, ring);
+        }
+
+        // Kart yerine oturunca dersin hareketi ekranda oynar: koyma/eşleşme/görev/delik derslerinde nane imleç karttan
+        // hedef hücreye süzülüp tıklar; döndürmede hücrenin üstünde sağ tık ve dönen ok; çevirmede gezegen üstünde sürükleme.
+        private void AddTutorialDemo(MeshBuffer buffer, int width, int height)
+        {
+            if (_tutorial == null || _tutorial.Step == Core.Play.TutorialStep.None || !_hasCardRect || _cardCentered || IsPaused)
+            {
+                return;
+            }
+            float t = CardSettledFor();
+            if (!GameSettings.Current.Animations)
+            {
+                t = t >= 0f ? 1.5f : -1f; // durağan: imleç hedefin üstünde, basılı
+            }
+            (bool visible, float travel, bool pressed, float ring) = DemoFrame(t);
+            if (!visible)
+            {
+                return;
+            }
+            Core.Play.TutorialStep step = _tutorial.Step;
+            var start = new Vector2(_cardRect.x + _cardRect.width / 2f, _cardRect.yMax + 6f);
+            if (step == Core.Play.TutorialStep.Turn)
+            {
+                // Gezegenin üstünde sola sağa sürükleme: fare, iki yanında oklar; basılıyken kayar.
+                float sway = Mathf.Sin(t / DemoCycleSeconds * 2f * Mathf.PI);
+                float reach = Mathf.Min(width, height) * 0.16f;
+                var at = new Vector2(sway * reach, height * 0.04f);
+                AddDragTrail(buffer, new Vector2(-reach, at.y), new Vector2(reach, at.y), sway);
+                AddMouse(buffer, at, Core.Play.TutorialControl.MiddleDrag, t);
+                return;
+            }
+            if (!TryDemoTarget(step, width, height, out Vector2 target))
+            {
+                return;
+            }
+            if (step == Core.Play.TutorialStep.Rotate)
+            {
+                // Hücrenin yanında sağ tık; hücrenin çevresinde dönen ok.
+                AddSpinArrow(buffer, target, 26f, t);
+                AddMouse(buffer, target + new Vector2(42f, -6f), Core.Play.TutorialControl.RightClick, t);
+                return;
+            }
+            Vector2 at2 = Vector2.Lerp(start, target, travel);
+            // Yol hafif yay çizer (düz çizgiden daha yumuşak).
+            at2 += new Vector2(0f, Mathf.Sin(travel * Mathf.PI) * 30f);
+            if (ring >= 0f)
+            {
+                AddRing(buffer, target, 6f + 22f * ring, Mathf.Lerp(3f, 1f, ring));
+            }
+            AddPointer(buffer, at2 + (pressed ? new Vector2(1f, -1f) : Vector2.zero));
+        }
+
+        // Dersin hedefi (arayüz birimi): dersin halkası varsa o hücre; görevde görevin alanına değen boş hücre; yoksa
+        // kameraya bakan ve ekranın ortasına en yakın boş komşu hücre.
+        private bool TryDemoTarget(Core.Play.TutorialStep step, int width, int height, out Vector2 target)
+        {
+            target = default;
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller != null ? controller.MapView : null;
+            if (viewCamera == null || mapView == null || _session == null)
+            {
+                return false;
+            }
+            var candidates = new List<CellCoord>();
+            if (step == Core.Play.TutorialStep.Quest && _session.Quests != null)
+            {
+                foreach (Quest quest in _session.Quests.OpenQuests)
+                {
+                    var open = new List<(CellCoord cell, CellEdge edge)>();
+                    QuestBook.GetOpenEdges(_session.Map, quest, open);
+                    foreach ((CellCoord cell, CellEdge edge) in open)
+                    {
+                        CellCoord next = cell.Neighbor(edge);
+                        if (!_session.Map.IsOccupied(next))
+                        {
+                            candidates.Add(next);
+                        }
+                    }
+                }
+            }
+            else if (_tutorial.HasFocus && !_session.Map.IsOccupied(_tutorial.Focus))
+            {
+                candidates.Add(_tutorial.Focus);
+            }
+            if (candidates.Count == 0)
+            {
+                candidates.AddRange(_session.Map.GetFrontierSorted());
+            }
+            float best = float.MaxValue;
+            bool found = false;
+            foreach (CellCoord cell in candidates)
+            {
+                if (!QuestTagLayer.FacesCamera(viewCamera, mapView, cell))
+                {
+                    continue;
+                }
+                Vector3 viewport = viewCamera.WorldToViewportPoint(mapView.transform.TransformPoint(mapView.CellPoint(cell, 0f)));
+                var ui = new Vector2((viewport.x - 0.5f) * width, (viewport.y - 0.5f) * height);
+                float d = ui.sqrMagnitude;
+                if (d < best)
+                {
+                    best = d;
+                    target = ui;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        // Nane imleç (ok): uç noktası (0,0); koyu çerçeveli. İki dışbükey parça: baş üçgeni ve sap.
+        private static void AddPointer(MeshBuffer buffer, Vector2 tip)
+        {
+            Vector2[] head = { new Vector2(0f, 0f), new Vector2(0f, -19f), new Vector2(13f, -13f) };
+            Vector2[] stem = { new Vector2(5f, -13f), new Vector2(8.5f, -13f), new Vector2(12f, -21f), new Vector2(8.5f, -22.5f) };
+            PixelUi.AddPolygon(buffer, Grow(head, tip, 2.2f), InkSurface.Paper);
+            PixelUi.AddPolygon(buffer, Grow(stem, tip, 2.2f), InkSurface.Paper);
+            PixelUi.AddPolygon(buffer, Offset(head, tip), InkSurface.PlusColor);
+            PixelUi.AddPolygon(buffer, Offset(stem, tip), InkSurface.PlusColor);
+        }
+
+        private static Vector2[] Offset(Vector2[] points, Vector2 by)
+        {
+            var result = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                result[i] = points[i] + by;
+            }
+            return result;
+        }
+
+        // Dışbükey çokgeni ağırlık merkezinden dışa doğru büyütür (çerçeve için).
+        private static Vector2[] Grow(Vector2[] points, Vector2 by, float amount)
+        {
+            Vector2 center = Vector2.zero;
+            foreach (Vector2 p in points)
+            {
+                center += p;
+            }
+            center /= points.Length;
+            var result = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector2 away = points[i] - center;
+                result[i] = points[i] + (away.sqrMagnitude > 1e-6f ? away.normalized * amount : Vector2.zero) + by;
+            }
+            return result;
+        }
+
+        // Tıklama halkası: hedefin çevresinde genişleyen nane çember.
+        private static void AddRing(MeshBuffer buffer, Vector2 center, float radius, float thickness)
+        {
+            const int segments = 24;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = 2f * Mathf.PI * i / segments, a1 = 2f * Mathf.PI * (i + 1) / segments;
+                AddSegment(buffer, center + new Vector2(Mathf.Cos(a0), Mathf.Sin(a0)) * radius,
+                    center + new Vector2(Mathf.Cos(a1), Mathf.Sin(a1)) * radius, thickness, InkSurface.PlusColor);
+            }
+        }
+
+        // Dönen ok: hücrenin çevresinde dörtte üç yay, ucunda üçgen; saat yönünde yavaşça döner.
+        private static void AddSpinArrow(MeshBuffer buffer, Vector2 center, float radius, float t)
+        {
+            const int segments = 18;
+            float spin = -t * 1.6f;
+            float sweep = 1.5f * Mathf.PI;
+            Vector2 Point(float a) => center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius;
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = spin + sweep * i / segments, a1 = spin + sweep * (i + 1) / segments;
+                AddSegment(buffer, Point(a0), Point(a1), 4.5f, InkSurface.Paper);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                float a0 = spin + sweep * i / segments, a1 = spin + sweep * (i + 1) / segments;
+                AddSegment(buffer, Point(a0), Point(a1), 2.5f, InkSurface.PlusColor);
+            }
+            // Ok başı yayın başında, saat yönünü gösterir.
+            Vector2 tip = Point(spin - 0.35f);
+            Vector2 along = (tip - Point(spin)).normalized;
+            Vector2 side = new Vector2(-along.y, along.x);
+            Vector2 back = Point(spin);
+            PixelUi.AddPolygon(buffer, new[] { tip + along * 2f, back + side * 8f, back - side * 8f }, InkSurface.Paper);
+            PixelUi.AddPolygon(buffer, new[] { tip, back + side * 5.5f, back - side * 5.5f }, InkSurface.PlusColor);
+        }
+
+        // Sürükleme izi: iki uç arasında soluk çizgi, uçlarda oklar; gidilen yönün oku koyu.
+        private static void AddDragTrail(MeshBuffer buffer, Vector2 left, Vector2 right, float sway)
+        {
+            AddSegment(buffer, left, right, 2f, InkSurface.Muted);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector2 end = s < 0 ? left : right;
+                var tip = end + new Vector2(s * 8f, 0f);
+                InkSurface ink = sway * s > 0.2f ? InkSurface.Paper : InkSurface.Muted;
+                PixelUi.AddPolygon(buffer, new[] { tip, end + new Vector2(0f, 6f), end + new Vector2(0f, -6f) }, ink);
+            }
+        }
+
         /// <summary>Dokunmatikte ders kartının ikinci satırı dokunma diliyle (fare ve tuş yerine).</summary>
         public static string TouchSubText(Core.Play.TutorialStep step, string mouseText)
         {
@@ -2064,9 +2332,9 @@ namespace MarsRomantik.Game.Play
             }
             switch (step)
             {
-                case Core.Play.TutorialStep.Place: return "Tiles are limited · tap twice next to a tile";
-                case Core.Play.TutorialStep.Rotate: return "Make colors meet colors · Rotate button";
-                case Core.Play.TutorialStep.Turn: return "See the other side · drag a finger";
+                case Core.Play.TutorialStep.Place: return "Tap a spot next to a tile twice · no rush";
+                case Core.Play.TutorialStep.Rotate: return "Use the Rotate button until colors meet";
+                case Core.Play.TutorialStep.Turn: return "Drag a finger to spin the planet";
                 default: return mouseText;
             }
         }
@@ -2094,7 +2362,13 @@ namespace MarsRomantik.Game.Play
             }
             int width0 = UiWidth;
             int leftLimit = -width0 / 2 + CornerMargin + LeftButtonsWidth() + ButtonGap;
-            return Mathf.Max(x, Mathf.Min(leftLimit, -width / 2));
+            int rightLimit = _hasDeckRect ? _deckRect.x - ButtonGap : width0 / 2 - CornerMargin;
+            if (x < leftLimit)
+            {
+                // Sol alttaki düğmelere binmesin (QA, 2026-12-09: uzun ilk satır "?" düğmesini örtüyordu); sığmıyorsa ortada.
+                x = leftLimit + width <= rightLimit ? leftLimit : Mathf.Max(x, Mathf.Min(leftLimit, -width / 2));
+            }
+            return x;
         }
 
         // Alt ortadaki şerit: ortada; deste kutusuna binecekse sola kayar; sol alttaki düğmelere de binecekse düğmelerin
@@ -2833,10 +3107,10 @@ namespace MarsRomantik.Game.Play
         public Core.Play.Tutorial Tutorial => _tutorial;
 
         /// <summary>Dersler bitince üstte çıkan şerit (2026-12-08: yedek karolar da verilir).</summary>
-        public const string GuideDoneText = "Lessons done! +5 bonus tiles"; // piksel yazıda kesme işareti yok
+        public const string GuideDoneText = "All set! Here are 5 extra tiles"; // piksel yazıda kesme işareti yok
 
         /// <summary>İlk kartta karo sayacının zıplama aralığı (saniye).</summary>
-        public const float GoalPulseEvery = 2.4f;
+        public const float GoalPulseEvery = 6f; // 2026-12-09: sakin (önce 2,4)
 
         private float _goalPulseAt = -100f;
 
@@ -3090,6 +3364,15 @@ namespace MarsRomantik.Game.Play
                 _tutorialTurnSeen = _turnCamera.LastUserTurnTime;
                 _tutorial.OnTurned(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
             }
+        }
+
+        /// <summary>Kartı verilen yaşa getirir (QA çekimleri: ortadaki kart, gösterimin bir anı).</summary>
+        public void SetCardAge(float seconds)
+        {
+            _cardPrevLine = null;
+            _cardChangedAt = Time.unscaledTime - seconds;
+            _shownText = null;
+            Refresh();
         }
 
         /// <summary>Kart animasyonunu bitirir (QA çekimleri yerine oturmuş kartı görsün).</summary>
@@ -4269,13 +4552,16 @@ namespace MarsRomantik.Game.Play
             if (tutorialOn)
             {
                 // Tutorial kartı (✓, kayma, dürtme) ve kenar oku her karede değişebilir.
-                (bool doneCard, float cardDrop) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null, 60);
+                (bool doneCard, float cardDown, float cardRise) = CardAnimation(Time.unscaledTime - _cardChangedAt, _cardPrevLine != null);
+                int cardDrop = Mathf.RoundToInt(cardDown * 1000f + cardRise * 7f);
+                // Ders gösterimi (animasyonlu imleç, 2026-12-09) sürekli oynar: saniyede 30 kare.
+                int demoFrame = GameSettings.Current.Animations && _tutorial.Step != Core.Play.TutorialStep.None ? Mathf.FloorToInt(Time.unscaledTime * 30f) : 0;
                 const int bounceKey = 0;
                 int keyWidth = UiWidth;
                 int keyHeight = UiHeight;
                 int arrowKey = TryFocusArrow(keyWidth, keyHeight, out Vector2 arrowPos, out _)
                     ? Mathf.RoundToInt(arrowPos.x) * 1009 + Mathf.RoundToInt(arrowPos.y) + 1 : 0;
-                animKey = unchecked(((animKey * 31 + (doneCard ? 1 : 0)) * 131 + Mathf.RoundToInt(cardDrop)) * 17 + bounceKey) * 7919 + arrowKey;
+                animKey = unchecked(((((animKey * 31 + (doneCard ? 1 : 0)) * 131 + cardDrop) * 17 + bounceKey) * 7919 + arrowKey) * 37 + demoFrame);
                 // Fare tıklaması, sürükleme kayması ve yanan tuş.
                 (bool ctlPressed, int ctlSway, int ctlLit) = ControlFrame(Time.unscaledTime - _cardChangedAt, KeyCaps(_tutorial.ControlKeys).Length);
                 animKey = unchecked(((animKey * 3 + (ctlPressed ? 1 : 0)) * 11 + ctlSway + 5) * 7 + ctlLit + 1);
@@ -4397,6 +4683,10 @@ namespace MarsRomantik.Game.Play
                     if (TryFocusArrow(width, fullHeight, out Vector2 arrowAt, out Vector2 arrowDirection))
                     {
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
+                    }
+                    else
+                    {
+                        AddTutorialDemo(buffer, width, fullHeight);
                     }
                 }
                 if (patchInfo && TryCellTop(_patchCell, width, fullHeight, out Vector2 patchAt))

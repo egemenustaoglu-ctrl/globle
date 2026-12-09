@@ -79,9 +79,15 @@ namespace MarsRomantik.Tests.EditMode
                 Assert.AreEqual(Tutorial.FriendlyHands[0], _controller.Session.Hand, "İlk el dost karo");
                 Assert.IsTrue(_controller.InputEnabled, "Beklenecek düğme yok: hemen oynanır");
                 Assert.IsTrue(_hud.TryGetTutorialCard(out RectInt card), "Ders kartı");
-                Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Alt ortada");
+                // Ege (2026-12-09): yazı önce ekranın ortasında, sonra alttaki yerine iner.
+                Assert.Greater(card.yMax, 0, "Önce ortada");
+                Assert.Less(card.yMin, 0, "Önce ortada");
+                Assert.IsFalse(_hud.IsPointerOverUi(new Vector2(Screen.width / 2f, Screen.height / 2f)), "Ortadaki kart tıklamayı engellemez");
+                _hud.FinishCardAnimation();
+                Assert.IsTrue(_hud.TryGetTutorialCard(out card));
+                Assert.Less(card.yMin, -PixelDisplay.DefaultHeight / 2 + 20, "Sonra alt ortada");
                 StringAssert.Contains("Hello! Fill this little planet", _hud.ShownText, "İlk kart sakin bir davet");
-                StringAssert.Contains("click next to a tile", _hud.ShownText);
+                StringAssert.Contains("next to a tile", _hud.ShownText);
                 // Sade başlangıç (2026-12-08): dersler sürerken Skip ve sıradaki karolar yok.
                 Assert.IsTrue(_hud.GuideKeepsHudSimple);
                 Assert.IsFalse(_hud.TryGetButton(HudButton.SendToBottom, out _), "Skip dersler bitince");
@@ -220,6 +226,37 @@ namespace MarsRomantik.Tests.EditMode
             {
                 Assert.IsTrue(Core.Sim.BotSimulation.Play(Core.Sim.BotKind.Random, seed, config).PlanetFull, "tohum " + seed);
             }
+        }
+
+        [Test]
+        public void TutorialCard_ReadsInTheMiddle_ThenSettlesAtTheBottom()
+        {
+            (bool done, float down, _) = HudView.CardAnimation(0.5f, false);
+            Assert.IsFalse(done);
+            Assert.AreEqual(0f, down, "Ortada okunur");
+            (_, down, _) = HudView.CardAnimation(HudView.CardCenterSeconds + HudView.CardMoveSeconds * 0.5f, false);
+            Assert.That(down, Is.GreaterThan(0f).And.LessThan(1f), "İniyor");
+            (_, down, _) = HudView.CardAnimation(HudView.CardSettledAt + 0.01f, false);
+            Assert.AreEqual(1f, down, "Yerinde");
+            (done, _, _) = HudView.CardAnimation(0.2f, true);
+            Assert.IsTrue(done, "Önce yapılan dersin ✓ kartı");
+        }
+
+        [Test]
+        public void TutorialDemo_ClicksTheTarget_TwiceThenRests()
+        {
+            Assert.IsFalse(HudView.DemoFrame(-0.1f).visible, "Kart oturmadan gösterim yok");
+            (bool visible, float travel, bool pressed, float ring) = HudView.DemoFrame(0f);
+            Assert.IsTrue(visible);
+            Assert.AreEqual(0f, travel, "Karttan başlar");
+            (_, travel, pressed, ring) = HudView.DemoFrame(1.5f);
+            Assert.AreEqual(1f, travel, "Hedefte");
+            Assert.IsTrue(pressed, "Tıklar");
+            Assert.GreaterOrEqual(ring, 0f, "Halka");
+            Assert.IsTrue(HudView.DemoFrame(HudView.DemoCycleSeconds + 1.5f).pressed, "İkinci tur");
+            Assert.IsFalse(HudView.DemoFrame(HudView.DemoCycles * HudView.DemoCycleSeconds + 1f).visible, "Sonra dinlenir");
+            float period = HudView.DemoCycles * HudView.DemoCycleSeconds + HudView.DemoRestSeconds;
+            Assert.IsTrue(HudView.DemoFrame(period + 1.5f).pressed, "Ve yeniden başlar");
         }
 
         [Test]
