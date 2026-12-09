@@ -119,7 +119,7 @@ namespace MarsRomantik.Game.Play
         // ---------- Işık hüzmeleri (Ege, 2026-12-08: "beşgenler arası boşluklardan ışık hüzmesi gibi bir şey") ----------
 
         /// <summary>Hüzmenin yüksekliği (hücre boyutu 1 iken).</summary>
-        public const float BeamHeight = 0.42f;
+        public const float BeamHeight = 0.3f;
 
         /// <summary>Hüzmenin dibindeki saydamlık (tepede sıfır).</summary>
         public const float BeamAlpha = 0.5f;
@@ -131,7 +131,7 @@ namespace MarsRomantik.Game.Play
         private Mesh _beamMesh;
         private static Material _beamMaterial;
 
-        /// <summary>Çizilen hüzme sayısı (dolu hücrelerin kenarları; ortak kenar bir kez).</summary>
+        /// <summary>Çizilen hüzme sayısı (dolu hücrelerin eşleşmeyen kenarları; ortak kenar bir kez).</summary>
         public int BeamCount { get; private set; }
 
         // Dolu her hücrenin gerçek kenarından yukarı yükselen, tepeye doğru sönen ince ışık perdesi.
@@ -140,6 +140,7 @@ namespace MarsRomantik.Game.Play
             Planet planet = map.Planet;
             var vertices = new System.Collections.Generic.List<Vector3>();
             var colors = new System.Collections.Generic.List<Color>();
+            var normals = new System.Collections.Generic.List<Vector3>();
             var indices = new System.Collections.Generic.List<int>();
             Color glow = BauhausPalette.Glow;
             Color bottom = new Color(glow.r, glow.g, glow.b, BeamAlpha);
@@ -149,12 +150,16 @@ namespace MarsRomantik.Game.Play
             int beams = 0;
             foreach (CellCoord cell in map.OccupiedCells)
             {
+                // Eşleşen kenarda iki karo birleşik (SeamLayer köprüler): arada boşluk yok, ışık da yok. Yoksa perde eğik
+                // bakışta karonun ve Hat çizgisinin üstüne pus gibi düşer (Ege, 2026-12-09 beş açı görüntüleri).
+                int matched = SeamLayer.MatchMask(map, cell);
+                Vector3 surfaceUp = (mapView.CellLocalToMap(cell, Vector3.up) - mapView.CellLocalToMap(cell, Vector3.zero)).normalized;
                 for (int e = 0; e < CellEdges.Count; e++)
                 {
                     var neighbor = new CellCoord(planet.Size, planet.Neighbor(cell.Index, e));
-                    if (map.IsOccupied(neighbor) && neighbor.Index < cell.Index)
+                    if ((matched & (1 << e)) != 0 || (map.IsOccupied(neighbor) && neighbor.Index < cell.Index))
                     {
-                        continue; // ortak kenar bir kez
+                        continue; // eşleşen kenar; ortak kenar bir kez
                     }
                     Vector3 a = PlaneCorner(layout, cell, e) + lift;
                     Vector3 b = PlaneCorner(layout, cell, (e + 1) % CellEdges.Count) + lift;
@@ -167,6 +172,10 @@ namespace MarsRomantik.Game.Play
                     colors.Add(bottom);
                     colors.Add(top);
                     colors.Add(top);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        normals.Add(surfaceUp); // gölgelendirici bakış yataylaştıkça söndürür
+                    }
                     indices.Add(start); indices.Add(start + 1); indices.Add(start + 2);
                     indices.Add(start); indices.Add(start + 2); indices.Add(start + 3);
                     beams++;
@@ -190,6 +199,7 @@ namespace MarsRomantik.Game.Play
             _beamMesh = new Mesh { name = "Işık hüzmeleri" };
             _beamMesh.SetVertices(vertices);
             _beamMesh.SetColors(colors);
+            _beamMesh.SetNormals(normals);
             _beamMesh.SetTriangles(indices, 0);
             _beamMesh.RecalculateBounds();
             if (_beamObject == null)

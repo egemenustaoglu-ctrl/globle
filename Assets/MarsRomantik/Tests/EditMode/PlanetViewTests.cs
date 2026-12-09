@@ -756,12 +756,28 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(empty * 5, grid.EdgeCount, "Her boş hücre kendi kenarlarını çizer");
             while (map.FrontierCells.Count > 0)
             {
-                map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(EdgeType.Circle));
+                // Son karo farklı: beş kenarının hiçbiri eşleşmez.
+                EdgeType type = map.FrontierCells.Count == 1 ? EdgeType.Triangle : EdgeType.Circle;
+                Assert.AreEqual(PlacementResult.Ok, map.TryPlace(map.GetFrontierSorted()[0], Tile.Uniform(type)));
             }
             grid.Refresh(map);
             Assert.AreEqual(0, grid.EdgeCount, "Dolu gezegende çizgi yok");
-            // Ege (2026-12-08): karolar arasından ışık yükselir; ortak kenar bir kez.
-            Assert.AreEqual(24 * 5 / 2, grid.BeamCount, "Dolu gezegende her kenardan bir hüzme");
+            // Ege (2026-12-08): karolar arasından ışık yükselir; ortak kenar bir kez. 2026-12-09: eşleşen kenarda karolar
+            // birleşik, ışık yalnızca eşleşmeyen kenarlardan.
+            int mismatched = 0;
+            for (int i = 0; i < 24; i++)
+            {
+                var cell = new CellCoord(1, i);
+                map.TryGetTile(cell, out Tile tile);
+                for (int e = 0; e < CellEdges.Count; e++)
+                {
+                    CellCoord other = cell.Neighbor((CellEdge)e);
+                    map.TryGetTile(other, out Tile neighbor);
+                    mismatched += other.Index > i && neighbor[CellEdges.Opposite((CellEdge)e)] != tile[(CellEdge)e] ? 1 : 0;
+                }
+            }
+            Assert.GreaterOrEqual(mismatched, 5, "Farklı karonun beş kenarı eşleşmez");
+            Assert.AreEqual(mismatched, grid.BeamCount, "Hüzme yalnızca eşleşmeyen kenarlardan, ortak kenar bir kez");
             grid.ReleaseResources();
         }
 

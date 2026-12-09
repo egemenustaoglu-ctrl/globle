@@ -1,5 +1,5 @@
 // Karolar arasından yükselen ışık hüzmesi (Ege, 2026-12-08). Yarı saydam, ışıksız; renk ve saydamlık köşe renginden.
-// Hüzme yukarı doğru söner; parıltı açıksa (_GlobeShimmer) yavaşça dalgalanır.
+// Hüzme yukarı doğru ve bakış yataylaştıkça söner; parıltı açıksa (_GlobeShimmer) yavaşça dalgalanır.
 Shader "MarsRomantik/LightBeam"
 {
     Properties
@@ -34,6 +34,7 @@ Shader "MarsRomantik/LightBeam"
             {
                 float4 positionOS : POSITION;
                 float4 color : COLOR;
+                float3 normalOS : NORMAL;
             };
 
             struct Varyings
@@ -41,6 +42,7 @@ Shader "MarsRomantik/LightBeam"
                 float4 positionHCS : SV_POSITION;
                 half4 color : COLOR;
                 float3 positionWS : TEXCOORD0;
+                float3 upWS : TEXCOORD1;
             };
 
             Varyings vert(Attributes input)
@@ -49,12 +51,17 @@ Shader "MarsRomantik/LightBeam"
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 output.positionHCS = TransformWorldToHClip(output.positionWS);
                 output.color = input.color;
+                output.upWS = TransformObjectToWorldNormal(input.normalOS);
                 return output;
             }
 
             half4 frag(Varyings input) : SV_Target
             {
                 half alpha = input.color.a * _Strength;
+                // Perde yukarıdan bakınca ince bir çizgi; bakış yüzeye yataylaştıkça (eğik kamera, gezegenin kenarı) perdenin
+                // yüzü görünür ve komşu karoyu pusla örter. Bu yüzden yatay bakışta söner (Ege, 2026-12-09).
+                float facing = abs(dot(normalize(GetWorldSpaceViewDir(input.positionWS)), normalize(input.upWS)));
+                alpha *= smoothstep(0.45, 0.9, facing);
                 float wave = 0.5 + 0.5 * sin(dot(input.positionWS, float3(1.7, 2.3, 1.1)) - _Time.y * 0.8);
                 alpha *= lerp(1.0, 0.65 + 0.35 * wave, saturate(_GlobeShimmer));
                 return half4(input.color.rgb, alpha);
