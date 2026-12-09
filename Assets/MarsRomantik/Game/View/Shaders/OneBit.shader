@@ -112,13 +112,16 @@ Shader "MarsRomantik/OneBit"
                 if (surface < 22.5) return lerp(_Paper.rgb, _Planet.rgb, 0.6); // beyaz karonun yanı gövdeye karışır (2026-12-08)
                 if (surface < 23.5) return lerp(_Glow.rgb, half3(1.0, 1.0, 1.0), 0.75); // karolar arası ışık: çekirdek
                 if (surface < 24.5) return _Glow.rgb;                                  // ışığın yumuşak yanı
+                // Arayüzde soluk yazı (2026-12-09 okunurluk): yazı renginin (arayüzde Paper koyu çizer) panele doğru az
+                // açılmışı; beyaz panelde ~4.6:1 kontrast. Eski ızgara rengi ~2.5:1 idi.
+                if (surface < 25.5) return lerp(_Paper.rgb, _Ink.rgb, 0.12);
                 return half3(1.0, 0.0, 1.0);              // hata
             }
 
             half4 frag(Varyings input) : SV_Target
             {
                 half3 color = SurfaceColor(input.surface);
-                if (input.surface > 22.5)
+                if (input.surface > 22.5 && input.surface < 24.5)
                 {
                     // Aralıklarda ağır ağır gezinen ışık hüzmesi (yaklaşık 6 saniyede bir).
                     float wave = 0.5 + 0.5 * sin(dot(input.positionWS, float3(0.9, 1.2, 0.7)) - _Time.y * 1.05);

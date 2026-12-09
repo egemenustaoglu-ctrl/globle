@@ -2014,7 +2014,7 @@ namespace MarsRomantik.Game.Play
                     int w = PixelFont.Measure(line2) + 8;
                     PixelUi.AddRect(buffer, new RectInt(cx - w / 2, y - 1, w, lineHeight + 2), warn ? InkSurface.SquareColor : InkSurface.PlusColor);
                 }
-                PixelUi.AddCenteredText(buffer, line2, cx, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.Grid);
+                PixelUi.AddCenteredText(buffer, line2, cx, y + PixelFont.Below, 1, extra.Length > 0 ? InkSurface.Paper : InkSurface.MutedText);
             }
 
             // Fare ve tuşlar: ilgili düğme nane renkte, tıklanıyormuş gibi basılır; tuşlar sırayla yanar.
@@ -4587,9 +4587,9 @@ namespace MarsRomantik.Game.Play
                     PixelUi.AddCenteredText(buffer, lines[i], 0, top + PixelFont.Below * scale, scale, InkSurface.Ink);
                     continue;
                 }
-                // Soluk satır (ayrıntı): gezegen çizgisi renginde; asıl satırlar koyu.
+                // Soluk satır (ayrıntı): bir ton açık ama okunur (MutedText); asıl satırlar koyu.
                 PixelUi.AddCenteredText(buffer, Unmuted(lines[i]), 0, top + PixelFont.Below * scale, scale,
-                    IsMuted(lines[i]) ? InkSurface.Grid : InkSurface.Paper);
+                    IsMuted(lines[i]) ? InkSurface.MutedText : InkSurface.Paper);
             }
             top -= buttonsGap;
             if (split)

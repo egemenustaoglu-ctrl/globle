@@ -93,6 +93,9 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Karolar arası ışığın karoya yakın yumuşak yanı.</summary>
         GlowSoft = 24,
+
+        /// <summary>Arayüzde soluk (ayrıntı) yazı: okunur kontrastta, asıl yazıdan bir ton açık (2026-12-09).</summary>
+        MutedText = 25,
     }
 
     /// <summary>
@@ -102,7 +105,7 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 25;
+        public const int SurfaceCount = 26;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 
