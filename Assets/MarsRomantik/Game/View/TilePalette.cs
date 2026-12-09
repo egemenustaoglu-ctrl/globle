@@ -58,7 +58,7 @@ namespace MarsRomantik.Game.View
         {
             switch (type)
             {
-                case EdgeType.Neutral: return InkSurface.Paper;
+                case EdgeType.Neutral: return InkSurface.NeutralDots; // soluk noktalı kâğıt: dolu ama nötr (2026-12-09)
                 case EdgeType.Circle: return InkSurface.CircleColor;
                 case EdgeType.Triangle: return InkSurface.TriangleColor;
                 case EdgeType.Square: return InkSurface.SquareColor;

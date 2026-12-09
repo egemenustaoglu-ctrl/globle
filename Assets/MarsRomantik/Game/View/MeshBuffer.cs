@@ -96,6 +96,9 @@ namespace MarsRomantik.Game.View
 
         /// <summary>Arayüzde soluk (ayrıntı) yazı: okunur kontrastta, asıl yazıdan bir ton açık (2026-12-09).</summary>
         MutedText = 25,
+
+        /// <summary>Nötr dilimin üstü: kâğıt üstünde çok soluk nokta deseni (2026-12-09: beyaz karo boşluk gibi okunuyordu).</summary>
+        NeutralDots = 26,
     }
 
     /// <summary>
@@ -105,7 +108,7 @@ namespace MarsRomantik.Game.View
     public sealed class MeshBuffer
     {
         /// <summary>Yüzey türü sayısı; shader'daki tablo 0..Count−1 değerlerini tanır.</summary>
-        public const int SurfaceCount = 26;
+        public const int SurfaceCount = 27;
 
         private const float MinCrossSqrMagnitude = 1e-12f;
 

@@ -310,7 +310,7 @@ namespace MarsRomantik.Game.View
         private static InkSurface BorderLine(EdgeType type, InkSurface slice, out float halfWidth)
         {
             halfWidth = FaintLineHalfWidth;
-            bool white = slice == InkSurface.Paper;
+            bool white = slice == InkSurface.Paper || slice == InkSurface.NeutralDots;
             switch (StylePrototype.TileBorder)
             {
                 case 1: return white ? InkSurface.Planet : TilePalette.SideSurfaceFor(type);

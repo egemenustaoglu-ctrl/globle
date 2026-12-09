@@ -5,7 +5,7 @@
 //   2–5 eski 1-bit desenleri (kâğıt), 6 dama (soluk), 7 mürekkepte nokta (mürekkep), 8 regolit (kâğıt), 9 yan yüz (mürekkep),
 //   10 Daire (kobalt), 11 Üçgen (hardal), 12 Kare (kırmızı), 13 Artı (yeşil), 14 gezegen gövdesi, 15 ızgara çizgisi,
 //   16 soluk, 17 vurgu, 18–22 yumuşak yan yüzler (Daire, Üçgen, Kare, Artı, Nötr: rengin mürekkeple koyu tonu),
-//   23–24 karolar arası ışık (çekirdek, yumuşak yan).
+//   23–24 karolar arası ışık (çekirdek, yumuşak yan), 25 arayüzde soluk yazı, 26 nötr dilim (soluk noktalı kâğıt).
 // Renkler malzemeden gelir (BauhausPalette.Apply / ApplyUi). Arayüz malzemesinde mürekkep ve kâğıt yer değiştirir.
 // Tanımsız bir değer eflatun çizilir (hata görünür olsun).
 Shader "MarsRomantik/OneBit"
@@ -69,6 +69,7 @@ Shader "MarsRomantik/OneBit"
                 float4 positionHCS : SV_POSITION;
                 nointerpolation float surface : TEXCOORD0;
                 float3 positionWS : TEXCOORD1;
+                float3 positionOS : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
@@ -80,6 +81,7 @@ Shader "MarsRomantik/OneBit"
                 output.positionHCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.surface = round(input.color.r * 255.0);
                 output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+                output.positionOS = input.positionOS.xyz;
                 return output;
             }
 
@@ -115,7 +117,32 @@ Shader "MarsRomantik/OneBit"
                 // Arayüzde soluk yazı (2026-12-09 okunurluk): yazı renginin (arayüzde Paper koyu çizer) panele doğru az
                 // açılmışı; beyaz panelde ~4.6:1 kontrast. Eski ızgara rengi ~2.5:1 idi.
                 if (surface < 25.5) return lerp(_Paper.rgb, _Ink.rgb, 0.12);
+                if (surface < 26.5) return _Paper.rgb;    // nötr dilim: kâğıt; noktalar frag içinde
                 return half3(1.0, 0.0, 1.0);              // hata
+            }
+
+            // Nötr dilimin soluk nokta deseni (2026-12-09, Ege: "nötr karolar boşluk gibi okunuyor"). Karonun yerel
+            // düzleminde (nesne uzayı XZ, karo yarıçapı ~1) kaydırmalı sıralar; karo dönünce desen de döner. Kenarı
+            // ekran türeviyle yumuşatılır; uzakta noktalar küçülmek yerine kâğıda karışır (titreşmesin).
+            static const float NeutralDotSpacing = 0.15;
+            static const float NeutralDotRadius = 0.026;
+
+            half3 NeutralDotColor()
+            {
+                return lerp(_Paper.rgb, _Ink.rgb, 0.16);
+            }
+
+            float NeutralDotMask(float2 p)
+            {
+                float2 cell = p / float2(NeutralDotSpacing, NeutralDotSpacing * 0.866);
+                float row = floor(cell.y);
+                cell.x += fmod(abs(row), 2.0) * 0.5;
+                float2 local = (frac(cell) - 0.5) * float2(NeutralDotSpacing, NeutralDotSpacing * 0.866);
+                float d = length(local);
+                float aa = max(fwidth(d), 1e-5);
+                float mask = 1.0 - smoothstep(NeutralDotRadius - aa, NeutralDotRadius + aa, d);
+                // Nokta pikselden küçükse desen gürültüye döner: o uzaklıkta söner.
+                return mask * saturate(NeutralDotRadius / (aa * 1.5) - 0.5);
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -126,6 +153,10 @@ Shader "MarsRomantik/OneBit"
                     // Aralıklarda ağır ağır gezinen ışık hüzmesi (yaklaşık 6 saniyede bir).
                     float wave = 0.5 + 0.5 * sin(dot(input.positionWS, float3(0.9, 1.2, 0.7)) - _Time.y * 1.05);
                     color = lerp(color, half3(1.0, 1.0, 1.0), _GlobeShimmer * 0.75 * pow(wave, 6.0));
+                }
+                if (input.surface > 25.5 && input.surface < 26.5)
+                {
+                    color = lerp(color, NeutralDotColor(), NeutralDotMask(input.positionOS.xz));
                 }
                 return half4(color, 1.0);
             }
