@@ -482,6 +482,13 @@ namespace MarsRomantik.Game.View
             {
                 anchor = body.SliceAnchor(start);
                 roomRadius = body.SliceInradius(start);
+                if (!body.IsRegular)
+                {
+                    // Organik dilimin sınırı kıvrımlı (SpokeMid): oda düz üçgenin iç çemberi değil, çizilen çokgenin içinde
+                    // en geniş yer. Sembol oraya kayar ve oraya sığar; zemininden taşmaz (Ege, 2026-12-09).
+                    anchor = RoomiestPoint(OrganicSlice(body, start), anchor, out roomRadius);
+                    roomRadius -= SliceRoomMargin;
+                }
                 // Tek dilimlik blokta sembol dilime sığan en büyük boyutta (her şekil kendi sınırına kadar büyür):
                 // küçük semboller okunur kalsın (Ege'nin kararı, 2026-11-15).
                 target = SingleSymbolSize;
@@ -584,6 +591,79 @@ namespace MarsRomantik.Game.View
                 }
             }
             return Mathf.Min(room, SegmentDistance(point, previous, Vector3.zero));
+        }
+
+        /// <summary>Tek dilimlik sembolün yeri ve merkezden en uzak noktası (kontur dahil); çizmez. Testler için.</summary>
+        public static void PlanSliceSymbol(Tile tile, int slice, TilePalette palette, CellShape body, out Vector3 anchor,
+            out float reach)
+        {
+            RequirePalette(palette);
+            EdgeType type = tile.GetEdge(slice);
+            PlaceRunSymbol(null, tile, type, slice, 1, palette, body, out anchor, out float size);
+            reach = SymbolReach(type, size, palette);
+        }
+
+        /// <summary>Sembolün, organik dilimin kıvrımlı sınırından en az uzaklığı (ayırıcı çizginin yarı genişliği).</summary>
+        public const float SliceRoomMargin = DividerHalfWidth;
+
+        /// <summary>
+        /// Organik dilimin çizilen çokgeni (<see cref="AddOrganicSlices"/> ile aynı): merkez → kıvrım → dış kenar → kıvrım.
+        /// </summary>
+        public static List<Vector3> OrganicSlice(CellShape body, int slice)
+        {
+            const int n = TileGeometry.SliceCount;
+            var polygon = new List<Vector3>(8) { Vector3.zero, SpokeMid(body.CornerBefore(slice)) };
+            for (int s = 0; s < body.EdgePointCount; s++)
+            {
+                polygon.Add(body.EdgePoint(slice, s));
+            }
+            polygon.Add(SpokeMid(body.CornerBefore((slice + 1) % n)));
+            return polygon;
+        }
+
+        /// <summary>Noktanın çokgen sınırına en kısa uzaklığı; nokta dışarıdaysa eksi.</summary>
+        public static float PolygonRoom(List<Vector3> polygon, Vector3 point)
+        {
+            float room = float.MaxValue;
+            bool inside = false;
+            for (int k = 0, j = polygon.Count - 1; k < polygon.Count; j = k++)
+            {
+                Vector3 a = polygon[j], b = polygon[k];
+                room = Mathf.Min(room, SegmentDistance(point, a, b));
+                if ((a.z > point.z) != (b.z > point.z) && point.x < a.x + (point.z - a.z) * (b.x - a.x) / (b.z - a.z))
+                {
+                    inside = !inside;
+                }
+            }
+            return inside ? room : -room;
+        }
+
+        // Çokgenin içinde, sınıra en uzak noktayı başlangıçtan tepe tırmanarak bulur (belirlenimci).
+        private static Vector3 RoomiestPoint(List<Vector3> polygon, Vector3 start, out float room)
+        {
+            Vector3 best = start;
+            room = PolygonRoom(polygon, best);
+            for (float step = 0.04f; step > 0.002f; step *= 0.5f)
+            {
+                bool moved = true;
+                for (int guard = 0; moved && guard < 40; guard++)
+                {
+                    moved = false;
+                    for (int d = 0; d < 8; d++)
+                    {
+                        float angle = d * Mathf.PI * 0.25f;
+                        Vector3 candidate = best + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * step;
+                        float candidateRoom = PolygonRoom(polygon, candidate);
+                        if (candidateRoom > room + 1e-5f)
+                        {
+                            best = candidate;
+                            room = candidateRoom;
+                            moved = true;
+                        }
+                    }
+                }
+            }
+            return best;
         }
 
         private static float SegmentDistance(Vector3 p, Vector3 a, Vector3 b)

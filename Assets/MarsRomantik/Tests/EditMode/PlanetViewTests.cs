@@ -146,6 +146,35 @@ namespace MarsRomantik.Tests.EditMode
             }
         }
 
+        // Ege (2026-12-09): "+ altındaki yeşil zeminden taşacak gibi". Organik dilimin sınırı kıvrımlı; sembol çizilen
+        // dilimin içinde kalır, kıvrımlı sınıra da en az ayırıcı yarı genişliği kadar uzak durur.
+        [Test]
+        public void SliceSymbols_StayInsideTheirBentSlice()
+        {
+            TilePalette palette = _mapView.Palette;
+            float worst = float.MaxValue;
+            foreach (int size in Planet.Sizes)
+            {
+                var layout = new CellLayout(Planet.Get(size), 1.0);
+                for (int index = 0; index < Planet.CellCountFor(size); index++)
+                {
+                    CellShape body = CellShape.FromCellRegular(layout, new CellCoord(size, index)).Inset(palette.Gap);
+                    foreach (EdgeType type in new[] { EdgeType.Cross, EdgeType.Circle, EdgeType.Triangle, EdgeType.Square, EdgeType.Bolt })
+                    {
+                        Tile tile = Tile.Uniform(type);
+                        for (int slice = 0; slice < CellEdges.Count; slice++)
+                        {
+                            TileMeshBuilder.PlanSliceSymbol(tile, slice, palette, body, out Vector3 anchor, out float reach);
+                            float room = TileMeshBuilder.PolygonRoom(TileMeshBuilder.OrganicSlice(body, slice), anchor);
+                            worst = Mathf.Min(worst, room - reach);
+                        }
+                    }
+                }
+            }
+            Debug.Log($"Sembol ile dilim sınırı arasındaki en dar pay: {worst:0.0000}");
+            Assert.GreaterOrEqual(worst, TileMeshBuilder.SliceRoomMargin - 0.002f, "Sembol dilim zemininden taşıyor");
+        }
+
         // Merkez sabitken ortalama 0,75–0,79 idi; kayma ve dönme ile 0,83–0,85 (2026-12-08 ölçümü).
         private const float CoverTarget = 0.8f;
 
