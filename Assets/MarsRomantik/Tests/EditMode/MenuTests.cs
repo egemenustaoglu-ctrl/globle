@@ -263,7 +263,7 @@ namespace MarsRomantik.Tests.EditMode
                 // Sıradaki gezegene geçiş: 96 hücrelik gezegen, kendi destesiyle; karşılama şeridi.
                 Assert.IsTrue(_hud.Press(HudButton.PlayNextLevel));
                 Assert.AreEqual(HudView.WelcomeText(2), _hud.BannerText);
-                Assert.AreEqual("Welcome to Globle 2!", _hud.BannerText);
+                Assert.AreEqual("Welcome to Globle 2! New: Lines", _hud.BannerText);
                 Assert.AreEqual(96, _controller.Session.Map.Planet.CellCount);
                 Assert.AreEqual(GameConfig.DefaultDeck96, _controller.Session.TilesLeft);
                 StringAssert.Contains("Globle 2", HudView.PlanetCounter(_controller.Session));

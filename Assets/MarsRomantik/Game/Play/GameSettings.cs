@@ -234,6 +234,16 @@ namespace MarsRomantik.Game.Play
             set => _store.Set(Prefix + "TutorialDone", value ? 1 : 0);
         }
 
+        /// <summary>
+        /// Line kuralı öğrenildi: ilk Line'lı karo kondu (QA, 2026-12-09). O zamana kadar Line'lı karo eldeyken alt şeritte ders
+        /// durur; ipucu ayarından bağımsızdır (kural, ipucu değil).
+        /// </summary>
+        public bool LinesLearned
+        {
+            get => _store.TryGet(Prefix + "LinesLearned", out int value) && value != 0;
+            set => _store.Set(Prefix + "LinesLearned", value ? 1 : 0);
+        }
+
         /// <summary>İlk oyunun öğrenilen dersleri, bit maskesi (Ege, 2026-11-25: tutorial = ilk oyun; dersler oyunlar arasında sürer).</summary>
         public int TutorialLessons
         {

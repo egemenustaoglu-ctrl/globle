@@ -2562,8 +2562,22 @@ namespace MarsRomantik.Game.Play
             return LevelProgress.IsDemo && !progress.DemoCompleted ? "Cover all " + cells + " cells to finish the demo" : string.Empty;
         }
 
-        /// <summary>Yeni gezegenin karşılama yazısı.</summary>
-        public static string WelcomeText(int level) => "Welcome to " + LevelProgress.Name(level) + "!";
+        /// <summary>Yeni gezegenin karşılama yazısı; Line'ın ilk çıktığı gezegende yeni kuralı da söyler (QA, 2026-12-09).</summary>
+        public static string WelcomeText(int level) =>
+            "Welcome to " + LevelProgress.Name(level) + (LevelProgress.HasLines(level) && !LevelProgress.HasLines(level - 1)
+                ? "! New: Lines" : "!");
+
+        /// <summary>Line dersinin alt şerit yazısı (ilk Line'lı karo eldeyken, o karo konana kadar).</summary>
+        public const string LinesLessonText = "New: Lines meet only Lines or empty spots";
+
+        /// <summary>
+        /// Line dersi gösterilsin mi: oyun sürüyor, ilk oyunun dersleri bitti, Line henüz öğrenilmedi ve eldeki karoda Line var.
+        /// </summary>
+        public static bool ShowsLinesLesson(bool playing, PlacementSession session, GameSettings settings, bool tutorialRunning)
+        {
+            return playing && !tutorialRunning && session != null && !session.IsOver && session.HasHand && !settings.LinesLearned
+                && session.Hand.CountOf(Core.Tiles.EdgeType.Track) > 0;
+        }
 
         /// <summary>
         /// Oyun sonu düğmeleri, yeni gezegen açıldıysa: "New game" yerine "Play Globle 2" (ilk, büyük seçim) ve hemen altında
@@ -3837,6 +3851,10 @@ namespace MarsRomantik.Game.Play
             {
                 _coach.OnPlaced(_session, report);
             }
+            if (report.Placed.CountOf(Core.Tiles.EdgeType.Track) > 0 && !GameSettings.Current.LinesLearned)
+            {
+                GameSettings.Current.LinesLearned = true; // ilk Line'lı karo kondu: Line dersi bir daha çıkmaz
+            }
             if (_tutorial != null && _session == _tutorialSession)
             {
                 _tutorialMoves.Add(report); // bir kare sonra işlenir (UpdateTutorial)
@@ -4049,6 +4067,10 @@ namespace MarsRomantik.Game.Play
             {
                 hint = HudText.BlockedLine(_blockReason);
             }
+            else if (ShowsLinesLesson(playing, _session, settings, _tutorial != null))
+            {
+                hint = LinesLessonText; // ilk Line'lı karo: kural, ipucu ayarından bağımsız (QA, 2026-12-09)
+            }
             else if (playing && TryGetOpenQuest(ExplainedQuest, out Quest explainedQuest))
             {
                 // Rozetin ya da listedeki satırın üzerine gelince görev düz cümleyle (görsel tur, 2026-11-29).
@@ -4064,6 +4086,7 @@ namespace MarsRomantik.Game.Play
                 hint = OrbitReminder.Text; // önizlemenin önemli satırları (kusursuz, görev) önce gelir
             }
             else if (playing && settings.Hints && _tutorial == null && _coach.Current(Time.unscaledTime) != HintCoach.Tip.None
+                && _coach.Current(Time.unscaledTime) != HintCoach.Tip.Lines // Line dersi ayrı (LinesLessonText)
                 && !(hovering && (_placement.TilesGained > 0 || _placement.FinishesQuest || _placement.BreaksQuest)))
             {
                 hint = HintCoach.Text(_coach.Current(Time.unscaledTime)); // oyun içi ipucu (tutorial'dakileri hatırlatır)

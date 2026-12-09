@@ -124,6 +124,36 @@ namespace MarsRomantik.Tests.EditMode
         }
 
         [Test]
+        public void LinesLesson_ShowsWithoutHints_UntilALineTileIsPlaced()
+        {
+            // QA (2026-12-09): Line kuralı yalnızca ipuçları açıksa öğretiliyordu; artık kural olarak, öğrenilene dek.
+            var lineTile = new Tile(EdgeType.Track, EdgeType.Track, EdgeType.Neutral, EdgeType.Neutral, EdgeType.Neutral);
+            var plain = Tile.Uniform(EdgeType.Circle);
+            var settings = new GameSettings(new MemorySettingsStore());
+            if (settings.Hints)
+            {
+                settings.Toggle(GameSetting.Hints); // ipuçları kapalıyken de
+            }
+            Assert.IsFalse(settings.LinesLearned);
+            var session = new PlacementSession(new ListSource(new[] { lineTile, plain }));
+            Assert.IsTrue(HudView.ShowsLinesLesson(true, session, settings, false));
+            Assert.IsFalse(HudView.ShowsLinesLesson(true, session, settings, true), "İlk oyunun dersleri sürerken değil");
+            Assert.IsFalse(HudView.ShowsLinesLesson(false, session, settings, false), "Menüde değil");
+            Assert.IsFalse(HudView.ShowsLinesLesson(true, new PlacementSession(new ListSource(new[] { plain, lineTile })), settings, false),
+                "Elde Line yokken değil");
+            settings.LinesLearned = true;
+            Assert.IsFalse(HudView.ShowsLinesLesson(true, session, settings, false), "Öğrenildikten sonra bir daha yok");
+
+            Assert.LessOrEqual(HudView.LinesLessonText.Length, 42);
+            foreach (char c in HudView.LinesLessonText + HudView.WelcomeText(2))
+            {
+                Assert.IsTrue(c == ' ' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: " + c);
+            }
+            StringAssert.Contains("Lines", HudView.WelcomeText(2), "Line'ın ilk çıktığı gezegen yeni kuralı söyler");
+            StringAssert.DoesNotContain("Lines", HudView.WelcomeText(3));
+        }
+
+        [Test]
         public void Texts_AreShortEnoughForTheStrip()
         {
             foreach (HintCoach.Tip tip in System.Enum.GetValues(typeof(HintCoach.Tip)))
