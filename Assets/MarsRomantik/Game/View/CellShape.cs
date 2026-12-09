@@ -115,7 +115,7 @@ namespace MarsRomantik.Game.View
         public static float TileBend = DefaultTileBend;
 
         /// <summary>Varsayılan büküm.</summary>
-        public const float DefaultTileBend = 0.75f;
+        public const float DefaultTileBend = 0.8f;
 
         /// <summary>Karonun en iyi oturuşu ararken dönebileceği en büyük açı (derece), en kareler açısından.</summary>
         public const float FitTurnDegrees = 15f;
