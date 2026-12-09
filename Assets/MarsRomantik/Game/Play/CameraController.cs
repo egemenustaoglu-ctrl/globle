@@ -93,12 +93,9 @@ namespace MarsRomantik.Game.Play
         /// anlamdadır: odak noktasında görünen yarı yükseklik. Görüş açısını döndürür.
         /// </summary>
         public static float TiltedPose(Quaternion orbit, float size, float radius, float aspect, float closeSize,
-            out Vector3 position, out Quaternion rotation)
+            out Vector3 position, out Quaternion rotation, float nearOverride = -1f)
         {
-            float frame = PlanetFrameSize(Mathf.Max(0.01f, radius), aspect);
-            float close = Mathf.Min(closeSize, frame * 0.8f);
-            float near = frame > close ? Mathf.InverseLerp(frame, close, size) : 1f;
-            near = near * near * (3f - 2f * near); // yumuşak geçiş
+            float near = nearOverride >= 0f ? Mathf.Clamp01(nearOverride) : Nearness(size, radius, aspect, closeSize);
             float tilt = MaxTiltDegrees * near;
             Vector3 forward = orbit * Vector3.forward;
             Vector3 focus = -forward * (radius * near); // yakında yüzey, uzakta gezegenin merkezi
@@ -116,6 +113,18 @@ namespace MarsRomantik.Game.Play
             }
             position = focus + back * distance;
             return fov;
+        }
+
+        /// <summary>
+        /// Yakınlığa göre eğim oranı (0 bütün gezegen, tepeden; 1 yakın oyun görünümü, tam eğik). Uçlarda ivmesiz geçiş
+        /// (smootherstep; Ege 2026-12-09: "yaklaşınca aşağı eğilme daha smooth olabilir").
+        /// </summary>
+        public static float Nearness(float size, float radius, float aspect, float closeSize)
+        {
+            float frame = PlanetFrameSize(Mathf.Max(0.01f, radius), aspect);
+            float close = Mathf.Min(closeSize, frame * 0.8f);
+            float t = frame > close ? Mathf.InverseLerp(frame, close, size) : 1f;
+            return t * t * t * (t * (t * 6f - 15f) + 10f);
         }
 
         /// <summary>Kameranın yüzeydeki bir noktaya (merkezden yön) tam karşıdan bakması için yörünge açıları.</summary>
@@ -168,6 +177,13 @@ namespace MarsRomantik.Game.Play
         // yumuşak (keskinlik 18 → 10, karede en çok 2 çentik), kamera geçişleri daha uzun ve yumuşak (0,3 → 0,5 sn).
         private const float MaxNotchesPerFrame = 2f;
         private const float ZoomSharpness = 10f;
+
+        /// <summary>Eğimin yakınlığa yetişme süresi (saniye; SmoothDamp).</summary>
+        public const float TiltSmoothSeconds = 0.2f;
+
+        private float _nearShown = -1f;
+        private float _nearVelocity;
+        private int _nearFrame = -1;
         public const float HomeSeconds = 0.5f;
 
         private Camera _camera;
@@ -272,8 +288,22 @@ namespace MarsRomantik.Game.Play
                 return;
             }
             float radius = PlanetRadius != null ? Mathf.Max(0.5f, PlanetRadius()) : 5f;
+            // Eğim yakınlığı kendi yumuşak takibiyle izler: tekerleğin çentikleri eğimi sarsmaz, süzülerek oturur.
+            float near = CameraMath.Nearness(target.orthographicSize, radius, target.aspect, maxSize);
+            if (Application.isPlaying && GameSettings.Current.Animations && _nearShown >= 0f)
+            {
+                // ApplyOrbit bir karede birkaç kez çağrılabilir: takip karede bir kez ilerler.
+                float dt = _nearFrame == Time.frameCount ? 0f : Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+                _nearFrame = Time.frameCount;
+                _nearShown = Mathf.SmoothDamp(_nearShown, near, ref _nearVelocity, TiltSmoothSeconds, Mathf.Infinity, dt);
+            }
+            else
+            {
+                _nearShown = near;
+                _nearVelocity = 0f;
+            }
             target.fieldOfView = CameraMath.TiltedPose(orbit, target.orthographicSize, radius, target.aspect, maxSize,
-                out Vector3 position, out Quaternion rotation);
+                out Vector3 position, out Quaternion rotation, _nearShown);
             transform.SetPositionAndRotation(position, rotation);
             target.nearClipPlane = 0.1f;
             target.farClipPlane = Mathf.Max(target.farClipPlane, 120f); // yıldız küresinin arkası da çizilsin
