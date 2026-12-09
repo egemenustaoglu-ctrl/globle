@@ -212,7 +212,7 @@ namespace MarsRomantik.Tests.EditMode
             PlaceWhere(r => true);
             if (_session.Quests.OpenQuests.Count > 0 && _tutorial.Step == TutorialStep.Quest)
             {
-                StringAssert.StartsWith("Quest:", _tutorial.Line1, "Görev haritada: büyüt");
+                StringAssert.StartsWith("Let this", _tutorial.Line1, "Görev haritada: büyüt");
             }
 
             for (int i = 0; i < 12 && !_tutorial.IsLearned(TutorialStep.Quest); i++)
@@ -275,15 +275,15 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(TutorialStep.Quest, _tutorial.Step);
             Assert.IsFalse(_tutorial.HasFocus, "Görev elde: halka yok");
             Assert.IsTrue(_session.Quests.TryGetHandQuest(out Quest inHand));
-            Assert.AreEqual("Then grow its square patch to " + inHand.Target + " sides", _tutorial.Line2);
+            Assert.AreEqual("It wants a square patch of " + inHand.Target + " sides", _tutorial.Line2);
             PlaceWhere(r => true);
             Assume.That(_session.Quests.OpenQuests.Count > 0 && _tutorial.Step == TutorialStep.Quest, "Görev ilk karoda bitmedi");
             Quest quest = _session.Quests.OpenQuests[0];
             Assert.IsTrue(_tutorial.HasFocus, "Görev haritada: halka görevin karosunda");
             Assert.AreEqual(quest.Cell, _tutorial.Focus);
-            Assert.AreEqual("Quest: grow this square patch to " + quest.Target, _tutorial.Line1);
+            Assert.AreEqual("Let this square patch grow to " + quest.Target, _tutorial.Line1);
             int progress = _session.Quests.ProgressNow(_session.Map, quest);
-            Assert.AreEqual("Now " + progress + "/" + quest.Target + " sides. Done quests give tiles", _tutorial.Line2);
+            Assert.AreEqual(progress + "/" + quest.Target + " sides so far · add tiles to it", _tutorial.Line2);
         }
 
         [Test]
@@ -354,7 +354,7 @@ namespace MarsRomantik.Tests.EditMode
             }
             Assert.AreEqual(5, Tutorial.Core.Length, "Kusursuz isteğe bağlı");
             StringAssert.Contains("planet", Tutorial.Text(TutorialStep.Place), "İlk kart oyunun amacını söyler (2026-12-08)");
-            StringAssert.Contains("+1 tile", Tutorial.SubText(TutorialStep.Match), "Karo ekonomisi anlatılır");
+            StringAssert.Contains("free tile", Tutorial.SubText(TutorialStep.Perfect), "Karo ekonomisi sakin bir dille anlatılır (2026-12-09)");
             StringAssert.Contains("tiles", Tutorial.SubText(TutorialStep.Quest));
             foreach (string text in new[] { Tutorial.QuestInHandText, Tutorial.QuestInHandSubText, MarsRomantik.Game.Play.HudView.GuideDoneText })
             {

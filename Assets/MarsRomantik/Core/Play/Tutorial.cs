@@ -235,10 +235,10 @@ namespace MarsRomantik.Core.Play
         public bool LearnedTurn => IsLearned(TutorialStep.Turn);
 
         /// <summary>Görev elde ama haritada henüz görev yok: önce karoyu koy (görev dersinin ilk hâli).</summary>
-        public const string QuestInHandText = "Your tile brings a quest: place it";
+        public const string QuestInHandText = "This tile has a little wish";
 
         /// <summary>Görev elde iken ikinci satır.</summary>
-        public const string QuestInHandSubText = "Then grow its color patch to the number";
+        public const string QuestInHandSubText = "Place it anywhere you like";
 
         private bool QuestOnlyInHand => Step == TutorialStep.Quest && _session.Quests != null && _session.Quests.OpenQuests.Count == 0;
 
@@ -260,25 +260,25 @@ namespace MarsRomantik.Core.Play
         {
             string name = ShapeName(quest.Type);
             return quest.Kind == QuestKind.Grow && name.Length > 0 && quest.Target > 0
-                ? "Quest: grow this " + name + " patch to " + quest.Target
+                ? "Let this " + name + " patch grow to " + quest.Target
                 : Text(TutorialStep.Quest);
         }
 
-        /// <summary>Haritadaki görevin ikinci satırı: şimdiki ilerleme ve ödül. Örnek: "Now 3/9 sides. Done quests give tiles".</summary>
+        /// <summary>Haritadaki görevin ikinci satırı: şimdiki ilerleme. Örnek: "3/9 sides so far · add tiles to it".</summary>
         public static string QuestSubText(int progress, int target)
         {
             // Büyütme kenar sayar, karo değil (görsel tur, 2026-11-29: "9" karo sanılıyordu).
-            return target > 0 ? "Now " + progress + "/" + target + " sides. Done quests give tiles" : SubText(TutorialStep.Quest);
+            return target > 0 ? progress + "/" + target + " sides so far · add tiles to it" : SubText(TutorialStep.Quest);
         }
 
-        // Görev elde: hangi renk alanı, kaça ("Then grow its square patch to 4").
+        // Görev elde: hangi renk alanı, kaça ("Place it, then its square patch can grow").
         private string QuestInHandSub()
         {
             QuestBook quests = _session.Quests;
             if (quests != null && quests.TryGetHandQuest(out Quest quest) && quest.Kind == QuestKind.Grow
                 && ShapeName(quest.Type).Length > 0 && quest.Target > 0)
             {
-                return "Then grow its " + ShapeName(quest.Type) + " patch to " + quest.Target + " sides";
+                return "It wants a " + ShapeName(quest.Type) + " patch of " + quest.Target + " sides";
             }
             return QuestInHandSubText;
         }
@@ -337,14 +337,16 @@ namespace MarsRomantik.Core.Play
         {
             // Kısa, büyük yazılır (Ege, 2026-12-08: "tutorial'ı daha iyi anlatıp başlangıcı netleştirelim"). İlk kart
             // oyunun amacını söyler; karo ekonomisi (kusursuz ve görev karo verir) Match ve Quest kartlarının ikinci satırında.
+            // 2026-12-09 (Ege: "tutorial çok sert ... çok daha chill, ve sakin anlat"): emir yerine davet; sınır, bedel ve
+            // sayı yok. Kurallar yine aynı sırayla gelir.
             switch (step)
             {
-                case TutorialStep.Place: return "Cover the whole planet";
-                case TutorialStep.Match: return "Match colors";
-                case TutorialStep.Rotate: return "Rotate the tile";
-                case TutorialStep.Turn: return "Turn the planet";
-                case TutorialStep.Quest: return "Grow this patch to the number";
-                case TutorialStep.Perfect: return "Fill this hole on all 5 sides";
+                case TutorialStep.Place: return "Hello! Fill this little planet";
+                case TutorialStep.Match: return "Colors like their own color";
+                case TutorialStep.Rotate: return "You can turn your tile";
+                case TutorialStep.Turn: return "Have a look around";
+                case TutorialStep.Quest: return "This tile has a little wish";
+                case TutorialStep.Perfect: return "Your tile fits this hole";
                 default: return string.Empty;
             }
         }
@@ -353,12 +355,12 @@ namespace MarsRomantik.Core.Play
         {
             switch (step)
             {
-                case TutorialStep.Place: return "Tiles are limited · click next to a tile";
-                case TutorialStep.Match: return "All 5 sides matching gives +1 tile";
-                case TutorialStep.Rotate: return "Make colors meet colors · right click";
-                case TutorialStep.Turn: return "See the other side · drag or W A S D";
-                case TutorialStep.Quest: return "Finished quests give extra tiles";
-                case TutorialStep.Perfect: return "A perfect fit gives +1 tile";
+                case TutorialStep.Place: return "Click any spot next to a tile · no rush";
+                case TutorialStep.Match: return "Put a color next to the same color";
+                case TutorialStep.Rotate: return "Right click or Q E until colors meet";
+                case TutorialStep.Turn: return "Drag or W A S D to spin the planet";
+                case TutorialStep.Quest: return "Grant it and get a few extra tiles";
+                case TutorialStep.Perfect: return "Match all 5 sides for a free tile";
                 default: return string.Empty;
             }
         }
