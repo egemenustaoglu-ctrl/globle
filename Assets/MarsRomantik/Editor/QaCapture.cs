@@ -939,10 +939,71 @@ namespace MarsRomantik.EditorTools
             camera.transform.position = focus - camera.transform.forward * 40f;
         }
 
+        // Karolar arası boşluk beş farklı açıdan (Ege, 2026-12-09): neredeyse dolu gezegen, eğik kamera. Yönler küp yüzünün
+        // ortasından (hücreler en düzenli) küp köşesine (en bozuk) uzanır. Görünen hücrelerin karo/hücre alanı oranı yazılır.
+        private static void CaptureGapAngles(Camera camera, MapView view)
+        {
+            const int size = 2;
+            CellMap full = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(size, 400),
+                Game.Play.PlacementController.DefaultSeed, Planet.CellCountFor(size) - 4);
+            view.Rebuild(full);
+            view.GetComponent<Game.Play.PlanetGridView>().Refresh(full);
+            view.GetComponent<Game.Play.FrontierHighlightView>().Show(full);
+            var directions = new[]
+            {
+                ("1-yuz-ortasi", new Vector3(1f, 0.13f, 0.07f)),
+                ("2-yuz-kenari", new Vector3(1f, 0.5f, 0.2f)),
+                ("3-kup-kenari", new Vector3(1f, 1f, 0.1f)),
+                ("4-kup-koseye-yakin", new Vector3(1f, 0.8f, 0.6f)),
+                ("5-kup-kosesi", new Vector3(1f, 1f, 1f)),
+            };
+            float radius = view.PlanetRadius * view.transform.lossyScale.x;
+            var report = new System.Text.StringBuilder();
+            float keepFar = camera.farClipPlane;
+            foreach (var (name, direction) in directions)
+            {
+                Vector3 normal = view.transform.TransformDirection(direction.normalized);
+                PoseTilted(camera, normal, radius, Game.Play.CameraController.DefaultMinSize);
+                Capture(camera, Game.Play.CameraController.DefaultMinSize, "gorunum/aci-" + name, snap: false);
+                // Görüntünün ortasındaki (yüzeyde 0,35 radyan içindeki) dolu hücrelerin kaplama oranı.
+                float total = 0f, worst = 1f;
+                int count = 0;
+                for (int i = 0; i < Planet.CellCountFor(size); i++)
+                {
+                    var cell = new CellCoord(size, i);
+                    if (!full.IsOccupied(cell) || Vector3.Angle(view.CellNormal(cell), direction) > 20f)
+                    {
+                        continue;
+                    }
+                    float ratio = ShapeArea(view.ShapeOf(cell).Inset(view.Palette.Gap)) / ShapeArea(CellShape.FromCell(view.Layout, cell));
+                    total += ratio;
+                    worst = Mathf.Min(worst, ratio);
+                    count++;
+                }
+                report.AppendLine($"{name}: {count} karo, karo/hücre ortalama {(count > 0 ? total / count : 0f):0.000}, en az {worst:0.000}");
+            }
+            camera.orthographic = true;
+            camera.farClipPlane = keepFar;
+            File.WriteAllText(Path.Combine(OutputFolder, "gorunum", "aci-bosluk.txt"), report.ToString());
+            Debug.Log("QA boşluk:\n" + report);
+        }
+
+        private static float ShapeArea(CellShape shape)
+        {
+            float area = 0f;
+            for (int i = 0; i < 5; i++)
+            {
+                Vector3 a = shape.CornerBefore(i), b = shape.CornerBefore((i + 1) % 5);
+                area += a.x * b.z - b.x * a.z;
+            }
+            return Mathf.Abs(area) * 0.5f;
+        }
+
         private static void CaptureLookOptions(Camera camera, MapView view, TilePalette palette, Material material)
         {
             CellMap map = Game.Play.PlacementController.BuildDemoMap(Core.Play.GameConfig.Default.WithPlanet(2, 400),
                 Game.Play.PlacementController.DefaultSeed, 60);
+            CaptureGapAngles(camera, view);
             // Gezegenin kenarı yandan (Ege'nin görüntüsü, 2026-12-08): karolar gövdeye oturuyor mu, halka kesintisiz mi.
             {
                 view.Rebuild(map);
