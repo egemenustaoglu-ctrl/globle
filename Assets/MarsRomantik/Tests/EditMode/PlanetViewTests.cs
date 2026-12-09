@@ -547,20 +547,26 @@ namespace MarsRomantik.Tests.EditMode
         // ---------- Efektler ----------
 
         [Test]
-        public void Intro_DriftsInFromFarAway_WithoutSpinning()
+        public void Intro_ShowsTheWholePlanet_ThenZoomsInToTheStart()
         {
-            // Ege (2026-11-24): gezegen dönerek gelmesin; uzayda süzülür gibi uzaktan yaklaşalım.
-            var from = new Vector3(-18f, 35f, 28f);
-            var to = new Vector3(0f, 25f, 4f);
+            // Ege (2026-12-09): uzaktan süzülüş yerine anlaşılır ve pratik: önce bütün gezegen, sonra kısa yakınlaşma.
+            var from = new Vector3(10f, 25f, 12f);
+            var to = new Vector3(10f, 25f, 4f);
             Assert.AreEqual(from, CameraMath.IntroPose(0f, from, to));
             Assert.AreEqual(to, CameraMath.IntroPose(1f, from, to));
-            Assert.LessOrEqual(CameraController.IntroDriftDegrees, 8f, "Dönme yok, çok hafif sürüklenme (baş döndürmesin)");
-            Assert.GreaterOrEqual(CameraController.IntroDistance, 2.5f, "Uzaktan başlar");
-            Assert.LessOrEqual(CameraController.IntroDistance, 3.5f, "Ama çok uzaktan değil: yaklaşma sakin");
-            Assert.GreaterOrEqual(CameraController.IntroSeconds, 3f, "Yavaş süzülüş");
+            Assert.AreEqual(0f, CameraController.IntroDriftDegrees, "Yana kayma yok");
+            Assert.AreEqual(0f, CameraController.IntroTiltDegrees, "Yukarıdan gelme yok");
+            Assert.GreaterOrEqual(CameraController.IntroDistance, 1f, "Bütün gezegen ekrana sığar");
+            Assert.LessOrEqual(CameraController.IntroDistance, 1.4f, "Gezegen küçük bir nokta değil, okunur boyda");
+            Assert.LessOrEqual(CameraController.IntroSeconds, 2.5f, "Kısa: oyuncu beklemez");
+            Assert.Greater(CameraController.IntroHoldSeconds, 0.5f, "Gezegen bir an bütün görünür");
+            Assert.Less(CameraController.IntroSkipSeconds, 0.5f, "Tıklayınca hızla biter");
+
+            float holdEnd = CameraController.IntroHoldSeconds / CameraController.IntroSeconds;
+            Assert.AreEqual(from, CameraMath.IntroPose(holdEnd * 0.9f, from, to), "Bekleme sırasında kamera durur");
             float previous = from.z;
             float biggestStep = 0f, firstStep = -1f, lastStep = 0f;
-            for (float u = 0.05f; u <= 1.0001f; u += 0.05f)
+            for (float u = holdEnd + 0.05f; u <= 1.0001f; u += 0.05f)
             {
                 float size = CameraMath.IntroPose(u, from, to).z;
                 Assert.LessOrEqual(size, previous + 1e-4f, "Hep yaklaşır");
@@ -570,8 +576,8 @@ namespace MarsRomantik.Tests.EditMode
                 biggestStep = Mathf.Max(biggestStep, step);
                 previous = size;
             }
-            Assert.Less(firstStep, biggestStep * 0.3f, "Yumuşak kalkış");
-            Assert.Less(lastStep, biggestStep * 0.3f, "Yumuşak iniş");
+            Assert.Less(firstStep, biggestStep * 0.5f, "Yumuşak kalkış");
+            Assert.Less(lastStep, biggestStep * 0.5f, "Yumuşak iniş");
         }
 
         [Test]

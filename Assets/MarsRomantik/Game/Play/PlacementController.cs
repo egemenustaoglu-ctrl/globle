@@ -709,8 +709,8 @@ namespace MarsRomantik.Game.Play
             }
             CameraController cameraController = viewCamera != null ? viewCamera.GetComponent<CameraController>() : null;
             float swoop = cameraController != null ? cameraController.PlayIntro() : 0f;
-            // Gezegen dönüp başlangıç noktasında yavaşlarken başlangıç karosu iner; indiği an halka ve dalga yayılır.
-            float dropDelay = Mathf.Max(IntroDropDelay, swoop - MapEffects.IntroDropSeconds * 0.55f);
+            // Bütün gezegen görünürken başlangıç karosu iner (2026-12-09); indiği an halka ve dalga yayılır, sonra kamera yaklaşır.
+            float dropDelay = IntroDropDelay;
             float landed = _effects.PlayDrop(_session.Map.StartCell, dropDelay);
             GameAudio.PlayDelayed(Sound.IntroLand, dropDelay + MapEffects.IntroDropSeconds * MapEffects.FirstBounceAt);
             _effects.PlayPlace(_session.Map.StartCell, dropDelay + MapEffects.IntroDropSeconds * MapEffects.FirstBounceAt,

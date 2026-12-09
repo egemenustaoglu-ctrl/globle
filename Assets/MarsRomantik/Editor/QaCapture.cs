@@ -106,7 +106,7 @@ namespace MarsRomantik.EditorTools
             {
                 Vector2 home = Game.Play.CameraMath.FacePoint(view.transform.TransformDirection(view.CellNormal(map.StartCell)));
                 float frame = Game.Play.CameraMath.PlanetFrameSize(view.PlanetRadius, 16f / 9f);
-                var from = new Vector3(home.x - Game.Play.CameraController.IntroDriftDegrees, home.y + 10f,
+                var from = new Vector3(home.x - Game.Play.CameraController.IntroDriftDegrees, home.y + Game.Play.CameraController.IntroTiltDegrees,
                     frame * Game.Play.CameraController.IntroDistance);
                 var to = new Vector3(home.x, home.y, MainSceneSetup.CameraOrthographicSize);
                 foreach (float u in new[] { 0f, 0.5f, 0.85f })

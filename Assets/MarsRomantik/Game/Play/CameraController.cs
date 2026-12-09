@@ -53,16 +53,22 @@ namespace MarsRomantik.Game.Play
         }
 
         /// <summary>
-        /// Oyun başı süzülüşünün <paramref name="u"/> (0..1) anındaki pozu (yaw, pitch, boyut). Ege (2026-11-24): gezegen
-        /// dönerek gelmesin; uzayda süzülür gibi uzaktan yaklaşalım. Kamera çok uzaktan (gezegen küçük bir nokta) yumuşak
-        /// başlayıp yumuşak biten bir yaklaşmayla gelir; yakınlık logaritmik değişir (uzaktayken de hız eşit hissedilir).
-        /// Yaw ve pitch yalnızca hafifçe kayar (sürüklenme), dönme yoktur.
+        /// Oyun başı süzülüşünün <paramref name="u"/> (0..1) anındaki pozu (yaw, pitch, boyut). Önce
+        /// <see cref="CameraController.IntroHoldSeconds"/> boyunca bütün gezegen yerinde durur, sonra yumuşak başlayıp
+        /// yumuşak biten bir yakınlaşma gelir; yakınlık logaritmik değişir. Dönme yoktur (Ege, 2026-11-24 ve 2026-12-09).
         /// </summary>
         public static Vector3 IntroPose(float u, Vector3 from, Vector3 to)
         {
             u = Mathf.Clamp01(float.IsNaN(u) ? 1f : u);
+            if (u >= 1f)
+            {
+                return to;
+            }
+            // 2026-12-09: önce bütün gezegen bekler (hold), sonra yakınlaşma.
+            const float hold = CameraController.IntroHoldSeconds / CameraController.IntroSeconds;
+            u = Mathf.Clamp01((u - hold) / (1f - hold));
             float glide = u * u * u * (u * (u * 6f - 15f) + 10f); // smootherstep: yumuşak kalkış, yumuşak iniş
-            float drift = ViewEasing.EaseOutCubic(u);
+            float drift = glide;
             float size = Mathf.Exp(Mathf.Lerp(Mathf.Log(Mathf.Max(from.z, 1e-3f)), Mathf.Log(Mathf.Max(to.z, 1e-3f)), glide));
             if (u >= 1f)
             {
@@ -357,6 +363,10 @@ namespace MarsRomantik.Game.Play
             }
             Keyboard keyboard = Keyboard.current;
             float seconds = Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds);
+            if (IsPlayingIntro && IntroSkipPressed(keyboard))
+            {
+                FlyTo(_flyTo.x, _flyTo.y, _flyTo.z, IntroSkipSeconds); // beklemeden oyuna: kalan yol kısa bir geçişle
+            }
             SyncMotion();
             Vector2 keyVelocity = Vector2.zero;
             if (keyboard != null)
@@ -569,28 +579,35 @@ namespace MarsRomantik.Game.Play
             _intro &= _flying;
         }
 
-        /// <summary>Oyun başı süzülüşünün süresi (saniye).</summary>
-        public const float IntroSeconds = 3.4f;
-
         /// <summary>
-        /// Süzülüşte kameranın yana kayması (derece): dönme değil, çok hafif bir sürüklenme. Hareket hastalığı turu
-        /// (2026-11-26): 18 → 6; yaklaşma ile yana kayma birlikte olunca göz yoruluyordu.
+        /// Oyun başı açılışının toplam süresi (saniye). Ege (2026-12-09: "uzaktan yaklaşma yerine daha anlaşılır ve pratik
+        /// bir şey"): önce bütün gezegen görünür (<see cref="IntroHoldSeconds"/>), sonra kısa bir yakınlaşmayla başlangıç
+        /// karosuna inilir. Önce 3,4 sn'lik uzaydan süzülüştü.
         /// </summary>
-        public const float IntroDriftDegrees = 6f;
+        public const float IntroSeconds = 2.2f;
 
-        /// <summary>Süzülüşte kameranın yukarıdan gelme payı (derece); 10 → 4.</summary>
-        public const float IntroTiltDegrees = 4f;
+        /// <summary>Açılışta bütün gezegenin bekletildiği süre (saniye): oyuncu kaplayacağı gezegeni ve tek karoyu görür.</summary>
+        public const float IntroHoldSeconds = 0.9f;
+
+        /// <summary>Açılış yarıda kesilince (tık, tuş, dokunma) kalan yolun süresi (saniye).</summary>
+        public const float IntroSkipSeconds = 0.35f;
+
+        /// <summary>Açılışta yana kayma (derece): yok; kamera başlangıç karosunun tam karşısından yalnızca yaklaşır.</summary>
+        public const float IntroDriftDegrees = 0f;
+
+        /// <summary>Açılışta yukarıdan gelme payı (derece): yok.</summary>
+        public const float IntroTiltDegrees = 0f;
 
         /// <summary>
-        /// Süzülüşün başında gezegenin ekrandaki boyu: bütün gezegen çerçevesinin bu kadar katı uzaktan. Hareket hastalığı
-        /// turu (2026-11-26): 5 → 3; aynı sürede daha az yakınlaşma, daha sakin bir yaklaşma.
+        /// Açılışın başında yakınlık: bütün gezegen çerçevesinin bu katı (1 gezegen ekrana tam sığar). Önce 3 (gezegen
+        /// yıldızların arasında küçük bir nokta); şimdi gezegen baştan okunur boyda.
         /// </summary>
-        public const float IntroDistance = 3f; // yıldız küresi (yarıçap 52) bu genişlikte de ekranı doldurur
+        public const float IntroDistance = 1.15f;
 
         /// <summary>
-        /// Oyun başı (Ege, 2026-11-24: uzayda süzülür gibi uzaktan yaklaşma): kamera çok uzaktan başlar (gezegen yıldızların
-        /// arasında küçük), hafifçe yana ve aşağı kayarak başlangıç görünümüne yaklaşır. Animasyonlar kapalıysa ya da
-        /// başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
+        /// Oyun başı açılışı: kamera başlangıç karosunun tam karşısından bütün gezegeni gösterir, kısa bir an bekler (karo
+        /// bu sırada iner), sonra yumuşakça oyun yakınlığına iner. Herhangi bir tık, tuş ya da dokunma açılışı hızla bitirir.
+        /// Animasyonlar kapalıysa ya da başlangıç görünümü yoksa bir şey yapmaz. Süreyi döndürür.
         /// </summary>
         public float PlayIntro()
         {
@@ -617,6 +634,16 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Oyun başı süzülüşü sürüyor mu.</summary>
         public bool IsPlayingIntro => _intro && _flying;
+
+        private static bool IntroSkipPressed(Keyboard keyboard)
+        {
+            Mouse mouse = Mouse.current;
+            Touchscreen touch = Touchscreen.current;
+            return (keyboard != null && keyboard.anyKey.wasPressedThisFrame)
+                || (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame
+                    || mouse.middleButton.wasPressedThisFrame || mouse.scroll.ReadValue().y != 0f))
+                || (touch != null && touch.primaryTouch.press.wasPressedThisFrame);
+        }
 
         /// <summary>
         /// Kamerayı yüzey boyunca çevirir: <paramref name="surfaceDelta"/> ekranın sağı ve yukarısı yönünde, gezegenin
