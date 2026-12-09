@@ -3247,12 +3247,35 @@ namespace MarsRomantik.Game.Play
             return viewport.z > 0f;
         }
 
+        // Hücrenin ekrandaki tepesi: ortası x'te, en yüksek köşesi y'de (arayüz pikseli). Etiket karonun sembollerini
+        // örtmesin diye karonun üstüne konur (okunurluk, 2026-12-09).
+        private bool TryCellTop(CellCoord cell, int width, int height, out Vector2 ui)
+        {
+            if (!TryCellAnchor(cell, width, height, out ui))
+            {
+                return false;
+            }
+            Camera viewCamera = ViewCamera();
+            MapView mapView = controller.MapView;
+            CellShape shape = mapView.ShapeOf(cell);
+            for (int i = 0; i < CellEdges.Count; i++)
+            {
+                Vector3 corner = mapView.transform.TransformPoint(mapView.CellLocalToMap(cell, shape.CornerBefore(i)));
+                Vector3 viewport = viewCamera.WorldToViewportPoint(corner);
+                ui.y = Mathf.Max(ui.y, (viewport.y - 0.5f) * height);
+            }
+            return true;
+        }
+
         // Bölge bilgisi (QoL, Ege 2026-12-08): imleç konmuş bir karonun üstünde biraz bekleyince küçük etiket.
         private bool _patchTracking, _patchShown;
         private CellCoord _patchCell;
         private int _patchVersion = -1;
         private float _patchSince;
         private string _patchText = string.Empty;
+
+        /// <summary>Bölge bilgisi etiketinin karonun ekrandaki tepesinden yüksekliği (arayüz pikseli).</summary>
+        public const int PatchLabelGap = 4;
 
         /// <summary>İmleç bir karonun üstünde bu kadar saniye durunca bölge bilgisi çıkar.</summary>
         public const float PatchDwellSeconds = 0.5f;
@@ -4314,12 +4337,14 @@ namespace MarsRomantik.Game.Play
                         AddArrow(buffer, arrowAt, arrowDirection); // hedef ekranda değil: kenarda ok
                     }
                 }
-                if (patchInfo && TryCellAnchor(_patchCell, width, fullHeight, out Vector2 patchAt))
+                if (patchInfo && TryCellTop(_patchCell, width, fullHeight, out Vector2 patchAt))
                 {
-                    // Bölge bilgisi: karonun üstünde koyu küçük etiket (puan önizlemesi gibi).
+                    // Bölge bilgisi: karonun tepesinin hemen üstünde koyu küçük etiket (puan önizlemesi gibi); karonun
+                    // sembollerini örtmez, ekrandan taşmaz.
                     int patchWidth = PixelFont.Measure(_patchText) + 8;
-                    AddPointsLabel(buffer, _patchText, new Vector2Int(Mathf.RoundToInt(patchAt.x) - patchWidth / 2,
-                        Mathf.RoundToInt(patchAt.y) + 18) - PointsLabelOffset, false);
+                    int patchX = Mathf.Clamp(Mathf.RoundToInt(patchAt.x) - patchWidth / 2, -width / 2 + 2, width / 2 - patchWidth - 2);
+                    int patchY = Mathf.Min(Mathf.RoundToInt(patchAt.y) + PatchLabelGap, fullHeight / 2 - PixelFont.LineHeight - 8);
+                    AddPointsLabel(buffer, _patchText, new Vector2Int(patchX, patchY) - PointsLabelOffset, false);
                 }
                 if (_tipShown && TryGetButton(_tipButton, out HudButtonSlot tipSlot))
                 {
