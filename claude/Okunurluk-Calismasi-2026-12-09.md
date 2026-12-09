@@ -14,22 +14,11 @@ bakılmadı.
 | 2 | Kıvrımlı dilimde sembol zemininden taşacak gibi duruyordu | Sembol çizilen dilimin en geniş yerine kayıyor, sınırdan en az 0.02 uzak | `c4cd876` |
 | 3 | Oyun sonu / duraklatma ayrıntı satırları ("PLANET 13/96", "TILES PLACED 12") ve eğitim kartının ikinci satırı açık morla yazılıyordu: beyaz panelde ~2.5:1 kontrast | Yeni `MutedText` rengi: yazı renginin panele doğru az açılmışı, ~4.6:1 (WCAG AA sınırı 4.5:1). Satırlar hâlâ ikincil görünüyor | `98168f8` |
 | 4 | Bölge bilgisi etiketi ("SQUARE PATCH · 6 SIDES · 4 OPEN") hücrenin ortasının 18 piksel üstüne konuyordu; anlattığı karonun sembollerini örtüyordu | Etiket hücrenin ekrandaki en yüksek köşesinin hemen üstünde; ekrandan taşmıyor | `ef2a4ea` |
+| 5 | Tamamen nötr (beyaz) karolar boş yer gibi okunuyordu; el panelinde boş beşgen gibi duruyordu | Nötr dilime karoyla dönen çok soluk nokta deseni (yeni `NeutralDots` yüzeyi). Uzakta noktalar titremesin diye kâğıda karışır. Ege onayladı | `f6c2457` |
 
 ## Karar bekleyenler (Ege)
 
 Bunlar görünümü ya da oyun dilini değiştirdiği için kendiliğimden yapmadım.
-
-### A. Tamamen beyaz (nötr) karolar boşluk gibi okunuyor — öncelik yüksek
-
-Nötr dilim, sembolü olmayan tek kenar tipi ve rengi kâğıt beyazı. Çok sayıda nötr dilim olan gezegende beyaz
-karolar "henüz bir şey konmamış yer" gibi görünüyor. El panelinde tamamen nötr bir karo boş bir beşgen olarak
-duruyor (43-egik-kamera, 29-gunluk-oyun). Seçenekler:
-
-1. Nötr dilime çok soluk bir doku (ince nokta deseni). Kod tarafında `InkDots` / `Dots` yüzeyleri zaten var.
-2. Nötr dilime çok hafif sıcak bir ton (kâğıttan bir ton koyu), gezegen gövdesinin lavantasından ayrışan.
-3. Nötr dilime ortada küçük, soluk bir nokta sembolü: "bu da bir tip" mesajı verir.
-
-Önerim 1: renk düzenine dokunmadan "dolu ama nötr" olduğunu gösterir.
 
 ### B. Gezegendeki görev etiketleri küçük — öncelik orta
 
@@ -56,6 +45,8 @@ sembolü kameraya doğru biraz dikleştirmek (billboard eğimi) mümkün ama gö
 - Play modu, tarayıcı ve telefon: bu turdaki değişikliklerin hiçbiri oralarda denenmedi.
 
 ## Görüntüler
+
+Nötr noktalar dört görünümde (tüm gezegen, eğik kamera, başlangıç karosu, yakın): `Builds\qa\notr-noktalar.png`.
 
 `Builds\qa` ve `Builds\qa\gorunum` (aci-karsilastirma.png, sembol-yakin.png). Oyun içi çekimler de `Builds\qa`'da
 (7-oyun-sonu, 39-bolge-bilgisi, 43-egik-kamera, 23-kucuk-gezegen, 13-gorevler, 29-gunluk-oyun).
