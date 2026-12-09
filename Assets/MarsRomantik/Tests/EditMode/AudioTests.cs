@@ -189,7 +189,8 @@ namespace MarsRomantik.Tests.EditMode
             HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
             Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.ToggleAnimations || b.Id == HudButton.ToggleReduceMotion),
                 "İki ayrı hareket düğmesi yok");
-            Assert.AreEqual("Motion: Full", buttons.Find(b => b.Id == HudButton.ToggleMotion).Label);
+            Assert.IsFalse(buttons.Exists(b => b.Id == HudButton.ToggleMotion), "Hareket ayarı ekrandan kalktı (2026-12-09)");
+            Assert.AreEqual("Motion: Full", settings.MotionLabel);
             Assert.IsTrue(settings.Animations && !settings.ReduceMotion);
             settings.CycleMotion();
             Assert.AreEqual("Motion: Reduced", settings.MotionLabel);

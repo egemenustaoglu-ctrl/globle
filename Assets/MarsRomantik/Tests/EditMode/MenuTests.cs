@@ -729,10 +729,12 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(settings.Animations && settings.Hints && settings.FitLine);
             GameSetting? changed = null;
             settings.Changed += s => changed = s;
+            settings.Toggle(GameSetting.Hints);
+            Assert.AreEqual(GameSetting.Hints, changed);
+            Assert.IsFalse(new GameSettings(store).Hints, "Saklanır ve yeniden okunur");
+            StringAssert.Contains("Off", settings.Label(GameSetting.Hints));
             settings.Toggle(GameSetting.Animations);
-            Assert.AreEqual(GameSetting.Animations, changed);
-            Assert.IsFalse(new GameSettings(store).Animations, "Saklanır ve yeniden okunur");
-            StringAssert.Contains("Off", settings.Label(GameSetting.Animations));
+            Assert.IsTrue(new GameSettings(store).Animations, "Kaldırılan ayar (2026-12-09) her açılışta varsayılan");
             for (int i = 0; i < GameSettings.Count; i++)
             {
                 foreach (char c in settings.Label((GameSetting)i))

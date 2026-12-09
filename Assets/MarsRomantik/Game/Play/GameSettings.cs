@@ -89,7 +89,8 @@ namespace MarsRomantik.Game.Play
             for (int i = 0; i < Count; i++)
             {
                 var setting = (GameSetting)i;
-                _values[i] = _store.TryGet(Prefix + setting, out int value) ? value != 0 : Default(setting);
+                // Ayarlardan kaldırılanlar (Ege, 2026-12-09) saklı değeri yok sayar: herkes varsayılanı görür.
+                _values[i] = !IsRetired(setting) && _store.TryGet(Prefix + setting, out int value) ? value != 0 : Default(setting);
             }
         }
 
@@ -105,6 +106,14 @@ namespace MarsRomantik.Game.Play
 
         /// <summary>Bir ayar değişti.</summary>
         public event Action<GameSetting> Changed;
+
+        /// <summary>
+        /// Ayarlar ekranından kaldırılan ayarlar (Ege, 2026-12-09: "animasyonu azalt gibi birkaç öğe vardı, onları kaldır"):
+        /// hareket düzeyi, uyum satırı, arayüz boyu, kamera. Oyun hep varsayılanla açılır; kod içinden (testler, QA) hâlâ
+        /// değiştirilebilir.
+        /// </summary>
+        public static bool IsRetired(GameSetting setting) => setting == GameSetting.Animations || setting == GameSetting.ReduceMotion
+            || setting == GameSetting.FitLine || setting == GameSetting.LargeUi || setting == GameSetting.TopDownCamera;
 
         public static bool Default(GameSetting setting)
         {

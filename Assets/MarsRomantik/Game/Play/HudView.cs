@@ -782,23 +782,36 @@ namespace MarsRomantik.Game.Play
         /// <summary>Oyun içi yardım düğmesinin yazısı.</summary>
         public const string HelpLabel = "?";
 
-        /// <summary>Kontroller kartının satırları (tuşlar ve fare); tekerlek satırı ayara göre.</summary>
+        /// <summary>
+        /// Kontroller kartının satırları. Düzen turu (Ege, 2026-12-09: "all controls menüsünü daha anlaşılır düzenle"):
+        /// üç soluk başlık altında (Tile, Planet, Game), önce ne yapılacağı, sonra tuşu ("Place:  Left click · Enter").
+        /// Boşluk harften dar olduğu için sütunla hizalanmaz; satırlar ortalı. Tekerlek satırı ayara göre.
+        /// </summary>
         public static List<string> ControlLines(bool wheelRotates)
         {
-            return new List<string>
+            var rows = new List<(string action, string keys)>
             {
-                "Left click / Enter: place tile",
-                "Tab / Shift+Tab: next free spot",
-                "Right click / Q / E: rotate tile",
-                WheelHint(wheelRotates),
-                "WASD / arrows: turn the planet · Home: whole planet",
-                "C: last tile · V: view planet at game end",
-                "Z: undo (up to " + PlacementSession.UndoDepth + " moves)",
-                "X: skip tile",
-                "H: hints on / off",
-                "M: sound on / off · F: fullscreen",
-                "R: new game after game over · Esc: menu",
+                (null, "Tile"),
+                ("Place", "Left click · Enter"),
+                ("Rotate", wheelRotates ? "Right click · Q E · Wheel" : "Right click · Q E"),
+                ("Next free spot", "Tab"),
+                ("Undo · Skip", "Z · X"),
+                (null, "Planet"),
+                ("Turn", "Drag · WASD · Arrows"),
+                ("Zoom", wheelRotates ? "Shift + Wheel" : "Wheel"),
+                ("Whole planet", "Home"),
+                ("Last tile", "C"),
+                (null, "Game"),
+                ("Hints · Sound", "H · M"),
+                ("Fullscreen · Menu", "F · Esc"),
+                ("After game over", "R new game · V view"),
             };
+            var lines = new List<string>();
+            foreach ((string action, string keys) in rows)
+            {
+                lines.Add(action == null ? Muted(keys) : action + ":  " + keys);
+            }
+            return lines;
         }
 
         // M: ses ve müzik kapanır; ikinci basış eski düzeyleri geri getirir.
@@ -916,16 +929,12 @@ namespace MarsRomantik.Game.Play
                     }
                     break;
                 case MenuScreen.Settings:
-                    // UX turu (2026-12-08): açıklama satırları kalktı (düğmeler kendi işini söyler); "Animations" ile
-                    // "Reduce motion" tek "Motion" ayarında.
+                    // UX turu (2026-12-08): açıklama satırları kalktı (düğmeler kendi işini söyler). 2026-12-09 (Ege): Motion,
+                    // Match count, Game UI size ve Camera kalktı; varsayılanda kalırlar (GameSettings.IsRetired).
                     lines.Add("Settings");
                     buttons.Add(new HudButtonSlot(HudButton.ToggleFullscreen, settings.Label(GameSetting.Fullscreen), true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleWheel, settings.Label(GameSetting.WheelRotates), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleMotion, settings.MotionLabel, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.ToggleHints, settings.Label(GameSetting.Hints), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleFitLine, settings.Label(GameSetting.FitLine), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleUiSize, settings.Label(GameSetting.LargeUi), true, default));
-                    buttons.Add(new HudButtonSlot(HudButton.ToggleCamera, settings.Label(GameSetting.TopDownCamera), true, default));
                     // Ses düzeyleri (Ege'nin isteği, 2026-11-19): kaydırma çubuğu; fareyle sürüklenir, klavyede sol/sağ ok.
                     buttons.Add(new HudButtonSlot(HudButton.SoundVolume, GameSettings.VolumeLabel("Sound", settings.SoundVolume), true, default,
                         settings.SoundVolume));
@@ -4879,7 +4888,16 @@ namespace MarsRomantik.Game.Play
                 }
                 else if (_screen == MenuScreen.Main && Highlighted == HudButton.CycleLevel)
                 {
-                    AddLevelPopup(buffer, LevelProgress.Current.UnlockHint, _slots, width);
+                    string unlockHint = LevelProgress.Current.UnlockHint;
+                    AddLevelPopup(buffer, unlockHint.Length > 0 ? unlockHint : ModeTip(HudButton.CycleLevel), _slots, width);
+                }
+                else if (_screen == MenuScreen.Main && ModeTip(Highlighted).Length > 0)
+                {
+                    // Mod ne? (2026-12-09): menü kutusunun altında, ortada; düğmeleri örtmez.
+                    RectInt tipRect = ModeTipRect(ModeTip(Highlighted), menu, height);
+                    PixelUi.AddRect(buffer, new RectInt(tipRect.x - 1, tipRect.y - 1, tipRect.width + 2, tipRect.height + 2), InkSurface.Ink);
+                    PixelUi.AddRect(buffer, tipRect, InkSurface.Paper);
+                    PixelUi.AddText(buffer, ModeTip(Highlighted), new Vector2Int(tipRect.x + 4, tipRect.y + 4 + PixelFont.Below), 1, InkSurface.Ink);
                 }
             }
 
@@ -5957,12 +5975,39 @@ namespace MarsRomantik.Game.Play
         }
 
         // Üst köşede (sol: ihtiyaçlar, sağ: görevler) siyah kutu; işaretli satırlar ters renkte (beyaz şerit, siyah yazı).
+        /// <summary>Mod açıklamasının kutusu: menü kutusunun hemen altında, ortada (ekranın altına taşmaz).</summary>
+        public static RectInt ModeTipRect(string tip, RectInt menu, int screenHeight)
+        {
+            const int padding = 4;
+            int w = PixelFont.Measure(tip) + 2 * padding;
+            int h = PixelFont.LineHeight + 2 * padding;
+            int y = Mathf.Max(-screenHeight / 2 + 2, menu.yMin - h - 8);
+            return new RectInt(-w / 2, y, w, h);
+        }
+
+        /// <summary>
+        /// Ana menüde oyun modunun üstüne gelince (ya da klavyeyle seçince) yanında çıkan kısa açıklama (Ege, 2026-12-09:
+        /// "farklı oyun modlarının üstüne gelince ne olduklarını açıkla"). Açıklaması olmayan düğmede boş.
+        /// </summary>
+        public static string ModeTip(HudButton id)
+        {
+            switch (id)
+            {
+                case HudButton.Play: return "Fill the chosen planet before your tiles run out";
+                case HudButton.Daily: return "A new planet every day · same deck for everyone";
+                case HudButton.Chain: return "Endless · fill a planet, move on to a bigger one";
+                case HudButton.CycleLevel: return "Choose which planet to play";
+                default: return string.Empty;
+            }
+        }
+
         /// <summary>
         /// Seviye düğmesinin açılır kutusu (Ege, 2026-11-19): kilit ipucu ("Cover all of level 1 to unlock level 2") menüde
         /// sürekli yazmaz; fare seviye düğmesinin üstüne gelince (ya da klavyeyle seçilince) düğmenin sağında küçük bir
         /// kutuda görünür. Ekrandan taşacaksa düğmenin altına iner. Gösterildiyse kutunun yerini döndürür.
         /// </summary>
-        public static bool TryLevelPopupRect(string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth, out RectInt popup)
+        public static bool TryLevelPopupRect(string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth, out RectInt popup,
+            HudButton target = HudButton.CycleLevel)
         {
             popup = default;
             if (string.IsNullOrEmpty(hint))
@@ -5971,7 +6016,7 @@ namespace MarsRomantik.Game.Play
             }
             foreach (HudButtonSlot slot in slots)
             {
-                if (slot.Id != HudButton.CycleLevel)
+                if (slot.Id != target)
                 {
                     continue;
                 }
@@ -5992,9 +6037,9 @@ namespace MarsRomantik.Game.Play
         }
 
         private static void AddLevelPopup(MeshBuffer buffer, string hint, IReadOnlyList<HudButtonSlot> slots, int screenWidth,
-            bool warning = false)
+            bool warning = false, HudButton target = HudButton.CycleLevel)
         {
-            if (!TryLevelPopupRect(hint, slots, screenWidth, out RectInt popup))
+            if (!TryLevelPopupRect(hint, slots, screenWidth, out RectInt popup, target))
             {
                 return;
             }

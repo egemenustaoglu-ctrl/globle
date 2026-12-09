@@ -240,8 +240,8 @@ namespace MarsRomantik.Tests.EditMode
             hud.TogglePause();
             Assert.IsTrue(hud.Press(HudButton.Controls));
             Assert.AreEqual(MenuScreen.Controls, hud.Screen);
-            StringAssert.Contains("X: skip tile", hud.ShownText);
-            StringAssert.Contains("Z: undo (up to 3 moves)", hud.ShownText);
+            StringAssert.Contains("Undo · Skip", hud.ShownText);
+            StringAssert.Contains("Z · X", hud.ShownText);
             hud.Back();
             Assert.AreEqual(MenuScreen.None, hud.Screen, "Duraklatma menüsüne döner");
 

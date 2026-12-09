@@ -138,7 +138,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void ControlsCard_ListsTheCenterKey()
         {
-            Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("C:")));
+            Assert.IsTrue(HudView.ControlLines(false).Any(line => line == "Last tile:  C"));
         }
         [Test]
         public void ViewPlanet_HidesTheGameOverBox_AndBackReturnsToIt()
@@ -294,10 +294,11 @@ namespace MarsRomantik.Tests.EditMode
         {
             Assert.IsFalse(GameSettings.Current.Get(GameSetting.LargeUi), "varsayılan Normal");
             Assert.AreEqual("Game UI size: Normal", GameSettings.Current.Label(GameSetting.LargeUi));
+            // 2026-12-09: düğme ayarlardan kalktı; büyük arayüz yalnızca koddan açılır (oyunda hep Normal).
             _hud.TogglePause();
             Assert.IsTrue(_hud.Press(HudButton.Settings));
-            Assert.IsTrue(_hud.Press(HudButton.ToggleUiSize));
-            Assert.AreEqual("Game UI size: Large", GameSettings.Current.Label(GameSetting.LargeUi));
+            Assert.IsFalse(_hud.TryGetButton(HudButton.ToggleUiSize, out _), "Ayarlarda yok");
+            GameSettings.Current.Set(GameSetting.LargeUi, true);
             Assert.AreEqual(1f, _hud.AppliedUiScale, "ayarlar ekranı büyümez");
             _hud.Back();
             _hud.TogglePause();
@@ -339,7 +340,7 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void ControlsCard_ListsKeyboardPlay()
         {
-            Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("Tab")));
+            Assert.IsTrue(HudView.ControlLines(false).Any(line => line.StartsWith("Next free spot") && line.Contains("Tab")));
         }
         private static void PlaceAnywhere(PlacementSession session)
         {
@@ -369,6 +370,80 @@ namespace MarsRomantik.Tests.EditMode
             Assert.AreEqual(HudView.UndoLabel(session), undo.Label);
             session.EndGame();
             Assert.AreEqual(0, session.UndoCount, "bitmiş oyunda geri alma yok");
+        }
+
+        // ---------- 2026-12-09 (Ege): kontroller, ayarlar, mod açıklamaları, yumuşak eğim ----------
+
+        [Test]
+        public void ControlsCard_IsGrouped_ActionFirst()
+        {
+            List<string> lines = HudView.ControlLines(false);
+            foreach (string header in new[] { "Tile", "Planet", "Game" })
+            {
+                Assert.IsTrue(lines.Any(l => l == HudView.MutedMark + header), "Soluk başlık " + header);
+            }
+            Assert.IsTrue(lines.Any(l => l.StartsWith("Rotate") && l.Contains("Q E")));
+            Assert.IsTrue(HudView.ControlLines(true).Any(l => l.StartsWith("Zoom") && l.Contains("Shift")), "Tekerlek ayarına göre");
+            foreach (string line in lines)
+            {
+                Assert.LessOrEqual(line.Length, 44, line);
+            }
+        }
+
+        [Test]
+        public void RetiredSettings_AreGoneFromTheScreen_AndIgnoreOldSavedValues()
+        {
+            var store = new MemorySettingsStore();
+            store.Set("MarsRomantik.Settings." + GameSetting.ReduceMotion, 1);
+            store.Set("MarsRomantik.Settings." + GameSetting.TopDownCamera, 1);
+            store.Set("MarsRomantik.Settings." + GameSetting.Hints, 0);
+            var settings = new GameSettings(store);
+            Assert.IsFalse(settings.ReduceMotion, "Eski 'Reduced' kaydı yok sayılır");
+            Assert.IsFalse(settings.Get(GameSetting.TopDownCamera));
+            Assert.IsFalse(settings.Hints, "Kalan ayarlar kayıtlı değeri okur");
+            var lines = new List<string>();
+            var buttons = new List<HudButtonSlot>();
+            HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
+            CollectionAssert.IsSubsetOf(new[] { HudButton.ToggleFullscreen, HudButton.ToggleWheel, HudButton.ToggleHints },
+                buttons.Select(b => b.Id).ToList());
+            foreach (HudButton gone in new[] { HudButton.ToggleMotion, HudButton.ToggleFitLine, HudButton.ToggleUiSize, HudButton.ToggleCamera })
+            {
+                Assert.IsFalse(buttons.Any(b => b.Id == gone), gone.ToString());
+            }
+        }
+
+        [Test]
+        public void GameModes_ExplainThemselves_OnHover()
+        {
+            foreach (HudButton mode in new[] { HudButton.Play, HudButton.Daily, HudButton.Chain, HudButton.CycleLevel })
+            {
+                string tip = HudView.ModeTip(mode);
+                Assert.IsNotEmpty(tip, mode.ToString());
+                foreach (char c in tip)
+                {
+                    Assert.IsTrue(c == ' ' || MarsRomantik.Game.View.PixelFont.Supports(c), "Çizimi olmayan harf: " + c);
+                }
+                var menu = new RectInt(-120, -100, 240, 260);
+                RectInt popup = HudView.ModeTipRect(tip, menu, 360);
+                Assert.LessOrEqual(popup.yMax, menu.yMin, "Menü kutusunun altında: düğmeleri örtmez");
+                Assert.GreaterOrEqual(popup.x, -320, "Ekrandan taşmaz");
+                Assert.LessOrEqual(popup.xMax, 320, "Ekrandan taşmaz");
+            }
+            Assert.IsEmpty(HudView.ModeTip(HudButton.Settings));
+        }
+
+        [Test]
+        public void ZoomTilt_EasesInAndOut_AtBothEnds()
+        {
+            float frame = CameraMath.PlanetFrameSize(5f, 16f / 9f);
+            float close = 2f;
+            Assert.AreEqual(0f, CameraMath.Nearness(frame, 5f, 16f / 9f, close), 1e-4f, "Bütün gezegen: tepeden");
+            Assert.AreEqual(1f, CameraMath.Nearness(close, 5f, 16f / 9f, close), 1e-4f, "Yakın: tam eğik");
+            float a = CameraMath.Nearness(Mathf.Lerp(frame, close, 0.02f), 5f, 16f / 9f, close);
+            Assert.Less(a, 0.002f, "Başta ivmesiz: eğim yavaş başlar");
+            float b = CameraMath.Nearness(Mathf.Lerp(frame, close, 0.98f), 5f, 16f / 9f, close);
+            Assert.Greater(b, 0.998f, "Sonda yavaşça oturur");
+            Assert.Greater(CameraController.TiltSmoothSeconds, 0f);
         }
     }
 }
