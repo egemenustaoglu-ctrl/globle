@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using MarsRomantik.Core.Play;
 using MarsRomantik.Game.Play;
 using MarsRomantik.Game.View;
 using NUnit.Framework;
@@ -121,10 +122,10 @@ namespace MarsRomantik.Tests.EditMode
         [Test]
         public void FullHighScoresScreen_WithStatsButton_FitsTheScreen()
         {
-            var lines = new List<string> { "High scores · " + LevelProgress.Label(4), "Rules v17 (new table when the balance changes)" };
+            var lines = new List<string> { "High scores", HudView.Muted(LevelProgress.Label(4)), HudView.Muted(HudView.HighScoreHeader) };
             for (int i = 1; i <= 10; i++)
             {
-                lines.Add(i + ".  23456   384 tiles   2026-12-31");
+                lines.Add(HudView.HighScoreRow(i, new HighScoreEntry(234567, 0, 384, "2026-12-31")));
             }
             var buttons = new List<HudButtonSlot>
             {

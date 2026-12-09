@@ -254,10 +254,10 @@ namespace MarsRomantik.Game.Play
             switch (setting)
             {
                 case GameSetting.Fullscreen: return "Fullscreen: " + (on ? "On" : "Off");
-                case GameSetting.WheelRotates: return on ? "Mouse wheel: rotate (Shift: zoom)" : "Mouse wheel: zoom (Shift: rotate)";
+                case GameSetting.WheelRotates: return on ? "Mouse wheel: Rotate" : "Mouse wheel: Zoom"; // Shift tersi: Controls kartında (2026-12-09)
                 case GameSetting.Animations: return "Animations: " + (on ? "On" : "Off");
                 case GameSetting.Hints: return "Hints (H): " + (on ? "On" : "Off"); // oyunda H tuşu da açıp kapar
-                case GameSetting.FitLine: return "Show match count: " + (on ? "On" : "Off");
+                case GameSetting.FitLine: return "Match count: " + (on ? "On" : "Off");
                 case GameSetting.ReduceMotion: return "Reduce motion: " + (on ? "On" : "Off");
                 case GameSetting.LargeUi: return "Game UI size: " + (on ? "Large" : "Normal");
                 case GameSetting.TopDownCamera: return "Camera: " + (on ? "Top-down" : "Tilted");

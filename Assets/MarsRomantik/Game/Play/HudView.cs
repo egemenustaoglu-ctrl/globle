@@ -411,7 +411,30 @@ namespace MarsRomantik.Game.Play
         /// <summary>Rekorlar ekranında sırası verilen satırın indeksi (başlık ve sürüm satırından sonra); yoksa −1.</summary>
         public static int HighScoreLine(IReadOnlyList<HighScoreEntry> table, int rank)
         {
-            return table != null && rank >= 1 && rank <= table.Count ? 1 + rank : -1;
+            return table != null && rank >= 1 && rank <= table.Count ? 2 + rank : -1; // başlık, gezegen, sütun adları
+        }
+
+        /// <summary>Rekor tablosunun sütun adları (satırlarla aynı genişlikte; yazı tipi eş genişlikli).</summary>
+        public static readonly string HighScoreHeader = "   " + "Score".PadLeft(8) + "Tiles".PadLeft(7) + "Date".PadLeft(9);
+
+        /// <summary>Rekor tablosunun bir satırı, sütunlar hizalı: " 1.   4210     91     Dec 3".</summary>
+        public static string HighScoreRow(int rank, HighScoreEntry entry)
+        {
+            string placed = entry.Placed > 0 ? entry.Placed.ToString(System.Globalization.CultureInfo.InvariantCulture) : "-";
+            return (rank + ".").PadLeft(3) + entry.Score.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(8)
+                + placed.PadLeft(7) + ShortDate(entry.Date).PadLeft(9);
+        }
+
+        /// <summary>yyyy-MM-dd tarihini kısa yazar ("Dec 3"; bu yıl değilse "Dec 3 '25"); okunamazsa "-".</summary>
+        public static string ShortDate(string date)
+        {
+            if (!DateTime.TryParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out DateTime day))
+            {
+                return "-";
+            }
+            string text = day.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+            return day.Year == DateTime.Now.Year ? text : text + " '" + (day.Year % 100).ToString("00");
         }
 
         /// <summary>Menü kutularının üstündeki Bauhaus üçlü şeridinin kalınlığı (arayüz birimi).</summary>
@@ -912,26 +935,29 @@ namespace MarsRomantik.Game.Play
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.HighScores:
-                    lines.Add("High scores · " + LevelProgress.Label(progress.Selected));
-                    lines.Add("Rules v" + GameConfig.RulesVersion + " (new table when the balance changes)");
+                    // Düzen turu (Ege, 2026-12-09): kısa başlık, gezegen ikinci satırda, sütunları hizalı tablo (yazı tipi eş
+                    // genişlikli), okunur tarih; kural sürümü satırı kalktı (oyuncuya bir şey söylemiyordu).
+                    lines.Add("High scores");
+                    lines.Add(Muted(LevelProgress.Label(progress.Selected)));
                     if (table == null || table.Count == 0)
                     {
-                        lines.Add("No scores yet");
+                        lines.Add("No scores yet. Play a game to set one!");
                     }
                     else
                     {
+                        lines.Add(Muted(HighScoreHeader));
                         for (int i = 0; i < table.Count; i++)
                         {
-                            HighScoreEntry entry = table[i];
-                            string placed = entry.Placed > 0 ? "   " + entry.Placed + " tiles" : "";
-                            string date = entry.Date.Length > 0 ? "   " + entry.Date : "";
-                            lines.Add((i + 1) + ".  " + entry.Score + placed + date);
+                            lines.Add(HighScoreRow(i + 1, table[i]));
                         }
-                        buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Clear all? Press again" : "Clear scores", true, default));
                     }
                     buttons.Add(new HudButtonSlot(HudButton.Achievements, "Achievements " + AchievementBook.Current.UnlockedCount + "/"
                         + Achievements.Count, true, default));
                     buttons.Add(new HudButtonSlot(HudButton.Stats, "Stats", true, default)); // toplam istatistikler (2026-12-08)
+                    if (table != null && table.Count > 0)
+                    {
+                        buttons.Add(new HudButtonSlot(HudButton.ClearScores, confirmClear ? "Clear all? Press again" : "Clear scores", true, default));
+                    }
                     buttons.Add(new HudButtonSlot(HudButton.Back, "Back", true, default));
                     break;
                 case MenuScreen.Stats:
@@ -4557,7 +4583,8 @@ namespace MarsRomantik.Game.Play
                 {
                     continue; // küçük düğmeler kendi genişliğinde
                 }
-                buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16 + (button.IsSlider ? SliderTrackWidth + 8 : 0));
+                buttonWidth = Mathf.Max(buttonWidth, PixelUi.ButtonWidth(button.Label, 1) + 16 + (button.IsSlider ? SliderTrackWidth + 8
+                    : IsSettingRow(button) ? SettingValueGap : 0));
             }
             int buttonHeight = PixelUi.ButtonHeight(1);
             if (split)
@@ -4583,6 +4610,10 @@ namespace MarsRomantik.Game.Play
             else if (buttons.Count > 0)
             {
                 height += buttonsGap + buttons.Count * buttonHeight + (buttons.Count - 1) * ButtonGap;
+                for (int i = 0; i < buttons.Count; i++)
+                {
+                    height += SectionGapBefore(buttons, i);
+                }
             }
             height += titleTopPadding;
             var panel = new RectInt(-(width / 2) - padding, -(height / 2) - padding, width + 2 * padding, height + 2 * padding);
@@ -4641,13 +4672,18 @@ namespace MarsRomantik.Game.Play
                 }
                 return panel;
             }
-            foreach (HudButtonSlot button in buttons)
+            for (int i = 0; i < buttons.Count; i++)
             {
-                top -= buttonHeight;
+                HudButtonSlot button = buttons[i];
+                top -= buttonHeight + SectionGapBefore(buttons, i);
                 var rect = new RectInt(-(buttonWidth / 2), top, buttonWidth, buttonHeight);
                 if (button.IsSlider)
                 {
                     AddSlider(buffer, rect, button.Label, button.Value, StateOf(button, hovered));
+                }
+                else if (IsSettingRow(button))
+                {
+                    AddSettingRow(buffer, PressShift(rect, button.Id), button.Label, StateOf(button, hovered));
                 }
                 else
                 {
@@ -4852,6 +4888,59 @@ namespace MarsRomantik.Game.Play
         /// 1-bit kaydırma çubuğu: düğme gibi kutu (üstüne gelince renkler döner), solda yazı, sağda iz. İzin dolu kısmı değere
         /// göredir; ucunda iki piksel geniş, izden yüksek bir tutamak durur.
         /// </summary>
+        /// <summary>Ayar satırında ad ile değer arasındaki en az boşluk (arayüz pikseli).</summary>
+        public const int SettingValueGap = 24;
+
+        /// <summary>Menüde bir bölümü öbüründen ayıran ek boşluk (arayüz pikseli; ayarlar: görünüm, ses, eğitim, geri).</summary>
+        public const int SectionGap = 8;
+
+        /// <summary>"Ad: değer" biçiminde açılıp kapanan ayar mı (ad solda, değer sağda çizilir; Ege, 2026-12-09).</summary>
+        public static bool IsSettingRow(HudButtonSlot button)
+        {
+            switch (button.Id)
+            {
+                case HudButton.ToggleFullscreen:
+                case HudButton.ToggleWheel:
+                case HudButton.ToggleAnimations:
+                case HudButton.ToggleHints:
+                case HudButton.ToggleFitLine:
+                case HudButton.ToggleReduceMotion:
+                case HudButton.ToggleMotion:
+                case HudButton.ToggleUiSize:
+                case HudButton.ToggleCamera:
+                    return button.Label != null && button.Label.IndexOf(": ", StringComparison.Ordinal) > 0;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Düğmenin önündeki bölüm boşluğu: ses çubuklarından, eğitim düğmesinden, skor silmeden ve uzun listede Geri'den önce.</summary>
+        public static int SectionGapBefore(IReadOnlyList<HudButtonSlot> buttons, int index)
+        {
+            if (index <= 0 || index >= buttons.Count)
+            {
+                return 0;
+            }
+            HudButtonSlot button = buttons[index];
+            bool firstSlider = button.IsSlider && !buttons[index - 1].IsSlider;
+            bool apart = button.Id == HudButton.ReplayTutorial || button.Id == HudButton.ClearScores
+                || (button.Id == HudButton.Back && index >= 3);
+            return firstSlider || apart ? SectionGap : 0;
+        }
+
+        /// <summary>Ayar satırı: düğme kutusu, solda ayarın adı, sağda değeri ("Fullscreen ......... On").</summary>
+        public static void AddSettingRow(MeshBuffer buffer, RectInt rect, string label, ButtonState state)
+        {
+            int split = label.IndexOf(": ", StringComparison.Ordinal);
+            string name = label.Substring(0, split);
+            string value = label.Substring(split + 2);
+            PixelUi.AddButton(buffer, rect, string.Empty, 1, state);
+            InkSurface ink = state == ButtonState.Hover ? InkSurface.Ink : InkSurface.Paper;
+            int baseline = rect.y + 1 + PixelUi.ButtonPadding + PixelFont.Below;
+            PixelUi.AddText(buffer, name, new Vector2Int(rect.x + 8, baseline), 1, ink);
+            PixelUi.AddText(buffer, value, new Vector2Int(rect.xMax - 8 - PixelFont.Measure(value), baseline), 1, ink);
+        }
+
         public static void AddSlider(MeshBuffer buffer, RectInt rect, string label, int value, ButtonState state)
         {
             bool hover = state == ButtonState.Hover;

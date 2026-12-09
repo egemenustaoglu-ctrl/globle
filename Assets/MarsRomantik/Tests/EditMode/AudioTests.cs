@@ -173,10 +173,10 @@ namespace MarsRomantik.Tests.EditMode
             // UX turu (2026-12-08): açıklama satırı yerine düğme kendi işini söyler.
             HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
             Assert.AreEqual(1, lines.Count, "Yalnızca başlık");
-            Assert.AreEqual("Mouse wheel: zoom (Shift: rotate)", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
+            Assert.AreEqual("Mouse wheel: Zoom", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
             settings.Toggle(GameSetting.WheelRotates);
             HudView.ScreenContent(MenuScreen.Settings, settings, null, false, lines, buttons);
-            Assert.AreEqual("Mouse wheel: rotate (Shift: zoom)", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
+            Assert.AreEqual("Mouse wheel: Rotate", buttons.Find(b => b.Id == HudButton.ToggleWheel).Label);
             Assert.AreEqual("Wheel: rotate tile · Shift + wheel: zoom", HudView.WheelHint(true), "Kontroller kartında hâlâ");
         }
 
@@ -200,7 +200,7 @@ namespace MarsRomantik.Tests.EditMode
             settings.CycleMotion();
             Assert.AreEqual("Motion: Full", settings.MotionLabel);
             Assert.IsTrue(settings.AmbientMotion);
-            Assert.AreEqual("Show match count: On", settings.Label(GameSetting.FitLine));
+            Assert.AreEqual("Match count: On", settings.Label(GameSetting.FitLine));
         }
 
         // ---------- Ses düzeyi ----------

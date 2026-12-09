@@ -404,8 +404,8 @@ namespace MarsRomantik.Tests.EditMode
             Assert.IsTrue(_hud.TryGetButton(HudButton.HighScores, out _), "Oyun sonunda Rekorlar");
             Assert.IsTrue(_hud.Press(HudButton.HighScores));
             Assert.AreEqual(MenuScreen.HighScores, _hud.Screen);
-            StringAssert.Contains("1.  999", _hud.ShownText);
-            StringAssert.Contains("2.  ", _hud.ShownText);
+            StringAssert.Contains(HudView.HighScoreRow(1, _scores.LoadTable()[0]), _hud.ShownText);
+            StringAssert.Contains(HudView.HighScoreRow(2, _scores.LoadTable()[1]), _hud.ShownText);
             Assert.IsTrue(_hud.Press(HudButton.ClearScores));
             Assert.AreEqual(2, _scores.LoadTable().Count, "İlk basış yalnızca onay ister");
             Assert.IsTrue(_hud.Press(HudButton.ClearScores));
@@ -506,7 +506,7 @@ namespace MarsRomantik.Tests.EditMode
             var lines = new List<string>();
             HudView.ScreenContent(MenuScreen.HighScores, GameSettings.Current, table, false, lines, new List<HudButtonSlot>());
             int line = HudView.HighScoreLine(table, 2);
-            StringAssert.StartsWith("2.  5", lines[line]);
+            Assert.AreEqual(HudView.HighScoreRow(2, table[1]), lines[line]);
             Assert.AreEqual(-1, HudView.HighScoreLine(table, 0), "Tabloya girmeyen vurgulanmaz");
             Assert.AreEqual(-1, HudView.HighScoreLine(table, 3), "Tablo silinmişse vurgu yok");
         }
